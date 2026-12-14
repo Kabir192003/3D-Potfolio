@@ -111,10 +111,12 @@ export function tree(x,z,size=1,kind=1,base=height(x,z)){
  crown(...p,s*(i===4?1.26:rand(.89,1.29))*(sakura?1.14:1),kind)
  }
 }
+let crownDensity=1
+export const setCrownDensity=v=>{crownDensity=v}
 function crown(x,y,z,r,kind){
  const c=[0x88af23,0xff6824,0xff88b7,0xffac20,0xff4362,0xaecb34,0xd18cfa,0xffb7d1][kind%8]
  rock(batch,c,x,y,z,r*.884,r*.93,r*.884)
- crowns.push([x,y,z,r,c,kind===2||kind>5])
+ crowns.push([x,y,z,r,c,kind===2||kind>5,crownDensity])
 }
 export function leaves(){
  // Billboards on the canopy shell with a shared gust field.
@@ -130,8 +132,8 @@ export function leaves(){
  }
  for(let items of bins.values()){
  let p=[],u=[],col=[],nor=[],ix=[]
- for(let [x,y,z,r,c,sakura] of items){
- let n=sakura?245:x<70&&z<56?161:94
+ for(let [x,y,z,r,c,sakura,density=1] of items){
+ let n=Math.round((sakura?245:x<70&&z<56?161:94)*density)
  for(let j=0;j<n;j++){
  let a=rand(0,TAU),v=rand(-1,1),k=Math.sqrt(1-v*v),dx=cos(a)*k,dz=sin(a)*k
  let l=r*rand(.807,1.064),size=rand(.091,.157)*Math.sqrt(r)*(n<100?1.33:1),b=rand(0,PI),base=p.length/3
@@ -298,53 +300,55 @@ export class Meadow{
  }
 }
 
-// Cherry petals and autumn leaves that surround the car wherever it drives. One shared wind swings
-// slowly around the compass and gusts; every piece flutters, tumbles and drifts downwind as it falls.
+// Subtle petals that lie on the ground and are blown along it by a shared wind, with a few drifting through
+// the air. The wind swings slowly around the compass and gusts; gusts lift the petals and roll them on.
 export const wind={x:0,z:0,gust:0}
 export function windfall(){
- const N=950,R=28,geo=new T.OctahedronGeometry(1,0)
- const m=new T.InstancedMesh(geo,new T.MeshLambertMaterial({emissive:0x6a2c1e}),N)
+ const N=440,R=26,geo=new T.OctahedronGeometry(1,0)
+ const m=new T.InstancedMesh(geo,new T.MeshLambertMaterial({emissive:0x4a2a2a}),N)
  m.frustumCulled=false;m.castShadow=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(m)
- const palette=[0xffd5ec,0xff95bc,0xffb3de,0xffeef0,0xf0baf9,0xff7a2b,0xe5432d,0xf5c542,0xc9722f].map(c=>new T.Color(c))
+ const pale=[0xffe3ee,0xffd0e2,0xfff2f4,0xffc4da].map(c=>new T.Color(c)),warm=[0xf2b36b,0xe9946a].map(c=>new T.Color(c))
  const ps=[],o=new T.Object3D()
  for(let i=0;i<N;i++){
- const blossom=i%9<5
- ps.push({x:0,y:-999,z:0,drag:rand(.65,1.25),fall:rand(.55,1.35),ph:rand(0,TAU),spin:rand(1,3.2),s:blossom?rand(.11,.2):rand(.17,.3),age:rand(0,1)})
- m.setColorAt(i,blossom?palette[Math.floor(rand(0,5))]:palette[5+Math.floor(rand(0,4))])
+ const air=i%8===0,leaf=i%11===0
+ ps.push({x:0,y:-999,z:0,air,drag:rand(.5,1.1),fall:rand(.5,1.2),ph:rand(0,TAU),spin:rand(.8,2.6),hop:rand(.5,1.4),s:leaf?rand(.1,.15):rand(.05,.09)})
+ m.setColorAt(i,leaf?warm[i%2]:pale[i%4])
  }
  let seeded=false
  animations.push((t,dt)=>{
  dt=min(dt||.016,.05)
- const ang=.33+.55*sin(t*.043)+.25*sin(t*.117+1.3),str=2.3+1.5*sin(t*.29)+.9*sin(t*.071+2)
+ const ang=.33+.55*sin(t*.043)+.25*sin(t*.117+1.3),str=max(.7,2.3+1.5*sin(t*.29)+.9*sin(t*.071+2))
  wind.x=cos(ang)*str;wind.z=sin(ang)*str;wind.gust=str
  const fx=focus.value.x,fz=focus.value.z
  for(let i=0;i<N;i++){
  const p=ps[i]
- if(!seeded||p.y<-900){
- p.x=fx+rand(-R,R);p.z=fz+rand(-R,R);p.y=height(p.x,p.z)+rand(.4,16)
- }
- // Local gusts ripple across the ground; each piece lags the wind by its own drag.
- const local=1+.35*sin(p.x*.05+t*.4)*cos(p.z*.04-t*.23)
- p.x+=(wind.x*p.drag*local+sin(t*1.7+p.ph)*.9)*dt
- p.z+=(wind.z*p.drag*local+cos(t*1.45+p.ph*1.3)*.9)*dt
- p.y+=(-.55*p.fall+sin(t*2.3+p.ph)*.4+max(0,local-1.1)*1.2)*dt
- const g=height(p.x,p.z)
- if(p.y<g+.06){
- // Landed: reappear upwind and high so there is always a fresh fall.
- p.x=fx-wind.x/str*R*rand(.2,1)+rand(-R,R)*.6;p.z=fz-wind.z/str*R*rand(.2,1)+rand(-R,R)*.6;p.y=height(p.x,p.z)+rand(9,17);p.age=0
- continue
+ if(!seeded||p.y<-900){p.x=fx+rand(-R,R);p.z=fz+rand(-R,R);p.y=height(p.x,p.z)+(p.air?rand(2,8):.05)}
+ const local=1+.4*sin(p.x*.05+t*.4)*cos(p.z*.04-t*.23),gust=max(0,local-1.12)
+ if(p.air){
+ // A few petals still drift down through the air.
+ p.x+=(wind.x*p.drag*local+sin(t*1.7+p.ph)*.7)*dt
+ p.z+=(wind.z*p.drag*local+cos(t*1.45+p.ph*1.3)*.7)*dt
+ p.y+=(-.5*p.fall+sin(t*2.3+p.ph)*.3+gust)*dt
+ if(p.y<height(p.x,p.z)+.06){p.x=fx-wind.x/str*R*rand(.2,1)+rand(-R,R)*.6;p.z=fz-wind.z/str*R*rand(.2,1)+rand(-R,R)*.6;p.y=height(p.x,p.z)+rand(5,9);continue}
+ }else{
+ // Most petals skim along the ground, hopping and rolling downwind, faster in gusts.
+ const push=.28+gust*1.6
+ p.x+=(wind.x*p.drag*push+sin(t*1.1+p.ph)*.12)*dt
+ p.z+=(wind.z*p.drag*push+cos(t*.9+p.ph)*.12)*dt
+ const lift=gust>.05?abs(sin(t*4*p.hop+p.ph))*(.12+gust*.9):0
+ p.y=height(p.x,p.z)+.035+lift
  }
  let dx=p.x-fx,dz=p.z-fz
  if(dx>R)p.x-=2*R;else if(dx<-R)p.x+=2*R
  if(dz>R)p.z-=2*R;else if(dz<-R)p.z+=2*R
  dx=p.x-fx;dz=p.z-fz
  const d2=dx*dx+dz*dz
- if(d2<10){p.x+=dx*.07;p.z+=dz*.07;p.y+=dt*1.6}
- p.age=min(1,p.age+dt*.8)
+ if(d2<9){p.x+=dx*.06;p.z+=dz*.06}
  const edge=clamp(1-(Math.sqrt(d2)-R*.72)/(R*.28),0,1)
  o.position.set(p.x,p.y,p.z)
- o.rotation.set(p.ph+t*p.spin,t*p.spin*.7,p.ph*2+t*.9)
- o.scale.set(1,.26,.7).multiplyScalar(p.s*edge*p.age)
+ if(p.air)o.rotation.set(p.ph+t*p.spin,t*p.spin*.7,p.ph*2+t*.9)
+ else o.rotation.set(gust>.05?t*p.spin*2:.2*sin(p.ph),Math.atan2(wind.x,wind.z)+p.ph,gust>.05?p.ph+t*p.spin:.15*cos(p.ph))
+ o.scale.set(1,.26,.7).multiplyScalar(p.s*edge)
  o.updateMatrix();m.setMatrixAt(i,o.matrix)
  }
  seeded=true
