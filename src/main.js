@@ -64,6 +64,21 @@ function chart(car){
  let d=dots.map(p=>({...p,dist:hypot(p.x-x,p.y-y)})).sort((a,b)=>a.dist-b.dist)[0]
  if(d.dist<36)$('[data-read="'+d.i+'"]').click()}
 }
+// A small gradient sky with a hot sun patch gives the paint and glass something to reflect.
+function skyReflections(renderer,materials){
+ if(!renderer.isWebGLRenderer)return
+ const env=new T.Scene(),c=new T.Color(),g=new T.SphereGeometry(50,32,16),n=g.attributes.position.count,col=new Float32Array(n*3)
+ for(let i=0;i<n;i++){
+ const y=g.attributes.position.getY(i)/50
+ if(y>0)c.set(0xfff0d8).lerp(c.clone().set(0x5a95e0),min(1,y*1.6));else c.set(0xb08a68).lerp(c.clone().set(0x3b3a38),min(1,-y*2))
+ c.toArray(col,i*3)
+ }
+ g.setAttribute('color',new T.BufferAttribute(col,3))
+ env.add(new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide})))
+ const sun=new T.Mesh(new T.SphereGeometry(6,12,8),new T.MeshBasicMaterial({color:new T.Color(14,12,9)}));sun.position.set(-30,34,18);env.add(sun)
+ const pm=new T.PMREMGenerator(renderer),map=pm.fromScene(env,.02).texture;pm.dispose()
+ for(const m of materials)m.envMap=map
+}
 async function start(){
  const renderer=!cnv.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})?new Software(cnv):new T.WebGLRenderer({canvas:cnv,antialias:true,alpha:false,powerPreference:'high-performance'})
  const camera=new T.PerspectiveCamera(29,1,.21,166)
@@ -73,10 +88,12 @@ async function start(){
  const pad=new Pad(),run=new StageRun()
  let padState={},lastFlag=-2,practice=null
  let rig=buildCar(),motor=new Motor(),meadow=new Meadow(),light=new Daylight(rig),fx=effects(rig.car),sound=new Music(),lap=new Lap()
+ skyReflections(renderer,rig.shiny)
  renderer.car=rig.car;renderer.light=light;let zoom=1,angle=0,elevation=.583,dist=38,wide=38,drive=31,quality=true
+ let baseFov=camera.fov
  function resize(){
  let a=camera.aspect=innerWidth/innerHeight
- camera.fov=29+30*clamp((1.01-a)/.62,0,1)
+ baseFov=camera.fov=29+30*clamp((1.01-a)/.62,0,1)
  wide=clamp(54/a,32.5,43);drive=clamp(38/a,29.3,38)
  camera.updateProjectionMatrix();renderer.setPixelRatio(quality?min(1.5,devicePixelRatio):.82);renderer.setSize(innerWidth,innerHeight,false)
  renderer.shadowMap.enabled=quality
@@ -325,7 +342,10 @@ async function start(){
  const pitch=trail?Math.max(elevation,.656):elevation
  let d=dist*filteredZoom;snap=false;kick*=Math.exp(-12*delta)
  camera.position.set(sin(angle)*cos(pitch)*d,d*sin(pitch)+kick*sin(t*53),cos(angle)*cos(pitch)*d).add(follow)
+ const fov=baseFov+min(speed,30)*.1+(state.boost&&state.gas>0?1.4:0)
+ camera.fov+=(fov-camera.fov)*(1-Math.exp(-4*delta));camera.updateProjectionMatrix()
  camera.lookAt(follow)
+ for(const m of rig.shiny)m.envMapIntensity=(m.isMeshPhysicalMaterial&&m.metalness>.8?1.5:1)*(.2+.8*(1-light.moon))
  let hits=0,previous=meadow.prev,len=previous?previous.distanceTo(pos):0
  if(len>1.3&&len<10&&motor.ground&&!motor.water){
  for(let q=1.3;q<len;q+=1.3)hits+=meadow.tick({position:previous.clone().lerp(pos,q/len),quaternion:rig.car.quaternion},true,t)
