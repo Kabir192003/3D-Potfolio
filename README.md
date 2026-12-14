@@ -42,6 +42,10 @@ Open **Controls and settings** for the driving guide. To use an Xbox or PlayStat
 | Horn | H | LB / L1 |
 | Camera | Drag, scroll or pinch | Right stick, press to centre |
 
+On a phone, hold it in landscape and tilt it like a steering wheel. Use the right pedal to accelerate (press higher for more throttle) and the left pedal to brake, then reverse. The Tilt button switches the gyroscope off and brings back an on-screen stick. iPhones ask for motion permission the first time you press a pedal.
+
+Add `?at=x,z` to the address to start at a world position.
+
 Use the D-pad to move through menus and B or Circle to go back. Press P on a keyboard to save a photo. Touch controls remain available on small screens.
 
 ## Editing the game

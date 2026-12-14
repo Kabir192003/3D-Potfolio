@@ -40,13 +40,21 @@ dialog.wide{width:min(980px,94%)}@media(min-width:761px){dialog.wide .mapgrid>di
  .top{top:14px;gap:7px}.left{left:14px}.right{right:14px}#map{padding:0 15px}.round{width:44px}.top button{height:44px}
  #touch{position:fixed;bottom:max(22px,env(safe-area-inset-bottom));left:18px;right:18px;display:flex;align-items:end;justify-content:space-between;pointer-events:none}
  #touch button,#stick{pointer-events:all;touch-action:none}#touch button{margin:8px 0 0;width:74px;height:42px;font-size:.9rem}
- #stick{width:108px;height:108px;display:grid;place-items:center;background:#142e369c;border-radius:50%;border:2px solid #fff6d988}
+ #stick{width:108px;height:108px;place-items:center;background:#142e369c;border-radius:50%;border:2px solid #fff6d988}
  #stick i{display:block;border-radius:50%;width:52px;height:52px;background:var(--paper);box-shadow:0 4px 0 #0002}
+ #touch .col{display:flex;flex-direction:column;gap:12px}#touch .col.r{align-items:flex-end}
+ #touch .mid{display:grid;grid-template-columns:repeat(2,82px);gap:2px 8px;align-self:end;margin-bottom:6px}#touch .mid button{width:82px;height:40px;font-size:.78rem;margin:0}
+ #touch .pedal{width:104px;height:136px;margin:0;border-radius:28px;border:2px solid #fff6d988;color:var(--paper);letter-spacing:.1em;display:grid;place-items:end center;padding:0 0 14px;font-size:.82rem;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+ #brake{background:linear-gradient(#142e36d0,#7a1d12d0)}#gas{background:repeating-linear-gradient(#142e36d0 0 9px,#2c5560d0 9px 13px)}
+ #touch .pedal.on{filter:brightness(1.6) saturate(1.3);transform:scale(.97)}
+ #touch #tilt[aria-pressed=true]{background:#ef6c20;color:#fff}
+ #stick{display:none}body.nogyro #stick{display:grid}
  #speed{transform:scale(.62);transform-origin:center bottom;bottom:26px;right:calc(50% - 57px)}
- #prompt{bottom:141px;font-size:.94rem}dialog{padding:0 20px 21px}#race,#notice{top:70px;font-size:.9rem}
+ #prompt{bottom:178px;font-size:.94rem}dialog{padding:0 20px 21px}#race,#notice{top:70px;font-size:.9rem}
  #chart{max-width:100%}.mapgrid{display:block}.mapgrid>div:first-child{position:static}
 }
 @media(max-height:500px){#prompt{bottom:17px}#speed{display:none}#race{top:12px}}
+@media(max-height:500px) and (pointer:coarse),(max-height:500px) and (max-width:760px){#prompt{bottom:118px}}
 #map{padding:0 16px}
 #ridgeNav{position:fixed;left:22px;bottom:26px;pointer-events:none;background:#132f32eb;border:2px solid #fff4d4;border-radius:22px;box-shadow:0 5px 16px #132f3240;color:#ffefcd;padding:8px 11px;text-align:center}
 #ridgeNav canvas{width:148px;display:block}#terrain{font:800 .77rem Coast;letter-spacing:.035em;text-transform:uppercase}
@@ -86,7 +94,7 @@ body.pad #touch{display:none}
 <div id="sink" role="status" hidden>Sinking<i></i></div>
 <button id="recovery" hidden>Recover +5s</button>
 <div id="speed"><svg viewBox="0 0 120 120" aria-hidden="true"><g id="ticks"></g><path id="needle" d="M58 22L60 5L62 22Z" fill="#ff643c"/></svg><strong id="digits">0</strong><small>KM/H</small></div>
-<div id="touch"><div id="stick"><i></i></div><div><button data-code="Space">Jump</button><button data-code="ShiftLeft">Boost</button><button data-code="KeyB">Brake</button></div></div>
+<div id="touch"><div class="col"><div id="stick"><i></i></div><button id="brake" class="pedal" aria-label="Brake and reverse">BRAKE</button></div><div class="col r"><button id="gas" class="pedal" aria-label="Accelerate">GAS</button></div></div>
 </main>
 <dialog id="panel" aria-labelledby="heading"><header><button id="back" class="plain">Map</button><button id="close" class="plain" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></svg></button></header><section></section></dialog>
 <script type="module">DRIVEJS</script>

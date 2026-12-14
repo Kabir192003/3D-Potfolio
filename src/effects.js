@@ -4,6 +4,7 @@ import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,clamp,smooth,tide,WATER,ro
 import {scene,mesh,group,lights,windows,glow,basic,cream} from './art.js'
 import {weather} from './nature.js'
 const color=c=>new T.Color(c)
+const DUST={sand:[0xe8c78d,0xf3d9a4,0xd6b278],snow:[0xffffff,0xeaf3ff,0xd5e6fb],ash:[0x5c5754,0x74706d,0x433f3d],ice:[0xeaf7ff,0xcde9fb],gravel:[0xb69168,0xa08069],rocks:[0x9a8271,0xb69168],dirt:[0xd9ac74,0xfad091,0xc99560],scrub:[0xc9a16b,0xdcb883]}
 export class Daylight {
  constructor(rig){
  const sun=this.sun=new T.DirectionalLight(0xffedd3,2.2);sun.castShadow=true
@@ -59,7 +60,7 @@ export class Daylight {
  }
 }
 export function effects(car){
- const pool=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshLambertMaterial(),210)
+ const pool=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshLambertMaterial(),420)
  scene.add(pool);pool.frustumCulled=false;pool.count=0;pool.setColorAt(0,color(cream))
  let a=[],o=new T.Object3D(),col=new T.Color(),ripples=[],marks=[],last=[null,null],when=0,stir=0
  const ring=new T.RingGeometry(.947,1,42)
@@ -73,9 +74,9 @@ export function effects(car){
  obj.position.set(x,WATER+.11,z);obj.visible=true;obj.life=1
  }
  function puff(x,y,z,c,kind,force=1){
- if(a.length>=208)return
- const s=kind==='dust'?rand(.079,.193):rand(.033,.098)
- a.push({x,y,z,dx:rand(-2,2)*force,dy:rand(1.2,3.8)*force,dz:rand(-2,2)*force,s,c,kind,life:1,span:kind==='foam'?.49:rand(.46,.79)})
+ if(a.length>=400)return
+ const s=kind==='dust'?rand(.12,.3):rand(.033,.098)
+ a.push({x,y,z,dx:rand(-2,2)*force,dy:rand(1.2,3.8)*force,dz:rand(-2,2)*force,s,c,kind,life:1,span:kind==='foam'?.49:kind==='dust'?rand(.75,1.4):rand(.46,.79)})
  }
  function splash(p,v){
  for(let j=0;j<34;j++)puff(p.x+rand(-1,1),WATER+.06,p.z+rand(-1,1),pick([0xefffff,0x93f4fa,0xbfffea]),'foam',1+min(1,abs(v.y)*.12))
@@ -121,7 +122,7 @@ export function effects(car){
  if(wet||kind==='gravel'||kind==='rocks'){
  const f=V(1,0,0).applyQuaternion(car.quaternion)
  const scatter=wet?(slush?[0xcbac83,0x8e7155,0xa48a71]:[0x5a321f,0x763a24,0x9a5634]):[0x776259,0xa08069,0xb69168]
- for(let j=0;j<(wet?5:1)&&a.length<208;j++){
+ for(let j=0;j<(wet?5:1)&&a.length<400;j++){
  puff(r.x,r.y,r.z,pick(scatter),'clay',wet?1.38:.74)
  const b=a[a.length-1],yaw=rand(.72,2.4)*s
  const fling=m.speed+(slush?m.sliding*state.gas*9:0)
@@ -129,7 +130,12 @@ export function effects(car){
  if(wet)b.s*=1.33
  }
  }
- if(!wet)puff(r.x,r.y,r.z,hits?pick([0xb4e356,0x73ad28,0xffd865]):m.road?0xadb5bc:0xfad091,hits?'grass':'dust')
+ if(!wet){
+ // Loose ground throws more, and a different colour of, dust. Wheelspin and speed make it thicker.
+ const palette=DUST[kind||m.surface],n=palette?1+Math.floor(min(5,speed*.2+abs(state.gas)*m.sliding*3.5)):1
+ if(hits)puff(r.x,r.y,r.z,pick([0xb4e356,0x73ad28,0xffd865]),'grass')
+ else for(let j=0;j<n;j++)puff(r.x,r.y,r.z,palette?pick(palette):m.road?0xadb5bc:0xfad091,'dust',palette?1.3:1)
+ }
  if(s===1)when=t+.03
  }
  if(!m.water&&!onBridge(r.x,r.z,.12)&&(sliding||speed>10||kind||m.dirt>.2)){

@@ -100,12 +100,12 @@ async function start(){
  renderer.shadowMap.enabled=quality
  }
  resize();addEventListener('resize',resize);dist=wide
- const follow=V(0,.35,-1.45),keys=new Set(),control={gas:0,turn:0},pointers=new Map()
+ const follow=V(0,.35,-1.45),keys=new Set(),control={gas:0,turn:0,pedal:0,tilt:0},pointers=new Map()
  let stamp=performance.now(),acc=0,t=0,moved=false,near=0,snap=true,pressed=false,kick=0
  let tabNav=false,filteredZoom=1
  const any=(...k)=>k.some(x=>keys.has(x))
- const input=()=>({gas:control.gas||+any('KeyW','ArrowUp')-any('KeyS','ArrowDown')||padState.gas,turn:control.turn||+any('KeyA','ArrowLeft')-any('KeyD','ArrowRight')||padState.turn,brake:padState.brake||any('KeyB','ControlLeft'),boost:padState.boost||any('ShiftLeft','ShiftRight'),jump:pressed||any('Space')})
- function clear(){keys.clear();control.gas=control.turn=0;pressed=false;pointers.clear();$('#stick i').style.transform='none'}
+ const input=()=>({gas:control.pedal||control.gas||+any('KeyW','ArrowUp')-any('KeyS','ArrowDown')||padState.gas,turn:control.tilt||control.turn||+any('KeyA','ArrowLeft')-any('KeyD','ArrowRight')||padState.turn,brake:padState.brake||any('KeyB','ControlLeft'),boost:padState.boost||any('ShiftLeft','ShiftRight'),jump:pressed||any('Space')})
+ function clear(){keys.clear();control.gas=control.turn=control.pedal=0;pressed=false;pointers.clear();for(const p of document.querySelectorAll('.pedal'))p.classList.remove('on');$('#stick i').style.transform='none'}
  function jump(i,timed=false){
  clear();practice=null;acc=0;lap.stop();run.stop();motor.reset(i);near=i;prompt.innerHTML='';meadow.prev=null;fx.clear();snap=true;moved=i!==0;angle=i===5?-.53:i===18?.44:0;elevation=.583;zoom=i===trailStop?1.12:1;kick=0
  if(timed){if(i===trailStop)run.start();else{motor.restoreProps();lap.start()}$('#notice').hidden=true}
@@ -237,6 +237,47 @@ async function start(){
  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.code);if(b.dataset.code==='Space')pressed=true}
  b.onlostpointercapture=()=>keys.delete(b.dataset.code)
  }
+ // Right pedal accelerates (pressing higher gives more throttle), left pedal brakes then reverses.
+ const pedals={gas:$('#gas'),brake:$('#brake')},held=new Map()
+ const pedalValue=()=>{let v=0;for(const [el,y] of held)v+=el===pedals.gas?y:-1;return clamp(v,-1,1)}
+ for(const el of Object.values(pedals)){
+ const press=e=>{
+ const r=el.getBoundingClientRect()
+ held.set(el,el===pedals.gas?clamp(.5+.5*(r.bottom-e.clientY)/r.height*1.25,.5,1):1)
+ control.pedal=pedalValue();el.classList.add('on')
+ }
+ el.onpointerdown=e=>{try{el.setPointerCapture(e.pointerId)}catch{}press(e);askTilt()}
+ el.onpointermove=e=>{if(el.hasPointerCapture(e.pointerId))press(e)}
+ el.onlostpointercapture=()=>{held.delete(el);control.pedal=pedalValue();el.classList.remove('on')}
+ }
+ // Tilt the phone like a steering wheel. The gravity direction on the screen gives the angle,
+ // so it works in either landscape direction and in portrait.
+ const tilt=$('#tilt');let tiltOn=false,tiltSeen=false,tiltAsked=false
+ // The joystick only appears when the gyroscope is switched off, denied or missing.
+ let tiltWaited=false
+ const syncStick=()=>document.body.classList.toggle('nogyro',matchMedia('(pointer:coarse),(max-width:760px)').matches&&(!tiltOn||(!tiltSeen&&tiltWaited)))
+ const waitForTilt=()=>setTimeout(()=>{tiltWaited=true;syncStick()},2500)
+ const setTilt=on=>{tiltOn=on;tilt?.setAttribute('aria-pressed',on);if(!on)control.tilt=0;syncStick()}
+ const onOrient=e=>{
+ if(e.beta==null||e.gamma==null)return
+ if(!tiltSeen){tiltSeen=true;syncStick()}
+ if(!tiltOn)return
+ const b=e.beta*PI/180,g=e.gamma*PI/180,a=(screen.orientation?.angle??window.orientation??0)*PI/180
+ const dx=cos(b)*sin(g),dy=-sin(b)
+ const roll=Math.asin(clamp(dx*cos(a)-dy*sin(a),-1,1))
+ const t=-roll/(PI/180*28)
+ control.tilt=abs(t)<.09?0:clamp(t*abs(t)*.35+t*.65,-1,1)
+ }
+ function askTilt(){
+ if(tiltAsked||!tiltOn)return
+ tiltAsked=true
+ const R=window.DeviceOrientationEvent?.requestPermission
+ if(R)R.call(DeviceOrientationEvent).then(v=>{if(v!=='granted')setTilt(false);else waitForTilt()}).catch(()=>setTilt(false))
+ }
+ addEventListener('deviceorientation',onOrient)
+ if(tilt)tilt.onclick=()=>{setTilt(!tiltOn);tiltAsked=false;if(tiltOn)askTilt()}
+ if(matchMedia('(pointer:coarse)').matches)setTilt(true)
+ if(!window.DeviceOrientationEvent?.requestPermission)waitForTilt()
  const span=()=>{let [a,b]=[...pointers.values()];return max(1,hypot(a.x-b.x,a.y-b.y))}
  function hit(x,y){
  for(let q of links){
@@ -311,6 +352,9 @@ async function start(){
  $('#terrain').textContent=surface+' · '+Math.ceil(length-run.progress)+' m'
  }
 
+ // ?at=x,z[,yaw] starts the drive at a world position, handy for sharing a spot.
+ const at=new URLSearchParams(location.search).get('at')
+ if(at){const [x,z,yaw=0]=at.split(',').map(Number);if(isFinite(x)&&isFinite(z)){motor.reset(0,{x,z,yaw});snap=true;moved=true;angle=0}}
  function frame(now){
  let delta=min(renderer instanceof Software?.27:.1,max(0,(now-stamp)*.001));stamp=now
  padState=document.hidden||!document.hasFocus()?{gas:0,turn:0,look:0,tilt:0}:pad.poll(now)
