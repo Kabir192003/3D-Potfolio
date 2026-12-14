@@ -7,7 +7,7 @@ const sm=(x,a,b)=>{const t=min(1,max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
 // Four lands that merge with the island's coasts. Lakes keep the shoreline interesting.
 export const lands=[
  {id:'moor',cx:-215,cz:95,rx:128,rz:108,hill:1,lakes:[[-190,60,22,14],[-250,140,28,16],[-150,150,16,12]]},
- {id:'north',cx:62,cz:-80,rx:152,rz:78,hill:.8,lakes:[[20,-95,24,15],[110,-70,20,13]]},
+ {id:'north',cx:62,cz:-70,rx:152,rz:86,hill:.8,lakes:[[20,-95,24,15],[110,-70,20,13]]},
  {id:'east',cx:405,cz:118,rx:132,rz:122,hill:1.7,lakes:[[360,60,20,14],[430,170,26,16]]},
  {id:'low',cx:150,cz:402,rx:172,rz:98,hill:.7,lakes:[[90,420,30,18],[220,380,24,15],[160,450,26,14]]}
 ]
@@ -102,14 +102,14 @@ export function generatePatches(ok,count=130){
 // ---- trail network ---------------------------------------------------------------------
 // ok(x,z) must say whether a point is dry, open ground that is clear of buildings. Trails that
 // would cross water or an obstacle are dropped, so everything returned is drivable.
-export function generateTrails(ok,hubCount,anchors=[],islandCount=16){
+export function generateTrails(ok,hubCount,anchors=[],islandCount=16,pass=ok){
  let seed=1291
  const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
  const trails=[]
  const curve=pts=>new T.CatmullRomCurve3(pts.map(([x,z])=>new T.Vector3(x,0,z)))
- const valid=(c,n)=>{
+ const valid=(c,n,test=ok)=>{
  const s=c.getSpacedPoints(n)
- return s.every(p=>ok(p.x,p.z))
+ return s.every(p=>test(p.x,p.z))
  }
  const hubs=[]
  for(const l of lands){
@@ -131,13 +131,14 @@ export function generateTrails(ok,hubCount,anchors=[],islandCount=16){
  inner.push([x,z])
  }
  hubs.push(inner)
- const link=(a,b)=>{
+ const degree=new Map()
+ const link=(a,b,test=ok,maxLen=260)=>{
  for(let k=0;k<5;k++){
  const mx=(a[0]+b[0])/2+(rnd()*2-1)*(14+k*6),mz=(a[1]+b[1])/2+(rnd()*2-1)*(14+k*6)
  const c=curve([a,[mx,mz],b]),len=c.getLength()
- if(len>260)return false
+ if(len>maxLen)return false
  const n=max(16,floor(len/4))
- if(valid(c,n)){trails.push({points:[a,[mx,mz],b],n:max(20,floor(len/6))});return true}
+ if(valid(c,n,test)){trails.push({points:[a,[mx,mz],b],n:max(20,floor(len/6))});degree.set(a,(degree.get(a)||0)+1);degree.set(b,(degree.get(b)||0)+1);return true}
  }
  return false
  }
@@ -154,9 +155,36 @@ export function generateTrails(ok,hubCount,anchors=[],islandCount=16){
  }
  // Join each land to the island's roads through the closest hub to every anchor point.
  for(const a of anchors){
+ for(const list of hubs.slice(0,lands.length)){
  let best=null,bd=1e9
- for(const list of hubs)for(const h of list){const d=hypot(h[0]-a[0],h[1]-a[1]);if(d<bd){bd=d;best=h}}
- if(best&&bd<250)link(a,best)
+ for(const h of list){const d=hypot(h[0]-a[0],h[1]-a[1]);if(d<bd){bd=d;best=h}}
+ if(best&&bd<300)link(a,best,pass,340)
+ }
+ }
+ // Every hub (and so every place) gets at least one trail, falling back to a gentler ground test.
+ const all=hubs.flat()
+ for(const h of all){
+ if(degree.get(h))continue
+ const near=all.filter(o=>o!==h).sort((p,q)=>hypot(p[0]-h[0],p[1]-h[1])-hypot(q[0]-h[0],q[1]-h[1])).slice(0,6)
+ for(const o of near)if(link(h,o,pass,340))break
  }
  return {trails,hubs}
+}
+
+// ---- named places ------------------------------------------------------------------------
+// Each place sits at a trail hub, so every one can be reached by trail and used as a destination.
+const PLACE_DEFS=[
+ [['Heather Hut','hut'],['Standing Stones','stones'],['Peat Cutters Camp','camp'],['Fern Gully Lookout','lookout'],['Moorland Picnic','picnic']],
+ [['North Farm','farm'],['Old Quarry','stones'],['Birch Camp','camp'],['Seabird Lookout','lookout'],['Shore Picnic','picnic']],
+ [['Highland Lodge','hut'],['Eagle Rock Lookout','lookout'],['Ridge Camp','camp'],['Cairn Field','stones'],['Upper Farm','farm']],
+ [['Lowland Farm','farm'],['Marsh Lookout','lookout'],['Wagon Camp','camp'],['Orchard Hut','hut'],['Reed Picnic','picnic']],
+ [['Old Barn','farm'],['Hilltop Lookout','lookout'],['Trail Camp','camp'],['Quiet Picnic','picnic']]
+]
+export function assignPlaces(hubs){
+ const out=[]
+ PLACE_DEFS.forEach((defs,i)=>{
+ const list=hubs[i]||[]
+ defs.forEach(([name,type],j)=>{const h=list[j];if(h)out.push({name,type,x:h[0],z:h[1],land:i})})
+ })
+ return out
 }

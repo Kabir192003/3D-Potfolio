@@ -22,6 +22,11 @@ button:hover,.btn:hover{transform:translateY(-2px);background:white}button:activ
 #prompt,#notice,#race{position:fixed;bottom:34px;left:50%;transform:translateX(-50%);white-space:nowrap;box-shadow:0 3px 0 #a5532a,0 7px 16px #0002;background:#ffdb83}
 #notice,#race{top:26px;bottom:auto;background:var(--ink);color:var(--paper);padding:11px 18px;border-radius:28px;box-shadow:0 3px 0 #0002}#race{font:600 16px monospace}#bearing{font-size:23px}
 #touch{display:none}
+#mini{position:fixed;left:14px;top:78px;width:170px;height:170px;border-radius:22px;border:2px solid #fff6d9aa;box-shadow:0 8px 24px #0004;z-index:2;cursor:pointer;touch-action:manipulation}
+#dest{position:fixed;left:14px;top:256px;max-width:210px;padding:7px 12px;border-radius:12px;background:#142e36dd;color:#fff6d9;font:800 .8rem Coast,Arial;z-index:2;cursor:pointer;box-shadow:0 4px 14px #0003}
+.plist{margin:18px 0 2px}.pair{display:flex;gap:6px}
+@media (max-width:760px),(pointer:coarse){#mini{width:120px;height:120px;top:66px;left:10px;border-radius:16px}#dest{top:192px;left:10px;font-size:.7rem;max-width:150px}}
+@media(max-height:500px){#mini{top:62px}}
 dialog{position:fixed;inset:0;width:min(510px,94%);max-height:88dvh;overflow:auto;background:var(--paper);color:var(--ink);border:0;border-radius:26px;padding:0 29px 27px;box-shadow:0 20px 90px #07182070;overscroll-behavior:contain}
 dialog::backdrop{background:#10232960;backdrop-filter:blur(6px)}
 header{display:flex;align-items:center;justify-content:space-between;padding:18px 0 8px;position:sticky;top:0;background:var(--paper);z-index:1}.plain,.switches button{background:#e8e8d5;box-shadow:none;height:38px;font-size:.92rem}#close{padding:0;width:38px;margin-left:auto}
@@ -94,6 +99,7 @@ body.pad #touch{display:none}
 <div id="sink" role="status" hidden>Sinking<i></i></div>
 <button id="recovery" hidden>Recover +5s</button>
 <div id="speed"><svg viewBox="0 0 120 120" aria-hidden="true"><g id="ticks"></g><path id="needle" d="M58 22L60 5L62 22Z" fill="#ff643c"/></svg><strong id="digits">0</strong><small>KM/H</small></div>
+<canvas id="mini" width="340" height="340" aria-label="Mini-map. Tap to change zoom"></canvas><div id="dest" hidden></div>
 <div id="touch"><div class="col"><div id="stick"><i></i></div><button id="brake" class="pedal" aria-label="Brake and reverse">BRAKE</button></div><div class="col r"><button id="gas" class="pedal" aria-label="Accelerate">GAS</button></div></div>
 </main>
 <dialog id="panel" aria-labelledby="heading"><header><button id="back" class="plain">Map</button><button id="close" class="plain" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></svg></button></header><section></section></dialog>

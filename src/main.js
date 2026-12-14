@@ -4,7 +4,8 @@ import {flags} from './ridge.js'
 import {Software} from './software.js'
 import * as T from 'three'
 import {scene,animations,buildCar} from './art.js'
-import {openWorld} from './land.js'
+import {openWorld,places} from './land.js'
+import {route as planRoute} from './nav.js'
 import {stops,V,track,mountain,bridges,clamp,sin,cos,PI,TAU,height,shore,distance,green,min,max,abs,hypot} from './land.js'
 import {buildWorld,gates,links,floatBuoys} from './world.js'
 import {ready,Motor,dt} from './motor.js'
@@ -28,14 +29,14 @@ function show(title,html,wide=false,place=''){
 }
 const numbers=n=>String(n+1).padStart(2,'0')
 function list(){
- return stops.map((s,i)=>'<div class="row"><button data-read="'+i+'"><b>'+numbers(i)+'</b>'+s.name+'</button><button data-go="'+i+'" aria-label="Drive to '+s.place+'">Go →</button></div>').join('')
+ return stops.map((s,i)=>'<div class="row"><button data-read="'+i+'"><b>'+numbers(i)+'</b>'+s.name+'</button><span class="pair"><button data-nav="'+i+'" aria-label="Navigate to '+s.place+'">Route</button><button data-go="'+i+'" aria-label="Drive to '+s.place+'">Go →</button></span></div>').join('')
 }
-let backing
+function placeList(){
+ return '<h3 class="plist">Places in the open world</h3><small>Tap a name to set it as your destination.</small>'+places.map((p,i)=>'<div class="row"><button data-nav-place="'+i+'"><b>•</b>'+p.name+'</button><button data-go-place="'+i+'" aria-label="Drive to '+p.name+'">Go →</button></div>').join('')
+}
+let dest=null,plan=null,backing,onPick=null
 const X0=-350,X1=550,Z0=-170,Z1=520,curvePoints=t=>new T.CatmullRomCurve3(t.points.map(([x,z])=>new T.Vector3(x,0,z))).getPoints(t.n)
-function chart(car){
-
- let c=$('#chart'),ctx=c.getContext('2d'),scale=c.width/(X1-X0)
- if(!backing){
+function makeBacking(){
  let b=backing=document.createElement('canvas');b.width=X1-X0;b.height=Z1-Z0;let q=b.getContext('2d')
  for(let y=0;y<(Z1-Z0)/2;y++)for(let x=0;x<(X1-X0)/2;x++){
  let a=X0+2*x,z=Z0+2*y,s=shore(a,z),h=height(a,z),d=distance(a,z)
@@ -46,13 +47,28 @@ function chart(car){
  q.strokeStyle=clr;q.lineWidth=w;q.lineJoin='round';q.beginPath()
  path.forEach(p=>q.lineTo(p.x-X0,p.z-Z0));q.stroke()
  }
- }
+}
+function chart(car){
+
+ let c=$('#chart'),ctx=c.getContext('2d'),scale=c.width/(X1-X0)
+ if(!backing)makeBacking()
  ctx.drawImage(backing,0,0,c.width,c.height)
  for(let [a,b,r] of bridges){
  ctx.save();ctx.translate((a-X0)*scale,(b-Z0)*scale);ctx.rotate(-r);ctx.fillStyle='#b46932';ctx.fillRect(-11,-4.5,22,9)
  ctx.fillStyle='#f6aa5f';for(let j=-5;j<=5;j++)ctx.fillRect(2*j-.8,-3.6,1.6,7.2)
  ctx.restore()
  }
+ if(plan){
+ ctx.save();ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath()
+ plan.points.forEach(([x,z])=>ctx.lineTo((x-X0)*scale,(z-Z0)*scale))
+ ctx.strokeStyle='#ffffff';ctx.lineWidth=7;ctx.stroke();ctx.strokeStyle='#1e88e5';ctx.lineWidth=4;ctx.stroke();ctx.restore()
+ }
+ let pdots=places.map((p,i)=>{
+ const x=(p.x-X0)*scale,y=(p.z-Z0)*scale
+ ctx.fillStyle='#2f7d6b';ctx.strokeStyle='#fff9e6';ctx.lineWidth=2.5
+ ctx.beginPath();ctx.arc(x,y,5.5,0,TAU);ctx.fill();ctx.stroke()
+ return {x,y,i}
+ })
  let dots=stops.map((s,i)=>{
  let x=(s.x-X0)*scale,y=(s.z-Z0)*scale
  ctx.fillStyle=i===trailStop?'#b54611':i<5||i===7||i===8||(i>=14&&i<=16)?'#133239':'#983415';ctx.strokeStyle='#fff9e6';ctx.lineWidth=4
@@ -62,9 +78,19 @@ function chart(car){
  })
  let v=V(1,0,0).applyQuaternion(car.quaternion)
  ctx.save();ctx.translate((car.position.x-X0)*scale,(car.position.z-Z0)*scale);ctx.rotate(Math.atan2(v.z,v.x));ctx.fillStyle='#ff572c';ctx.beginPath();ctx.moveTo(14,0);ctx.lineTo(-8,7);ctx.lineTo(-4,0);ctx.lineTo(-8,-7);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore()
+ if(dest){
+ const x=(dest.x-X0)*scale,y=(dest.z-Z0)*scale
+ ctx.fillStyle='#e53935';ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,9,0,TAU);ctx.fill();ctx.stroke()
+ ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,3.2,0,TAU);ctx.fill()
+ }
+ // Tap a numbered stop to read it, a green dot to navigate to that place, or anywhere on land to pin a destination.
  c.onclick=e=>{let b=c.getBoundingClientRect(),x=(e.clientX-b.left)*c.width/b.width,y=(e.clientY-b.top)*c.height/b.height
  let d=dots.map(p=>({...p,dist:hypot(p.x-x,p.y-y)})).sort((a,b)=>a.dist-b.dist)[0]
- if(d.dist<36)$('[data-read="'+d.i+'"]').click()}
+ if(d.dist<20)return $('[data-read="'+d.i+'"]').click()
+ let q=pdots.map(p=>({...p,dist:hypot(p.x-x,p.y-y)})).sort((a,b)=>a.dist-b.dist)[0]
+ if(q&&q.dist<18)return onPick?.(places[q.i].name,places[q.i].x,places[q.i].z)
+ const wx=x/scale+X0,wz=y/scale+Z0
+ if(height(wx,wz)>.2)onPick?.('Pinned spot',wx,wz)}
 }
 // A small gradient sky with a hot sun patch gives the paint and glass something to reflect.
 function skyReflections(renderer,materials){
@@ -131,7 +157,7 @@ async function start(){
  }
  if(i===5&&isFinite(lap.best))$('#times').textContent='Best lap '+clock(lap.best)+(lap.last?'  ·  Last lap '+clock(lap.last):'')
  }
- function map(){clear();show('Coastal Drive','<div class="mapgrid"><div><button id="trial" data-read="19">Copper Ridge · Off-road trail →</button><canvas id="chart" width="1170" height="897" aria-label="Island map"></canvas><p>Choose a stop to read about it, or use Go to take the car there.</p></div><div>'+list()+'</div></div>',true,'Kabir Sharma  /  Island map');chart(rig.car)}
+ function map(){clear();show('Coastal Drive','<div class="mapgrid"><div><button id="trial" data-read="19">Copper Ridge · Off-road trail →</button><canvas id="chart" width="1170" height="897" aria-label="Island map"></canvas><p>Choose a stop to read about it. Tap a green dot or any spot on the map to set a destination, or use Go to take the car there.</p>'+(dest?'<button data-clear-dest class="plain">Clear destination</button>':'')+'</div><div>'+list()+placeList()+'</div></div>',true,'Kabir Sharma  /  Island map');chart(rig.car)}
  function help(){
  clear()
  const rows=[['Drive and steer','WASD / arrows'],['Brake and slide','B'],['Boost','Shift'],['Jump','Space'],['Read nearby stop','Enter'],['Map','M'],['Reset or recover','R'],['Settings','Esc'],['Play or pause music','L'],['Horn','H'],['Orbit · Zoom','Drag · Scroll'],['Save photo','P']]
@@ -146,6 +172,64 @@ async function start(){
  b.setAttribute('aria-pressed',String(on))
  $('#wave').setAttribute('d',on?'M17 11v9m4-9v9':'M16 11l6 4.5-6 4.5z')
  }
+
+ // ---- destination, route and mini-map ----
+ const mini=$('#mini'),mctx=mini.getContext('2d'),destEl=$('#dest')
+ const beacon=new T.Mesh(new T.CylinderGeometry(.8,.8,80,12,1,true),new T.MeshBasicMaterial({color:0xffc94a,transparent:true,opacity:.42,fog:false,depthWrite:false,side:T.DoubleSide}))
+ beacon.visible=false;beacon.frustumCulled=false;scene.add(beacon)
+ let planT=-9,miniZoom=0,miniFrame=0,destText=''
+ const VIEW=[260,520,1000]
+ function setDest(name,x,z){dest={name,x,z};plan=null;planT=-9;destEl.hidden=false;beacon.position.set(x,height(x,z)+38,z);beacon.visible=true;note('Destination: '+name);panel.close()}
+ function clearDest(){dest=null;plan=null;beacon.visible=false;destEl.hidden=true;destText=''}
+ onPick=setDest
+ destEl.onclick=clearDest
+ mini.onclick=()=>{miniZoom=(miniZoom+1)%VIEW.length}
+ function placeYaw(p){const r=planRoute(p.x,p.z,0,2).points,n=r[1]||[p.x+1,p.z];return Math.atan2(-(n[1]-p.z),n[0]-p.x)}
+ function jumpTo(p){
+ clear();practice=null;acc=0;lap.stop();run.stop();motor.reset(motor.last,{x:p.x,z:p.z,yaw:placeYaw(p)})
+ meadow.prev=null;fx.clear();snap=true;moved=true;angle=0;elevation=.583;zoom=1;kick=0
+ panel.close();cnv.focus({preventScroll:true});note(p.name)
+ }
+ function updateNav(pos,time){
+ mini.hidden=!backing||run.active||panel.open
+ if(!dest)return
+ const d=hypot(dest.x-pos.x,dest.z-pos.z)
+ if(d<16){note('Arrived at '+dest.name);clearDest();return}
+ if(!plan||time-planT>3.5){plan=planRoute(pos.x,pos.z,dest.x,dest.z);planT=time}
+ const m=Math.round((plan.connected?plan.length:d)/10)*10
+ const text=dest.name+' · '+(m>=1000?(m/1000).toFixed(1)+' km':m+' m')+(plan.connected?'':' · off-road')
+ if(text!==destText){destText=text;destEl.textContent=text+'  ✕'}
+ }
+ function drawMini(pos){
+ if(mini.hidden)return
+ const W=mini.width,H=mini.height,view=VIEW[miniZoom],s=W/view,cy=H*.64
+ const f=V(1,0,0).applyQuaternion(rig.car.quaternion),a=-PI/2-Math.atan2(f.z,f.x)
+ mctx.save();mctx.fillStyle='#1c4a5e';mctx.fillRect(0,0,W,H)
+ mctx.translate(W/2,cy);mctx.rotate(a);mctx.scale(s,s);mctx.translate(-(pos.x-X0),-(pos.z-Z0))
+ mctx.imageSmoothingEnabled=true;mctx.drawImage(backing,0,0)
+ mctx.fillStyle='#2f7d6b';mctx.strokeStyle='#fff';mctx.lineWidth=1.6/s
+ for(const p of places){if(abs(p.x-pos.x)>view||abs(p.z-pos.z)>view)continue;mctx.beginPath();mctx.arc(p.x-X0,p.z-Z0,4.2/s,0,TAU);mctx.fill();mctx.stroke()}
+ if(plan){
+ mctx.lineJoin='round';mctx.lineCap='round';mctx.beginPath()
+ plan.points.forEach(([x,z])=>mctx.lineTo(x-X0,z-Z0))
+ mctx.strokeStyle='#fff';mctx.lineWidth=7/s;mctx.stroke();mctx.strokeStyle='#1e88e5';mctx.lineWidth=4.2/s;mctx.stroke()
+ }
+ if(dest){mctx.fillStyle='#e53935';mctx.strokeStyle='#fff';mctx.lineWidth=2/s;mctx.beginPath();mctx.arc(dest.x-X0,dest.z-Z0,6/s,0,TAU);mctx.fill();mctx.stroke()}
+ mctx.restore()
+ // The destination as an edge arrow when it is off the map.
+ if(dest){
+ const dx=dest.x-pos.x,dz=dest.z-pos.z,sx=(dx*Math.cos(a)-dz*Math.sin(a))*s,sy=(dx*Math.sin(a)+dz*Math.cos(a))*s
+ if(abs(sx)>W/2-14||sy<-cy+14||sy>H-cy-14){
+ const k=Math.min((W/2-16)/Math.max(abs(sx),1),(sy<0?cy-16:H-cy-16)/Math.max(abs(sy),1)),ex=W/2+sx*k,ey=cy+sy*k
+ mctx.save();mctx.translate(ex,ey);mctx.rotate(Math.atan2(sy,sx)+PI/2);mctx.fillStyle='#e53935';mctx.strokeStyle='#fff';mctx.lineWidth=3
+ mctx.beginPath();mctx.moveTo(0,-11);mctx.lineTo(9,8);mctx.lineTo(-9,8);mctx.closePath();mctx.stroke();mctx.fill();mctx.restore()
+ }
+ }
+ mctx.save();mctx.translate(W/2,cy);mctx.fillStyle='#fff';mctx.strokeStyle='#ff572c';mctx.lineWidth=4
+ mctx.beginPath();mctx.moveTo(0,-15);mctx.lineTo(11,11);mctx.lineTo(0,5);mctx.lineTo(-11,11);mctx.closePath();mctx.stroke();mctx.fill();mctx.restore()
+ mctx.fillStyle='#fff';mctx.font='800 20px Coast, Arial';mctx.textAlign='left';mctx.fillText(view>=1000?'1 km':view+' m',14,H-14)
+ }
+ setTimeout(()=>{if(!backing)makeBacking()},1200)
  $('#help').onclick=help;$('#sound').onclick=toggle;$('#map').onclick=$('#back').onclick=map;$('#close').onclick=()=>panel.close();prompt.onclick=()=>read(near)
  panel.onclose=()=>{clear();tabNav=false;cnv.focus({preventScroll:true})}
  panel.onclick=async e=>{
@@ -154,6 +238,10 @@ async function start(){
  let d=b.dataset
  if('read'in d)read(+d.read)
  if('go'in d)jump(+d.go)
+ if('nav'in d){const s=stops[+d.nav];setDest(s.place,s.x,s.z)}
+ if('navPlace'in d){const p=places[+d.navPlace];setDest(p.name,p.x,p.z)}
+ if('goPlace'in d)jumpTo(places[+d.goPlace])
+ if('clearDest'in d){clearDest();panel.close()}
  if('run'in d)jump(5,true)
  if('trail'in d)jump(trailStop,true)
  if('section'in d)trySection(+d.section)
@@ -374,6 +462,7 @@ async function start(){
  const braking=state.brake||state.gas*motor.speed<0
  motor.draw(rig,braking,snap?1:acc/dt)
  let pos=rig.car.position,v=motor.body.linvel()
+ updateNav(pos,t);if((miniFrame++&3)===0)drawMini(pos)
  const speed=hypot(v.x,v.z),h=max(0,height(pos.x,pos.z))
 
  const digits=$('#digits'),kph=String(Math.round(speed*3.6))

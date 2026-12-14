@@ -1,6 +1,6 @@
 import {nearest,route,sector,terrainY,softness,siltDepth} from './trail.js'
 import * as T from 'three'
-import {landEdge,landHeight,patchColor,patchBump,patchWeight,setPatches,generatePatches,generateTrails,bounds} from './open.js'
+import {landEdge,landHeight,patchColor,patchBump,patchWeight,setPatches,generatePatches,generateTrails,assignPlaces,bounds} from './open.js'
 export const {sin,cos,hypot,abs,min,max,PI,sqrt}=Math,TAU=PI*2
 export const V=(...a)=>new T.Vector3(...a),clamp=T.MathUtils.clamp,smooth=T.MathUtils.smoothstep
 let seed=98473
@@ -36,7 +36,9 @@ export const track=line([[-50,70],[-25,70],[-12,81],[-12,102],[-32,118],[-33,146
 export const mountain=line([[126,75],[157,43],[198,25],[224,42],[249,40],[266,75],[246,99],[251,134],[213,150],[184,123],[148,122],[128,101]],480,true)
 const walks=[line([[-44,2],[0,2],[32,2],[60,8],[64,28],[92,54],[126,75]],166),line([[-5,1],[-8,16],[-23,30],[-43,45],[-49,70]],94),line([[-34,30],[25,30],[63,28]],98),line([[24,2],[25,30],[18,56],[47,77]],110),line([[26,30],[18,56],[3,80],[-11,91]],80),line([[-22,17],[16,17],[26,12]],48),line([[-30,149],[4,143],[39,137],[85,115],[127,101]],180),line([[110,64],[88,88],[85,115],[105,150],[153,122]],157),line([[51,77],[86,88]],38),line([[1,83],[4,143]],60)]
 const index=new Map(),key=(x,z)=>Math.floor(x/10)*1000+Math.floor(z/10)
+export const roadLines=[]
 function addToIndex(n,a){
+ roadLines.push({n,a})
  for(let j=1;j<a.length;j++){
  let p=a[j-1],dx=a[j].x-p.x,dz=a[j].z-p.z,d=dx*dx+dz*dz
  let s={x:p.x,z:p.z,dx,dz,d,n}
@@ -199,8 +201,10 @@ function isOpen(x,z){
  if(x>85&&x<135&&z>40&&z<135)return false
  return distance(x,z,0)>9
 }
-export const openWorld=generateTrails(isOpen,12,[[-82,112],[0,2],[266,75],[60,250]],22)
+const passable=(x,z)=>height(x,z)>-.1&&shore(x,z)>2&&!stops.some(q=>hypot(q.x-x,q.z-z)<10)&&!approach(x,z)
+export const openWorld=generateTrails(isOpen,12,[[-82,112],[-14,2],[266,75],[108,296]],22,passable)
 openWorld.trails.forEach((t,i)=>addToIndex(30+i,line(t.points,t.n)))
+export const places=assignPlaces(openWorld.hubs)
 setPatches(generatePatches((x,z)=>isOpen(x,z)&&distance(x,z)>7&&(landEdge(x,z)>10||shore(x,z)>10),140))
 patchEdge=true
 export {bounds}

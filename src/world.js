@@ -213,7 +213,7 @@ function districts(){
  if(j===0||j===8)solid(x,0,z,2.72,4,2.8)
  }
 }
-export function buildWorld(){ground();harbour();districts();details();circuit();exhibits(links);flora();ridge(links);leaves();blossomWind();windfall();openWorld();bake()}
+export function buildWorld(){ground();harbour();districts();details();circuit();exhibits(links);flora();ridge(links);openWorld();leaves();blossomWind();windfall();bake()}
 export const buoys=[]
 function details(){
  for(let i=0;i<8;i++){
