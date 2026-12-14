@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kabir Sharma · Coastal Drive | Blossom Edition</title>
+<meta name="description" content="Drive along the coast to explore Kabir Sharma’s design and engineering work in Dublin.">
+<meta name="theme-color" content="#16565b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23f45c31'/%3E%3Cpath fill='white' d='M10 8h6v10l9-10h8L22 20l11 12h-8l-9-10v10h-6z'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:Coast;font-weight:800;src:url(data:font/woff2;base64,FONTDATA)}
+:root{--ink:#193638;--paper:#fff8e6;--orange:#f5532d;font:600 16px Arial,sans-serif;color:var(--ink);background:#56bdbc}
+*{box-sizing:border-box}body{margin:0;overscroll-behavior:none;overflow:hidden}canvas#world{width:100%;height:100%;position:fixed;inset:0;touch-action:none;outline:none;cursor:grab}canvas#world:active{cursor:grabbing}
+#load{position:fixed;inset:0;display:grid;place-content:center;background:#113a3b;color:var(--paper);font:800 2.45rem Coast;letter-spacing:-.05em;z-index:5;text-align:center}#load small{display:block;color:#ffcb85;margin-top:12px}
+[hidden]{display:none!important} #hud{user-select:none;-webkit-user-select:none}
+.top{display:flex;position:fixed;top:max(22px,env(safe-area-inset-top));gap:10px}.left{left:24px}.right{right:24px}
+button,a{font:800 1rem Coast,Arial;cursor:pointer;color:inherit;text-decoration:none;touch-action:manipulation}
+button,.btn{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--paper);border:none;box-shadow:0 3px 0 #203c3a45,0 6px 16px #042c3630;border-radius:32px;height:48px;padding:0 18px;transition:transform .17s,background .17s}
+button:hover,.btn:hover{transform:translateY(-2px);background:white}button:active{transform:translateY(2px)}
+.round{width:48px;padding:0}svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+kbd{font:800 .85rem Coast;display:inline-flex;align-items:center;justify-content:center;padding:0 .45rem;min-width:24px;height:24px;border-radius:6px;border:1.5px solid #26454166;border-bottom-width:3px}
+#map{padding:0 12px 0 17px} #map kbd{font-size:.77rem}
+#actions{pointer-events:none;display:flex;align-items:center;position:fixed;bottom:25px;left:24px;gap:20px;padding:13px 20px 13px 14px;border-radius:18px;background:#102e32ed;color:var(--paper);box-shadow:0 4px 14px #151e2f30;font:800 .875rem Coast;transition:opacity .4s}
+#actions span{display:inline-flex;align-items:center;gap:8px}#actions .keys{gap:3px}
+#actions kbd{color:#193638;background:var(--paper);border:none;border-bottom:3px solid #ccbea6;font-weight:800;min-width:25px;height:26px}
+.keys kbd{font:800 17px Arial;padding:0 3px}
+#speed{width:108px;height:108px;border-radius:50%;box-shadow:0 3px 0 #10272882,0 6px 17px #19292d42;position:fixed;right:24px;bottom:max(66px,env(safe-area-inset-bottom));background:#163337;color:var(--paper);display:flex;align-items:center;justify-content:center;flex-direction:column;border:4px solid var(--paper);pointer-events:none}
+#sound[aria-pressed=true]{background:#ffdb83}#speed svg{position:absolute;width:100%;height:100%;stroke:none}
+#speed strong{font:800 2.24rem Coast;letter-spacing:-.07em;margin:7px 3px 0 0}
+#speed small{font:600 12px monospace;letter-spacing:.07em;color:#ffdd99}
+#prompt,#notice,#race{position:fixed;bottom:98px;left:50%;transform:translateX(-50%);white-space:nowrap;box-shadow:0 3px 0 #a5532a,0 7px 16px #0002;background:#ffdb83}
+#notice,#race{top:26px;bottom:auto;background:var(--ink);color:var(--paper);padding:11px 18px;border-radius:28px;box-shadow:0 3px 0 #0002}#race{font:600 16px monospace}#bearing{font-size:23px}
+#touch{display:none}
+dialog{position:fixed;inset:0;width:min(510px,94%);max-height:88dvh;overflow:auto;background:var(--paper);color:var(--ink);border:0;border-radius:26px;padding:0 29px 27px;box-shadow:0 20px 90px #07182070;overscroll-behavior:contain}
+dialog::backdrop{background:#10232960;backdrop-filter:blur(6px)}
+header{display:flex;align-items:center;justify-content:space-between;padding:18px 0 8px;position:sticky;top:0;background:var(--paper);z-index:1}.plain,.switches button{background:#e8e8d5;box-shadow:none;height:38px;font-size:.92rem}#close{padding:0;width:38px;margin-left:auto}
+h1,h2{font-family:Coast;font-weight:800}h1{font-size:2.38rem;letter-spacing:-.065em;line-height:1.1;margin:.25em 0 .45em}
+h2{font-size:1.29rem;letter-spacing:-.04em;margin:0 0 6px}p{line-height:1.52;color:#3e5754;margin:.4em 0 .96em;font-weight:500;font-size:1.055rem}small{font:600 .825rem monospace;letter-spacing:.055em;text-transform:uppercase}
+article{border-top:1px solid #dbdbca;padding:17px 0 6px}
+article a,.links a{color:#ad381b;text-decoration:underline;text-underline-offset:4px;display:inline-block;margin:0 14px 12px 0;font-size:.96rem}
+.btn{background:var(--ink);color:var(--paper);box-shadow:none;margin-top:12px;width:100%}.btn:hover{background:#2f5752}
+.row{display:flex;align-items:center;justify-content:space-between;padding:.4em 0;gap:8px;border-top:1px solid #dedfcf}
+.row button{font-size:.94rem;height:39px;background:#dde6ca;box-shadow:none;padding:0 13px}
+.row button:first-child{background:none;padding:0;text-align:left}.row button:hover{color:#ad381b}
+#chart{display:block;width:100%;height:auto;border-radius:15px;margin-bottom:12px;cursor:pointer}
+dialog.wide{width:min(980px,94%)}@media(min-width:761px){dialog.wide .mapgrid>div:last-child{max-height:calc(86dvh - 190px);overflow:auto;padding-right:5px;scrollbar-width:thin}}.mapgrid{display:grid;grid-template-columns:1.3fr 1fr;gap:20px}.mapgrid>div:first-child{position:sticky;top:69px;align-self:start}.switches{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.switches button{padding:0 13px}.switches [aria-pressed=true]{color:white;background:var(--ink)}
+#copyMail{margin:14px auto 22px}.row b{font:600 .92rem monospace;color:#96442a}.row small{color:#536963}
+@media (max-width:760px),(pointer:coarse){
+ #actions,#map kbd,#prompt kbd{display:none}.top{top:14px;gap:7px}.left{left:14px}.right{right:14px}#map{padding:0 15px}.round{width:44px}.top button{height:44px}
+ #touch{position:fixed;bottom:max(22px,env(safe-area-inset-bottom));left:18px;right:18px;display:flex;align-items:end;justify-content:space-between;pointer-events:none}
+ #touch button,#stick{pointer-events:all;touch-action:none}#touch button{margin:8px 0 0;width:74px;height:42px;font-size:.9rem}
+ #stick{width:108px;height:108px;display:grid;place-items:center;background:#142e369c;border-radius:50%;border:2px solid #fff6d988}
+ #stick i{display:block;border-radius:50%;width:52px;height:52px;background:var(--paper);box-shadow:0 4px 0 #0002}
+ #speed{transform:scale(.62);transform-origin:center bottom;bottom:26px;right:calc(50% - 57px)}
+ #prompt{bottom:141px;font-size:.94rem}dialog{padding:0 20px 21px}#race,#notice{top:70px;font-size:.9rem}
+ .mapgrid{display:block}.mapgrid>div:first-child{position:static}
+}
+@media(max-height:500px){#prompt{bottom:17px}#speed{display:none}#actions{display:none}#race{top:12px}}
+</style></head>
+<body>
+<canvas id="world" aria-label="Drive around Kabir Sharma’s 3D portfolio with WASD or the arrow keys. Press M for all destinations." tabindex="0"></canvas>
+<div id="load">Coastal Drive<small>Opening the harbour…</small></div>
+<main id="hud">
+<div class="top left"><button id="map" aria-label="Open map"><svg viewBox="0 0 24 24"><path d="M2 5l6-3 8 3 6-3v17l-6 3-8-3-6 3zM8 2v17m8 3V5"/></svg>Map<kbd>M</kbd></button></div>
+<div class="top right">
+<button class="round" id="sound" aria-label="Play music" aria-pressed="false" title="Play music (L)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17V5l10-2v4l-10 2"/><ellipse cx="6.5" cy="17.5" rx="3.5" ry="2.9" fill="currentColor"/><path id="wave" d="M16 11l6 4.5-6 4.5z"/></svg></button>
+<button class="round" id="help" title="Controls and settings" aria-label="Controls and settings"><svg viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></button></div>
+<button id="prompt" hidden></button><button id="race" title="End lap" hidden><span id="bearing">↑</span><span id="timer"></span> ×</button><div id="notice" role="status" hidden></div>
+<div id="actions"><span><span class="keys"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span>Drive</span><span><kbd>Shift</kbd>Boost</span><span><kbd>Space</kbd>Jump</span><span><kbd>B</kbd>Brake</span><span><kbd>R</kbd>Reset</span></div>
+<div id="speed"><svg viewBox="0 0 120 120" aria-hidden="true"><g id="ticks"></g><path id="needle" d="M58 22L60 5L62 22Z" fill="#ff643c"/></svg><strong id="digits">0</strong><small>KM/H</small></div>
+<div id="touch"><div id="stick"><i></i></div><div><button data-code="Space">Jump</button><button data-code="ShiftLeft">Boost</button><button data-code="KeyB">Brake</button></div></div>
+</main>
+<dialog id="panel" aria-labelledby="heading"><header><button id="back" class="plain">Map</button><button id="close" class="plain" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></svg></button></header><section></section></dialog>
+<script type="module">DRIVEJS</script>
+</body></html>

@@ -1,0 +1,125 @@
+import * as T from 'three'
+export const {sin,cos,hypot,abs,min,max,PI,sqrt}=Math,TAU=PI*2
+export const V=(...a)=>new T.Vector3(...a),clamp=T.MathUtils.clamp,smooth=T.MathUtils.smoothstep
+let seed=98473
+export function rand(a=0,b=1){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return a+(b-a)*seed/4294967296}
+export const pick=a=>a[Math.floor(rand(0,a.length))]
+export const stops=[
+ ['About Kabir','Harbour green',0,2.1,-.155],
+ ['Projects','Studio row',29,2,0],
+ ['Experience','Old station',-28,2,PI],
+ ['Kabiroscope','Film club',-23,30,.1],
+ ['Contact','Post office',27,139,.1],
+ ['Time trial','West Head',-45,70,0],
+ ['Lagoon','Saltwater Cove',47,77,-PI/2],
+ ['Research','Observatory',64,28,0],
+ ['Photography','Boathouse',83,52,-.27],
+ ['Meadow','Gorse Valley',85,115,-.14],
+ ['Stunts','Practice yard',-13,17,0],
+ ['Lookout','Heather Pass',221,42,0],
+ ['Campfire','Pine Hollow',181,118,-.6],
+ ['Sea arches','Copper Strand',105,150,0],
+ ['Settld','Dublin in miniature',26,30,-.07],
+ ['StyleBook AI','Colour studio',155,43,-.32],
+ ['WorkHive','Hive lookout',211,149,.17],
+ ['Blossom walk','Cherry grove',20,47,-.48],
+ ['River crossing','Timber bridge',108,86,0]
+].map(([name,place,x,z,yaw])=>({name,place,x,z,yaw}))
+function line(points,n,loop=false){
+ let s=new T.CatmullRomCurve3(points.map(([x,z])=>V(x,0,z)),loop)
+ return s.getSpacedPoints(n)
+}
+export const track=line([[-50,70],[-25,70],[-12,81],[-12,102],[-32,118],[-33,146],[-53,154],[-81,146],[-89,125],[-82,111],[-59,111],[-48,107],[-46,98],[-52,91],[-75,91],[-87,83],[-85,73],[-72,69]],310,true)
+export const mountain=line([[126,75],[157,43],[198,25],[224,42],[249,40],[266,75],[246,99],[251,134],[213,150],[184,123],[148,122],[128,101]],480,true)
+const walks=[line([[-44,2],[0,2],[32,2],[60,8],[64,28],[92,54],[126,75]],166),line([[-5,1],[-8,16],[-23,30],[-43,45],[-49,70]],94),line([[-34,30],[25,30],[63,28]],98),line([[24,2],[25,30],[18,56],[47,77]],110),line([[26,30],[18,56],[3,80],[-11,91]],80),line([[-22,17],[16,17],[26,12]],48),line([[-30,149],[4,143],[39,137],[85,115],[127,101]],180),line([[110,64],[88,88],[85,115],[105,150],[153,122]],157),line([[51,77],[86,88]],38),line([[1,83],[4,143]],60)]
+const index=new Map(),key=(x,z)=>Math.floor(x/10)*1000+Math.floor(z/10)
+for(let [n,a] of [track,mountain,...walks].entries())for(let j=1;j<a.length;j++){
+ let p=a[j-1],dx=a[j].x-p.x,dz=a[j].z-p.z,d=dx*dx+dz*dz
+ let s={x:p.x,z:p.z,dx,dz,d,n}
+ for(let k=-1;k<=1;k++)for(let l=-1;l<=1;l++){let i=key(p.x+k*10,p.z+l*10);if(!index.has(i))index.set(i,[]);index.get(i).push(s)}
+}
+export function distance(x,z,kind=-1){
+ let list=index.get(key(x,z)),best=144
+ if(list)for(let q of list){
+ if(kind>=0&&q.n!==kind)continue
+ let a=x-q.x,b=z-q.z,f=clamp((a*q.dx+b*q.dz)/q.d,0,1)
+ best=min(best,(a-q.dx*f)**2+(b-q.dz*f)**2)
+ }return sqrt(best)
+}
+export const WATER=-.52,FORD=WATER-.70
+// Planks, rails, vegetation clearance and physics use one local coordinate frame.
+export const bridges=[[108,86,0],[117.4,118,0],[94,58.4,PI/2]]
+export function onBridge(x,z,pad=0){
+ if(x<85-pad||x>127+pad||z<49-pad||z>128+pad)return false
+ for(let [a,b,r] of bridges){
+ let dx=abs(x-a),dz=abs(z-b)
+ if((r?dz:dx)<9.11+pad&&(r?dx:dz)<3.74+pad)return true
+ }
+ return false
+}
+export function approach(x,z){
+ return onBridge(x,z,.85)||x>90&&x<126&&abs(z-86)<4.4||x>91&&x<135&&abs(z-118)<4.8||abs(x-94)<4.4&&z>41&&z<75
+}
+export const pads=[[221,39,6.1,10.36],[180,115,8.5,4.2],[155,40,6.8,1.58],[211,146,7.3,12.7],[266,75,5.1,6.1],[251,134,5.6,4.5]]
+export function roadHeight(x,z){return onBridge(x,z)?.106:max(FORD,height(x,z))}
+
+export const tide=(x,z,t)=>WATER+.045*sin(x*.93+z*.37+t*1.6)+.018*sin(z*1.4-t*1.81)
+function oval(x,z,a,b,w,h){return (hypot((x-a)/w,(z-b)/h)-1)*min(w,h)}
+export function shore(x,z){
+ let edge=min(z+8+sin(x*.25)*1.7+sin(x*.08)*3+x*x*.00038,169+sin(x*.12)*4+6*cos(x*.055)-z,103+x+sin(z*.14)*2,286-x+sin(z*.17)*4)
+ edge=min(edge,max(x+39+sin(z*.19)*4,z-50),max(z-14-6*sin(x*.057)-.049*(x-120),-x+91+sin(z*.18)*7),max(z-53,x+42+sin(z*.2)*4))
+ let l=min(oval(x,z,47,102,24,17),oval(x,z,60,98,15,12),oval(x,z,45,115,13,9))
+ let waves=.48*sin(.51*x+.13*z)+.64*sin(.3*z-.15*x)
+ let hole=min(oval(x,z,-59,127,17,10),oval(x,z,-31,87,9,10),oval(x,z,103,23,19,18),oval(x,z,49,49,15,9),oval(x,z,-5,121,5,11),oval(x,z,206,82,27,17),oval(x,z,157,88,14,12),oval(x,z,136,149,10,8))
+ edge=min(edge, max(x+92,z-65),max(x+71,155-z),max(230-x,z-23),max(245-x,148-z))
+ let channel=min(abs(x-113-5*cos(z*.11))-4.9,abs(z-62-4*sin(x*.12))-3.2)
+ channel=max(channel,x-128,73-x,z-133)
+ return min(edge,hole+waves,l+waves,channel+waves*.42)
+}
+export function height(x,z){
+ let s=shore(x,z),uplift=smooth(x,132,215)*(8+4*sin(.077*x+.01*z)*cos(.069*z)+3*cos(z*.04))
+ let base=uplift*smooth(s,-1,25)
+ if(x>132&&s>0)for(let [cx,cz,r,h] of pads){
+ const d=(x-cx)**2+(z-cz)**2
+ if(d<(r+11)**2)base+=(h-base)*(1-smooth(sqrt(d),r,r+11))*smooth(s,0,6)
+ }
+ if(s>=0)return base
+ // Keep the stream open under the bridge and taper the banks into the approaches.
+ if(x>73&&x<129&&z>41&&z<134)return min(0,s*.392)
+ if(distance(x,z,0)<6.13)return 0;let d=distance(x,z)
+ return base-max(0,min(4.5,-s*.235))*smooth(d,3.8,5.6)
+}
+export function green(x,z,d=distance(x,z),s=shore(x,z)){
+ if(approach(x,z)||abs(x-105)<4.96&&abs(z-143.84)<2.06||abs(x-221)<5.2&&abs(z-35.6)<2.12)return 0
+ if(abs(x)<6.7&&z>-.95&&z<6.9)return 0
+ if(abs(x-14)<2.2&&abs(z-43)<1.9||abs(x-26.6)<2.12&&abs(z-46.6)<1.05)return 0
+ if(z>56&&x< -3&&distance(x,z,0)<6.15)return 0
+ if(abs(x)<9&&z<.1&&z> -4.6)return .9
+ if(z>11&&z<22&&x>-18&&x<16)return 0
+ for(let q of stops)if(abs(x-q.x)<5.4&&z<q.z&&z>q.z-8.5&&q!==stops[0]&&q!==stops[17]&&q!==stops[18])return 0
+ return smooth(d+.34*sin(x*1.4+z*.16)+.28*sin(z*1.57),3.25,4.52)*smooth(s,.25,2.4)
+}
+export const solids=[],props=[],terrain=[]
+export function solid(x,y,z,w,h,d,r=0,tilt=0){solids.push({x,y,z,w,h,d,r,tilt})}
+export function groundGeometry(){
+ const cells=[]
+ for(let a=-120;a<300;a+=35)for(let b=-35;b<175;b+=35){
+ let geo=new T.PlaneGeometry(35,35,56,56);geo.rotateX(-PI/2);geo.translate(a+17.5,0,b+17.5)
+ let p=geo.attributes.position,colors=[],depth=[],paths=[]
+ let sand=new T.Color(0xffbb71),earth=new T.Color(0x946035),turf=new T.Color(0x868c31),gold=new T.Color(0xb3a83b),color=new T.Color()
+ for(let j=0;j<p.count;j++){
+ let x=p.getX(j),z=p.getZ(j),y=height(x,z),s=shore(x,z),g=green(x,z,undefined,s)
+ p.setY(j,y);depth.push(WATER-y);paths.push((1-g)*smooth(s,.25,3)*(1-smooth(x,120,146))*(1-smooth(z,42,66)))
+ color.copy(sand).lerp(earth,.31*smooth(-s,0,3)).lerp(x>139?turf:gold,g).multiplyScalar(.98+rand(-.045,.045)+.04*sin(x*.7+z*.82))
+ colors.push(...color)
+ }
+ geo.setAttribute('court',new T.Float32BufferAttribute(paths,1));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals()
+ terrain.push([p.array,new Uint32Array(geo.index.array)])
+ let sea=null
+ if(depth.some(d=>d>-.073)){
+ sea=new T.PlaneGeometry(35,35,56,56);sea.rotateX(-PI/2);sea.translate(a+17.5,WATER,b+17.5)
+ sea.setAttribute('depthToBed',new T.Float32BufferAttribute(depth,1))
+ }
+ cells.push({geo,sea})
+ }return cells
+}
