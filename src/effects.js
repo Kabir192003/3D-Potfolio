@@ -4,7 +4,7 @@ import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,clamp,smooth,tide,WATER,ro
 import {scene,mesh,group,lights,windows,glow,basic,cream} from './art.js'
 import {weather} from './nature.js'
 const color=c=>new T.Color(c)
-const DUST={sand:[0xe8c78d,0xf3d9a4,0xd6b278],snow:[0xffffff,0xeaf3ff,0xd5e6fb],ash:[0x5c5754,0x74706d,0x433f3d],ice:[0xeaf7ff,0xcde9fb],gravel:[0xb69168,0xa08069],rocks:[0x9a8271,0xb69168],dirt:[0xd9ac74,0xfad091,0xc99560],scrub:[0xc9a16b,0xdcb883]}
+const DUST={sand:[0xe8c78d,0xf3d9a4,0xd6b278],snow:[0xffffff,0xeaf3ff,0xd5e6fb],ash:[0x5c5754,0x74706d,0x433f3d],ice:[0xeaf7ff,0xcde9fb],gravel:[0xb69168,0xa08069],rocks:[0x9a8271,0xb69168],dirt:[0xd9ac74,0xfad091,0xc99560],scrub:[0xc9a16b,0xdcb883],clay:[0xc7643a,0xb5582f,0xd98a5a],grass:[0xcdb27a]}
 export class Daylight {
  constructor(rig){
  const sun=this.sun=new T.DirectionalLight(0xffedd3,2.2);sun.castShadow=true

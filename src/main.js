@@ -4,6 +4,7 @@ import {flags} from './ridge.js'
 import {Software} from './software.js'
 import * as T from 'three'
 import {scene,animations,buildCar} from './art.js'
+import {openWorld} from './land.js'
 import {stops,V,track,mountain,bridges,clamp,sin,cos,PI,TAU,height,shore,distance,green,min,max,abs,hypot} from './land.js'
 import {buildWorld,gates,links,floatBuoys} from './world.js'
 import {ready,Motor,dt} from './motor.js'
@@ -30,36 +31,37 @@ function list(){
  return stops.map((s,i)=>'<div class="row"><button data-read="'+i+'"><b>'+numbers(i)+'</b>'+s.name+'</button><button data-go="'+i+'" aria-label="Drive to '+s.place+'">Go →</button></div>').join('')
 }
 let backing
+const X0=-350,X1=550,Z0=-170,Z1=520,curvePoints=t=>new T.CatmullRomCurve3(t.points.map(([x,z])=>new T.Vector3(x,0,z))).getPoints(t.n)
 function chart(car){
 
- let c=$('#chart'),ctx=c.getContext('2d'),scale=2.5
+ let c=$('#chart'),ctx=c.getContext('2d'),scale=c.width/(X1-X0)
  if(!backing){
- let b=backing=document.createElement('canvas');b.width=832;b.height=700;let q=b.getContext('2d')
- for(let y=0;y<350;y++)for(let x=0;x<416;x++){
- let a=x-116,z=y-32,s=shore(a,z),h=height(a,z),d=distance(a,z)
+ let b=backing=document.createElement('canvas');b.width=X1-X0;b.height=Z1-Z0;let q=b.getContext('2d')
+ for(let y=0;y<(Z1-Z0)/2;y++)for(let x=0;x<(X1-X0)/2;x++){
+ let a=X0+2*x,z=Z0+2*y,s=shore(a,z),h=height(a,z),d=distance(a,z)
  q.fillStyle=h<-.5?(h<-2?'#165878':'#34afaf'):d<3.6?'#ffcd87':s<1.6?'#eeb270':h>6?'#6a8e44':green(a,z)>.48?'#95b447':'#eec37a'
  q.fillRect(2*x,2*y,2,2)
  }
- for(let [path,clr,w] of [[track,'#fff2d6',23],[track,'#493945',19],[mountain,'#ffcb8f',9],[route,'#562d21',16],[route,'#ffad38',8]]){
+ for(let [path,clr,w] of [[track,'#fff2d6',12],[track,'#493945',10],[mountain,'#ffcb8f',5],[route,'#562d21',8],[route,'#ffad38',4],...openWorld.trails.map(t=>[curvePoints(t),'#c98a52',3])]){
  q.strokeStyle=clr;q.lineWidth=w;q.lineJoin='round';q.beginPath()
- path.forEach(p=>q.lineTo((p.x+116)*2,(p.z+32)*2));q.stroke()
+ path.forEach(p=>q.lineTo(p.x-X0,p.z-Z0));q.stroke()
  }
  }
  ctx.drawImage(backing,0,0,c.width,c.height)
  for(let [a,b,r] of bridges){
- ctx.save();ctx.translate((a+116)*scale,(b+32)*scale);ctx.rotate(-r);ctx.fillStyle='#b46932';ctx.fillRect(-23,-9,46,18)
- ctx.fillStyle='#f6aa5f';for(let j=-5;j<=5;j++)ctx.fillRect(4*j-1.6,-7.3,3.2,14.6)
+ ctx.save();ctx.translate((a-X0)*scale,(b-Z0)*scale);ctx.rotate(-r);ctx.fillStyle='#b46932';ctx.fillRect(-11,-4.5,22,9)
+ ctx.fillStyle='#f6aa5f';for(let j=-5;j<=5;j++)ctx.fillRect(2*j-.8,-3.6,1.6,7.2)
  ctx.restore()
  }
  let dots=stops.map((s,i)=>{
- let x=(s.x+116)*scale,y=(s.z+32)*scale
+ let x=(s.x-X0)*scale,y=(s.z-Z0)*scale
  ctx.fillStyle=i===trailStop?'#b54611':i<5||i===7||i===8||(i>=14&&i<=16)?'#133239':'#983415';ctx.strokeStyle='#fff9e6';ctx.lineWidth=4
- ctx.beginPath();ctx.arc(x,y,15,0,TAU);ctx.fill();ctx.stroke()
- ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fffaee';ctx.font='800 18px Coast';ctx.fillText(i+1,x,y+1)
+ ctx.beginPath();ctx.arc(x,y,10,0,TAU);ctx.fill();ctx.stroke()
+ ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fffaee';ctx.font='800 12px Coast';ctx.fillText(i+1,x,y+1)
  return {x,y,i}
  })
  let v=V(1,0,0).applyQuaternion(car.quaternion)
- ctx.save();ctx.translate((car.position.x+116)*scale,(car.position.z+32)*scale);ctx.rotate(Math.atan2(v.z,v.x));ctx.fillStyle='#ff572c';ctx.beginPath();ctx.moveTo(20,0);ctx.lineTo(-12,10);ctx.lineTo(-6,0);ctx.lineTo(-12,-10);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore()
+ ctx.save();ctx.translate((car.position.x-X0)*scale,(car.position.z-Z0)*scale);ctx.rotate(Math.atan2(v.z,v.x));ctx.fillStyle='#ff572c';ctx.beginPath();ctx.moveTo(14,0);ctx.lineTo(-8,7);ctx.lineTo(-4,0);ctx.lineTo(-8,-7);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore()
  c.onclick=e=>{let b=c.getBoundingClientRect(),x=(e.clientX-b.left)*c.width/b.width,y=(e.clientY-b.top)*c.height/b.height
  let d=dots.map(p=>({...p,dist:hypot(p.x-x,p.y-y)})).sort((a,b)=>a.dist-b.dist)[0]
  if(d.dist<36)$('[data-read="'+d.i+'"]').click()}
@@ -129,7 +131,7 @@ async function start(){
  }
  if(i===5&&isFinite(lap.best))$('#times').textContent='Best lap '+clock(lap.best)+(lap.last?'  ·  Last lap '+clock(lap.last):'')
  }
- function map(){clear();show('Coastal Drive','<div class="mapgrid"><div><button id="trial" data-read="19">Copper Ridge · Off-road trail →</button><canvas id="chart" width="1040" height="875" aria-label="Island map"></canvas><p>Choose a stop to read about it, or use Go to take the car there.</p></div><div>'+list()+'</div></div>',true,'Kabir Sharma  /  Island map');chart(rig.car)}
+ function map(){clear();show('Coastal Drive','<div class="mapgrid"><div><button id="trial" data-read="19">Copper Ridge · Off-road trail →</button><canvas id="chart" width="1170" height="897" aria-label="Island map"></canvas><p>Choose a stop to read about it, or use Go to take the car there.</p></div><div>'+list()+'</div></div>',true,'Kabir Sharma  /  Island map');chart(rig.car)}
  function help(){
  clear()
  const rows=[['Drive and steer','WASD / arrows'],['Brake and slide','B'],['Boost','Shift'],['Jump','Space'],['Read nearby stop','Enter'],['Map','M'],['Reset or recover','R'],['Settings','Esc'],['Play or pause music','L'],['Horn','H'],['Orbit · Zoom','Drag · Scroll'],['Save photo','P']]

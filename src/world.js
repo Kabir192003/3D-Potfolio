@@ -4,6 +4,7 @@ import * as T from 'three'
 import {V,PI,TAU,clamp,rand,cos,sin,pick,abs,max,min,height,solid,stops,track,mountain,shore,WATER,bridges,distance,clear} from './land.js'
 import {scene,batch,box,cyl,mesh,rock,beam,group,wood,ink,cream,red,teal,animations,mat,blob,sign,label,glow,lamp,windows,crate,basic,bake} from './art.js'
 import {ground,flora,leaves,blossomWind} from './nature.js'
+import {openWorld} from './openworld.js'
 export const gates=[],links=[]
 function fence(x,z,n){
  [x,z]=clear(x+n*.675,z,3.2);x-=n*.675
@@ -212,7 +213,7 @@ function districts(){
  if(j===0||j===8)solid(x,0,z,2.72,4,2.8)
  }
 }
-export function buildWorld(){ground();harbour();districts();details();circuit();exhibits(links);flora();ridge(links);leaves();blossomWind();bake()}
+export function buildWorld(){ground();harbour();districts();details();circuit();exhibits(links);flora();ridge(links);leaves();blossomWind();openWorld();bake()}
 export const buoys=[]
 function details(){
  for(let i=0;i<8;i++){
