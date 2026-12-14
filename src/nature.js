@@ -297,3 +297,57 @@ export class Meadow{
  return hits
  }
 }
+
+// Cherry petals and autumn leaves that surround the car wherever it drives. One shared wind swings
+// slowly around the compass and gusts; every piece flutters, tumbles and drifts downwind as it falls.
+export const wind={x:0,z:0,gust:0}
+export function windfall(){
+ const N=950,R=28,geo=new T.OctahedronGeometry(1,0)
+ const m=new T.InstancedMesh(geo,new T.MeshLambertMaterial({emissive:0x6a2c1e}),N)
+ m.frustumCulled=false;m.castShadow=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(m)
+ const palette=[0xffd5ec,0xff95bc,0xffb3de,0xffeef0,0xf0baf9,0xff7a2b,0xe5432d,0xf5c542,0xc9722f].map(c=>new T.Color(c))
+ const ps=[],o=new T.Object3D()
+ for(let i=0;i<N;i++){
+ const blossom=i%9<5
+ ps.push({x:0,y:-999,z:0,drag:rand(.65,1.25),fall:rand(.55,1.35),ph:rand(0,TAU),spin:rand(1,3.2),s:blossom?rand(.11,.2):rand(.17,.3),age:rand(0,1)})
+ m.setColorAt(i,blossom?palette[Math.floor(rand(0,5))]:palette[5+Math.floor(rand(0,4))])
+ }
+ let seeded=false
+ animations.push((t,dt)=>{
+ dt=min(dt||.016,.05)
+ const ang=.33+.55*sin(t*.043)+.25*sin(t*.117+1.3),str=2.3+1.5*sin(t*.29)+.9*sin(t*.071+2)
+ wind.x=cos(ang)*str;wind.z=sin(ang)*str;wind.gust=str
+ const fx=focus.value.x,fz=focus.value.z
+ for(let i=0;i<N;i++){
+ const p=ps[i]
+ if(!seeded||p.y<-900){
+ p.x=fx+rand(-R,R);p.z=fz+rand(-R,R);p.y=height(p.x,p.z)+rand(.4,16)
+ }
+ // Local gusts ripple across the ground; each piece lags the wind by its own drag.
+ const local=1+.35*sin(p.x*.05+t*.4)*cos(p.z*.04-t*.23)
+ p.x+=(wind.x*p.drag*local+sin(t*1.7+p.ph)*.9)*dt
+ p.z+=(wind.z*p.drag*local+cos(t*1.45+p.ph*1.3)*.9)*dt
+ p.y+=(-.55*p.fall+sin(t*2.3+p.ph)*.4+max(0,local-1.1)*1.2)*dt
+ const g=height(p.x,p.z)
+ if(p.y<g+.06){
+ // Landed: reappear upwind and high so there is always a fresh fall.
+ p.x=fx-wind.x/str*R*rand(.2,1)+rand(-R,R)*.6;p.z=fz-wind.z/str*R*rand(.2,1)+rand(-R,R)*.6;p.y=height(p.x,p.z)+rand(9,17);p.age=0
+ continue
+ }
+ let dx=p.x-fx,dz=p.z-fz
+ if(dx>R)p.x-=2*R;else if(dx<-R)p.x+=2*R
+ if(dz>R)p.z-=2*R;else if(dz<-R)p.z+=2*R
+ dx=p.x-fx;dz=p.z-fz
+ const d2=dx*dx+dz*dz
+ if(d2<10){p.x+=dx*.07;p.z+=dz*.07;p.y+=dt*1.6}
+ p.age=min(1,p.age+dt*.8)
+ const edge=clamp(1-(Math.sqrt(d2)-R*.72)/(R*.28),0,1)
+ o.position.set(p.x,p.y,p.z)
+ o.rotation.set(p.ph+t*p.spin,t*p.spin*.7,p.ph*2+t*.9)
+ o.scale.set(1,.26,.7).multiplyScalar(p.s*edge*p.age)
+ o.updateMatrix();m.setMatrixAt(i,o.matrix)
+ }
+ seeded=true
+ m.instanceMatrix.needsUpdate=true
+ })
+}
