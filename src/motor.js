@@ -5,7 +5,7 @@ import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
 import {V,solids,props,terrain,trailBodies,stops,clamp,tide,distance,height,roadHeight,FORD,WATER,abs,hypot,min,max} from './land.js'
 const sinusoid=t=>Math.sin(12*t),tint=new T.Color()
-export const ready=R.init(),dt=1/90,radius=.621,extension=.2,axle=1.34+extension
+export const ready=R.init(),dt=1/90,radius=.621,extension=.5,axle=1.34+extension
 export const wheelPositions=[[-axle,-1.092],[axle,-1.092],[-axle,1.092],[axle,1.092]]
 export class Motor{
  constructor(){
