@@ -1,5 +1,5 @@
 import {patch,handling,nearest,siltDepth} from './trail.js'
-import {inWild,wildKind,extraHandling} from './surfaces.js'
+import {inWild,wildKind,extraHandling,inPlay} from './surfaces.js'
 Object.assign(handling,extraHandling)
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
@@ -11,7 +11,7 @@ export class Motor{
  constructor(){
  let w=this.world=new R.World(V(0,-20,0));w.timestep=dt
  // A continuous submerged shelf keeps all four tyre rays supported in the ocean.
- w.createCollider(R.ColliderDesc.cuboid(231,.6,190).setTranslation(90,FORD-.6,140))
+ w.createCollider(R.ColliderDesc.cuboid(460,.6,350).setTranslation(97,FORD-.6,170))
  for(const [vertices,indices] of terrain)w.createCollider(R.ColliderDesc.trimesh(vertices,indices).setFriction(.76))
  this.hulls=new Map()
  for(const {points,type} of trailBodies){
@@ -95,7 +95,7 @@ export class Motor{
  b.applyImpulse(V(-drag*vel.x,3.2*f-vel.y*4.8*f,-drag*vel.z).multiplyScalar(dt*86),true)
  }
  // Slow down near the outer sea boundary, with a gentle current back to shore.
- if(p.x< -107||p.x>290||p.z< -19||p.z>308){
+ if(!inPlay(p.x,p.z)){
  let dx=clamp(clamp(p.x,-107,290)-p.x,-14,14),dz=clamp(clamp(p.z,-19,308)-p.z,-14,14)
  b.applyImpulse(V(dx*6,0,dz*6).multiplyScalar(dt*86),true)
  }
@@ -221,7 +221,7 @@ export class Motor{
  this.bonk=max(0,hypot(post.x-vel.x,post.y-vel.y,post.z-vel.z)-1.7)
  if(this.bonk>1)this.impact?.(this.bonk)
  this.upset=up.y<.34?this.upset+dt:0
- if(this.upset>1.8||p.y>27||p.x< -119||p.x>299||p.z< -34||p.z>314.95){this.reset();this.onRescue?.(previous)}
+ if(this.upset>1.8||p.y>40||!inPlay(p.x,p.z,12)){this.reset();this.onRescue?.(previous)}
  }
  // Spring and damper for body pitch and roll. Braking dives the nose, throttle
  // squats the tail and cornering leans the body onto the outside springs.
@@ -249,7 +249,7 @@ export class Motor{
  extras.mud.visible=this.dirt>.02
  extras.mud.material.opacity=this.dirt*.96
  // The body picks up the colour of whatever it is driving through: brown mud, pale sand, white snow, dark ash.
- const coat={mud:0x5a321f,slush:0x8e7155,sand:0xd9b878,snow:0xf2f6ff,ash:0x55504d,ice:0xcfe8ff}[this.surface]
+ const coat={mud:0x5a321f,slush:0x8e7155,sand:0xd9b878,snow:0xf2f6ff,ash:0x55504d,ice:0xcfe8ff,clay:0xb5582f}[this.surface]
  if(coat){this.coatColour??=new T.Color(0x925332);this.coatColour.lerp(tint.setHex(coat),.015);extras.mud.material.color.copy(this.coatColour)}
  if(!this.water&&this.speed>6&&(this.surface==='sand'||this.surface==='snow'||this.surface==='ash'))this.dirt=min(1,this.dirt+dt*.03)
  extras.whip.rotation.z=.13+clamp(this.speed*.012,-.11,.26)+sinusoid(this.clock)*(.014+this.roughness*.89)

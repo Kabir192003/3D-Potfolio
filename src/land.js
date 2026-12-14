@@ -1,5 +1,6 @@
 import {nearest,route,sector,terrainY,softness,siltDepth} from './trail.js'
 import * as T from 'three'
+import {landEdge,landHeight,patchColor,patchBump,patchWeight,setPatches,generatePatches,generateTrails,bounds} from './open.js'
 export const {sin,cos,hypot,abs,min,max,PI,sqrt}=Math,TAU=PI*2
 export const V=(...a)=>new T.Vector3(...a),clamp=T.MathUtils.clamp,smooth=T.MathUtils.smoothstep
 let seed=98473
@@ -35,11 +36,14 @@ export const track=line([[-50,70],[-25,70],[-12,81],[-12,102],[-32,118],[-33,146
 export const mountain=line([[126,75],[157,43],[198,25],[224,42],[249,40],[266,75],[246,99],[251,134],[213,150],[184,123],[148,122],[128,101]],480,true)
 const walks=[line([[-44,2],[0,2],[32,2],[60,8],[64,28],[92,54],[126,75]],166),line([[-5,1],[-8,16],[-23,30],[-43,45],[-49,70]],94),line([[-34,30],[25,30],[63,28]],98),line([[24,2],[25,30],[18,56],[47,77]],110),line([[26,30],[18,56],[3,80],[-11,91]],80),line([[-22,17],[16,17],[26,12]],48),line([[-30,149],[4,143],[39,137],[85,115],[127,101]],180),line([[110,64],[88,88],[85,115],[105,150],[153,122]],157),line([[51,77],[86,88]],38),line([[1,83],[4,143]],60)]
 const index=new Map(),key=(x,z)=>Math.floor(x/10)*1000+Math.floor(z/10)
-for(let [n,a] of [track,mountain,...walks,line([[105,150],[108,165],[108,195]],46),route].entries())for(let j=1;j<a.length;j++){
+function addToIndex(n,a){
+ for(let j=1;j<a.length;j++){
  let p=a[j-1],dx=a[j].x-p.x,dz=a[j].z-p.z,d=dx*dx+dz*dz
  let s={x:p.x,z:p.z,dx,dz,d,n}
  for(let k=-1;k<=1;k++)for(let l=-1;l<=1;l++){let i=key(p.x+k*10,p.z+l*10);if(!index.has(i))index.set(i,[]);index.get(i).push(s)}
+ }
 }
+for(let [n,a] of [track,mountain,...walks,line([[105,150],[108,165],[108,195]],46),route].entries())addToIndex(n,a)
 export function distance(x,z,kind=-1){
  let list=index.get(key(x,z)),best=144
  if(list)for(let q of list){
@@ -92,6 +96,10 @@ export function roadHeight(x,z){return onBridge(x,z)?.106:max(FORD,height(x,z))}
 export const tide=(x,z,t)=>WATER+.045*sin(x*.93+z*.37+t*1.6)+.018*sin(z*1.4-t*1.81)
 function oval(x,z,a,b,w,h){return (hypot((x-a)/w,(z-b)/h)-1)*min(w,h)}
 export function shore(x,z){
+ const w=landEdge(x,z),s=islandShore(x,z)
+ return w>s?w:s
+}
+function islandShore(x,z){
  let edge=min(z+8+sin(x*.25)*1.7+sin(x*.08)*3+x*x*.00038,169+sin(x*.12)*4+6*cos(x*.055)-z,103+x+sin(z*.14)*2,286-x+sin(z*.17)*4)
  edge=min(edge,max(x+39+sin(z*.19)*4,z-50),max(z-14-6*sin(x*.057)-.049*(x-120),-x+91+sin(z*.18)*7),max(z-53,x+42+sin(z*.2)*4))
  let l=min(oval(x,z,47,102,24,17),oval(x,z,60,98,15,12),oval(x,z,45,115,13,9))
@@ -108,6 +116,12 @@ export function shore(x,z){
  return max(mainland,link,peninsula)
 }
 export function height(x,z){
+ return baseHeight(x,z)+(patchEdge?patchBump(x,z)*smooth(baseHeight(x,z),.15,.9):0)
+}
+let patchEdge=false
+function baseHeight(x,z){
+ const we=landEdge(x,z)
+ if(we>-24){const s0=islandShore(x,z);if(we>s0){const w=landHeight(x,z,s0);if(w!==null)return w}}
  let s=shore(x,z),uplift=smooth(x,132,215)*(8+4*sin(.077*x+.01*z)*cos(.069*z)+3*cos(z*.04))
  let base=uplift*smooth(s,-1,25)
  if(z>170){
@@ -127,6 +141,10 @@ export function height(x,z){
  return base-max(0,min(4.5,-s*.235))*smooth(d,3.8,5.6)
 }
 export function green(x,z,d=distance(x,z),s=shore(x,z)){
+ const g=baseGreen(x,z,d,s);return g?g*(1-patchWeight(x,z).w):0
+}
+function baseGreen(x,z,d,s){
+ if(landEdge(x,z)>-2&&islandShore(x,z)<=0)return smooth(d+.34*sin(x*1.4+z*.16)+.28*sin(z*1.57),3.25,4.52)*smooth(s,.25,2.4)
  if(z>176)return smooth(d+.33*sin(x*1.27+z*.66)+.22*cos(z*1.71),3.7,5.55)*smooth(s,1,3)*smooth(height(x,z),-.24,.56)
  if(approach(x,z)||abs(x-105)<4.96&&abs(z-143.84)<2.06||abs(x-221)<5.2&&abs(z-35.6)<2.12)return 0
  if(abs(x)<6.7&&z>-.95&&z<6.9)return 0
@@ -142,8 +160,11 @@ export function solid(x,y,z,w,h,d,r=0,tilt=0){solids.push({x,y,z,w,h,d,r,tilt})}
 export function groundGeometry(){
  const cells=[]
  const ochre=new T.Color(0xcf8c52),rust=new T.Color(0xa36945),shale=new T.Color(0x9a8271),peat=new T.Color(0x58372a),reed=new T.Color(0x7b8737)
- for(let a=-120;a<300;a+=35)for(let b=-35;b<315;b+=35){
- const n=b>=175&&(a< -50||a>260)?12:56
+ for(let a=-365;a<560;a+=35)for(let b=-210;b<525;b+=35){
+ const island=a>=-120&&a<300&&b>=-35&&b<315
+ const far=!island&&[0,.5,1].some(u=>[0,.5,1].some(v=>landEdge(a+u*35,b+v*35)>-20))
+ if(!island&&!far)continue
+ const n=far?32:b>=175&&(a< -50||a>260)?12:56
  let geo=new T.PlaneGeometry(35,35,n,n);geo.rotateX(-PI/2);geo.translate(a+17.5,0,b+17.5)
  let p=geo.attributes.position,colors=[],depth=[],paths=[]
  let sand=new T.Color(0xffbb71),earth=new T.Color(0x946035),turf=new T.Color(0x868c31),gold=new T.Color(0xb3a83b),color=new T.Color()
@@ -151,11 +172,12 @@ export function groundGeometry(){
  let x=p.getX(j),z=p.getZ(j),y=height(x,z),s=shore(x,z),d=distance(x,z),g=green(x,z,d,s),q=nearest(x,z),wet=softness(q),silt=siltDepth(q)
  p.setY(j,y);depth.push(WATER-y);paths.push(d,wet,(1-g)*smooth(s,.1,2.1),q&&sector(q.m).type==='slush'?.25+.75*silt:0)
  color.copy(sand).lerp(earth,.31*smooth(-s,0,3)).lerp(x>139?turf:gold,g).multiplyScalar(.98+rand(-.045,.045)+.04*sin(x*.7+z*.82))
- if(z>174){
+ if(z>174&&islandShore(x,z)>-30&&landEdge(x,z)<0){
  const type=q&&sector(q.m).type
  const soil=type==='rocks'?shale:type==='logs'?rust:ochre
  color.lerp(soil,smooth(z,174,187)*(.83+.12*cos(x+.4*z))).lerp(peat,type==='slush'?wet*(.53+.47*silt):wet).lerp(reed,g*.85)
  }else color.lerp(ochre,.32*(1-g)*smooth(s,0,3))
+ patchColor(x,z,color)
  colors.push(...color)
  }
  geo.setAttribute('surface',new T.Float32BufferAttribute(paths,4));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals()
@@ -168,3 +190,17 @@ export function groundGeometry(){
  cells.push({geo,sea})
  }return cells
 }
+
+// ---- open world: dirt trails and ground patches, generated once at load ----------------------
+const dry=(x,z)=>height(x,z)>.9&&shore(x,z)>4&&!stops.some(q=>hypot(q.x-x,q.z-z)<16)&&!approach(x,z)&&!pads.some(([a,b,r])=>hypot(x-a,z-b)<r+14)
+function isOpen(x,z){
+ if(!dry(x,z))return false
+ if(z>172&&z<312&&landEdge(x,z)<0)return false
+ if(x>85&&x<135&&z>40&&z<135)return false
+ return distance(x,z,0)>9
+}
+export const openWorld=generateTrails(isOpen,12,[[-82,112],[0,2],[266,75],[60,250]],22)
+openWorld.trails.forEach((t,i)=>addToIndex(30+i,line(t.points,t.n)))
+setPatches(generatePatches((x,z)=>isOpen(x,z)&&distance(x,z)>7&&(landEdge(x,z)>10||shore(x,z)>10),140))
+patchEdge=true
+export {bounds}
