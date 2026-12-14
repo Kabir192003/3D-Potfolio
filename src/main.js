@@ -12,7 +12,6 @@ import {Music} from './music.js'
 import {Daylight,effects} from './effects.js'
 import {stories} from './content.js'
 import {Lap,clock} from './lap.js'
-import {regionName} from './wilds.js'
 const $=s=>document.querySelector(s),cnv=$('#world'),panel=$('#panel'),prompt=$('#prompt'),race=$('#race'),load=$('#load')
 let noteTimer
 function note(msg){clearTimeout(noteTimer);$('#notice').textContent=msg;$('#notice').hidden=false;noteTimer=setTimeout(()=>$('#notice').hidden=true,2100)}
@@ -92,7 +91,7 @@ async function start(){
  let rig=buildCar(),motor=new Motor(),meadow=new Meadow(),light=new Daylight(rig),fx=effects(rig.car),sound=new Music(),lap=new Lap()
  skyReflections(renderer,rig.shiny)
  renderer.car=rig.car;renderer.light=light;let zoom=1,angle=0,elevation=.583,dist=38,wide=38,drive=31,quality=true
- let baseFov=camera.fov,regionNow=''
+ let baseFov=camera.fov
  function resize(){
  let a=camera.aspect=innerWidth/innerHeight
  baseFov=camera.fov=29+30*clamp((1.01-a)/.62,0,1)
@@ -258,7 +257,7 @@ async function start(){
  let tiltWaited=false
  const syncStick=()=>document.body.classList.toggle('nogyro',matchMedia('(pointer:coarse),(max-width:760px)').matches&&(!tiltOn||(!tiltSeen&&tiltWaited)))
  const waitForTilt=()=>setTimeout(()=>{tiltWaited=true;syncStick()},2500)
- const setTilt=on=>{tiltOn=on;tilt.setAttribute('aria-pressed',on);if(!on)control.tilt=0;syncStick()}
+ const setTilt=on=>{tiltOn=on;tilt?.setAttribute('aria-pressed',on);if(!on)control.tilt=0;syncStick()}
  const onOrient=e=>{
  if(e.beta==null||e.gamma==null)return
  if(!tiltSeen){tiltSeen=true;syncStick()}
@@ -276,7 +275,7 @@ async function start(){
  if(R)R.call(DeviceOrientationEvent).then(v=>{if(v!=='granted')setTilt(false);else waitForTilt()}).catch(()=>setTilt(false))
  }
  addEventListener('deviceorientation',onOrient)
- tilt.onclick=()=>{setTilt(!tiltOn);tiltAsked=false;if(tiltOn)askTilt()}
+ if(tilt)tilt.onclick=()=>{setTilt(!tiltOn);tiltAsked=false;if(tiltOn)askTilt()}
  if(matchMedia('(pointer:coarse)').matches)setTilt(true)
  if(!window.DeviceOrientationEvent?.requestPermission)waitForTilt()
  const span=()=>{let [a,b]=[...pointers.values()];return max(1,hypot(a.x-b.x,a.y-b.y))}
@@ -373,7 +372,6 @@ async function start(){
  const braking=state.brake||state.gas*motor.speed<0
  motor.draw(rig,braking,snap?1:acc/dt)
  let pos=rig.car.position,v=motor.body.linvel()
- const rn=regionName(pos.x,pos.z);if(rn!==regionNow){regionNow=rn;if(rn)note(rn)}
  const speed=hypot(v.x,v.z),h=max(0,height(pos.x,pos.z))
 
  const digits=$('#digits'),kph=String(Math.round(speed*3.6))

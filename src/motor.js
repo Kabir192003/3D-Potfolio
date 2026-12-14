@@ -1,6 +1,6 @@
 import {patch,handling,nearest,siltDepth} from './trail.js'
-import {inWild,wildKind,wildZone,wildHandling} from './wilds.js'
-Object.assign(handling,wildHandling)
+import {inWild,wildKind,extraHandling} from './surfaces.js'
+Object.assign(handling,extraHandling)
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
 import {V,solids,props,terrain,trailBodies,stops,clamp,tide,distance,height,roadHeight,FORD,WATER,abs,hypot,min,max} from './land.js'
@@ -11,7 +11,7 @@ export class Motor{
  constructor(){
  let w=this.world=new R.World(V(0,-20,0));w.timestep=dt
  // A continuous submerged shelf keeps all four tyre rays supported in the ocean.
- w.createCollider(R.ColliderDesc.cuboid(510,.6,320).setTranslation(70,FORD-.6,260))
+ w.createCollider(R.ColliderDesc.cuboid(231,.6,190).setTranslation(90,FORD-.6,140))
  for(const [vertices,indices] of terrain)w.createCollider(R.ColliderDesc.trimesh(vertices,indices).setFriction(.76))
  this.hulls=new Map()
  for(const {points,type} of trailBodies){
@@ -95,7 +95,7 @@ export class Motor{
  b.applyImpulse(V(-drag*vel.x,3.2*f-vel.y*4.8*f,-drag*vel.z).multiplyScalar(dt*86),true)
  }
  // Slow down near the outer sea boundary, with a gentle current back to shore.
- if((p.x< -107||p.x>290||p.z< -19||p.z>308)&&!wildZone(p.x,p.z)){
+ if(p.x< -107||p.x>290||p.z< -19||p.z>308){
  let dx=clamp(clamp(p.x,-107,290)-p.x,-14,14),dz=clamp(clamp(p.z,-19,308)-p.z,-14,14)
  b.applyImpulse(V(dx*6,0,dz*6).multiplyScalar(dt*86),true)
  }
@@ -221,7 +221,7 @@ export class Motor{
  this.bonk=max(0,hypot(post.x-vel.x,post.y-vel.y,post.z-vel.z)-1.7)
  if(this.bonk>1)this.impact?.(this.bonk)
  this.upset=up.y<.34?this.upset+dt:0
- if(this.upset>1.8||p.y>70||(p.x< -119||p.x>299||p.z< -34||p.z>314.95)&&!wildZone(p.x,p.z)){this.reset();this.onRescue?.(previous)}
+ if(this.upset>1.8||p.y>27||p.x< -119||p.x>299||p.z< -34||p.z>314.95){this.reset();this.onRescue?.(previous)}
  }
  // Spring and damper for body pitch and roll. Braking dives the nose, throttle
  // squats the tail and cornering leans the body onto the outside springs.
