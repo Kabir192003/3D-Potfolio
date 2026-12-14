@@ -98,7 +98,7 @@ export function crate(x,z,n=1,cone=false){
 // spinning wheels, lit glass, brake lights or indicators into the chassis.
 export function compact(root){
  root.updateWorldMatrix(true,true)
- const inverse=root.matrixWorld.clone().invert(),keep=[],list=[]
+ const inverse=root.matrixWorld.clone().invert(),keep=[],list=[],gloss=[]
  root.traverse(m=>{
  if(!m.isMesh||!m.material.isMeshLambertMaterial||m.material.vertexColors)return
  const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone()
@@ -106,13 +106,20 @@ export function compact(root){
  const c=m.material.color,n=g.attributes.position.count,arr=new Float32Array(n*3)
  for(let i=0;i<n;i++)c.toArray(arr,i*3)
  g.setAttribute('color',new T.BufferAttribute(arr,3))
- list.push(g);keep.push(m)
+ // Body paint goes into its own glossy clear-coated mesh; everything else stays flat.
+ if(c.getHex()===0xf73716)gloss.push(g);else list.push(g)
+ keep.push(m)
  })
- if(!list.length)return
+ if(!keep.length)return
  for(let m of keep)m.removeFromParent()
- mesh(root,mergeGeometries(list),rigid)
+ if(list.length)mesh(root,mergeGeometries(list),rigid)
+ if(gloss.length)mesh(root,mergeGeometries(gloss),paintMaterial)
 }
 const rigid=new T.MeshLambertMaterial({vertexColors:true,flatShading:true})
+// Clear-coated metallic paint and reflective glass. main.js adds a sky reflection map.
+const paintMaterial=new T.MeshPhysicalMaterial({color:0xf73716,metalness:.55,roughness:.3,clearcoat:1,clearcoatRoughness:.05,flatShading:true,envMapIntensity:1})
+const glassMaterial=new T.MeshPhysicalMaterial({color:0x0c2536,metalness:.85,roughness:.07,clearcoat:1,clearcoatRoughness:.02,envMapIntensity:1.5,side:T.DoubleSide})
+const shiny=[paintMaterial,glassMaterial]
 function coach(g,c,x,y,z,w,h,d,r=.055){
  return mesh(g,new RoundedBoxGeometry(w,h,d,1,r),c,x,y,z)
 }
@@ -140,7 +147,7 @@ function tyre(w,s){
 }
 export function buildCar(){
  const car=group(scene),body=group(car),wheels=[],lights=[],signals=[]
- const paint=0xf73716,shadow=0x85151a,glass=new T.MeshPhongMaterial({color:0x102e42,emissive:0x0b1622,shininess:27,specular:0x77568b})
+ const paint=0xf73716,shadow=0x85151a,glass=glassMaterial
  const shade=blob(scene,0,.05,0,6.8+2*extension,4.7),reverse=[],struts=[],splatter=group(car)
  // Add a centre section between the wheel arches. Keep the tyres, fenders,
  // overhangs, number roundels and bolt-on gear at their original sizes.
@@ -252,5 +259,5 @@ export function buildCar(){
  tyre(w,Math.sign(z));wheels.push(w)
  struts.push(cyl(car,brass,x,0,z*.755,.088,1,7))
  }
- return {car,shade,wheels,lights,signals,extras:{whip,struts,reverse,mud}}
+ return {car,body,shade,wheels,lights,signals,shiny,extras:{whip,struts,reverse,mud}}
 }

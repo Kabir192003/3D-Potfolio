@@ -40,7 +40,7 @@ export class Motor{
  b.setRotation(new T.Quaternion().setFromAxisAngle(V(0,1,0),s.yaw),true)
  b.setLinvel(V(),true);b.setAngvel(V(),true)
  this.signal=this.phase=this.depth=this.submerged=this.turn=this.cooldown=this.speed=this.spin=this.upset=this.bonk=this.slip=this.coyote=this.throttle=this.queue=0
- this.surface='dirt';this.dirt=0;this.sliding=0;this.contacts=[];this.roughness=0
+ this.brakeAmt=this.pitch=this.pitchV=this.roll=this.rollV=this.ax=this.ay=this.lastSpeed=0;this.surface='dirt';this.dirt=0;this.sliding=0;this.contacts=[];this.roughness=0
  this.heights=[-.15,-.15,-.15,-.15];this.water=this.road=this.ground=this.jumping=false;this.remember()
  }
  remember(){
@@ -149,6 +149,9 @@ export class Motor{
  this.cooldown-=dt;this.coyote=this.ground?.085:this.coyote-dt
  if(jump&&!this.jumping)this.queue=.14
  this.jumping=jump;this.queue-=dt
+ // Pedal and handbrake build up over a few frames instead of snapping to full force.
+ const stopping=brake||gas*this.speed<-.6
+ this.brakeAmt+=((stopping?1:0)-this.brakeAmt)*(1-Math.exp(-(stopping?19:11)*dt))
  if(this.ground){
  let v=this.speed,s=abs(v)
  const launch=max(0,1-s/11)
@@ -171,15 +174,20 @@ export class Motor{
  const pull=this.contacts.reduce((a,{i,kind})=>a+(i<2?-1:1)*handling[kind][2],0)
  b.applyTorqueImpulse(up.clone().multiplyScalar(-pull*v*1.6*dt),true)
  }
- if(brake){resist=34;force=0}
+ if(brake){resist=34*clamp(this.brakeAmt*1.25,0,1);force=0}
  let drag=Math.sign(v)*min(s/dt,resist+s*s*(boost&&gas>0?.033:.059))
- let grip=brake&&s>2?1.95:this.water?4.7:south?sideGrip/contact:this.road?15.7:distance(p.x,p.z)>4.1?8.35:11.95
+ let grip=brake&&s>2?1.95+(1-this.brakeAmt)*9:this.water?4.7:south?sideGrip/contact:this.road?15.7:distance(p.x,p.z)>4.1?8.35:11.95
+ grip*=1-clamp((abs(this.slip)-5)*.028,0,.24)
  let lateral=clamp(this.slip*grip,-(this.road?35:26),this.road?35:26)
  if(!gas&&s<.5&&abs(this.slip)<.7){lateral=this.slip/dt;force=front.y*20; lateral-=side.y*20}
  b.applyImpulse(front.clone().multiplyScalar(force-drag).addScaledVector(side,-lateral).multiplyScalar(86*dt),true)
  // Smooth high-speed steering but retain tight hairpins and brake rotation.
  let lock=clamp(1-max(s-10,0)*.029,.66,1)
- let omega=this.turn*clamp(v*.475,-2.53,2.53)*(south?.92-this.sliding*.15:1)*(brake?1.28:lock)/(1+s*.016)
+ let omega=this.turn*clamp(v*.475,-2.53,2.53)*(south?.92-this.sliding*.15:1)*(brake?1+.28*this.brakeAmt+.18*this.brakeAmt*clamp(s/12,0,1):lock)/(1+s*.016)
+ // Tyres can only supply so much sideways force, so very fast corners run wide.
+ const bite=(this.road?23:south?sideGrip/contact*1.6:18)*(this.water?.5:1)*(brake?.7:1)
+ const limit=max(1.15,bite/max(s,1))
+ omega=clamp(omega,-limit,limit)
  b.applyTorqueImpulse(up.clone().multiplyScalar((omega-ang.dot(up))*(south?2850:3650)).addScaledVector(front,-this.turn*s*10.1).addScaledVector(side,(force-drag)*13).multiplyScalar(dt),true)
  }else{
  b.applyTorqueImpulse(V(up.z*-2100,turn*156-ang.y*69,up.x*2100).multiplyScalar(dt),true)
@@ -189,6 +197,7 @@ export class Motor{
  }
  this.spin-=(this.speed+this.sliding*gas*7.9)/radius*dt
  this.world.step()
+ this.suspension(up,ang)
  // At speed a landing can briefly compress all the springs. Enforce the
  // visible waterline on the chassis as well as limiting the physical bed.
  let cur=b.translation(),post=b.linvel()
@@ -203,7 +212,19 @@ export class Motor{
  this.upset=up.y<.34?this.upset+dt:0
  if(this.upset>1.8||p.y>27||p.x< -119||p.x>299||p.z< -34||p.z>314.95){this.reset();this.onRescue?.(previous)}
  }
- draw({car,shade,wheels,lights,signals,extras},brake,alpha=1){
+ // Spring and damper for body pitch and roll. Braking dives the nose, throttle
+ // squats the tail and cornering leans the body onto the outside springs.
+ suspension(up,ang){
+ const accel=(this.speed-this.lastSpeed)/dt;this.lastSpeed=this.speed
+ this.ax+=(accel-this.ax)*(1-Math.exp(-14*dt))
+ const lateral=this.ground?ang.dot(up)*this.speed:0
+ this.ay+=(lateral-this.ay)*(1-Math.exp(-14*dt))
+ const wantPitch=this.ground?clamp(this.ax*.0036,-.075,.06):0,wantRoll=this.ground?clamp(this.ay*.0042,-.085,.085):0
+ this.pitchV+=((wantPitch-this.pitch)*190-this.pitchV*11)*dt;this.pitch=clamp(this.pitch+this.pitchV*dt,-.1,.09)
+ this.rollV+=((wantRoll-this.roll)*190-this.rollV*11)*dt;this.roll=clamp(this.roll+this.rollV*dt,-.11,.11)
+ }
+ draw({car,body,shade,wheels,lights,signals,extras},brake,alpha=1){
+ if(body)body.rotation.set(this.roll,0,this.pitch,'XYZ')
  car.position.lerpVectors(this.before,this.body.translation(),alpha);car.quaternion.copy(this.oldQ).slerp(new T.Quaternion().copy(this.body.rotation()),alpha)
  let p=car.position,h=roadHeight(p.x,p.z)
  shade.position.set(p.x,h+(this.road?.09:.042),p.z)
