@@ -1,5 +1,5 @@
 import {patch,handling,nearest,siltDepth} from './trail.js'
-import {inWild,wildKind,extraHandling,inPlay} from './surfaces.js'
+import {inWild,wildKind,extraHandling,inPlay,patchSilt} from './surfaces.js'
 Object.assign(handling,extraHandling)
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
@@ -109,7 +109,7 @@ export class Motor{
  if(hit&&up.y>.21){
  const wk=south?wildKind(origin.x,origin.z):null,road=south&&!wk?nearest(origin.x,origin.z):null
  const kind=wk||(south?patch(origin.x,origin.z,road):null)
- const silt=kind==='slush'?siltDepth(road):0
+ const silt=kind==='slush'?(wk?patchSilt(origin.x,origin.z):siltDepth(road)):0
  // The ground yields more as the wheel digs. This drops both the wheel
  // and the sprung body into the visible surface without moving the terrain.
  let gap=hit.toi-.325+silt*(.062+this.bog*.32)
@@ -151,7 +151,7 @@ export class Motor{
  if(this.ground&&south&&rocks)this.onRough?.(this.roughness)
  // Changing lock or releasing the wheel should arrest yaw quickly. Keep the
  // small inputs of a thumbstick proportional and slow the initial bite at speed.
- const steerRate=!turn?40:turn*this.turn<0?46:32-min(10,abs(this.speed)*.53)
+ const steerRate=!turn?55:turn*this.turn<0?62:44-min(12,abs(this.speed)*.5)
  this.turn+=(turn-this.turn)*(1-Math.exp(-steerRate*dt))
  this.throttle+=(gas-this.throttle)*(1-Math.exp(-(gas?43:53)*dt))
  let signal=abs(turn)>.14?Math.sign(turn):0
@@ -162,14 +162,14 @@ export class Motor{
  this.jumping=jump;this.queue-=dt
  // Pedal and handbrake build up over a few frames instead of snapping to full force.
  const stopping=brake||gas*this.speed<-.6
- this.brakeAmt+=((stopping?1:0)-this.brakeAmt)*(1-Math.exp(-(stopping?19:11)*dt))
+ this.brakeAmt+=((stopping?1:0)-this.brakeAmt)*(1-Math.exp(-(stopping?28:16)*dt))
  if(this.ground){
  let v=this.speed,s=abs(v)
  const launch=max(0,1-s/11)
- let force=this.throttle*((boost&&gas>0?25:16.5)+(south?2.3:5.25)*launch)
- if(gas*v<-.6)force=gas*35
+ let force=this.throttle*((boost&&gas>0?40:27)+(south?5:11)*launch)
+ if(gas*v<-.6)force=gas*62
  else if(v<0&&gas<0)force*=clamp((9+v)*.33,0,1)
- let resist=gas?.5:5.1
+ let resist=gas?.5:9
  force*=this.water?clamp(1-this.depth*.54,.25,1):this.road?1.13:1
  if(south&&!this.water){
  force*=traction/contact
@@ -185,19 +185,19 @@ export class Motor{
  const pull=this.contacts.reduce((a,{i,kind})=>a+(i<2?-1:1)*handling[kind][2],0)
  b.applyTorqueImpulse(up.clone().multiplyScalar(-pull*v*1.6*dt),true)
  }
- if(brake){resist=34*clamp(this.brakeAmt*1.25,0,1);force=0}
- let drag=Math.sign(v)*min(s/dt,resist+s*s*(boost&&gas>0?.033:.059))
+ if(brake){resist=60*clamp(this.brakeAmt*1.25,0,1);force=0}
+ let drag=Math.sign(v)*min(s/dt,resist+s*s*(boost&&gas>0?.026:.042))
  let grip=brake&&s>2?1.95+(1-this.brakeAmt)*9:this.water?4.7:south?sideGrip/contact:this.road?15.7:distance(p.x,p.z)>4.1?8.35:11.95
  grip*=1-clamp((abs(this.slip)-5)*.028,0,.24)
  let lateral=clamp(this.slip*grip,-(this.road?35:26),this.road?35:26)
  if(!gas&&s<.5&&abs(this.slip)<.7){lateral=this.slip/dt;force=front.y*20; lateral-=side.y*20}
  b.applyImpulse(front.clone().multiplyScalar(force-drag).addScaledVector(side,-lateral).multiplyScalar(86*dt),true)
  // Smooth high-speed steering but retain tight hairpins and brake rotation.
- let lock=clamp(1-max(s-10,0)*.029,.66,1)
- let omega=this.turn*clamp(v*.475,-2.53,2.53)*(south?.92-this.sliding*.15:1)*(brake?1+.28*this.brakeAmt+.18*this.brakeAmt*clamp(s/12,0,1):lock)/(1+s*.016)
+ let lock=clamp(1-max(s-12,0)*.02,.6,1)
+ let omega=this.turn*clamp(v*.6,-2.9,2.9)*(south?.92-this.sliding*.15:1)*(brake?1+.28*this.brakeAmt+.18*this.brakeAmt*clamp(s/12,0,1):lock)/(1+s*.016)
  // Tyres can only supply so much sideways force, so very fast corners run wide.
- const bite=(this.road?23:south?sideGrip/contact*1.6:18)*(this.water?.5:1)*(brake?.7:1)
- const limit=max(1.15,bite/max(s,1))
+ const bite=(this.road?34:south?sideGrip/contact*2:27)*(this.water?.5:1)*(brake?.7:1)
+ const limit=max(1.3,bite/max(s,1))
  omega=clamp(omega,-limit,limit)
  b.applyTorqueImpulse(up.clone().multiplyScalar((omega-ang.dot(up))*(south?2850:3650)).addScaledVector(front,-this.turn*s*10.1).addScaledVector(side,(force-drag)*13).multiplyScalar(dt),true)
  }else{

@@ -49,8 +49,8 @@ export function landHeight(x,z,s){
  return max(1.5,relief)*sm(e,0,14)*sm(-s,0,18)+.12*sm(e,0,3)
 }
 // ---- ground patches ------------------------------------------------------------------
-const PATCH_KINDS=['mud','mud','gravel','gravel','sand','rocks','rocks','clay','clay','scrub']
-const TINT={mud:0x45281a,gravel:0xa89a88,sand:0xf0cf94,rocks:0x7d7168,clay:0xb5582f,scrub:0x77793a}
+const PATCH_KINDS=['mud','mud','gravel','gravel','sand','rocks','rocks','clay','clay','scrub','slush']
+const TINT={slush:0x3a2a22,mud:0x45281a,gravel:0xa89a88,sand:0xf0cf94,rocks:0x7d7168,clay:0xb5582f,scrub:0x77793a}
 export let patches=[]
 const cells=new Map(),ck=(x,z)=>floor(x/24)*1000+floor(z/24)
 export function setPatches(list){
@@ -84,6 +84,7 @@ export function patchBump(x,z){
  if(kind==='sand')return w*.22*sin(x*.35+z*.27)
  if(kind==='mud')return -w*(.1+.06*sin(x*.9)*sin(z*.4))
  if(kind==='scrub')return w*.07*rough(x*1.5,z*1.5)
+ if(kind==='slush')return -w*(.16+.05*sin(x*.7+z*.5))
  return 0
 }
 export function generatePatches(ok,count=130){
@@ -187,4 +188,14 @@ export function assignPlaces(hubs){
  defs.forEach(([name,type],j)=>{const h=list[j];if(h)out.push({name,type,x:h[0],z:h[1],land:i})})
  })
  return out
+}
+
+export const landNames=['West Moor','North Shore','East Highlands','South Lowlands','Island trails']
+export const placeInfo={
+ hut:'A snug trail hut with a warm lamp in the window. A good place to stop and look back at the trail you came along.',
+ camp:'A small camp with tents, a fire pit and log seats. The ground around it is churned by tyres.',
+ stones:'A ring of old standing stones. Drive slowly through the gaps and see how the light moves across them.',
+ lookout:'A timber lookout tower with a ladder and a view over the open land. Park below and drag the camera around.',
+ picnic:'A quiet picnic spot by the trail, with a table and benches in the grass.',
+ farm:'A working farm with a big red barn, a silo, hay bales and fences. The tracks around it are muddy after rain.'
 }

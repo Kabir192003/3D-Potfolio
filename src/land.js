@@ -172,7 +172,7 @@ export function groundGeometry(){
  let sand=new T.Color(0xffbb71),earth=new T.Color(0x946035),turf=new T.Color(0x868c31),gold=new T.Color(0xb3a83b),color=new T.Color()
  for(let j=0;j<p.count;j++){
  let x=p.getX(j),z=p.getZ(j),y=height(x,z),s=shore(x,z),d=distance(x,z),g=green(x,z,d,s),q=nearest(x,z),wet=softness(q),silt=siltDepth(q)
- p.setY(j,y);depth.push(WATER-y);paths.push(d,wet,(1-g)*smooth(s,.1,2.1),q&&sector(q.m).type==='slush'?.25+.75*silt:0)
+ p.setY(j,y);depth.push(WATER-y);const pw=patchWeight(x,z);paths.push(d,wet,(1-g)*smooth(s,.1,2.1),q&&sector(q.m).type==='slush'?.25+.75*silt:pw.kind==='slush'?.25+.75*pw.w:0)
  color.copy(sand).lerp(earth,.31*smooth(-s,0,3)).lerp(x>139?turf:gold,g).multiplyScalar(.98+rand(-.045,.045)+.04*sin(x*.7+z*.82))
  if(z>174&&islandShore(x,z)>-30&&landEdge(x,z)<0){
  const type=q&&sector(q.m).type
@@ -205,6 +205,25 @@ const passable=(x,z)=>height(x,z)>-.1&&shore(x,z)>2&&!stops.some(q=>hypot(q.x-x,
 export const openWorld=generateTrails(isOpen,12,[[-82,112],[-14,2],[266,75],[108,296]],22,passable)
 openWorld.trails.forEach((t,i)=>addToIndex(30+i,line(t.points,t.n)))
 export const places=assignPlaces(openWorld.hubs)
-setPatches(generatePatches((x,z)=>isOpen(x,z)&&distance(x,z)>7&&(landEdge(x,z)>10||shore(x,z)>10),140))
+// Natural obstacles along the trails, as on the Copper Ridge course: rock steps, fallen timber,
+// slush pools (which can bog the car) and mud pits. Slush and mud sit to one side of the line.
+export const obstacles=[]
+export const obstaclePatches=[]
+{
+ let s=424242;const r=()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296}
+ openWorld.trails.forEach(t=>{
+ const pts=line(t.points,t.n);if(pts.length<12)return
+ for(let k=0;k<(pts.length>40?3:2);k++){
+ const i=Math.floor(3+r()*(pts.length-9)),p=pts[i],n=pts[i+3],dx=n.x-p.x,dz=n.z-p.z,len=hypot(dx,dz)||1,yaw=Math.atan2(dz,dx),roll=r()
+ if(stops.some(q=>hypot(q.x-p.x,q.z-p.z)<14))continue
+ const side=r()<.5?-1:1
+ if(roll<.3)obstacles.push({type:'rocks',x:p.x,z:p.z,yaw})
+ else if(roll<.46)obstacles.push({type:'logs',x:p.x,z:p.z,yaw})
+ else if(roll<.74)obstaclePatches.push({x:p.x-dz/len*2.3*side,z:p.z+dx/len*2.3*side,rx:9+r()*4,rz:3.6,yaw,seed:r()*10,kind:'slush'})
+ else obstaclePatches.push({x:p.x,z:p.z,rx:6+r()*3,rz:3.8,yaw,seed:r()*10,kind:'mud'})
+ }
+ })
+}
+setPatches([...obstaclePatches,...generatePatches((x,z)=>isOpen(x,z)&&distance(x,z)>7&&(landEdge(x,z)>10||shore(x,z)>10),140)])
 patchEdge=true
 export {bounds}

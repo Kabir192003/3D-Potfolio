@@ -168,7 +168,7 @@ function roadside(){
  solid(x,y,z,3.13,2.41,1.58)
  }
 }
-function turbine(x,z,size){
+export function turbine(x,z,size){
  [x,z]=clear(x,z,7.5)
  const y=height(x,z),g=group(batch,x,y,z)
  g.scale.setScalar(size)
