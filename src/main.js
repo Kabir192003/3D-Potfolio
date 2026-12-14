@@ -83,6 +83,7 @@ async function start(){
  const renderer=!cnv.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})?new Software(cnv):new T.WebGLRenderer({canvas:cnv,antialias:true,alpha:false,powerPreference:'high-performance'})
  const camera=new T.PerspectiveCamera(29,1,.21,166)
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
+ if(renderer.isWebGLRenderer){renderer.toneMapping=T.NeutralToneMapping;renderer.toneMappingExposure=1}
  await Promise.all([ready,document.fonts.load('800 32px Coast')])
  buildWorld()
  const pad=new Pad(),run=new StageRun()
