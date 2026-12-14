@@ -20,11 +20,31 @@ export class Daylight {
  this.tail=new T.PointLight(0xff1d06,0,3.4,1.5);this.tail.position.set(-2.31-extension,.24,0)
  rig.car.add(this.head,this.tail,this.head.target)
  this.headGlow=[]
+ // Auxiliary roof lights. State 0: lamps lit but no throw (as before); 1: full beam; 2: off.
+ this.auxLens=rig.aux.lens;this.auxState=0
+ this.auxSpots=[-1,1].map(s=>{
+ const l=new T.SpotLight(0xfff4de,0,75,.3,.55,1.05)
+ l.position.set(.862+extension,1.82,s*.42);l.target.position.set(28+extension,-.5,s*.12)
+ rig.car.add(l,l.target);return l
+ })
+ this.auxBeams=[-1,1].map(s=>{
+ // A faint cone of lit air so the beam reads as a beam, not just a pool on the ground.
+ const g=new T.ConeGeometry(3.6,26,24,1,true);g.translate(0,-13,0)
+ const m=new T.Mesh(g,new T.MeshBasicMaterial({color:0xfff0c8,transparent:true,opacity:.05,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}))
+ m.position.set(.9+extension,1.82,s*.42);m.rotation.z=PI/2-.045;m.rotation.x=-s*.02;m.visible=false;m.renderOrder=2
+ rig.car.add(m);return m
+ })
  for(let s of [-1,1])this.headGlow.push(glow(rig.car,2.32+extension,.59,s*.77,1.91,0xffb548))
  const b=this.beacon=new T.SpotLight(0xffe8a9,0,40,.214,.6,1)
  b.position.set(-11.15,4.92,-4.249);scene.add(b,b.target)
  this.tower=glow(scene,-11.15,4.91,-3.56,4.61,0xffb64a)
  this.mode='auto'
+ }
+ setAux(n){
+ this.auxState=n
+ this.auxLens.color.setHex(n===2?0x2b2418:0xffcc66)
+ for(const l of this.auxSpots)l.intensity=n===1?650:0
+ for(const b of this.auxBeams)b.visible=n===1
  }
  step(t,follow,brake,car){
  let u=this.mode==='auto'?(t/205+.663)%1:{day:.49,dusk:.74,night:.927}[this.mode]

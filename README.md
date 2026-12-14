@@ -38,7 +38,8 @@ Open **Controls and settings** for the driving guide. To use an Xbox or PlayStat
 | Reset or recover | R | Y / Triangle |
 | Open map | M | View / Share |
 | Open menu | Esc | Menu / Options |
-| Toggle music | L | Press left stick |
+| Toggle music | N | Press left stick |
+| Auxiliary roof lights (on, full beam, off) | L | |
 | Horn | H | LB / L1 |
 | Camera | Drag, scroll or pinch | Right stick, press to centre |
 

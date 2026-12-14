@@ -161,7 +161,7 @@ async function start(){
  function map(){clear();show('Coastal Drive','<div class="mapgrid"><div><button id="trial" data-read="19">Copper Ridge · Off-road trail →</button><canvas id="chart" width="1170" height="897" aria-label="Island map"></canvas><p>Choose a stop to read about it. Tap a green dot or any spot on the map to set a destination, or use Go to take the car there.</p>'+(dest?'<button data-clear-dest class="plain">Clear destination</button>':'')+'</div><div>'+list()+placeList()+'</div></div>',true,'Kabir Sharma  /  Island map');chart(rig.car)}
  function help(){
  clear()
- const rows=[['Drive and steer','WASD / arrows'],['Brake and slide','B'],['Boost','Shift'],['Jump','Space'],['Read nearby stop','Enter'],['Map','M'],['Reset or recover','R'],['Settings','Esc'],['Play or pause music','L'],['Horn','H'],['Orbit · Zoom','Drag · Scroll'],['Save photo','P']]
+ const rows=[['Drive and steer','WASD / arrows'],['Brake and slide','B'],['Boost','Shift'],['Jump','Space'],['Read nearby stop','Enter'],['Map','M'],['Reset or recover','R'],['Settings','Esc'],['Play or pause music','N'],['Auxiliary roof lights','L · on / full beam / off'],['Horn','H'],['Orbit · Zoom','Drag · Scroll'],['Save photo','P']]
  show('Controls','<h2>Light</h2><div class="switches">'+['auto','day','dusk','night'].map(v=>'<button data-mode="'+v+'" aria-pressed="'+(v===light.mode)+'">'+v[0].toUpperCase()+v.slice(1)+'</button>').join('')+'</div><p>Auto cycles through a full day in just over three minutes.</p>'+rows.map(a=>'<div class="row">'+a[0]+'<b>'+a[1]+'</b></div>').join('')+'<article><h2>Xbox &amp; PlayStation</h2><p>Connect a controller, then press any button. '+(pad.current?(pad.ps?'PlayStation':'Xbox-style')+' controller connected.':'Use a browser with standard gamepad support.')+'</p>'+
  [['Steer · Look','Left · Right stick'],['Accelerate','RT / R2'],['Brake then reverse','LT / L2'],['Handbrake · Back','B / ○'],['Select · Open stop','A / ×'],['Jump','X / □'],['Boost','RB / R1'],['Horn','LB / L1'],['Reset or recover','Y / △'],['Map','View / Share'],['Settings','Menu / Options'],['Music · Centre view','L3 · R3'],['Navigate menu','D-pad']].map(([a,b])=>'<div class="row padkey">'+a+'<b>'+b+'</b></div>').join('')+'</article><div class="switches"><button data-camera>Reset view</button><button data-home>Return home</button><button data-reset>Reset car</button><button data-restore>Restore world</button><button data-quality>'+(quality?'Use low graphics':'Use full graphics')+'</button><button data-shot>Save photo</button></div><small>Coastal Drive · Copper Ridge · 4.1</small>')
  }
@@ -169,7 +169,7 @@ async function start(){
  function toggle(){
  let on=sound.toggle(),b=$('#sound')
  b.setAttribute('aria-label',on?'Pause music':'Play music')
- b.title=(on?'Pause':'Play')+' music (L)'
+ b.title=(on?'Pause':'Play')+' music (N)'
  b.setAttribute('aria-pressed',String(on))
  $('#wave').setAttribute('d',on?'M17 11v9m4-9v9':'M16 11l6 4.5-6 4.5z')
  }
@@ -237,6 +237,9 @@ async function start(){
  mctx.fillStyle='#fff';mctx.font='800 20px Coast, Arial';mctx.textAlign='left';mctx.fillText(view>=1000?'1 km':view+' m',14,H-14)
  }
  setTimeout(()=>{if(!backing)makeBacking()},1200)
+ const AUX=['Auxiliary lights: on','Auxiliary lights: full beam','Auxiliary lights: off']
+ function cycleAux(){const n=((light.auxState||0)+1)%3;light.setAux(n);note(AUX[n]);$('#aux').dataset.state=n}
+ $('#aux').onclick=cycleAux
  $('#help').onclick=help;$('#sound').onclick=toggle;$('#map').onclick=$('#back').onclick=map;$('#close').onclick=()=>panel.close();prompt.onclick=()=>{if(near>=0)read(near)}
  panel.onclose=()=>{clear();tabNav=false;cnv.focus({preventScroll:true})}
  panel.onclick=async e=>{
@@ -317,7 +320,8 @@ async function start(){
  if(k==='Space')pressed=true
  if(k==='KeyR')resetCar()
  if(k==='KeyM')map()
- if(k==='KeyL')toggle()
+ if(k==='KeyN')toggle()
+ if(k==='KeyL')cycleAux()
  if(k==='KeyH')sound.horn()
  if(k==='KeyP')photo()
  if(k==='Escape'||k==='Slash'){e.preventDefault();help()}

@@ -122,7 +122,7 @@ const paintMaterial=new T.MeshPhysicalMaterial({color:0xf73716,metalness:.55,rou
 const glassMaterial=new T.MeshPhysicalMaterial({color:0x0c2536,metalness:.85,roughness:.07,clearcoat:1,clearcoatRoughness:.02,envMapIntensity:1.5,side:T.DoubleSide})
 const shiny=[paintMaterial,glassMaterial]
 function coach(g,c,x,y,z,w,h,d,r=.055){
- return mesh(g,new RoundedBoxGeometry(w,h,d,1,r),c,x,y,z)
+ return mesh(g,new RoundedBoxGeometry(w,h,d,2,r*.62),c,x,y,z)
 }
 const rubber=0x1c1926,trim=0x332e39,alloy=0x706876,brass=0xffac45
 function tyre(w,s){
@@ -156,11 +156,14 @@ function tyre(w,s){
  box(w,0x938588,.207*cos(a),.207*sin(a),s*.335,.184,.078,.024).rotation.z=a
  cyl(w,cream,.115*cos(a),.115*sin(a),s*.369,.021,.024,6).rotation.x=PI/2
  }
+ cyl(w,0xaeb4ba,0,0,s*.14,.36,.035,28).rotation.x=PI/2
+ for(let i=0;i<8;i++){const a=i*PI/4;cyl(w,0x6c7076,.27*cos(a),.27*sin(a),s*.14,.022,.04,6).rotation.x=PI/2}
  compact(w)
 }
 export function buildCar(){
  const car=group(scene),body=group(car),wheels=[],lights=[],signals=[]
  const paint=0xf73716,shadow=0x85151a,glass=glassMaterial
+ const auxLens=new T.MeshBasicMaterial({color:0xffcc66})
  const shade=blob(scene,0,.05,0,6.8+2*extension,4.7),reverse=[],struts=[],splatter=group(car)
  // Add a centre section between the wheel arches. Keep the tyres, fenders,
  // overhangs, number roundels and bolt-on gear at their original sizes.
@@ -186,8 +189,10 @@ export function buildCar(){
  for(let [x,a] of [[-1.773-extension,-.14],[-1.147-extension,0],[-.26,0],[.9+extension,.34]])
  box(body,x===-.26?rubber:paint,x,1.145,s*1.005,.111,.805,.104).rotation.z=a
  box(body,0x445667,-.463,1.397,s*1.003,2.277+stretch,.044,.014)
+ for(const hx of [.38,-.96-extension*.4])box(body,0x2b2e34,hx,.8,s*1.088,.24,.05,.05)
+ box(body,rubber,-.2,.5,s*1.079,.014,.62,.02);box(body,rubber,.9+extension*.5,.5,s*1.079,.014,.62,.02)
  box(body,rubber,-.359,.786,s*1.078,2.786+stretch,.068,.049)
- box(nose,paint,.711,.995,s*1.154,.241,.179,.269)
+ box(nose,rubber,.711,.995,s*1.154,.241,.179,.269)
  box(nose,alloy,.576,.994,s*1.17,.029,.121,.18)
  for(let x of [-.97-extension,-.103]){
  box(body,rubber,x,.671,s*1.085,.211,.062,.047)
@@ -218,21 +223,22 @@ export function buildCar(){
  box(nose,cream,1.515,.886,s*.452,1.046,.026,.097)
  for(let j=0;j<5;j++)box(nose,trim,1.265+.116*j,.892,s*.754,.06,.027,.29)
  // Roof rack, sealed spotlights and rolled canvas.
- for(let x of [-1.41-extension,.53+extension])box(body,rubber,x,1.711,s*.81,.162,.13,.134)
- box(body,trim,-.406,1.812,s*.808,2.301+stretch,.102,.127)
+ for(let x of [-1.41-extension,.53+extension])box(body,rubber,x,1.7,s*.81,.12,.1,.1)
+ box(body,trim,-.406,1.8,s*.808,2.301+stretch,.07,.09)
  for(let z of [.206,.625]){
  coach(nose,rubber,.726,1.809,s*z,.255,.214,.392,.04)
- box(nose,basic(0xffcc66),.862,1.818,s*z,.017,.108,.263)
+ box(nose,auxLens,.862,1.818,s*z,.017,.108,.263)
  }
  box(rear,trim,-1.23,1.951,s*.478,.626,.071,.089)
  // Flush DRLs, separate hazards, brake and reversing lamps.
  box(nose,rubber,2.093,.568,s*.768,.179,.376,.586)
  box(nose,basic(0xffe6aa),2.196,.648,s*.769,.039,.102,.455)
  box(nose,basic(0xfff3d9),2.196,.549,s*.94,.039,.231,.109)
- box(rear,rubber,-2.085,.566,s*.842,.127,.529,.34)
- for(let j=0;j<2;j++)box(rear,basic(0xff3d17),-2.161,.469+j*.111,s*.843,.046,.066,.247)
- lights.push(glow(rear,-2.293,.534,s*.881,1.38,0xff1700),box(rear,basic(0xff9a73),-2.202,.536,s*.842,.054,.202,.285))
- reverse.push(box(rear,basic(0xf6ffff),-2.184,.352,s*.841,.046,.086,.237))
+ box(rear,rubber,-2.085,.6,s*.88,.127,.5,.5)
+ box(rear,basic(0xff3d17),-2.158,.72,s*.88,.046,.2,.4)
+ signals.push({s,indicator:box(rear,basic(0xffb000),-2.158,.52,s*(.88+.1),.046,.16,.18)})
+ lights.push(glow(rear,-2.293,.66,s*.88,1.38,0xff1700),box(rear,basic(0xff9a73),-2.19,.72,s*.88,.04,.14,.3))
+ reverse.push(box(rear,basic(0xf6ffff),-2.164,.52,s*(.88-.1),.046,.16,.18))
  for(let a of [-1,1]){
  const x=a===1?2.206+extension:-2.193-extension,y=a===1?.434:.729
  for(const indicator of [box(body,basic(0xffb000),x,y,s*.805,.061,.084,.256),glow(body,x+.05*a,y,s*.902,.95,0xff8a02)])
@@ -272,5 +278,5 @@ export function buildCar(){
  tyre(w,Math.sign(z));wheels.push(w)
  struts.push(cyl(car,brass,x,0,z*.755,.088,1,7))
  }
- return {car,body,shade,wheels,lights,signals,shiny,extras:{whip,struts,reverse,mud}}
+ return {car,body,shade,wheels,lights,signals,shiny,aux:{lens:auxLens},extras:{whip,struts,reverse,mud}}
 }

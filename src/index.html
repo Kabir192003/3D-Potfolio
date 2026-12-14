@@ -16,7 +16,7 @@ button,.btn{display:flex;align-items:center;justify-content:center;gap:10px;back
 button:hover,.btn:hover{transform:translateY(-2px);background:white}button:active{transform:translateY(2px)}
 .round{width:48px;padding:0}svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
 #speed{width:108px;height:108px;border-radius:50%;box-shadow:0 3px 0 #10272882,0 6px 17px #19292d42;position:fixed;right:24px;bottom:max(27px,env(safe-area-inset-bottom));background:#163337;color:var(--paper);display:flex;align-items:center;justify-content:center;flex-direction:column;border:4px solid var(--paper);pointer-events:none}
-#sound[aria-pressed=true]{background:#ffdb83}#speed svg{position:absolute;width:100%;height:100%;stroke:none}
+#sound[aria-pressed=true]{background:#ffdb83}#aux[data-state="1"]{background:#ffdb83}#aux[data-state="2"]{opacity:.55}#speed svg{position:absolute;width:100%;height:100%;stroke:none}
 #speed strong{font:800 2.24rem Coast;letter-spacing:-.07em;margin:7px 3px 0 0}
 #speed small{font:600 12px monospace;letter-spacing:.07em;color:#ffdd99}
 #prompt,#notice,#race{position:fixed;bottom:34px;left:50%;transform:translateX(-50%);white-space:nowrap;box-shadow:0 3px 0 #a5532a,0 7px 16px #0002;background:#ffdb83}
@@ -92,7 +92,7 @@ body.pad #touch{display:none}
 <main id="hud">
 <div class="top left"><button id="map" aria-label="Open map"><svg viewBox="0 0 24 24"><path d="M2 5l6-3 8 3 6-3v17l-6 3-8-3-6 3zM8 2v17m8 3V5"/></svg>Map</button></div>
 <div class="top right">
-<button class="round" id="sound" aria-label="Play music" aria-pressed="false" title="Play music (L)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17V5l10-2v4l-10 2"/><ellipse cx="6.5" cy="17.5" rx="3.5" ry="2.9" fill="currentColor"/><path id="wave" d="M16 11l6 4.5-6 4.5z"/></svg></button>
+<button class="round" id="aux" aria-label="Auxiliary roof lights" title="Auxiliary lights (L)" data-state="0"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="14" width="18" height="4" rx="1.5" fill="currentColor"/><path d="M6 11l-2-3M12 11V6M18 11l2-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button class="round" id="sound" aria-label="Play music" aria-pressed="false" title="Play music (N)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17V5l10-2v4l-10 2"/><ellipse cx="6.5" cy="17.5" rx="3.5" ry="2.9" fill="currentColor"/><path id="wave" d="M16 11l6 4.5-6 4.5z"/></svg></button>
 <button class="round" id="help" title="Controls and settings" aria-label="Controls and settings"><svg viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></button></div>
 <button id="prompt" hidden></button><button id="race" title="End lap" hidden><span id="bearing">↑</span><span id="timer"></span> ×</button><div id="notice" role="status" hidden></div>
 <div id="ridgeNav" hidden><canvas id="navigator" width="300" height="152" aria-label="Local trail map"></canvas><div id="terrain"></div></div>
