@@ -5,6 +5,7 @@ import {Software} from './software.js'
 import * as T from 'three'
 import {scene,animations,buildCar} from './art.js'
 import {openWorld,places} from './land.js'
+import {landEdge,landNames,placeInfo} from './open.js'
 import {route as planRoute} from './nav.js'
 import {stops,V,track,mountain,bridges,clamp,sin,cos,PI,TAU,height,shore,distance,green,min,max,abs,hypot} from './land.js'
 import {buildWorld,gates,links,floatBuoys} from './world.js'
@@ -32,9 +33,9 @@ function list(){
  return stops.map((s,i)=>'<div class="row"><button data-read="'+i+'"><b>'+numbers(i)+'</b>'+s.name+'</button><span class="pair"><button data-nav="'+i+'" aria-label="Navigate to '+s.place+'">Route</button><button data-go="'+i+'" aria-label="Drive to '+s.place+'">Go →</button></span></div>').join('')
 }
 function placeList(){
- return '<h3 class="plist">Places in the open world</h3><small>Tap a name to set it as your destination.</small>'+places.map((p,i)=>'<div class="row"><button data-nav-place="'+i+'"><b>•</b>'+p.name+'</button><button data-go-place="'+i+'" aria-label="Drive to '+p.name+'">Go →</button></div>').join('')
+ return '<h3 class="plist">Places in the open world</h3><small>Tap a name for details, then go there or navigate.</small>'+places.map((p,i)=>'<div class="row"><button data-place="'+i+'"><b>•</b>'+p.name+'</button><button data-go-place="'+i+'" aria-label="Drive to '+p.name+'">Go →</button></div>').join('')
 }
-let dest=null,plan=null,backing,onPick=null
+let dest=null,plan=null,backing,onPick=null,onPlace=null
 const X0=-350,X1=550,Z0=-170,Z1=520,curvePoints=t=>new T.CatmullRomCurve3(t.points.map(([x,z])=>new T.Vector3(x,0,z))).getPoints(t.n)
 function makeBacking(){
  let b=backing=document.createElement('canvas');b.width=X1-X0;b.height=Z1-Z0;let q=b.getContext('2d')
@@ -88,7 +89,7 @@ function chart(car){
  let d=dots.map(p=>({...p,dist:hypot(p.x-x,p.y-y)})).sort((a,b)=>a.dist-b.dist)[0]
  if(d.dist<20)return $('[data-read="'+d.i+'"]').click()
  let q=pdots.map(p=>({...p,dist:hypot(p.x-x,p.y-y)})).sort((a,b)=>a.dist-b.dist)[0]
- if(q&&q.dist<18)return onPick?.(places[q.i].name,places[q.i].x,places[q.i].z)
+ if(q&&q.dist<18)return onPlace?.(q.i)
  const wx=x/scale+X0,wz=y/scale+Z0
  if(height(wx,wz)>.2)onPick?.('Pinned spot',wx,wz)}
 }
@@ -119,7 +120,7 @@ async function start(){
  let rig=buildCar(),motor=new Motor(),meadow=new Meadow(),light=new Daylight(rig),fx=effects(rig.car),sound=new Music(),lap=new Lap()
  skyReflections(renderer,rig.shiny)
  renderer.car=rig.car;renderer.light=light;let zoom=1,angle=0,elevation=.583,dist=38,wide=38,drive=31,quality=true
- let baseFov=camera.fov
+ let baseFov=camera.fov,placeNear=-1
  function resize(){
  let a=camera.aspect=innerWidth/innerHeight
  baseFov=camera.fov=29+30*clamp((1.01-a)/.62,0,1)
@@ -182,8 +183,14 @@ async function start(){
  function setDest(name,x,z){dest={name,x,z};plan=null;planT=-9;destEl.hidden=false;beacon.position.set(x,height(x,z)+38,z);beacon.visible=true;note('Destination: '+name);panel.close()}
  function clearDest(){dest=null;plan=null;beacon.visible=false;destEl.hidden=true;destText=''}
  onPick=setDest
+ onPlace=readPlace
  destEl.onclick=clearDest
  mini.onclick=()=>{miniZoom=(miniZoom+1)%VIEW.length}
+ function readPlace(i){
+ const p=places[i];if(!p)return
+ clear()
+ show(p.name,'<p>'+placeInfo[p.type]+'</p><button class="btn" data-go-place="'+i+'">Go to '+p.name+' →</button><button class="btn" data-nav-place="'+i+'">Navigate there</button>',false,landNames[p.land]||'Open world')
+ }
  function placeYaw(p){const r=planRoute(p.x,p.z,0,2).points,n=r[1]||[p.x+1,p.z];return Math.atan2(-(n[1]-p.z),n[0]-p.x)}
  function jumpTo(p){
  clear();practice=null;acc=0;lap.stop();run.stop();motor.reset(motor.last,{x:p.x,z:p.z,yaw:placeYaw(p)})
@@ -230,7 +237,7 @@ async function start(){
  mctx.fillStyle='#fff';mctx.font='800 20px Coast, Arial';mctx.textAlign='left';mctx.fillText(view>=1000?'1 km':view+' m',14,H-14)
  }
  setTimeout(()=>{if(!backing)makeBacking()},1200)
- $('#help').onclick=help;$('#sound').onclick=toggle;$('#map').onclick=$('#back').onclick=map;$('#close').onclick=()=>panel.close();prompt.onclick=()=>read(near)
+ $('#help').onclick=help;$('#sound').onclick=toggle;$('#map').onclick=$('#back').onclick=map;$('#close').onclick=()=>panel.close();prompt.onclick=()=>{if(near>=0)read(near)}
  panel.onclose=()=>{clear();tabNav=false;cnv.focus({preventScroll:true})}
  panel.onclick=async e=>{
  const b=e.target.closest('button')
@@ -239,6 +246,7 @@ async function start(){
  if('read'in d)read(+d.read)
  if('go'in d)jump(+d.go)
  if('nav'in d){const s=stops[+d.nav];setDest(s.place,s.x,s.z)}
+ if('place'in d)readPlace(+d.place)
  if('navPlace'in d){const p=places[+d.navPlace];setDest(p.name,p.x,p.z)}
  if('goPlace'in d)jumpTo(places[+d.goPlace])
  if('clearDest'in d){clearDest();panel.close()}
@@ -467,18 +475,18 @@ async function start(){
 
  const digits=$('#digits'),kph=String(Math.round(speed*3.6))
  if(digits.textContent!==kph)digits.textContent=kph
- $('#needle').setAttribute('transform','rotate('+(min(270,speed*9.72)-135)+' 60 60)')
+ $('#needle').setAttribute('transform','rotate('+(min(270,speed*6.2)-135)+' 60 60)')
 
  let offset=moved?0:2.55
  follow.lerp(V(pos.x+v.x*.106,h+.31+max(0,pos.y-h-.79)*.35,pos.z+v.z*.106-offset),snap?1:1-Math.exp(-7.23*delta))
- dist+=((moved?drive:wide)*(1+min(speed,27)*.006)-dist)*(snap?1:1-Math.exp(-3.85*delta))
+ dist+=((moved?drive:wide)*(1+min(speed,40)*.006)-dist)*(snap?1:1-Math.exp(-3.85*delta))
  filteredZoom+=(zoom-filteredZoom)*(snap?1:1-Math.exp(-14*delta))
  // Lift the camera on steep negative grades before the bank covers the truck.
- const trail=pos.z>175
+ const trail=pos.z>175&&landEdge(pos.x,pos.z)<0
  const pitch=trail?Math.max(elevation,.656):elevation
  let d=dist*filteredZoom;snap=false;kick*=Math.exp(-12*delta)
  camera.position.set(sin(angle)*cos(pitch)*d,d*sin(pitch)+kick*sin(t*53),cos(angle)*cos(pitch)*d).add(follow)
- const fov=baseFov+min(speed,30)*.1+(state.boost&&state.gas>0?1.4:0)
+ const fov=baseFov+min(speed,40)*.1+(state.boost&&state.gas>0?1.4:0)
  camera.fov+=(fov-camera.fov)*(1-Math.exp(-4*delta));camera.updateProjectionMatrix()
  camera.lookAt(follow)
  for(const m of rig.shiny)m.envMapIntensity=(m.isMeshPhysicalMaterial&&m.metalness>.8?1.5:1)*(.2+.8*(1-light.moon))
@@ -493,8 +501,10 @@ async function start(){
  let next=-1,closest=7.45
  stops.forEach((s,i)=>{let r=hypot(s.x-pos.x,s.z-pos.z);if(r<closest){closest=r;next=i}})
  if(next>=0&&motor.ground&&!motor.water)motor.last=next
- if(next!==near||next>=0&&!prompt.textContent){near=next;prompt.innerHTML=near<0?'':(near===0?'About Kabir':stops[near].name)}
- prompt.hidden=near<0||lap.active||run.active||speed>9
+ let pn=-1
+ if(next<0){let best=9;places.forEach((p,i)=>{const r=hypot(p.x-pos.x,p.z-pos.z);if(r<best){best=r;pn=i}})}
+ if(next!==near||pn!==placeNear||next>=0&&!prompt.textContent){near=next;placeNear=pn;prompt.innerHTML=near>=0?(near===0?'About Kabir':stops[near].name):pn>=0?places[pn].name:''}
+ prompt.hidden=(near<0&&placeNear<0)||lap.active||run.active||speed>9
  race.hidden=!lap.active&&!run.active
  $('#ridgeNav').hidden=!run.active
  sink.hidden=motor.stuck||motor.bog<.065

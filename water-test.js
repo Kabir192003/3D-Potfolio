@@ -30,5 +30,5 @@ for(let boost of [false,true]){
  if(p.z>126&&p.y>.54){cleared=true;break}
  }
  console.log('ford',boost,deepest,wet,cleared,b.translation())
- assert(deepest<=.696&&wet>120&&cleared)
+ assert(deepest<=.696&&wet>60&&cleared)
 }

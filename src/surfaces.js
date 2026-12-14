@@ -1,6 +1,8 @@
 // Tyre surfaces beyond the original trail materials: [power, side grip, rolling resistance, looseness].
 // Open-world ground (new land and patches) uses these through the same wheel-by-wheel physics as the trail.
 import {landEdge,patchWeight} from './open.js'
+// How deep the silt is under a wheel on a slush patch (0 to .85), feeding the same bogging rules as the trail.
+export function patchSilt(x,z){const p=patchWeight(x,z);return p.kind==='slush'?p.w*.85:0}
 import {distance} from './land.js'
 export const extraHandling={
  sand:[.8,5.4,2.4,.05],snow:[.72,3.9,2.6,.05],ice:[.9,1.9,.5,.012],ash:[.86,6.2,1.8,.03],

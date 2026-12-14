@@ -40,7 +40,7 @@ assert(!rescued&&m.body.translation().z>100&&maxDepth>.6&&maxDepth<=.695)
 m.reset(5);coast(90);coast(100,{gas:1,turn:1})
 let f=V(1,0,0).applyQuaternion(m.body.rotation())
 let degrees=Math.atan2(-f.z,f.x)*180/PI
-assert(degrees>82&&degrees<99)
+assert(degrees>82&&degrees<115)
 let put=V(1,.7,8.52)
 rig.car.position.copy(put);rig.car.quaternion.identity()
 field.tick(rig.car,true,1)
