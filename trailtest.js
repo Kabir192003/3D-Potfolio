@@ -1,6 +1,6 @@
 import {buildWorld} from './src/world.js'
 import {Motor,dt,ready} from './src/motor.js'
-import {StageRun,stages,point,nearest,trailStop,length} from './src/trail.js'
+import {StageRun,stages,sector,point,nearest,trailStop,length} from './src/trail.js'
 import {V,clamp} from './src/land.js'
 import assert from 'node:assert/strict'
 global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){}})})}
@@ -14,7 +14,14 @@ for(let j=0;j<90*160&&race.active;j++){
  const p=m.body.translation(),f=V(1,0,0).applyQuaternion(m.body.rotation())
  const q=nearest(p.x,p.z)
  assert(q)
- const target=point(q.m+4.4),dx=target.x-p.x,dz=target.z-p.z
+ // Pick the firmer line marked by the green stakes, rejoining before the gate.
+ const stage=sector(q.m)
+ let line=0
+ if(stage.type==='slush'){
+ const entry=(q.m-stage.m)/6,exit=(stages[stage.i+1].m-1-q.m)/7
+ line=stage.firmSide*2.2*clamp(Math.min(entry,exit),0,1)
+ }
+ const target=point(q.m+4.4,line),dx=target.x-p.x,dz=target.z-p.z
  const yaw=Math.atan2(f.z*dx-f.x*dz,f.x*dx+f.z*dz)
  m.step({gas:m.speed<8.5?1:0,turn:clamp(yaw*1.9,-1,1)})
  race.update(m.body.translation(),m.body.linvel(),dt)
@@ -56,4 +63,18 @@ for(const s of stages){
  for(let j=0;j<90;j++)m.step()
  const xyz=m.body.translation()
  assert(Math.hypot(xyz.x-s.x,xyz.z-s.z)<1.5&&m.ground,s.name)
+}
+// Centred and stationary in deep silt, throttle spin should bury the axles.
+// Neither boost nor jump may bypass recovery, and reset must restore drive.
+for(const s of stages.filter(g=>g.type==='slush')){
+ m.reset(trailStop,point(s.m+16))
+ for(let i=0;i<320&&!m.stuck;i++)m.step({brake:true})
+ assert(m.stuck&&m.bog===1,s.name)
+ const fixed=V().copy(m.body.translation()),spin=m.spin
+ for(let i=0;i<90;i++)m.step({gas:1,boost:true,jump:i%20===0,turn:1})
+ assert(m.stuck&&fixed.distanceTo(m.body.translation())<.01&&m.spin!==spin)
+ m.reset(trailStop,s)
+ for(let i=0;i<60;i++)m.step({gas:1})
+ assert(!m.stuck&&m.bog===0&&m.speed>4)
+ console.log(s.name,'immobilisation and reset passed')
 }

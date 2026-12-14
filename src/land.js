@@ -1,4 +1,4 @@
-import {nearest,route,sector,terrainY,softness} from './trail.js'
+import {nearest,route,sector,terrainY,softness,siltDepth} from './trail.js'
 import * as T from 'three'
 export const {sin,cos,hypot,abs,min,max,PI,sqrt}=Math,TAU=PI*2
 export const V=(...a)=>new T.Vector3(...a),clamp=T.MathUtils.clamp,smooth=T.MathUtils.smoothstep
@@ -124,13 +124,13 @@ export function groundGeometry(){
  let p=geo.attributes.position,colors=[],depth=[],paths=[]
  let sand=new T.Color(0xffbb71),earth=new T.Color(0x946035),turf=new T.Color(0x868c31),gold=new T.Color(0xb3a83b),color=new T.Color()
  for(let j=0;j<p.count;j++){
- let x=p.getX(j),z=p.getZ(j),y=height(x,z),s=shore(x,z),d=distance(x,z),g=green(x,z,d,s),q=nearest(x,z),wet=softness(q)
- p.setY(j,y);depth.push(WATER-y);paths.push(d,wet,(1-g)*smooth(s,.1,2.1),q&&sector(q.m).type==='slush'?1:0)
+ let x=p.getX(j),z=p.getZ(j),y=height(x,z),s=shore(x,z),d=distance(x,z),g=green(x,z,d,s),q=nearest(x,z),wet=softness(q),silt=siltDepth(q)
+ p.setY(j,y);depth.push(WATER-y);paths.push(d,wet,(1-g)*smooth(s,.1,2.1),q&&sector(q.m).type==='slush'?.25+.75*silt:0)
  color.copy(sand).lerp(earth,.31*smooth(-s,0,3)).lerp(x>139?turf:gold,g).multiplyScalar(.98+rand(-.045,.045)+.04*sin(x*.7+z*.82))
  if(z>174){
  const type=q&&sector(q.m).type
  const soil=type==='rocks'?shale:type==='logs'?rust:ochre
- color.lerp(soil,smooth(z,174,187)*(.83+.12*cos(x+.4*z))).lerp(peat,wet).lerp(reed,g*.85)
+ color.lerp(soil,smooth(z,174,187)*(.83+.12*cos(x+.4*z))).lerp(peat,type==='slush'?wet*(.53+.47*silt):wet).lerp(reed,g*.85)
  }else color.lerp(ochre,.32*(1-g)*smooth(s,0,3))
  colors.push(...color)
  }

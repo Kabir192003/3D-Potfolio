@@ -217,11 +217,25 @@ function trailDetails(){
  }
 }
 
+function siltStakes(stage,end){
+ // Light flexible markers on the bank, outside the suggested tyre line.
+ for(let m=stage.m+5;m<end-4;m+=5.4){
+ const p=point(m,3.8*stage.firmSide)
+ const g=group(batch,p.x,height(p.x,p.z),p.z)
+ g.rotation.y=p.yaw
+ cyl(g,ink,0,.49,0,.087,1.08,7)
+ cyl(g,cream,0,.76,0,.096,.135,7)
+ cyl(g,0x138058,0,1.05,0,.127,.37,7)
+ cyl(g,basic(0x71ffae),0,1.12,0,.132,.135,7)
+ cyl(g,ink,0,1.27,0,.132,.063,7)
+ }
+}
 export function ridge(links){
  trailhead(links)
  for(const gate of stages)marker(gate)
  for(let i=0;i<stages.length;i++){
  const {type,m}=stages[i],end=stages[i+1]?.m??length
+ if(type==='slush')siltStakes(stages[i],end)
  if(type==='rocks'){
  for(let j=m+6;j<end-4;j+=rand(2,3.25)){
  const a=rand(-2.87,2.6)
@@ -256,7 +270,12 @@ export function ridge(links){
  if(rand()<.55)trunk(j,side*5.87,2.61,.451,1.41,true)
  else stump(x,z,y)
  }else if(rand()<.26)cairn(x,z,y)
- else tree(x,z,rand(.56,1.03),pick([0,0,0,1,3,5,7]))
+ else {
+ // Keep low foliage near the high banks so the driver sees the silt and stakes.
+ const size=rand(.56,1.03),species=pick([0,0,0,1,3,5,7])
+ const bank=type==='slush'||sector(j+5).type==='slush'||sector(j-5).type==='slush'
+ tree(x,z,bank?size*.49:size,species)
+ }
  }
  for(let j=0;j<720;j++){
  let x=rand(-17,254),z=rand(180,309),y=height(x,z)

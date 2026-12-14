@@ -1,3 +1,4 @@
+import {axle,extension} from './motor.js'
 import * as T from 'three'
 import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,clamp,smooth,tide,WATER,roadHeight,onBridge} from './land.js'
 import {scene,mesh,group,lights,windows,glow,basic,cream} from './art.js'
@@ -14,11 +15,11 @@ export class Daylight {
  scene.add(sun,sun.target,this.sky,this.fill)
  this.local=Array.from({length:3},()=>{let b=new T.PointLight(0xffa12f,0,8.4,1.68);scene.add(b);return b})
  this.head=new T.SpotLight(0xffe49c,0,14,.62,.75,1.25)
- this.head.position.set(2.31,.57,0);this.head.target.position.set(8.7,-.99,0)
- this.tail=new T.PointLight(0xff1d06,0,3.4,1.5);this.tail.position.set(-2.31,.24,0)
+ this.head.position.set(2.31+extension,.57,0);this.head.target.position.set(8.7,-.99,0)
+ this.tail=new T.PointLight(0xff1d06,0,3.4,1.5);this.tail.position.set(-2.31-extension,.24,0)
  rig.car.add(this.head,this.tail,this.head.target)
  this.headGlow=[]
- for(let s of [-1,1])this.headGlow.push(glow(rig.car,2.32,.59,s*.77,1.91,0xffb548))
+ for(let s of [-1,1])this.headGlow.push(glow(rig.car,2.32+extension,.59,s*.77,1.91,0xffb548))
  const b=this.beacon=new T.SpotLight(0xffe8a9,0,40,.214,.6,1)
  b.position.set(-11.15,4.92,-4.249);scene.add(b,b.target)
  this.tower=glow(scene,-11.15,4.91,-3.56,4.61,0xffb64a)
@@ -81,7 +82,7 @@ export function effects(car){
  ripple(p.x,p.z)
  }
  let tails=[-1,1].map(s=>{
- let base=group(car,-2,.11,s*.72)
+ let base=group(car,-2-extension,.11,s*.72)
  let m=mesh(base,new T.CylinderGeometry(.075,.011,1,8),basic(0xffb37f),-.5,0,0)
  m.rotation.z=-PI/2;glow(base,-.15,0,0,1.36,0xff1837);return base
  })
@@ -92,7 +93,7 @@ export function effects(car){
  obj.frustumCulled=false;scene.add(obj);return {a,obj,age:-j*2.38,x:0,z:0}
  })
  function update(m,dt,t,hits,state){
- let p=car.position,speed=abs(m.speed),trail=m.ground&&speed>1.3,sliding=state.brake||abs(m.slip)>2.35
+ let p=car.position,speed=abs(m.speed),trail=m.ground&&(speed>1.3||m.silt>.26&&m.sliding>.24),sliding=state.brake||abs(m.slip)>2.35
  for(let q of winds){
  q.age+=dt
  if(q.age>1.92){q.age=-rand(4.1,10.2);q.obj.visible=false;continue}
@@ -109,7 +110,7 @@ export function effects(car){
  for(let q of tails){q.visible=state.boost&&state.gas>0&&speed>4;q.scale.x=.54+speed*.058+.18*sin(42*t)}
  if(trail){
  for(let s of [-1,1]){
- let r=V(-1.34,-.68,s*1.092).applyQuaternion(car.quaternion).add(p),i=s<0?0:1
+ let r=V(-axle,-.68,s*1.092).applyQuaternion(car.quaternion).add(p),i=s<0?0:1
  const kind=m.contacts.find(c=>c.i===i*2)?.kind
  const slush=kind==='slush',wet=slush||kind==='mud'
  r.y=roadHeight(r.x,r.z)+.065
@@ -123,7 +124,8 @@ export function effects(car){
  for(let j=0;j<(wet?5:1)&&a.length<208;j++){
  puff(r.x,r.y,r.z,pick(scatter),'clay',wet?1.38:.74)
  const b=a[a.length-1],yaw=rand(.72,2.4)*s
- b.dx+=-f.x*m.speed*.38-f.z*yaw;b.dz+=-f.z*m.speed*.38+f.x*yaw
+ const fling=m.speed+(slush?m.sliding*state.gas*9:0)
+ b.dx+=-f.x*fling*.38-f.z*yaw;b.dz+=-f.z*fling*.38+f.x*yaw
  if(wet)b.s*=1.33
  }
  }

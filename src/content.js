@@ -49,5 +49,5 @@ export const stories=[
  <button class="btn" data-trail>Start the 17-sector run</button>
  <button class="plain" data-go="19">Explore without a timer</button>
  <p id="ridgeTimes"></p>
- <article><h2>Read the terrain</h2><p>Keep a steady throttle on stone and cross fallen trunks diagonally. Use the firmer edges of wet ruts. Follow the route through every gate. Recovery returns you to the last gate with a five-second penalty.</p></article>`]
+ <article><h2>Read the terrain</h2><p>Keep a steady throttle on stone and cross fallen trunks diagonally. Follow the green stakes along the firmer edge at Silt Beds and Tidal Flats. Carry speed past the dark pools. If the wheels start digging in, steer towards the edge before you sink. Once stuck, reset to the previous gate. Each recovery adds five seconds to a timed run.</p></article>`]
 ]

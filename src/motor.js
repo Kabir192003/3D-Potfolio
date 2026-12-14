@@ -1,9 +1,10 @@
-import {patch,handling} from './trail.js'
+import {patch,handling,nearest,siltDepth} from './trail.js'
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
 import {V,solids,props,terrain,trailBodies,stops,clamp,tide,distance,height,roadHeight,FORD,WATER,abs,hypot,min,max} from './land.js'
 const sinusoid=t=>Math.sin(12*t)
-export const ready=R.init(),dt=1/90,radius=.621,wheelPositions=[[-1.34,-1.092],[1.34,-1.092],[-1.34,1.092],[1.34,1.092]]
+export const ready=R.init(),dt=1/90,radius=.621,extension=.2,axle=1.34+extension
+export const wheelPositions=[[-axle,-1.092],[axle,-1.092],[-axle,1.092],[axle,1.092]]
 export class Motor{
  constructor(){
  let w=this.world=new R.World(V(0,-20,0));w.timestep=dt
@@ -26,13 +27,15 @@ export class Motor{
  return {g,b,pos}
  })
  let b=this.body=w.createRigidBody(R.RigidBodyDesc.dynamic().setAngularDamping(1.75).setCanSleep(false).setCcdEnabled(true))
- w.createCollider(R.ColliderDesc.roundCuboid(1.933,.255,.96,.11).setMass(80).setFriction(.19).setRestitution(.18).setTranslation(0,.034,0),b)
- w.createCollider(R.ColliderDesc.roundCuboid(.99,.315,.845,.1).setTranslation(-.32,.834,0).setMass(6),b)
+ w.createCollider(R.ColliderDesc.roundCuboid(1.933+extension,.255,.96,.11).setMass(80).setFriction(.19).setRestitution(.18).setTranslation(0,.034,0),b)
+ w.createCollider(R.ColliderDesc.roundCuboid(.99+extension,.315,.845,.1).setTranslation(-.32,.834,0).setMass(6),b)
  this.before=V();this.oldQ=new T.Quaternion();this.oldHeights=[];this.oldSpin=0;this.oldTurn=0
  this.clock=0;this.reset(0);w.updateSceneQueries()
  }
  reset(i=this.last,s=stops[i]){
  this.last=i;let b=this.body
+ if(this.stuck)b.setBodyType(R.RigidBodyType.Dynamic,true)
+ this.stuck=false;this.bog=0;this.silt=0
  b.setTranslation(V(s.x,.93+roadHeight(s.x,s.z),s.z),true)
  b.setRotation(new T.Quaternion().setFromAxisAngle(V(0,1,0),s.yaw),true)
  b.setLinvel(V(),true);b.setAngvel(V(),true)
@@ -48,12 +51,38 @@ export class Motor{
  restoreProps(){
  for(let {b,pos} of this.movers){b.setTranslation(pos,true);b.setLinvel(V(),true);b.setAngvel(V(),true);b.setRotation(new T.Quaternion(),true)}
  }
+ // Loss of forward motion gives the silt time to pack around the wheels.
+ // Wheelspin and ploughing sideways speed it up. Traction returns on dry soil.
+ bogStep(gas,boost,turn){
+ const deep=clamp((this.silt-.29)/.48,0,1)
+ const speed=abs(this.speed),slow=clamp(1-speed/5.0,0,1)
+ const churn=abs(gas)*(boost?2.45:.94)
+ const scrub=abs(turn)*.48+min(1,abs(this.slip)*.24)
+ const dig=deep*slow*(.43+churn+scrub)
+ const clear=(1-deep)*1.85+clamp((speed-3.5)/3,0,1)*.86
+ this.bog=clamp(this.bog+(dig-clear)*dt,0,1)
+ if(this.bog>=1&&deep>.45&&speed<1.6&&abs(this.slip)<1.4){
+ this.stuck=true;this.speed=this.slip=0;this.queue=0
+ this.body.setLinvel(V(),true);this.body.setAngvel(V(),true)
+ this.body.setBodyType(R.RigidBodyType.Fixed,true)
+ this.onStuck?.()
+ }
+ }
  step({gas=0,turn=0,boost=false,jump=false,brake=false}={}){
  this.remember()
  let b=this.body,vel=V().copy(b.linvel()),p=V().copy(b.translation()),q=b.rotation(),ang=V().copy(b.angvel())
  const up=V(0,1,0).applyQuaternion(q),front=V(1,0,0).applyQuaternion(q),side=V(0,0,1).applyQuaternion(q)
  this.speed=vel.dot(front);this.slip=vel.dot(side)
  this.clock+=dt
+ if(this.stuck){
+ // Only an explicit recovery can free the chassis. Keep the tyres and world live.
+ this.throttle+=(gas-this.throttle)*.27
+ this.sliding=abs(this.throttle)
+ this.spin-=this.throttle*dt*14
+ this.phase=(this.phase+dt)%.62
+ this.world.step()
+ return
+ }
  const previous=this.water
  this.depth=clamp(tide(p.x,p.z,this.clock)-(p.y-.795),0,.695)
  this.water=this.depth>(previous?.014:.055)
@@ -69,15 +98,19 @@ export class Motor{
  b.applyImpulse(V(dx*6,0,dz*6).multiplyScalar(dt*86),true)
  }
  let contact=0,traction=0,sideGrip=0,rolling=0,loose=0,mud=0,rocks=0
- this.contacts.length=0;this.roughness=0
+ this.contacts.length=0;this.roughness=0;this.silt=0
  const south=p.z>175
  for(let i=0;i<4;i++){
  let [x,z]=wheelPositions[i]
  let anchor=V(x,.325,z*.956).applyQuaternion(q),origin=anchor.clone().add(p),dir=up.clone().negate()
  let hit=this.world.castRayAndGetNormal(new R.Ray(origin,dir),1.434,true,undefined,undefined,undefined,b)
  if(hit&&up.y>.21){
- let kind=south?patch(origin.x,origin.z):null
- let gap=hit.toi-.325
+ const road=south?nearest(origin.x,origin.z):null
+ const kind=south?patch(origin.x,origin.z,road):null
+ const silt=kind==='slush'?siltDepth(road):0
+ // The ground yields more as the wheel digs. This drops both the wheel
+ // and the sprung body into the visible surface without moving the terrain.
+ let gap=hit.toi-.325+silt*(.062+this.bog*.32)
  let spring=clamp((.959-gap)*126-vel.clone().add(ang.clone().cross(anchor)).dot(up)*10.7,0,92)
  let n=V().copy(hit.normal);if(n.y<0)n.negate()
  n.lerp(up,south?.56:.37).normalize()
@@ -88,7 +121,8 @@ export class Motor{
  if(kind==='mud'||kind==='slush')mud++
  const obstacle=this.hulls.get(hit.collider.handle)
  if(obstacle)rocks++
- this.contacts.push({i,kind,obstacle})
+ this.silt+=silt*.25
+ this.contacts.push({i,kind,obstacle,silt})
  }
  contact++;b.applyImpulseAtPoint(n.multiplyScalar(86*.25*spring*dt),origin,true)
  }
@@ -99,43 +133,58 @@ export class Motor{
  if(!this.ground&&contact>=2&&vel.y< -3)this.impact?.(-vel.y)
  this.ground=contact>1
  this.surface=this.water?'water':south?patch(p.x,p.z):this.road?'asphalt':'dirt'
+ if(this.ground&&!this.water&&this.silt>0)this.bogStep(gas,boost,turn)
+ else this.bog=max(0,this.bog-2*dt)
  this.dirt=clamp(this.dirt+dt*(this.water?-1.31:mud*.065*min(1,abs(this.speed)/2)),0,1)
  this.sliding=south&&this.ground?(mud/contact)*abs(gas)*max(0,1-abs(this.speed)/12):0
  if(this.ground&&south&&rocks)this.onRough?.(this.roughness)
- this.turn+=(turn-this.turn)*(1-Math.exp(-(turn?12.2:17)*dt))
- this.throttle+=(gas-this.throttle)*(1-Math.exp(-(gas?20:35)*dt))
+ // Changing lock or releasing the wheel should arrest yaw quickly. Keep the
+ // small inputs of a thumbstick proportional and slow the initial bite at speed.
+ const steerRate=!turn?40:turn*this.turn<0?46:32-min(10,abs(this.speed)*.53)
+ this.turn+=(turn-this.turn)*(1-Math.exp(-steerRate*dt))
+ this.throttle+=(gas-this.throttle)*(1-Math.exp(-(gas?43:53)*dt))
  let signal=abs(turn)>.14?Math.sign(turn):0
  this.phase=signal===this.signal?(this.phase+dt)%.62:0;this.signal=signal
+ if(this.stuck)return
  this.cooldown-=dt;this.coyote=this.ground?.085:this.coyote-dt
  if(jump&&!this.jumping)this.queue=.14
  this.jumping=jump;this.queue-=dt
  if(this.ground){
- let v=this.speed,s=abs(v),force=this.throttle*(boost&&gas>0?25:16.5)
- if(gas*v<-.6)force=gas*28
+ let v=this.speed,s=abs(v)
+ const launch=max(0,1-s/11)
+ let force=this.throttle*((boost&&gas>0?25:16.5)+(south?2.3:5.25)*launch)
+ if(gas*v<-.6)force=gas*35
  else if(v<0&&gas<0)force*=clamp((9+v)*.33,0,1)
- let resist=gas?.5:4.7
+ let resist=gas?.5:5.1
  force*=this.water?clamp(1-this.depth*.54,.25,1):this.road?1.13:1
  if(south&&!this.water){
  force*=traction/contact
  resist+=rolling/contact+(loose/contact)*s*s+rocks*.33
+ if(this.silt>0){
+ const deep=this.silt,spin=abs(gas)*(boost?1.65:1)
+ // A measured throttle carries speed across the pool. Excess wheelspin
+ // dredges more material. In shallow slush only the loaded tyres are slowed.
+ force*=max(.045,1-.24*deep-.88*this.bog)
+ resist+=deep*(1.95+3*launch+spin*spin*1.94+abs(this.turn)*1.44+abs(this.slip)*.6)+this.bog*5.2
+ }
  // Different wheel loads on a muddy verge pull the steering toward the rut.
  const pull=this.contacts.reduce((a,{i,kind})=>a+(i<2?-1:1)*handling[kind][2],0)
  b.applyTorqueImpulse(up.clone().multiplyScalar(-pull*v*1.6*dt),true)
  }
- if(brake){resist=27;force=0}
+ if(brake){resist=34;force=0}
  let drag=Math.sign(v)*min(s/dt,resist+s*s*(boost&&gas>0?.033:.059))
- let grip=brake&&s>2?1.95:this.water?4.7:south?sideGrip/contact:this.road?13.5:distance(p.x,p.z)>4.1?7.3:9.85
+ let grip=brake&&s>2?1.95:this.water?4.7:south?sideGrip/contact:this.road?15.7:distance(p.x,p.z)>4.1?8.35:11.95
  let lateral=clamp(this.slip*grip,-(this.road?35:26),this.road?35:26)
  if(!gas&&s<.5&&abs(this.slip)<.7){lateral=this.slip/dt;force=front.y*20; lateral-=side.y*20}
  b.applyImpulse(front.clone().multiplyScalar(force-drag).addScaledVector(side,-lateral).multiplyScalar(86*dt),true)
  // Smooth high-speed steering but retain tight hairpins and brake rotation.
- let lock=clamp(1-max(s-12,0)*.023,.70,1)
- let omega=this.turn*clamp(v*.416,-2.60,2.60)*(south?.93-this.sliding*.12:1)*(brake?1.28:lock)/(1+s*.016)
- b.applyTorqueImpulse(up.clone().multiplyScalar((omega-ang.dot(up))*1300).addScaledVector(front,-this.turn*s*10.1).addScaledVector(side,(force-drag)*13).multiplyScalar(dt),true)
+ let lock=clamp(1-max(s-10,0)*.029,.66,1)
+ let omega=this.turn*clamp(v*.475,-2.53,2.53)*(south?.92-this.sliding*.15:1)*(brake?1.28:lock)/(1+s*.016)
+ b.applyTorqueImpulse(up.clone().multiplyScalar((omega-ang.dot(up))*(south?2850:3650)).addScaledVector(front,-this.turn*s*10.1).addScaledVector(side,(force-drag)*13).multiplyScalar(dt),true)
  }else{
  b.applyTorqueImpulse(V(up.z*-2100,turn*156-ang.y*69,up.x*2100).multiplyScalar(dt),true)
  }
- if(this.queue>0&&this.cooldown<0&&this.coyote>0){
+ if(this.queue>0&&this.cooldown<0&&this.coyote>0&&this.silt<.35&&this.bog<.1){
  b.applyImpulse(V(0,86*9.952,0),true);this.queue=0;this.cooldown=.82;this.ground=false;this.onJump?.()
  }
  this.spin-=(this.speed+this.sliding*gas*7.9)/radius*dt
@@ -161,7 +210,7 @@ export class Motor{
  const grade=V(roadHeight(p.x-.5,p.z)-roadHeight(p.x+.5,p.z),1,roadHeight(p.x,p.z-.5)-roadHeight(p.x,p.z+.5)).normalize()
  shade.quaternion.setFromUnitVectors(V(0,1,0),grade).multiply(new T.Quaternion().setFromEuler(new T.Euler(-Math.PI/2,new T.Euler().setFromQuaternion(car.quaternion,'YXZ').y,0,'YXZ')))
  shade.material.opacity=max(0,.83-max(car.position.y-h,0)*.171);shade.visible=!this.water
- for(let {s,indicator} of signals)indicator.visible=this.signal===-s&&this.phase<.335
+ for(let {s,indicator} of signals)indicator.visible=(this.stuck||this.signal===-s)&&this.phase<.335
  lights.forEach(o=>o.visible=brake)
  if(extras){
  for(const o of extras.reverse)o.visible=this.speed<-.26

@@ -1,5 +1,5 @@
 import {Pad,moveFocus} from './pad.js'
-import {StageRun,stages,trailStop,route,nearest,point,length,slug} from './trail.js'
+import {StageRun,stages,sector,trailStop,route,nearest,point,length,slug} from './trail.js'
 import {flags} from './ridge.js'
 import {Software} from './software.js'
 import * as T from 'three'
@@ -97,8 +97,8 @@ async function start(){
  jump(trailStop)
  practice=stages[i]
  motor.reset(trailStop,point(practice.m+3))
- angle=.37+practice.yaw;angle=Math.atan2(sin(angle),cos(angle))
- elevation=.68;zoom=.88;note(practice.name)
+ angle=(practice.firmSide?-.57:.37)+practice.yaw;angle=Math.atan2(sin(angle),cos(angle))
+ elevation=practice.firmSide?.83:.68;zoom=practice.firmSide?.95:.88;note(practice.name)
  }
  function read(i){
  if(i<0||!stories[i])return
@@ -116,7 +116,7 @@ async function start(){
  clear()
  const rows=[['Drive and steer','WASD / arrows'],['Brake and slide','B'],['Boost','Shift'],['Jump','Space'],['Read nearby stop','Enter'],['Map','M'],['Reset or recover','R'],['Settings','Esc'],['Play or pause music','L'],['Horn','H'],['Orbit · Zoom','Drag · Scroll'],['Save photo','P']]
  show('Controls','<h2>Light</h2><div class="switches">'+['auto','day','dusk','night'].map(v=>'<button data-mode="'+v+'" aria-pressed="'+(v===light.mode)+'">'+v[0].toUpperCase()+v.slice(1)+'</button>').join('')+'</div><p>Auto cycles through a full day in just over three minutes.</p>'+rows.map(a=>'<div class="row">'+a[0]+'<b>'+a[1]+'</b></div>').join('')+'<article><h2>Xbox &amp; PlayStation</h2><p>Connect a controller, then press any button. '+(pad.current?(pad.ps?'PlayStation':'Xbox-style')+' controller connected.':'Use a browser with standard gamepad support.')+'</p>'+
- [['Steer · Look','Left · Right stick'],['Accelerate','RT / R2'],['Brake then reverse','LT / L2'],['Handbrake · Back','B / ○'],['Select · Open stop','A / ×'],['Jump','X / □'],['Boost','RB / R1'],['Horn','LB / L1'],['Reset or recover','Y / △'],['Map','View / Share'],['Settings','Menu / Options'],['Music · Centre view','L3 · R3'],['Navigate menu','D-pad']].map(([a,b])=>'<div class="row padkey">'+a+'<b>'+b+'</b></div>').join('')+'</article><div class="switches"><button data-camera>Reset view</button><button data-home>Return home</button><button data-reset>Reset car</button><button data-restore>Restore world</button><button data-quality>'+(quality?'Use low graphics':'Use full graphics')+'</button><button data-shot>Save photo</button></div><small>Coastal Drive · Copper Ridge · 04</small>')
+ [['Steer · Look','Left · Right stick'],['Accelerate','RT / R2'],['Brake then reverse','LT / L2'],['Handbrake · Back','B / ○'],['Select · Open stop','A / ×'],['Jump','X / □'],['Boost','RB / R1'],['Horn','LB / L1'],['Reset or recover','Y / △'],['Map','View / Share'],['Settings','Menu / Options'],['Music · Centre view','L3 · R3'],['Navigate menu','D-pad']].map(([a,b])=>'<div class="row padkey">'+a+'<b>'+b+'</b></div>').join('')+'</article><div class="switches"><button data-camera>Reset view</button><button data-home>Return home</button><button data-reset>Reset car</button><button data-restore>Restore world</button><button data-quality>'+(quality?'Use low graphics':'Use full graphics')+'</button><button data-shot>Save photo</button></div><small>Coastal Drive · Copper Ridge · 4.1</small>')
  }
  function photo(){renderer.render(scene,camera);cnv.toBlob(b=>{if(!b)return;let a=document.createElement('a');a.download='Coastal-Drive.png';a.href=URL.createObjectURL(b);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)})}
  function toggle(){
@@ -151,8 +151,18 @@ async function start(){
  const p=run.recover();motor.reset(trailStop,p);meadow.prev=null;fx.clear();snap=true;kick=0;clear()
  note('Back at '+p.name+'  +5s')
  }
- function resetCar(){if(run.active)recover();else if(practice&&motor.last===trailStop)trySection(practice.i);else jump(lap.active?5:motor.last,lap.active)}
- $('#recovery').onclick=recover
+ const recovery=$('#recovery'),sink=$('#sink')
+ function resetCar(){
+ if(run.active)return recover()
+ if(motor.stuck){
+ const p=motor.body.translation(),q=nearest(p.x,p.z)
+ if(q)return trySection(sector(q.m).i)
+ }
+ if(practice&&motor.last===trailStop)trySection(practice.i)
+ else jump(lap.active?5:motor.last,lap.active)
+ }
+ recovery.onclick=resetCar
+ motor.onStuck=()=>{pad.pulse(.8,285);kick=.048}
  race.onclick=()=>{note(run.active?'Trail run ended':'Lap ended');lap.stop();run.stop()}
  run.onGate=()=>{kick=.019;pad.pulse(.22,88)}
  run.onFinish=()=>{pad.pulse(.6,260);read(trailStop)}
@@ -178,7 +188,8 @@ async function start(){
  if(tabNav&&(enter||k==='Space')&&e.target?.closest?.('button'))return
  if(enter){
  e.preventDefault();e.stopPropagation()
- if(!e.repeat&&!lap.active&&!run.active&&near>=0)prompt.click()
+ if(!e.repeat&&motor.stuck)resetCar()
+ else if(!e.repeat&&!lap.active&&!run.active&&near>=0)prompt.click()
  return
  }
  if(k.startsWith('Arrow')||k==='Space'||k.startsWith('Key')){
@@ -243,6 +254,7 @@ async function start(){
  }
  if(action==='menu')help()
  if(action==='map')map()
+ if(action==='accept'&&motor.stuck)return resetCar()
  if(action==='accept'&&near>=0&&!run.active&&!lap.active)read(near)
  if(action==='jump')pressed=true
  if(action==='horn')sound.horn()
@@ -263,6 +275,15 @@ async function start(){
  const p=route[(i+length)%length];c.lineTo(p.x,p.z)
  }
  c.strokeStyle='#7d7961';c.lineWidth=7;c.stroke()
+ // Draw the same safe shoulder on the local map as the roadside reflectors.
+ for(const s of stages)if(s.firmSide&&mid>=s.m-52&&mid<stages[s.i+1].m+52){
+ c.beginPath()
+ for(let j=s.m+5;j<stages[s.i+1].m-5;j+=2){
+ const pt=point(j,s.firmSide*2.35)
+ c.lineTo(pt.x,pt.z)
+ }
+ c.strokeStyle='#56f2ad';c.lineWidth=.97;c.stroke()
+ }
  c.strokeStyle='#ffcb6b';c.lineWidth=.85;c.setLineDash([1.2,1.3]);c.stroke();c.setLineDash([])
  c.beginPath();c.arc(gate.x,gate.z,2.1,0,TAU);c.fillStyle='#ffb331';c.fill()
  const f=V(1,0,0).applyQuaternion(rig.car.quaternion)
@@ -320,7 +341,14 @@ async function start(){
  prompt.hidden=near<0||lap.active||run.active||speed>9
  race.hidden=!lap.active&&!run.active
  $('#ridgeNav').hidden=!run.active
- $('#recovery').hidden=!run.active||(!run.off&&(!run.running||speed>2.5))
+ sink.hidden=motor.stuck||motor.bog<.065
+ if(!sink.hidden)sink.style.setProperty('--fill',motor.bog)
+ recovery.hidden=!motor.stuck&&(!sink.hidden||!run.active||(!run.off&&(!run.running||speed>2.5)))
+ if(!recovery.hidden){
+ const label=motor.stuck?'Bogged down · Reset'+(run.active?' +5s':''):'Recover +5s'
+ if(recovery.textContent!==label)recovery.textContent=label
+ recovery.classList.toggle('bogged',motor.stuck)
+ }
  let target=run.active?run.next%stages.length:-1
  if(lastFlag!==target){
  flags.forEach((v,i)=>v.forEach(o=>o.visible=i===target))

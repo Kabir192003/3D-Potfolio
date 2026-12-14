@@ -1,3 +1,4 @@
+import {axle} from './motor.js'
 import * as T from 'three'
 import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,solid,groundGeometry,approach,stops,green,shore,clamp,distance,tide,WATER,smooth} from './land.js'
 import {scene,batch,box,cyl,mesh,rock,beam,group,wood,ink,cream,red,animations,mat,blob} from './art.js'
@@ -42,6 +43,13 @@ export function ground(){
  float ripple=sin(skid*16.-time*9.)*(1.-smoothstep(1.,4.7,skid));
  float flash=smoothstep(.79,.92,clod.w*.61+grit.y*.29+.08*sin(p.y*18.+time*2.)+.13*ripple);
  dirt+=puddle*(.15+.09*lane.w)*(cloud.w*.58+flash);
+ // The darkest, rippling patches are the deepest parts of the two silt beds.
+ float basin=smoothstep(.35,.68,lane.w+.14*(clod.w-.5)+.08*(grit.w-.5));
+ float streak=sin(p.x*3.+sin(p.y*1.33)+clod.x*3.+.45*time)+sin(p.y*17.+cloud.y*5.+ripple*1.6+clod.y*4.);
+ float shine=smoothstep(1.69,1.96,streak)*(.3+.7*clod.z);
+ vec3 silt=mix(vec3(.047,.024,.021),vec3(.132,.076,.056),cloud.z)+.045*clod.x;
+ dirt=mix(dirt,silt+shine*vec3(.46,.341,.239)+.015*ripple,basin*.92);
+ dirt+=vec3(.106,.066,.029)*4.*basin*(1.-basin)*smoothstep(.42,.9,clod.z);
  diffuseColor.rgb=mix(diffuseColor.rgb*(.96+tint*.43),dirt,lane.z);
  `)
  }
@@ -278,7 +286,7 @@ export class Meadow{
  if(!ground||abs((a+.5)*7-p.x)>5.89||abs((b+.5)*7-p.z)>5.89)continue
  for(let blade of q.blades){
  let dx=blade.x-p.x,dz=blade.z-p.z
- if(abs(dx*f.x+dz*f.z)>1.64||abs(abs(dx*f.z-dz*f.x)-.94)>.415)continue
+ if(abs(dx*f.x+dz*f.z)>axle+.3||abs(abs(dx*f.z-dz*f.x)-.94)>.415)continue
  if(!this.pressed.has(blade))hits++
  if(!this.pressed.has(blade)||t-blade.down>13)this.set({...blade,chunk:q},.018)
  blade.chunk=q;blade.down=t;this.pressed.add(blade)

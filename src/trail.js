@@ -40,11 +40,11 @@ export function nearest(x,z){
 export const stages=[
  [0,'Copper Ridge','gravel'],[43,'Red cut','rocks'],[91,'Peat bog','mud'],
  [141,'The staircase','rocks'],[189,'Switchbacks','gravel'],[238,'Timber drop','logs'],
- [278,'Otter ford','water'],[321,'Silt beds','slush'],[363,'The quarry','rocks'],
+ [278,'Otter ford','water'],[321,'Silt beds','slush',1],[363,'The quarry','rocks'],
  [414,'Foxglove bend','mud'],[460,'Sawpit','logs'],[511,'Windbreak','gravel'],
- [560,'Tidal flats','slush'],[611,'Basalt steps','rocks'],[655,'Pine run','logs'],
+ [560,'Tidal flats','slush',-1],[611,'Basalt steps','rocks'],[655,'Pine run','logs'],
  [699,'Backwater','water'],[743,'Home straight','gravel']
-].map(([m,name,type],i)=>({m,name,type,i,...point(m)}))
+].map(([m,name,type,firmSide],i)=>({m,name,type,firmSide,i,...point(m)}))
 export const slug=s=>s.name.toLowerCase().replaceAll(' ','-')
 export function sector(m){
  for(let i=stages.length-1;i>=0;i--)if(m>=stages[i].m)return stages[i]
@@ -65,6 +65,18 @@ export function softness(q){
  const start=s.m,end=stages[s.i+1].m
  return smoothstep(q.m-start,1,7)*smoothstep(end-q.m,1,7)*(1-smoothstep(q.d+.39*cos(q.m*.83)+.18*sin(q.m*1.52),2.45,4.23))
 }
+// Pockets alternate across the track. The same field drives the wet sheen,
+// rut geometry and load on each tyre. There is always a firmer shoulder.
+export function siltDepth(q){
+ if(!q||q.d>=4.3)return 0
+ const stage=sector(q.m)
+ if(stage.type!=='slush')return 0
+ const t=q.m-stage.m,tidal=stage.firmSide<0
+ const line=(tidal?-1:1)*(.76*cos((t-8)*.139)+.19*sin(t*.71))
+ const across=1-smoothstep(abs(q.side-line)+.14*sin(t*1.1+q.side),1.25,3.04)
+ const pool=smoothstep(t,5,11)*(1-smoothstep(t,tidal?39:31,tidal?45:37))
+ return across*pool*(.88+.12*sin(t*.44))
+}
 export function terrainY(x,z,q,edge){
  const ridges=sin(.108*x+.036*z)+cos(.18*z-.092*x)+.44*sin(.31*x+.215*z)
  let base=(4.5+2.07*ridges+1.6*cos(.038*x-.07*z))*smoothstep(edge,0,15)
@@ -76,7 +88,7 @@ export function terrainY(x,z,q,edge){
  const crag=stage.type==='rocks'?.103:.036
  const uneven=crag*(.6*cos(m*1.76+side*.77)+.46*sin(m*2.52-side*1.78)+.64*sin(.7*m)*cos(side*2.12))
  const cross=side*.067*sin(.103*m)
- const y=altitude(m)+(uneven+cross-rut*(.042+soft*.082)-soft*.19)*smoothstep(min(m,length-m),6,20)
+ const y=altitude(m)+(uneven+cross-rut*(.042+soft*.082)-soft*.19-siltDepth(q)*.136)*smoothstep(min(m,length-m),6,20)
  return y+(base-y)*smoothstep(d,4.05,9)
 }
 export const handling={
@@ -84,8 +96,7 @@ export const handling={
  mud:[.72,4.14,3.8,.080],slush:[.66,3.17,3.12,.064],water:[.93,6.3,1.01,.012],scrub:[.78,6.4,2.53,.036]
 }
 // Resolve the material under each loaded tyre, including the shallower outer line.
-export function patch(x,z){
- const q=nearest(x,z)
+export function patch(x,z,q=nearest(x,z)){
  if(!q||q.d>4.65)return 'scrub'
  const type=sector(q.m).type
  return (type==='mud'||type==='slush')&&softness(q)<.28?'gravel':type
