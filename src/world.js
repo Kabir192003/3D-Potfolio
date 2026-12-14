@@ -1,11 +1,12 @@
 import {ridge} from './ridge.js'
 import {exhibits} from './exhibits.js'
 import * as T from 'three'
-import {V,PI,TAU,clamp,rand,cos,sin,pick,abs,max,min,height,solid,stops,track,mountain,shore,WATER,bridges,distance} from './land.js'
+import {V,PI,TAU,clamp,rand,cos,sin,pick,abs,max,min,height,solid,stops,track,mountain,shore,WATER,bridges,distance,clear} from './land.js'
 import {scene,batch,box,cyl,mesh,rock,beam,group,wood,ink,cream,red,teal,animations,mat,blob,sign,label,glow,lamp,windows,crate,basic,bake} from './art.js'
 import {ground,flora,leaves,blossomWind} from './nature.js'
 export const gates=[],links=[]
 function fence(x,z,n){
+ [x,z]=clear(x+n*.675,z,3.2);x-=n*.675
  for(let j=0;j<=n;j++){
  let a=x+j*1.35
  box(batch,wood,a,.45,z,.144,.99,.144);box(batch,0xeea65f,a,.948,z,.163,.084,.173)
@@ -146,16 +147,17 @@ function circuit(){
 }
 function districts(){
  for(let i of [1,2,3,4,7,8]){
- let {x,z}=stops[i];cabin(x,z-6.42,i)
+ let {x,z}=stops[i];cabin(...clear(x,z-6.42,4.4),i)
  lamp(x-4.1,z-2.65);lamp(x+4.1,z-2.65)
  if(i!==8)fence(x+4.59,z-3.49,4);crate(x-3.42,z-4.94,2);crate(x-4.6,z-4.94)
- let g=group(batch,x+3.89,0,z-4.9)
+ const [bx,bz]=clear(x+3.89,z-4.6,3.4),g=group(batch,bx,0,bz-.3)
  for(let j=0;j<4;j++)box(g,wood,0,.582,j*.201,1.961,.088,.177)
  for(let s of [-1,1]){box(g,ink,s*.719,.579,0,.117,1.148,.111);box(g,ink,s*.719,.27,.546,.116,.531,.106)}
  for(let j=0;j<2;j++)box(g,wood,0,.884+j*.24,0,1.995,.207,.089)
- solid(x+3.89,0,z-4.6,2,.92,.72)
+ solid(bx,0,bz,2,.92,.72)
  }
  for(let [x,z,i] of [[-14,9,10],[4,138,4],[46,72,6],[82,110,9],[106,144,13],[219,37,11],[175,112,12]]){
+ [x,z]=clear(x,z,4.7)
  let y=height(x,z)
  box(batch,wood,x,y+1,z,.16,2,.19);box(batch,teal,x,y+1.87,z,4.56,.956,.194);label(batch,stops[i].place,x,y+1.87,z+.107,4.356,.836)
  solid(x,y,z,.22,2.32,.22);lamp(x-2.83,z)
