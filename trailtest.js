@@ -8,7 +8,7 @@ await ready
 buildWorld()
 const m=new Motor(),race=new StageRun(),seen=new Set()
 m.reset(trailStop);race.start()
-let drift=0,articulation=0,braked=0,water=0,change=0
+let drift=0,articulation=0,braked=0,water=0
 race.onGate=()=>console.log(stages[race.next-1].name,race.time.toFixed(2))
 for(let j=0;j<90*160&&race.active;j++){
  const p=m.body.translation(),f=V(1,0,0).applyQuaternion(m.body.rotation())
@@ -39,6 +39,13 @@ race.start();race.update(point(100),V(3,0,0),dt)
 assert(race.off&&race.next===1)
 assert.equal(race.recover().m,0)
 assert(race.time>=5)
+// A wide line outside the flag must never advance the route or lock out a retry.
+race.start()
+for(let i=1;i<=61;i++)race.update(point(i,5.1),V(3,0,0),dt)
+assert(race.off&&race.missed&&race.next===1&&race.progress<=stages[1].m)
+race.update(point(40),V(3,0,0),dt)
+race.update(point(43),V(3,0,0),dt)
+assert(!race.off&&!race.missed&&race.next===2)
 // Access from the main island must remain open after scenery changes.
 m.reset(13,{x:108,z:153,yaw:-Math.PI/2})
 for(let j=0;j<460&&m.body.translation().z<196;j++)m.step({gas:1})

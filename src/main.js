@@ -329,8 +329,8 @@ async function start(){
  if(run.active){
  const q=stages[target],phase=stages[run.next-1]
  race.title='End trail run'
- $('#timer').textContent=run.off?'Off trail · Rejoin the route':phase.name+'   '+run.next+'/17   '+clock(run.time)
- const aim=point(run.progress+7)
+ $('#timer').textContent=run.missed?'Missed gate · Turn back':run.off?'Off trail · Rejoin the route':phase.name+'   '+run.next+'/17   '+clock(run.time)
+ const aim=point(run.missed?(q.m||length)-3:run.progress+(run.off?0:7))
  $('#bearing').style.transform='rotate('+(Math.atan2(aim.x-pos.x,pos.z-aim.z)+angle)+'rad)'
  navigate(pos,motor.surface,q)
  }

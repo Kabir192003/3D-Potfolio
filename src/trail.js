@@ -95,11 +95,11 @@ export class StageRun{
  this.best=Infinity;this.stop()
  try{this.best=Number(localStorage.getItem('coastal.ridge.v1'))||Infinity}catch{}
  }
- start(){this.active=true;this.running=false;this.time=0;this.next=1;this.resets=0;this.last=null;this.off=false;this.progress=0}
- stop(){this.active=false;this.running=false;this.off=false}
+ start(){this.active=true;this.running=false;this.time=0;this.next=1;this.resets=0;this.last=null;this.off=false;this.missed=false;this.progress=0}
+ stop(){this.active=false;this.running=false;this.off=false;this.missed=false}
  recover(){
  const p=stages[this.next-1]
- this.time+=5;this.resets++;this.progress=p.m;this.off=false
+ this.time+=5;this.resets++;this.progress=p.m;this.off=false;this.missed=false
  return p
  }
  update(p,v,dt){
@@ -108,11 +108,14 @@ export class StageRun{
  if(!this.running)return
  this.time+=dt
  const q=nearest(p.x,p.z)
- if(q&&this.next===stages.length&&this.progress>length-3&&q.m<1.15)q.m+=length
- this.off=!q||q.d>6.7||q.m>this.progress+9||q.m<this.progress-10
- if(this.off)return
- this.progress=min(length,max(this.progress,q.m))
  const gate=stages[this.next%stages.length],dx=p.x-gate.x,dz=p.z-gate.z
+ const end=gate.m||length
+ if(q&&end===length&&this.progress>length-10&&q.m<12)q.m+=length
+ // Stop counting distance at a missed gate so the driver can turn back and retry it.
+ if(q&&q.m>=this.progress-10&&q.m<=this.progress+9)this.missed=q.m>end+1.05
+ this.off=!q||q.d>6.7||q.m>this.progress+9||q.m<this.progress-10||this.missed
+ if(this.off)return
+ this.progress=min(end,max(this.progress,q.m))
  if(hypot(dx,dz)>4.27||abs(dx*gate.dx+dz*gate.dz)>1.05||v.x*gate.dx+v.z*gate.dz<=.06)return
  if(this.next<stages.length){this.next++;this.onGate?.();return}
  this.stop();this.last=this.time
