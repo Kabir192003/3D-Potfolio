@@ -127,14 +127,26 @@ function coach(g,c,x,y,z,w,h,d,r=.055){
 const rubber=0x1c1926,trim=0x332e39,alloy=0x706876,brass=0xffac45
 function tyre(w,s){
  cyl(w,rubber,0,0,0,.582,.514,28).rotation.x=PI/2
- for(let j=0;j<20;j++){
- const t=TAU*j/20
+ // Aggressive all-terrain tread: staggered chevron centre blocks, chunky shoulder lugs
+ // that wrap onto the sidewall, and a ring of raised lettering and sipes.
+ for(let j=0;j<28;j++){
+ const t=TAU*j/28
  for(const a of [-1,1]){
  const g=group(w);g.rotation.z=t
- box(g,trim,.578,0,.148*a,.084,.121,.294).rotation.x=.31*a
- box(g,0x272433,.518,0,.258*a,.159,.087,.067)
+ box(g,trim,.58,0,.148*a,.092,.13,.3).rotation.x=.31*a
+ box(g,trim,.585,0,.066*a,.078,.095,.11).rotation.x=-.52*a
+ box(g,0x272433,.52,0,.262*a,.17,.095,.075)
+ box(g,rubber,.565,0,.236*a,.07,.075,.12).rotation.y=.4*a
  }
+ const g=group(w);g.rotation.z=t+TAU/56
+ box(g,trim,.588,0,0,.082,.12,.13)
+ box(g,0x2a2735,.5,0,.288,.105,.06,.032);box(g,0x2a2735,.5,0,-.288,.105,.06,.032)
  }
+ for(const a of [-1,1])for(let j=0;j<36;j++){
+ const g=group(w);g.rotation.z=TAU*j/36
+ box(g,0x2c2938,.46,0,.272*a,j%3?.034:.07,.02,.022)
+ }
+ for(const a of [-1,1])cyl(w,rubber,0,0,.272*a,.49,.02,36).rotation.x=PI/2
  for(const [z,c,r] of [[.263,rubber,.47],[.276,alloy,.392],[.292,brass,.352],[.31,trim,.299],[.321,rubber,.236],[.346,alloy,.147],[.362,red,.091]])
  cyl(w,c,0,0,s*z,r,.035,24).rotation.x=PI/2
  for(let i=0;i<12;i++){

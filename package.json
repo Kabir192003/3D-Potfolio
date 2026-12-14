@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node sim.js && node water-test.js && node laptest.js && node trailtest.js && node padtest.js"
+    "test": "node sim.js && node water-test.js && node laptest.js && node trailtest.js && node padtest.js && node wildtest.js"
   },
   "dependencies": {
     "three": "0.170.0",
