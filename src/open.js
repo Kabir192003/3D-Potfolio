@@ -94,7 +94,7 @@ export function generatePatches(ok,count=130){
  for(let tries=0;tries<count*60&&list.length<count;tries++){
  const x=bounds.minX+rnd()*(bounds.maxX-bounds.minX),z=bounds.minZ+rnd()*(bounds.maxZ-bounds.minZ)
  if(!ok(x,z))continue
- const rx=9+rnd()*18,rz=rx*(.5+rnd()*.6)
+ const rx=5+rnd()*9,rz=rx*(.55+rnd()*.6)
  if(list.some(p=>hypot(p.x-x,p.z-z)<(p.rx+rx)*.9))continue
  list.push({x,z,rx,rz,yaw:rnd()*PI,seed:rnd()*10,kind:PATCH_KINDS[floor(rnd()*PATCH_KINDS.length)]})
  }

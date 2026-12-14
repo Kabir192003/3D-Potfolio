@@ -224,6 +224,6 @@ export const obstaclePatches=[]
  }
  })
 }
-setPatches([...obstaclePatches,...generatePatches((x,z)=>isOpen(x,z)&&distance(x,z)>7&&(landEdge(x,z)>10||shore(x,z)>10),140)])
+setPatches([...obstaclePatches,...generatePatches((x,z)=>isOpen(x,z)&&distance(x,z)>7&&(landEdge(x,z)>10||shore(x,z)>10),230)])
 patchEdge=true
 export {bounds}

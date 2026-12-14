@@ -3,11 +3,12 @@
 // wind turbines, farms, camps, huts, standing stones and lookouts. Trails carry natural obstacles like the
 // Copper Ridge course: rock steps, fallen timber and slush pools marked with green stakes.
 import * as T from 'three'
-import {batch,box,cyl,rock,group,label,basic,cream,wood,red,teal,ink,lamp,crate} from './art.js'
+import {scene,batch,box,cyl,rock,group,label,basic,cream,wood,red,teal,ink,lamp,crate} from './art.js'
 import {height,solid,distance,clear,shore,green,places,obstacles,obstaclePatches,openWorld as trailNet,trailBodies,hypot,PI,TAU,sin,cos,pick} from './land.js'
 import {lands,landEdge,patchWeight} from './open.js'
 import {tree,setCrownDensity} from './nature.js'
 import {turbine} from './exhibits.js'
+import {addGlowStake,buildGlowStakes} from './glowstakes.js'
 // Deterministic and separate from the generator used by the rest of the world.
 let seed=88123
 const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
@@ -45,7 +46,7 @@ function trunk(x,z,yaw,long,rad){
 function stakes(x,z,yaw,rx,rz){
  for(let i=-3;i<=3;i++)for(const s of [-1,1]){
  const px=x+cos(yaw)*i*rx*.3-sin(yaw)*s*(rz+1.4),pz=z+sin(yaw)*i*rx*.3+cos(yaw)*s*(rz+1.4),y=height(px,pz)
- box(batch,bark,px,y+.55,pz,.13,1.1,.13);box(batch,0x65c43a,px,y+1.15,pz,.2,.3,.2)
+ box(batch,bark,px,y+.55,pz,.13,1.1,.13);addGlowStake(px,y+1.15,pz)
  }
 }
 function boulder(x,z,s,color=0x8a7b72){
@@ -68,13 +69,39 @@ function bush(x,z,s=1){
  for(let k=0;k<4;k++)rock(batch,[0x4e8b34,0x6b9b2c,0x3f7a3a,0x83a427][k%4],x+(rnd()-.5)*1.1*s,y+.3*s,z+(rnd()-.5)*1.1*s,(.55+rnd()*.35)*s,(.45+rnd()*.3)*s,(.55+rnd()*.35)*s)
  if(rnd()<.45)for(let k=0;k<5;k++)rock(batch,[0xff6a8a,0xffd23c,0xfff1f1][k%3],x+(rnd()-.5)*1.3*s,y+.62*s,z+(rnd()-.5)*1.3*s,.09*s)
 }
+// Flowers are instanced: one draw call for every head and one for every stem, so the meadows can be
+// planted as thickly as the island's own.
+const bloom=[]
+const BLOOM=[cream,0xffdf32,0xfb7b60,0xb78bff,0xff9ec4]
 function flowers(x,z){
- const y=height(x,z),c=[cream,0xffdf32,0xfb7b60,0xb78bff,0xff9ec4][Math.floor(rnd()*5)]
- for(let i=0;i<4;i++){
- const a=x+(rnd()-.5)*.8,b=z+(rnd()-.5)*.8,h=.4+rnd()*.4
- cyl(batch,0x618425,a,y+h*.5,b,.019,h,4)
- cyl(batch,c,a,y+h,b,.057,.105,6,.108)
- }
+ const y=height(x,z),c=BLOOM[Math.floor(rnd()*5)]
+ for(let i=0;i<3;i++)bloom.push([x+(rnd()-.5)*.9,y,z+(rnd()-.5)*.9,.4+rnd()*.4,c])
+}
+function buildFlowers(){
+ const N=bloom.length;if(!N)return
+ const heads=new T.InstancedMesh(new T.CylinderGeometry(.11,.058,.12,5),new T.MeshLambertMaterial(),N)
+ const stems=new T.InstancedMesh(new T.CylinderGeometry(.02,.02,1,3),new T.MeshLambertMaterial({color:0x618425}),N)
+ const o=new T.Object3D(),col=new T.Color()
+ bloom.forEach(([x,y,z,h,c],i)=>{
+ o.position.set(x,y+h,z);o.scale.set(1,1,1);o.updateMatrix();heads.setMatrixAt(i,o.matrix);heads.setColorAt(i,col.set(c))
+ o.position.set(x,y+h*.5,z);o.scale.set(1,h,1);o.updateMatrix();stems.setMatrixAt(i,o.matrix)
+ })
+ for(const m of [heads,stems]){m.frustumCulled=false;m.castShadow=false;scene.add(m)}
+}
+function pebbles(x,z,n){
+ const y=height(x,z)
+ for(let i=0;i<n;i++)rock(batch,pick([0x826b63,0x9a8f86,0xb3a595,0x6b5e57]),x+(rnd()-.5)*2.4,y+.08,z+(rnd()-.5)*2.4,.12+rnd()*.2,.09+rnd()*.12,.12+rnd()*.2)
+}
+function reeds(x,z){
+ const y=height(x,z)
+ for(let i=0;i<5;i++){const h=.9+rnd()*.7;cyl(batch,[0x6b7a2c,0x8a8a3c,0x5a6a28][i%3],x+(rnd()-.5)*.9,y+h*.5,z+(rnd()-.5)*.9,.03,h,3)}
+}
+// Patch cores are never bare: stones and pebbles on rocky ground, reeds in the mud, scrub on heath.
+function patchDetail(kind,x,z,r){
+ if(kind==='rocks'){if(r<.06)boulder(x,z,.6+rnd()*.6);else if(r<.85)pebbles(x,z,5)}
+ else if(kind==='gravel'||kind==='clay'||kind==='sand'){if(r<.75)pebbles(x,z,3)}
+ else if(kind==='mud'||kind==='slush'){if(r<.4)reeds(x,z);else if(r<.46)log(x,z,.7)}
+ else if(kind==='scrub'&&r<.6)bush(x,z,.9)
 }
 function haybale(x,z){
  const y=height(x,z),g=group(batch,x,y+.55,z);g.rotation.y=rnd()*PI
@@ -249,39 +276,35 @@ export function openWorld(){
  // ---- the land itself ----
  for(const l of lands){
  const east=l.id==='east'
- // Leafy trees (the island's round, coloured canopies) with a good share of pines (the Christmas-tree shape), grown in woods.
- for(let x=l.cx-l.rx;x<l.cx+l.rx;x+=5.2)for(let z=l.cz-l.rz;z<l.cz+l.rz;z+=5.2){
- const px=x+rnd()*5.2,pz=z+rnd()*5.2
- if(landEdge(px,pz)<6||!dry(px,pz)||distance(px,pz)<5.4||!free(px,pz,0))continue
- const [cx,cz]=clear(px,pz,5.4)
- if(!free(cx,cz,0)||!dry(cx,cz))continue
- const wd=Math.max(0,noise(cx*.6,cz*.6)),chance=.12+.5*wd,r=rnd()
+ // Leafy trees (the island's round, coloured canopies) with a good share of pines (the Christmas-tree shape),
+ // grown in woods. About 10 trees per 1000 m2, matching the island's densest meadows.
+ for(let x=l.cx-l.rx;x<l.cx+l.rx;x+=3.7)for(let z=l.cz-l.rz;z<l.cz+l.rz;z+=3.7){
+ const px=x+rnd()*3.7,pz=z+rnd()*3.7
+ if(landEdge(px,pz)<3||height(px,pz)<.3||shore(px,pz)<3||distance(px,pz)<4.6||!free(px,pz,0))continue
+ const [cx,cz]=clear(px,pz,4.6)
+ if(!free(cx,cz,0)||height(cx,cz)<.3)continue
+ const wd=Math.max(0,noise(cx*.6,cz*.6)),chance=.26+.5*wd,r=rnd()
  const {w,kind}=patchWeight(cx,cz)
- if(w>.3){
- if(kind==='rocks'&&r<.2)boulder(cx,cz,.7+rnd()*.7)
- else if((kind==='mud'||kind==='slush')&&r<.1)log(cx,cz,.8+rnd()*.5)
- else if(kind==='scrub'&&r<.35)bush(cx,cz,.9)
- continue
- }
+ if(w>.55){patchDetail(kind,cx,cz,r);continue}
  if(r<chance){
  claim(cx,cz,0)
  if(rnd()<(east?.6:.36))tree(cx,cz,.85+rnd()*.75,0)
  else{setCrownDensity(.38);tree(cx,cz,.8+rnd()*.7,LEAFY[Math.floor(rnd()*LEAFY.length)]);setCrownDensity(1)}
- }else if(r<chance+.13)bush(cx,cz,.8+rnd()*.6)
- else if(r<chance+.16){claim(cx,cz,0);boulder(cx,cz,.7+rnd()*1.2,pick([0x826b63,0x615262,0x8d716a]))}
- else if(r<chance+.175)log(cx,cz,.8+rnd()*.5)
- else if(r<chance+.19)stump(cx,cz,.8+rnd()*.5)
+ }else if(r<chance+.2)bush(cx,cz,.8+rnd()*.6)
+ else if(r<chance+.24){claim(cx,cz,0);boulder(cx,cz,.7+rnd()*1.2,pick([0x826b63,0x615262,0x8d716a]))}
+ else if(r<chance+.265)log(cx,cz,.8+rnd()*.5)
+ else if(r<chance+.285)stump(cx,cz,.8+rnd()*.5)
  }
- // Meadow flowers wherever the grass grows.
- for(let i=0;i<1100;i++){
+ // Meadow flowers wherever the grass grows, as thick as the island's first meadow.
+ for(let i=0;i<16000;i++){
  const x=l.cx+(rnd()*2-1)*l.rx,z=l.cz+(rnd()*2-1)*l.rz
- if(landEdge(x,z)<8||green(x,z)<.5||distance(x,z)<4.5||!dry(x,z))continue
+ if(landEdge(x,z)<6||green(x,z)<.45||distance(x,z)<4||height(x,z)<.3)continue
  flowers(x,z)
  }
  // Sheep on the open meadows and wind turbines on the high ground, as on the island.
- for(let f=0;f<7;f++){
+ for(let f=0;f<9;f++){
  const x=l.cx+(rnd()*2-1)*l.rx*.8,z=l.cz+(rnd()*2-1)*l.rz*.8
- if(landEdge(x,z)<12||green(x,z)<.7||distance(x,z)<9||!dry(x,z))continue
+ if(landEdge(x,z)<12||green(x,z)<.7||distance(x,z)<9||height(x,z)<.3)continue
  for(let i=0;i<3+Math.floor(rnd()*3);i++)sheep(x+i*1.9+between(-.6,.6),z+between(-2,2))
  }
  for(let f=0;f<(east?3:1);f++){
@@ -289,4 +312,5 @@ export function openWorld(){
  if(landEdge(x,z)>16&&dry(x,z)&&distance(x,z)>10)turbine(x,z,.85+rnd()*.2)
  }
  }
+ buildFlowers();buildGlowStakes()
 }

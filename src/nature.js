@@ -94,7 +94,9 @@ export function ground(){
  }
 }
 const crowns=[],occupied=[],cherries=[]
+export const treeLog=[],nightValue=()=>night.value,warmValue=()=>warm.value
 export function tree(x,z,size=1,kind=1,base=height(x,z)){
+ treeLog.push([x,z,kind])
  let y=base,s=size
  const sakura=kind===2||kind===6||kind===7
  if(sakura)cherries.push({x,y,z,s})
