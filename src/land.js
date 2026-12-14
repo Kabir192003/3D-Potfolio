@@ -48,6 +48,30 @@ export function distance(x,z,kind=-1){
  best=min(best,(a-q.dx*f)**2+(b-q.dz*f)**2)
  }return sqrt(best)
 }
+// Push a point sideways until it is at least `gap` metres from the centre line of every
+// road, so scenery never stands in the drive path or crowds its edge.
+export function clear(x,z,gap){
+ for(let pass=0;pass<4;pass++){
+ const list=index.get(key(x,z));if(!list)break
+ let best=gap*gap,bx=0,bz=0,hit=false
+ for(const q of list){
+ const a=x-q.x,b=z-q.z,f=clamp((a*q.dx+b*q.dz)/q.d,0,1),px=q.x+q.dx*f,pz=q.z+q.dz*f,d=(x-px)**2+(z-pz)**2
+ if(d<best){best=d;bx=px;bz=pz;hit=true}
+ }
+ if(!hit)break
+ let dx=x-bx,dz=z-bz,len=Math.hypot(dx,dz)
+ if(len<.01){dx=-list[0].dz;dz=list[0].dx;len=Math.hypot(dx,dz)||1}
+ x=bx+dx/len*(gap+.05);z=bz+dz/len*(gap+.05)
+ }
+ // Where two roads meet one push can land in the other road. Search outwards for open ground.
+ if(distance(x,z)<gap-.1){
+ for(let r=gap;r<gap+8;r+=.5)for(let k=0;k<24;k++){
+ const px=x+Math.cos(k*PI/12)*r,pz=z+Math.sin(k*PI/12)*r
+ if(distance(px,pz)>=gap){return [px,pz]}
+ }
+ }
+ return [x,z]
+}
 export const WATER=-.52,FORD=WATER-.70
 // Planks, rails, vegetation clearance and physics use one local coordinate frame.
 export const bridges=[[108,86,0],[117.4,118,0],[94,58.4,PI/2]]

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {V,PI,TAU,rand,sin,cos,pick,height,distance,stops,solid,props,track,mountain,shore,abs,approach} from './land.js'
+import {V,PI,TAU,rand,sin,cos,pick,height,distance,stops,solid,props,track,mountain,shore,abs,approach,clear} from './land.js'
 import {scene,batch,box,cyl,mesh,rock,beam,group,wood,ink,cream,red,teal,animations,label,glow,lamp,windows,crate,basic,compact} from './art.js'
 const brass=0xffac38,navy=0x243244,cedar=0xd67f46
 function buoyRing(g,x,y,z,s=1){
@@ -143,7 +143,8 @@ function roadside(){
  for(let i=0;i<3;i++)rock(g,i?red:brass,1.08+.189*cos(i*2.094),.259,-.49+.189*sin(i*2.094),.149)
  lamp(16,43.9,true)
  // Timber stalls and striped folding awnings at junctions.
- for(const [x,z] of [[26.6,46.6],[-29,36.3],[6.68,25.9],[40,11.4],[67,80],[80,120],[162,127],[130,70],[36,129]]){
+ for(let [x,z] of [[26.6,46.6],[-29,36.3],[6.68,25.9],[40,11.4],[67,80],[80,120],[162,127],[130,70],[36,129]]){
+ [x,z]=clear(x,z,4.4)
  let y=height(x,z)
  if(y<-.1)continue
  let t=group(batch,x,y,z)
@@ -168,6 +169,7 @@ function roadside(){
  }
 }
 function turbine(x,z,size){
+ [x,z]=clear(x,z,7.5)
  const y=height(x,z),g=group(batch,x,y,z)
  g.scale.setScalar(size)
  cyl(g,0xffe6bc,0,2.781,0,1.58,5.595,12,1.16)

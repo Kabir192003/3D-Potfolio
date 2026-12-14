@@ -4,7 +4,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {FontLoader} from 'three/addons/loaders/FontLoader.js'
 import {TextGeometry} from 'three/addons/geometries/TextGeometry.js'
 import letters from 'three/examples/fonts/helvetiker_bold.typeface.json' with {type:'json'}
-import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,solid,props} from './land.js'
+import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,solid,props,clear} from './land.js'
 import {wheelPositions,axle,extension} from './motor.js'
 export const scene=new T.Scene(),batch=new T.Group(),animations=[],lights=[],windows=[],ink=0x20343c,red=0xff4121,cream=0xfff3cf,wood=0xb65a31,teal=0x12514e
 scene.background=new T.Color(0xffdfaa);scene.fog=new T.Fog(0xffdfaa,51,108)
@@ -67,6 +67,7 @@ export function sign(){
  solid(0,0,-3.04,14.5,3.54,.9)
 }
 export function lamp(x,z,small=false){
+ [x,z]=clear(x,z,3.4)
  let y=height(x,z),g=group(batch,x,y,z),h=small?1.12:3.1
  cyl(g,ink,0,.24,0,.26,.48,8,.17);cyl(g,ink,0,h*.48,0,.096,h*.95,8,.065)
  box(g,ink,0,h-.3,0,.55,.09,.55);box(g,ink,0,h+.3,0,.62,.09,.62)
