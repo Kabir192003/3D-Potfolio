@@ -33,7 +33,7 @@ export const stories=[
  ['The practice yard','<p>Line up with the timber jump, accelerate through the crates and boost up the ramp. The cones and crates can all move.</p><button class="plain" data-restore>Restack the obstacles</button>'],
  ['Heather Pass','<p>Follow the winding road up through the heather. Park by the viewing deck and drag the camera around for a view across the water.</p>'],
  ['Pine Hollow','<p>Pull up by the fire and take a breather. Switch to moonlight in the controls to see the camp after dark.</p>'],
- ['Copper Strand','<p>The rock arches sit just off the southern shore. Follow the road west for the crossing back to the circuit, or east to climb through the pines.</p>'],
+ ['Copper Strand','<p>The rock arches sit just off the southern shore. Drive south through the middle arch to reach Copper Ridge, or follow the road west to the circuit.</p><button class="btn" data-read="19">Off-road trail</button>'],
  ['Settld',`<p>Moving from Hyderabad to Dublin, I had to work out whether a cheaper room was worth the extra commute. Settld puts both numbers in the same place.</p>
  ${section('From the front door to campus','Compare 110 neighbourhoods across nine colleges. Check rent, the door-to-door journey and nearby supermarkets before you shortlist a place.',link('Try Settld','https://which-dublin.vercel.app/')+link('Source code',gh+'/WhichDublin'))}
  <button class="plain" data-read="1">All projects</button>`],
@@ -44,5 +44,10 @@ export const stories=[
  ${section('Designing for trust','I used IBM Carbon to keep the controls and interaction patterns consistent across 18 screens. I built the interface in React with Supabase behind it.',link('Explore WorkHive','https://kabir192003.github.io/WorkHive/'))}
  <button class="plain" data-read="1">All projects</button>`],
  ['Cherry grove','<p>Follow the petals along the path to the lagoon. Try a quick turn under the blossoms, or park by the picnic blanket and drag to frame a photo.</p><button class="btn" data-shot>Save a scene photo</button>'],
- ['Timber bridge','<p>Cross to the east bank for the hill road to the Colour studio, or turn back towards the wildflowers and the lagoon.</p><div class="switches"><button data-go="15">Colour studio</button><button data-go="6">Lagoon</button></div>']
+ ['Timber bridge','<p>Cross to the east bank for the hill road to the Colour studio, or turn back towards the wildflowers and the lagoon.</p><div class="switches"><button data-go="15">Colour studio</button><button data-go="6">Lagoon</button></div>'],
+ ['Copper Ridge',`<p>Follow the amber flags for 803 metres through the southern highlands. Climb the rock steps, cross two tidal fords and pick your line through the bogs.</p>
+ <button class="btn" data-trail>Start the 17-sector run</button>
+ <button class="plain" data-go="19">Explore without a timer</button>
+ <p id="ridgeTimes"></p>
+ <article><h2>Read the terrain</h2><p>Keep a steady throttle on stone and cross fallen trunks diagonally. Use the firmer edges of wet ruts. Follow the route through every gate. Recovery returns you to the last gate with a five-second penalty.</p></article>`]
 ]

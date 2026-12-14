@@ -1,0 +1,52 @@
+import {buildWorld} from './src/world.js'
+import {Motor,dt,ready} from './src/motor.js'
+import {StageRun,stages,point,nearest,trailStop,length} from './src/trail.js'
+import {V,clamp} from './src/land.js'
+import assert from 'node:assert/strict'
+global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){}})})}
+await ready
+buildWorld()
+const m=new Motor(),race=new StageRun(),seen=new Set()
+m.reset(trailStop);race.start()
+let drift=0,articulation=0,braked=0,water=0,change=0
+race.onGate=()=>console.log(stages[race.next-1].name,race.time.toFixed(2))
+for(let j=0;j<90*160&&race.active;j++){
+ const p=m.body.translation(),f=V(1,0,0).applyQuaternion(m.body.rotation())
+ const q=nearest(p.x,p.z)
+ assert(q)
+ const target=point(q.m+4.4),dx=target.x-p.x,dz=target.z-p.z
+ const yaw=Math.atan2(f.z*dx-f.x*dz,f.x*dx+f.z*dz)
+ m.step({gas:m.speed<8.5?1:0,turn:clamp(yaw*1.9,-1,1)})
+ race.update(m.body.translation(),m.body.linvel(),dt)
+ drift=Math.max(drift,q.d)
+ if(m.water)water++
+ for(const c of m.contacts){
+ seen.add(c.kind)
+ if(c.obstacle){
+ seen.add(c.obstacle)
+ articulation=Math.max(articulation,Math.max(...m.heights)-Math.min(...m.heights))
+ }
+ }
+ if(m.speed<.5)braked++
+ else braked=0
+ if(braked>100||race.off&&j>100||race.time>144){console.log('interrupted',p,m.speed,q,race.next,race.progress);break}
+}
+console.log(race.time.toFixed(2),drift,articulation,seen,water)
+assert(race.last&&race.progress>length-2&&race.resets===0)
+assert(drift<4.2&&articulation>.12&&water>150)
+for(const name of ['rock','log','slush','gravel','mud'])assert(seen.has(name))
+race.start();race.update(point(100),V(3,0,0),dt)
+assert(race.off&&race.next===1)
+assert.equal(race.recover().m,0)
+assert(race.time>=5)
+// Access from the main island must remain open after scenery changes.
+m.reset(13,{x:108,z:153,yaw:-Math.PI/2})
+for(let j=0;j<460&&m.body.translation().z<196;j++)m.step({gas:1})
+console.log('Copper Strand arrival',m.body.translation())
+assert(m.body.translation().z>=196)
+for(const s of stages){
+ m.reset(trailStop,s)
+ for(let j=0;j<90;j++)m.step()
+ const xyz=m.body.translation()
+ assert(Math.hypot(xyz.x-s.x,xyz.z-s.z)<1.5&&m.ground,s.name)
+}

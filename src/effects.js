@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,clamp,smooth,tide,WATER} from './land.js'
+import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,clamp,smooth,tide,WATER,roadHeight,onBridge} from './land.js'
 import {scene,mesh,group,lights,windows,glow,basic,cream} from './art.js'
 import {weather} from './nature.js'
 const color=c=>new T.Color(c)
@@ -14,11 +14,11 @@ export class Daylight {
  scene.add(sun,sun.target,this.sky,this.fill)
  this.local=Array.from({length:3},()=>{let b=new T.PointLight(0xffa12f,0,8.4,1.68);scene.add(b);return b})
  this.head=new T.SpotLight(0xffe49c,0,14,.62,.75,1.25)
- this.head.position.set(1.95,.49,0);this.head.target.position.set(8.7,-.99,0)
+ this.head.position.set(2.31,.57,0);this.head.target.position.set(8.7,-.99,0)
  this.tail=new T.PointLight(0xff1d06,0,3.4,1.5);this.tail.position.set(-2.31,.24,0)
  rig.car.add(this.head,this.tail,this.head.target)
  this.headGlow=[]
- for(let s of [-1,1])this.headGlow.push(glow(rig.car,2.19,.345,s*.62,1.91,0xffb548))
+ for(let s of [-1,1])this.headGlow.push(glow(rig.car,2.32,.59,s*.77,1.91,0xffb548))
  const b=this.beacon=new T.SpotLight(0xffe8a9,0,40,.214,.6,1)
  b.position.set(-11.15,4.92,-4.249);scene.add(b,b.target)
  this.tower=glow(scene,-11.15,4.91,-3.56,4.61,0xffb64a)
@@ -109,36 +109,60 @@ export function effects(car){
  for(let q of tails){q.visible=state.boost&&state.gas>0&&speed>4;q.scale.x=.54+speed*.058+.18*sin(42*t)}
  if(trail){
  for(let s of [-1,1]){
- let r=V(-1.273,-.58,s*.93).applyQuaternion(car.quaternion).add(p),i=s<0?0:1
+ let r=V(-1.34,-.68,s*1.092).applyQuaternion(car.quaternion).add(p),i=s<0?0:1
+ const kind=m.contacts.find(c=>c.i===i*2)?.kind
+ const slush=kind==='slush',wet=slush||kind==='mud'
+ r.y=roadHeight(r.x,r.z)+.065
  if(m.water&&t>stir){
  ripple(r.x,r.z);for(let j=0;j<4;j++)puff(r.x,WATER+.127,r.z,0xc3fffc,'foam')
  if(s===1)stir=t+.09
  }else if(!m.water&&t>when&&(!m.road||sliding)){
- puff(r.x,r.y,r.z,hits?pick([0xb4e356,0x73ad28,0xffd865]):m.road?0xadb5bc:0xfad091,hits?'grass':'dust')
+ if(wet||kind==='gravel'||kind==='rocks'){
+ const f=V(1,0,0).applyQuaternion(car.quaternion)
+ const scatter=wet?(slush?[0xcbac83,0x8e7155,0xa48a71]:[0x5a321f,0x763a24,0x9a5634]):[0x776259,0xa08069,0xb69168]
+ for(let j=0;j<(wet?5:1)&&a.length<208;j++){
+ puff(r.x,r.y,r.z,pick(scatter),'clay',wet?1.38:.74)
+ const b=a[a.length-1],yaw=rand(.72,2.4)*s
+ b.dx+=-f.x*m.speed*.38-f.z*yaw;b.dz+=-f.z*m.speed*.38+f.x*yaw
+ if(wet)b.s*=1.33
+ }
+ }
+ if(!wet)puff(r.x,r.y,r.z,hits?pick([0xb4e356,0x73ad28,0xffd865]):m.road?0xadb5bc:0xfad091,hits?'grass':'dust')
  if(s===1)when=t+.03
  }
- if(!m.water&&p.y>.54&&p.y<.85&&(sliding||speed>10)){
+ if(!m.water&&!onBridge(r.x,r.z,.12)&&(sliding||speed>10||kind||m.dirt>.2)){
  let prev=last[i],len=prev?r.distanceTo(prev):0
- if(len>.075&&len<1.6){
+ if(len>.255&&len<2){
  let q=marks.find(q=>!q.visible)
  if(!q){
- if(marks.length>=128)q=marks.shift()
- else {q=mesh(scene,new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:0x39251a,transparent:true,depthWrite:false}));q.castShadow=q.receiveShadow=false}
+ if(marks.length>=138)q=marks.shift()
+ else {q=mesh(scene,new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:0x39251a,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));q.castShadow=q.receiveShadow=false}
  marks.push(q)
  }
- q.position.lerpVectors(prev,r,.5);q.position.y=.082;q.scale.set(len+.038,.227,1);q.rotation.set(-PI/2,-Math.atan2(r.z-prev.z,r.x-prev.x),0,'YXZ')
- q.visible=true;q.life=1;q.density=sliding?.49:.164
+ q.position.lerpVectors(prev,r,.5)
+ const dx=(r.x-prev.x)/len,dz=(r.z-prev.z)/len
+ const vertices=q.geometry.attributes.position
+ const width=wet?.246:.178
+ for(let k=0;k<4;k++){
+ const u=(k%2?1:-1)*(.5*len+.018),v=(k<2?1:-1)*width
+ const x=dx*u-dz*v,z=dz*u+dx*v
+ vertices.setXYZ(k,x,roadHeight(x+q.position.x,z+q.position.z)-q.position.y+(m.road?.075:.03),z)
  }
- if(!prev||len>.075)last[i]=r
+ vertices.needsUpdate=true;q.material.side=T.DoubleSide
+ q.visible=true;q.life=1;q.density=wet?.54:sliding?.41:m.dirt>.2?.33:.167
+ q.fade=wet?.071:.2
+ }
+ if(!prev||len>.255)last[i]=r
  }else last[i]=null
  }
  }else last=[null,null]
- for(let q of marks)if(q.visible){q.life-=dt*.21;q.visible=q.life>0;q.material.opacity=q.density*q.life}
+ for(let q of marks)if(q.visible){q.life-=dt*q.fade;q.visible=q.life>0;q.material.opacity=q.density*q.life}
  for(let q of ripples)if(q.visible){q.life-=dt*.91;q.visible=q.life>0;q.material.opacity=.6*q.life;q.scale.setScalar(.14+2.65*(1-q.life));q.position.y=tide(q.position.x,q.position.z,t)+.064}
  let count=0
  for(let v of a){
  v.life-=dt/v.span;if(v.life<0)continue
  v.x+=v.dx*dt;v.y+=v.dy*dt;v.z+=v.dz*dt;v.dy-=dt*(v.kind==='dust'?4.4:12.9)
+ if(v.kind==='clay'&&v.dy<0&&v.y<height(v.x,v.z)){v.life=0;continue}
  let s=v.s*v.life*(v.kind==='dust'?1.89-v.life:1)
  o.position.set(v.x,v.y,v.z);o.scale.set(s,v.kind==='grass'?s*.31:s,s);o.rotation.set(v.life*6.4,v.x,v.z);o.updateMatrix()
  pool.setMatrixAt(count,o.matrix);pool.setColorAt(count,col.setHex(v.c));count++

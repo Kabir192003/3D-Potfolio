@@ -5,19 +5,44 @@ const time={value:0},night={value:0},warm={value:0},focus={value:V()}
 export function weather(t,dusk,moon,car){time.value=t;night.value=moon;warm.value=dusk;focus.value.copy(car)}
 export function ground(){
  const bed=new T.MeshLambertMaterial({vertexColors:true})
+ // A mipmapped noise field sampled at four scales keeps the fine grit stable
+ // when the camera moves. The wheel bands follow the actual road network.
+ const pixels=new Uint8Array(256*256*4)
+ let seed=4741
+ for(let i=0;i<pixels.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;pixels[i]=seed>>>24}
+ const noise=new T.DataTexture(pixels,256,256,T.RGBAFormat)
+ noise.magFilter=T.LinearFilter;noise.minFilter=T.LinearMipMapLinearFilter
+ noise.generateMipmaps=true;noise.wrapS=noise.wrapT=T.RepeatWrapping;noise.needsUpdate=true
  bed.onBeforeCompile=s=>{
- s.vertexShader='attribute float court; varying vec3 lane;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
- lane=vec3(position.x,position.z,court);`)
- s.fragmentShader='varying vec3 lane;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
- vec2 pos=lane.xy*vec2(.858,1.31);
- pos.x+=mod(floor(pos.y),2.)*.5;
- vec2 cell=abs(fract(pos)-.5);
- float hsh=fract(sin(dot(floor(pos),vec2(12.9898,78.233)))*437.17);
- float r=length(max(cell-vec2(.416,.385),vec2(0.)));
- float seam=smoothstep(.062,.095,r);
- float shade=(hsh-.5)*.069-seam*.112;
- float patina=.61+.2*sin(lane.x*1.12+lane.y*.53)+.19*cos(lane.y*1.326);
- diffuseColor.rgb*=1.+shade*patina*lane.z;
+ Object.assign(s.uniforms,{soilNoise:{value:noise},time,focus})
+ s.vertexShader='attribute vec4 surface; varying vec2 soilPos; varying vec4 lane;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+ soilPos=position.xz;lane=surface;`)
+ s.fragmentShader='uniform sampler2D soilNoise;uniform float time;uniform vec3 focus;varying vec2 soilPos;varying vec4 lane;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ vec2 p=soilPos;
+ vec4 cloud=texture2D(soilNoise,p*.00163);
+ vec4 clod=texture2D(soilNoise,p*.0069);
+ vec4 grit=texture2D(soilNoise,p*.038);
+ vec4 sand=texture2D(soilNoise,p*.157);
+ float grain=.53*cloud.x+.28*clod.y+.13*grit.y+.06*sand.w;
+ float dist=lane.x+.36*(cloud.y-.5)+.19*(clod.y-.5)+.12*(grit.w-.5);
+ float track=abs(dist-1.08);
+ float rut=1.-smoothstep(.07,.24+.53*clod.z,track);
+ float lip=1.-smoothstep(.015,.23,abs(track-.43));
+ float outer=smoothstep(1.7,3.8,dist);
+ float tint=(grain-.5)*.49+(grit.x-.5)*.119+(sand.x-.5)*.132;
+ float bits=smoothstep(.72,.93,grit.x)*(.45+.55*clod.z);
+ float specks=smoothstep(.76,.95,sand.z);
+ vec3 dirt=diffuseColor.rgb;
+ dirt*=1.+tint-.205*rut*(.54+clod.x)+.067*lip-.09*outer-.31*bits+.23*specks;
+ dirt*=mix(vec3(1.06,1.02,.93),vec3(.85,.89,.82),cloud.z);
+ float mud=lane.y;
+ float puddle=smoothstep(.46,.555,mud*(.45*cloud.y+.37*clod.w+.09*grit.x+.37*rut));
+ dirt=mix(dirt,vec3(.12,.054,.03)+lane.w*vec3(.043,.061,.055),puddle*.85);
+ float skid=length(focus.xz-p);
+ float ripple=sin(skid*16.-time*9.)*(1.-smoothstep(1.,4.7,skid));
+ float flash=smoothstep(.79,.92,clod.w*.61+grit.y*.29+.08*sin(p.y*18.+time*2.)+.13*ripple);
+ dirt+=puddle*(.15+.09*lane.w)*(cloud.w*.58+flash);
+ diffuseColor.rgb=mix(diffuseColor.rgb*(.96+tint*.43),dirt,lane.z);
  `)
  }
  const sea=new T.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.91,depthWrite:false})
@@ -56,7 +81,7 @@ export function ground(){
  let water=mesh(scene,surface,sea);water.castShadow=false;water.renderOrder=1
  }
  for(let x=-2;x<=2;x++)for(let z=-2;z<=2;z++)if(x||z){
- let g=new T.PlaneGeometry(420,210,90,52);g.rotateX(-PI/2);g.translate(90+x*420,WATER,70+z*210);g.setAttribute('depthToBed',new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(5),1))
+ let g=new T.PlaneGeometry(420,350,90,52);g.rotateX(-PI/2);g.translate(90+x*420,WATER,140+z*350);g.setAttribute('depthToBed',new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(5),1))
  let m=mesh(scene,g,sea);m.castShadow=false;m.renderOrder=1
  }
 }
@@ -225,7 +250,7 @@ export class Meadow{
  root.copy(rust).lerp(olive,rng())
  for(let n=0;n<2;n++){
  const dx=cos(r)*w,dz=sin(r)*w,l=(index+n*3)*3
- const down=x>129?height(x-dx,z-dz)-.02:h,up=x>129?height(x+dx,z+dz)-.02:h
+ const down=x>129||z>170?height(x-dx,z-dz)-.02:h,up=x>129||z>170?height(x+dx,z+dz)-.02:h
  points.set([x-dx,down,z-dz,x+dx,up,z+dz,x,h,z],l)
  root.toArray(colors,l);root.toArray(colors,l+3);tip.toArray(colors,l+6)
  normals.set([0,.93,.35,0,.93,.35,0,1,.05],l)

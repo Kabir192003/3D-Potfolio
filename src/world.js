@@ -1,3 +1,4 @@
+import {ridge} from './ridge.js'
 import {exhibits} from './exhibits.js'
 import * as T from 'three'
 import {V,PI,TAU,clamp,rand,cos,sin,pick,abs,max,min,height,solid,stops,track,mountain,shore,WATER,bridges,distance} from './land.js'
@@ -209,7 +210,7 @@ function districts(){
  if(j===0||j===8)solid(x,0,z,2.72,4,2.8)
  }
 }
-export function buildWorld(){ground();harbour();districts();details();circuit();exhibits(links);flora();leaves();blossomWind();bake()}
+export function buildWorld(){ground();harbour();districts();details();circuit();exhibits(links);flora();ridge(links);leaves();blossomWind();bake()}
 export const buoys=[]
 function details(){
  for(let i=0;i<8;i++){

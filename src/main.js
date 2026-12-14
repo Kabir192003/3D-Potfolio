@@ -1,3 +1,6 @@
+import {Pad,moveFocus} from './pad.js'
+import {StageRun,stages,trailStop,route,nearest,point,length,slug} from './trail.js'
+import {flags} from './ridge.js'
 import {Software} from './software.js'
 import * as T from 'three'
 import {scene,animations,buildCar} from './art.js'
@@ -18,7 +21,7 @@ function show(title,html,wide=false,place=''){
  $('section').innerHTML=(place?'<small>'+place+'</small>':'')+'<h1 id="heading">'+title+'</h1>'+html
  if(!panel.open)panel.showModal()
  panel.scrollTop=0
- const first=panel.querySelector('[data-run],section button,section .btn')||$('#heading')
+ const first=panel.querySelector('[data-run],[data-trail],section button,section .btn')||$('#heading')
  if(first.id==='heading')first.tabIndex=-1
  first.focus({preventScroll:true})
 }
@@ -31,13 +34,13 @@ function chart(car){
 
  let c=$('#chart'),ctx=c.getContext('2d'),scale=2.5
  if(!backing){
- let b=backing=document.createElement('canvas');b.width=832;b.height=432;let q=b.getContext('2d')
- for(let y=0;y<216;y++)for(let x=0;x<416;x++){
+ let b=backing=document.createElement('canvas');b.width=832;b.height=700;let q=b.getContext('2d')
+ for(let y=0;y<350;y++)for(let x=0;x<416;x++){
  let a=x-116,z=y-32,s=shore(a,z),h=height(a,z),d=distance(a,z)
  q.fillStyle=h<-.5?(h<-2?'#165878':'#34afaf'):d<3.6?'#ffcd87':s<1.6?'#eeb270':h>6?'#6a8e44':green(a,z)>.48?'#95b447':'#eec37a'
  q.fillRect(2*x,2*y,2,2)
  }
- for(let [path,clr,w] of [[track,'#fff2d6',23],[track,'#493945',19],[mountain,'#ffcb8f',9]]){
+ for(let [path,clr,w] of [[track,'#fff2d6',23],[track,'#493945',19],[mountain,'#ffcb8f',9],[route,'#562d21',16],[route,'#ffad38',8]]){
  q.strokeStyle=clr;q.lineWidth=w;q.lineJoin='round';q.beginPath()
  path.forEach(p=>q.lineTo((p.x+116)*2,(p.z+32)*2));q.stroke()
  }
@@ -50,7 +53,7 @@ function chart(car){
  }
  let dots=stops.map((s,i)=>{
  let x=(s.x+116)*scale,y=(s.z+32)*scale
- ctx.fillStyle=i<5||i===7||i===8||(i>=14&&i<=16)?'#133239':'#983415';ctx.strokeStyle='#fff9e6';ctx.lineWidth=4
+ ctx.fillStyle=i===trailStop?'#b54611':i<5||i===7||i===8||(i>=14&&i<=16)?'#133239':'#983415';ctx.strokeStyle='#fff9e6';ctx.lineWidth=4
  ctx.beginPath();ctx.arc(x,y,15,0,TAU);ctx.fill();ctx.stroke()
  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fffaee';ctx.font='800 18px Coast';ctx.fillText(i+1,x,y+1)
  return {x,y,i}
@@ -67,6 +70,8 @@ async function start(){
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
  await Promise.all([ready,document.fonts.load('800 32px Coast')])
  buildWorld()
+ const pad=new Pad(),run=new StageRun()
+ let padState={},lastFlag=-2,practice=null
  let rig=buildCar(),motor=new Motor(),meadow=new Meadow(),light=new Daylight(rig),fx=effects(rig.car),sound=new Music(),lap=new Lap()
  renderer.car=rig.car;renderer.light=light;let zoom=1,angle=0,elevation=.583,dist=38,wide=38,drive=31,quality=true
  function resize(){
@@ -81,24 +86,37 @@ async function start(){
  let stamp=performance.now(),acc=0,t=0,moved=false,near=0,snap=true,pressed=false,kick=0
  let tabNav=false,filteredZoom=1
  const any=(...k)=>k.some(x=>keys.has(x))
- const input=()=>({gas:control.gas||+any('KeyW','ArrowUp')-any('KeyS','ArrowDown'),turn:control.turn||+any('KeyA','ArrowLeft')-any('KeyD','ArrowRight'),brake:any('KeyB','ControlLeft'),boost:any('ShiftLeft','ShiftRight'),jump:pressed||any('Space')})
+ const input=()=>({gas:control.gas||+any('KeyW','ArrowUp')-any('KeyS','ArrowDown')||padState.gas,turn:control.turn||+any('KeyA','ArrowLeft')-any('KeyD','ArrowRight')||padState.turn,brake:padState.brake||any('KeyB','ControlLeft'),boost:padState.boost||any('ShiftLeft','ShiftRight'),jump:pressed||any('Space')})
  function clear(){keys.clear();control.gas=control.turn=0;pressed=false;pointers.clear();$('#stick i').style.transform='none'}
- function jump(i,run=false){
- clear();acc=0;lap.stop();motor.reset(i);near=i;prompt.innerHTML='';meadow.prev=null;fx.clear();snap=true;moved=i!==0;angle=i===5?-.53:i===18?.44:0;elevation=.583;zoom=1;kick=0
- if(run){motor.restoreProps();lap.start();$('#notice').hidden=true}
- panel.close();cnv.focus({preventScroll:true});if(!run)note(stops[i].place)
+ function jump(i,timed=false){
+ clear();practice=null;acc=0;lap.stop();run.stop();motor.reset(i);near=i;prompt.innerHTML='';meadow.prev=null;fx.clear();snap=true;moved=i!==0;angle=i===5?-.53:i===18?.44:0;elevation=.583;zoom=i===trailStop?1.12:1;kick=0
+ if(timed){if(i===trailStop)run.start();else{motor.restoreProps();lap.start()}$('#notice').hidden=true}
+ panel.close();cnv.focus({preventScroll:true});if(!timed)note(stops[i].place)
+ }
+ function trySection(i){
+ jump(trailStop)
+ practice=stages[i]
+ motor.reset(trailStop,point(practice.m+3))
+ angle=.37+practice.yaw;angle=Math.atan2(sin(angle),cos(angle))
+ elevation=.68;zoom=.88;note(practice.name)
  }
  function read(i){
  if(i<0||!stories[i])return
  clear()
- show(stories[i][0],stories[i][1]+(i===near?'':'<button class="btn" data-go="'+i+'">Go to '+stops[i].place+' →</button>'),false,stops[i].place)
+ show(stories[i][0],stories[i][1]+(i===near||i===trailStop?'':'<button class="btn" data-go="'+i+'">Go to '+stops[i].place+' →</button>'),false,stops[i].place)
+ if(i===trailStop){
+ const rec=$('#ridgeTimes')
+ rec.insertAdjacentHTML('afterend','<h2>Practise a section</h2><div class="switches">'+stages.slice(1).map(s=>'<button data-section="'+s.i+'">'+s.name+'</button>').join('')+'</div>')
+ rec.textContent=(run.last?'Last run '+clock(run.last)+'  ·  ':'')+(isFinite(run.best)?'Best '+clock(run.best):'')
+ }
  if(i===5&&isFinite(lap.best))$('#times').textContent='Best lap '+clock(lap.best)+(lap.last?'  ·  Last lap '+clock(lap.last):'')
  }
- function map(){clear();show('Coastal Drive','<div class="mapgrid"><div><canvas id="chart" width="1040" height="540" aria-label="Island map"></canvas><p>Choose a stop to read about it, or use Go to take the car there.</p></div><div>'+list()+'</div></div>',true,'Kabir Sharma  /  Island map');chart(rig.car)}
+ function map(){clear();show('Coastal Drive','<div class="mapgrid"><div><button id="trial" data-read="19">Copper Ridge · Off-road trail →</button><canvas id="chart" width="1040" height="875" aria-label="Island map"></canvas><p>Choose a stop to read about it, or use Go to take the car there.</p></div><div>'+list()+'</div></div>',true,'Kabir Sharma  /  Island map');chart(rig.car)}
  function help(){
  clear()
- const rows=[['Drive and steer','WASD / arrows'],['Brake and slide','B'],['Boost','Shift'],['Jump','Space'],['Read nearby stop','Enter'],['Map','M'],['Reset car','R'],['Play or pause music','L'],['Horn','H'],['Orbit · Zoom','Drag · Scroll'],['Save photo','P']]
- show('Controls','<h2>Light</h2><div class="switches">'+['auto','day','dusk','night'].map(v=>'<button data-mode="'+v+'" aria-pressed="'+(v===light.mode)+'">'+v[0].toUpperCase()+v.slice(1)+'</button>').join('')+'</div><p>Auto cycles through a full day in just over three minutes.</p>'+rows.map(a=>'<div class="row">'+a[0]+'<b>'+a[1]+'</b></div>').join('')+'<div class="switches"><button data-camera>Reset view</button><button data-home>Return home</button><button data-reset>Reset car</button><button data-restore>Restore world</button><button data-quality>'+(quality?'Use low graphics':'Use full graphics')+'</button><button data-shot>Save photo</button></div><small>Coastal Drive · Blossom edition · 03</small>')
+ const rows=[['Drive and steer','WASD / arrows'],['Brake and slide','B'],['Boost','Shift'],['Jump','Space'],['Read nearby stop','Enter'],['Map','M'],['Reset or recover','R'],['Settings','Esc'],['Play or pause music','L'],['Horn','H'],['Orbit · Zoom','Drag · Scroll'],['Save photo','P']]
+ show('Controls','<h2>Light</h2><div class="switches">'+['auto','day','dusk','night'].map(v=>'<button data-mode="'+v+'" aria-pressed="'+(v===light.mode)+'">'+v[0].toUpperCase()+v.slice(1)+'</button>').join('')+'</div><p>Auto cycles through a full day in just over three minutes.</p>'+rows.map(a=>'<div class="row">'+a[0]+'<b>'+a[1]+'</b></div>').join('')+'<article><h2>Xbox &amp; PlayStation</h2><p>Connect a controller, then press any button. '+(pad.current?(pad.ps?'PlayStation':'Xbox-style')+' controller connected.':'Use a browser with standard gamepad support.')+'</p>'+
+ [['Steer · Look','Left · Right stick'],['Accelerate','RT / R2'],['Brake then reverse','LT / L2'],['Handbrake · Back','B / ○'],['Select · Open stop','A / ×'],['Jump','X / □'],['Boost','RB / R1'],['Horn','LB / L1'],['Reset or recover','Y / △'],['Map','View / Share'],['Settings','Menu / Options'],['Music · Centre view','L3 · R3'],['Navigate menu','D-pad']].map(([a,b])=>'<div class="row padkey">'+a+'<b>'+b+'</b></div>').join('')+'</article><div class="switches"><button data-camera>Reset view</button><button data-home>Return home</button><button data-reset>Reset car</button><button data-restore>Restore world</button><button data-quality>'+(quality?'Use low graphics':'Use full graphics')+'</button><button data-shot>Save photo</button></div><small>Coastal Drive · Copper Ridge · 04</small>')
  }
  function photo(){renderer.render(scene,camera);cnv.toBlob(b=>{if(!b)return;let a=document.createElement('a');a.download='Coastal-Drive.png';a.href=URL.createObjectURL(b);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)})}
  function toggle(){
@@ -117,22 +135,34 @@ async function start(){
  if('read'in d)read(+d.read)
  if('go'in d)jump(+d.go)
  if('run'in d)jump(5,true)
+ if('trail'in d)jump(trailStop,true)
+ if('section'in d)trySection(+d.section)
  if('mode'in d){light.mode=d.mode;panel.close()}
  if('home'in d)jump(0)
- if('reset'in d)jump(motor.last)
+ if('reset'in d){panel.close();resetCar()}
  if('restore'in d){motor.restoreProps();meadow.restore();jump(motor.last)}
  if('camera'in d){angle=0;elevation=.583;zoom=1;panel.close()}
  if('quality'in d){quality=!quality;resize();panel.close()}
  if('shot'in d)photo()
  if(b.id==='copyMail'){try{await navigator.clipboard.writeText('kabiroscope@gmail.com');b.textContent='Copied'}catch{b.textContent='kabiroscope@gmail.com'}}
  }
- race.onclick=()=>{lap.stop();note('Lap ended')}
+ function recover(){
+ if(!run.active)return
+ const p=run.recover();motor.reset(trailStop,p);meadow.prev=null;fx.clear();snap=true;kick=0;clear()
+ note('Back at '+p.name+'  +5s')
+ }
+ function resetCar(){if(run.active)recover();else if(practice&&motor.last===trailStop)trySection(practice.i);else jump(lap.active?5:motor.last,lap.active)}
+ $('#recovery').onclick=recover
+ race.onclick=()=>{note(run.active?'Trail run ended':'Lap ended');lap.stop();run.stop()}
+ run.onGate=()=>{kick=.019;pad.pulse(.22,88)}
+ run.onFinish=()=>{pad.pulse(.6,260);read(trailStop)}
+ motor.onRough=v=>{if(v>.033)pad.pulse(min(.48,v*2.35),55)}
  lap.onGate=()=>{kick=.019}
  lap.onFinish=v=>{read(5)}
- motor.onRescue=()=>{lap.stop();snap=true;fx.clear();note('Back on the road')}
- motor.onSplash=(p,v)=>{fx.splash(p,v)}
+ motor.onRescue=()=>{if(run.active){recover();return}if(practice&&motor.last===trailStop){trySection(practice.i);return}lap.stop();snap=true;fx.clear();note('Back on the road')}
+ motor.onSplash=(p,v)=>{fx.splash(p,v);pad.pulse(.25,135)}
  motor.onJump=()=>{kick=.045}
- motor.impact=v=>{kick=max(kick,min(.18,v*.015))}
+ motor.impact=v=>{pad.pulse(min(.78,v*.066),82);kick=max(kick,min(.18,v*.015))}
  // Capture Return before a stale HUD button or the newly focused dialog
  // can receive its native click. Tab navigation keeps its normal semantics.
  addEventListener('pointerdown',()=>{tabNav=false},true)
@@ -148,7 +178,7 @@ async function start(){
  if(tabNav&&(enter||k==='Space')&&e.target?.closest?.('button'))return
  if(enter){
  e.preventDefault();e.stopPropagation()
- if(!e.repeat&&!lap.active&&near>=0)prompt.click()
+ if(!e.repeat&&!lap.active&&!run.active&&near>=0)prompt.click()
  return
  }
  if(k.startsWith('Arrow')||k==='Space'||k.startsWith('Key')){
@@ -158,12 +188,12 @@ async function start(){
  if(k.startsWith('Arrow')||k==='Space')e.preventDefault()
  keys.add(k);if(e.repeat)return
  if(k==='Space')pressed=true
- if(k==='KeyR')jump(lap.active?5:motor.last,lap.active)
+ if(k==='KeyR')resetCar()
  if(k==='KeyM')map()
  if(k==='KeyL')toggle()
  if(k==='KeyH')sound.horn()
  if(k==='KeyP')photo()
- if(k==='Escape'||k==='Slash')help()
+ if(k==='Escape'||k==='Slash'){e.preventDefault();help()}
  },true)
   addEventListener('keyup',e=>keys.delete(e.code))
  addEventListener('blur',clear)
@@ -201,12 +231,59 @@ async function start(){
  cnv.onpointercancel=e=>pointers.delete(e.pointerId)
  cnv.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(e.deltaY*.001),.47,1.63)}
  $('#ticks').innerHTML=Array.from({length:37},(_,i)=>'<path d="M60 7V'+(i%4?12:17)+'" stroke="'+(i>28?'#ff643c':'#fff8df')+'" stroke-width="'+(i%4?1.35:2.4)+'" transform="rotate('+(i*7.5-135)+' 60 60)"/>').join('')
+ function padAction(action){
+ if(action==='connected'){note('Controller connected');document.body.classList.add('pad');return}
+ if(action==='disconnected'){clear();document.body.classList.remove('pad');note('Controller disconnected');return}
+ document.body.classList.add('pad')
+ if(panel.open){
+ if(['up','down','left','right'].includes(action))moveFocus(panel,action)
+ if(action==='accept'&&panel.contains(document.activeElement))document.activeElement.click()
+ if(['back','menu','map'].includes(action))panel.close()
+ return
+ }
+ if(action==='menu')help()
+ if(action==='map')map()
+ if(action==='accept'&&near>=0&&!run.active&&!lap.active)read(near)
+ if(action==='jump')pressed=true
+ if(action==='horn')sound.horn()
+ if(action==='music')toggle()
+ if(action==='reset')resetCar()
+ if(action==='centre'){elevation=.583;angle=0;zoom=1}
+ }
+ for(const evt of ['keydown','pointerdown'])addEventListener(evt,()=>document.body.classList.remove('pad'))
+ function navigate(pos,surface,gate){
+ const c=$('#navigator').getContext('2d')
+ c.clearRect(0,0,300,152)
+ c.save();c.translate(150,76);c.rotate(angle);c.scale(4.2,4.2);c.translate(-pos.x,-pos.z)
+ c.lineJoin='round';c.lineCap='round'
+ const here=nearest(pos.x,pos.z)
+ const mid=here?Math.floor(here.m):Math.floor(run.progress)
+ c.beginPath()
+ for(let i=mid-52;i<mid+53;i++){
+ const p=route[(i+length)%length];c.lineTo(p.x,p.z)
+ }
+ c.strokeStyle='#7d7961';c.lineWidth=7;c.stroke()
+ c.strokeStyle='#ffcb6b';c.lineWidth=.85;c.setLineDash([1.2,1.3]);c.stroke();c.setLineDash([])
+ c.beginPath();c.arc(gate.x,gate.z,2.1,0,TAU);c.fillStyle='#ffb331';c.fill()
+ const f=V(1,0,0).applyQuaternion(rig.car.quaternion)
+ c.translate(pos.x,pos.z);c.rotate(Math.atan2(f.z,f.x))
+ c.beginPath();c.moveTo(3.14,0);c.lineTo(-2,1.83);c.lineTo(-1.2,0);c.lineTo(-2,-1.83);c.closePath()
+ c.strokeStyle='#132526';c.lineWidth=1.1;c.stroke();c.fillStyle='#fff9d6';c.fill();c.restore()
+ $('#terrain').textContent=surface+' · '+Math.ceil(length-run.progress)+' m'
+ }
+
  function frame(now){
  let delta=min(renderer instanceof Software?.27:.1,max(0,(now-stamp)*.001));stamp=now
+ padState=document.hidden||!document.hasFocus()?{gas:0,turn:0,look:0,tilt:0}:pad.poll(now)
+ for(const event of padState.events||[])padAction(event)
+ if(!panel.open&&!document.hidden){
+ angle-=padState.look*delta*2.6
+ elevation=clamp(elevation+padState.tilt*delta*1.41,.31,1.24)
+ }
  const state=input()
  if(panel.open||document.hidden){requestAnimationFrame(frame);return}
  acc+=delta
- while(acc>=dt){motor.step(state);pressed=false;acc-=dt;lap.update(motor.body.translation(),motor.body.linvel(),dt)}
+ while(acc>=dt){motor.step(state);pressed=false;acc-=dt;lap.update(motor.body.translation(),motor.body.linvel(),dt);run.update(motor.body.translation(),motor.body.linvel(),dt);if(panel.open)break}
  t=motor.clock
  if(state.gas||state.jump)moved=true
  const braking=state.brake||state.gas*motor.speed<0
@@ -217,13 +294,16 @@ async function start(){
  const digits=$('#digits'),kph=String(Math.round(speed*3.6))
  if(digits.textContent!==kph)digits.textContent=kph
  $('#needle').setAttribute('transform','rotate('+(min(270,speed*9.72)-135)+' 60 60)')
- $('#actions').style.opacity=moved&&speed>3?'0':'1'
+
  let offset=moved?0:2.55
  follow.lerp(V(pos.x+v.x*.106,h+.31+max(0,pos.y-h-.79)*.35,pos.z+v.z*.106-offset),snap?1:1-Math.exp(-7.23*delta))
  dist+=((moved?drive:wide)*(1+min(speed,27)*.006)-dist)*(snap?1:1-Math.exp(-3.85*delta))
  filteredZoom+=(zoom-filteredZoom)*(snap?1:1-Math.exp(-14*delta))
+ // Lift the camera on steep negative grades before the bank covers the truck.
+ const trail=pos.z>175
+ const pitch=trail?Math.max(elevation,.656):elevation
  let d=dist*filteredZoom;snap=false;kick*=Math.exp(-12*delta)
- camera.position.set(sin(angle)*cos(elevation)*d,d*sin(elevation)+kick*sin(t*53),cos(angle)*cos(elevation)*d).add(follow)
+ camera.position.set(sin(angle)*cos(pitch)*d,d*sin(pitch)+kick*sin(t*53),cos(angle)*cos(pitch)*d).add(follow)
  camera.lookAt(follow)
  let hits=0,previous=meadow.prev,len=previous?previous.distanceTo(pos):0
  if(len>1.3&&len<10&&motor.ground&&!motor.water){
@@ -236,10 +316,26 @@ async function start(){
  let next=-1,closest=7.45
  stops.forEach((s,i)=>{let r=hypot(s.x-pos.x,s.z-pos.z);if(r<closest){closest=r;next=i}})
  if(next>=0&&motor.ground&&!motor.water)motor.last=next
- if(next!==near||next>=0&&!prompt.textContent){near=next;prompt.innerHTML=near<0?'':(near===0?'About Kabir':stops[near].name)+' <kbd>Enter ↵</kbd>'}
- prompt.hidden=near<0||lap.active||speed>9
- race.hidden=!lap.active
+ if(next!==near||next>=0&&!prompt.textContent){near=next;prompt.innerHTML=near<0?'':(near===0?'About Kabir':stops[near].name)}
+ prompt.hidden=near<0||lap.active||run.active||speed>9
+ race.hidden=!lap.active&&!run.active
+ $('#ridgeNav').hidden=!run.active
+ $('#recovery').hidden=!run.active||(!run.off&&(!run.running||speed>2.5))
+ let target=run.active?run.next%stages.length:-1
+ if(lastFlag!==target){
+ flags.forEach((v,i)=>v.forEach(o=>o.visible=i===target))
+ lastFlag=target
+ }
+ if(run.active){
+ const q=stages[target],phase=stages[run.next-1]
+ race.title='End trail run'
+ $('#timer').textContent=run.off?'Off trail · Rejoin the route':phase.name+'   '+run.next+'/17   '+clock(run.time)
+ const aim=point(run.progress+7)
+ $('#bearing').style.transform='rotate('+(Math.atan2(aim.x-pos.x,pos.z-aim.z)+angle)+'rad)'
+ navigate(pos,motor.surface,q)
+ }
  if(lap.active){
+ race.title='End lap'
  let q=gates[lap.next].pos
  $('#timer').textContent=!lap.running?'Accelerate to start':(lap.next?'Gate '+lap.next+'/8':'Finish')+'  '+clock(lap.time)
  $('#bearing').style.transform='rotate('+(Math.atan2(q.x-pos.x,pos.z-q.z)+angle)+'rad)'
@@ -250,6 +346,11 @@ async function start(){
  }
  renderer.render(scene,camera);requestAnimationFrame(frame)
  }
+ const target=new URLSearchParams(location.search).get('trail')
+ const part=stages.find(s=>slug(s)===target)
+ if(target==='run')jump(trailStop,true)
+ else if(part?.i)trySection(part.i)
+ else if(target)jump(trailStop)
  frame(performance.now());load.hidden=true
 }
 start().catch(e=>{

@@ -1,3 +1,4 @@
+import {nearest,route,sector,terrainY,softness} from './trail.js'
 import * as T from 'three'
 export const {sin,cos,hypot,abs,min,max,PI,sqrt}=Math,TAU=PI*2
 export const V=(...a)=>new T.Vector3(...a),clamp=T.MathUtils.clamp,smooth=T.MathUtils.smoothstep
@@ -23,7 +24,8 @@ export const stops=[
  ['StyleBook AI','Colour studio',155,43,-.32],
  ['WorkHive','Hive lookout',211,149,.17],
  ['Blossom walk','Cherry grove',20,47,-.48],
- ['River crossing','Timber bridge',108,86,0]
+ ['River crossing','Timber bridge',108,86,0],
+ ['Off-road trail','Copper Ridge',108,197,0]
 ].map(([name,place,x,z,yaw])=>({name,place,x,z,yaw}))
 function line(points,n,loop=false){
  let s=new T.CatmullRomCurve3(points.map(([x,z])=>V(x,0,z)),loop)
@@ -33,7 +35,7 @@ export const track=line([[-50,70],[-25,70],[-12,81],[-12,102],[-32,118],[-33,146
 export const mountain=line([[126,75],[157,43],[198,25],[224,42],[249,40],[266,75],[246,99],[251,134],[213,150],[184,123],[148,122],[128,101]],480,true)
 const walks=[line([[-44,2],[0,2],[32,2],[60,8],[64,28],[92,54],[126,75]],166),line([[-5,1],[-8,16],[-23,30],[-43,45],[-49,70]],94),line([[-34,30],[25,30],[63,28]],98),line([[24,2],[25,30],[18,56],[47,77]],110),line([[26,30],[18,56],[3,80],[-11,91]],80),line([[-22,17],[16,17],[26,12]],48),line([[-30,149],[4,143],[39,137],[85,115],[127,101]],180),line([[110,64],[88,88],[85,115],[105,150],[153,122]],157),line([[51,77],[86,88]],38),line([[1,83],[4,143]],60)]
 const index=new Map(),key=(x,z)=>Math.floor(x/10)*1000+Math.floor(z/10)
-for(let [n,a] of [track,mountain,...walks].entries())for(let j=1;j<a.length;j++){
+for(let [n,a] of [track,mountain,...walks,line([[105,150],[108,165],[108,195]],46),route].entries())for(let j=1;j<a.length;j++){
  let p=a[j-1],dx=a[j].x-p.x,dz=a[j].z-p.z,d=dx*dx+dz*dz
  let s={x:p.x,z:p.z,dx,dz,d,n}
  for(let k=-1;k<=1;k++)for(let l=-1;l<=1;l++){let i=key(p.x+k*10,p.z+l*10);if(!index.has(i))index.set(i,[]);index.get(i).push(s)}
@@ -74,11 +76,22 @@ export function shore(x,z){
  edge=min(edge, max(x+92,z-65),max(x+71,155-z),max(230-x,z-23),max(245-x,148-z))
  let channel=min(abs(x-113-5*cos(z*.11))-4.9,abs(z-62-4*sin(x*.12))-3.2)
  channel=max(channel,x-128,73-x,z-133)
- return min(edge,hole+waves,l+waves,channel+waves*.42)
+ const mainland=min(edge,hole+waves,l+waves,channel+waves*.42)
+ if(z<148)return mainland
+ const link=min(6.6-abs(x-108)+.5*sin(z*.44),z-148,199-z)
+ const peninsula=min(z-177+sin(.12*x)*3,310-z+cos(x*.14)*3,x+21+sin(z*.15)*3,260-x+sin(z*.11)*3,
+ oval(x,z,76,249,28,21),oval(x,z,206,256,11,15),oval(x,z,12,302,18,8))
+ return max(mainland,link,peninsula)
 }
 export function height(x,z){
  let s=shore(x,z),uplift=smooth(x,132,215)*(8+4*sin(.077*x+.01*z)*cos(.069*z)+3*cos(z*.04))
  let base=uplift*smooth(s,-1,25)
+ if(z>170){
+ let d=smooth(z,170,178)
+ let y=terrainY(x,z,nearest(x,z),s)
+ if(d===1)return max(-5,y)
+ return (1-d)*(s<0?max(s*.24,-4.5):base)+max(-5,y)*d
+ }
  if(x>132&&s>0)for(let [cx,cz,r,h] of pads){
  const d=(x-cx)**2+(z-cz)**2
  if(d<(r+11)**2)base+=(h-base)*(1-smooth(sqrt(d),r,r+11))*smooth(s,0,6)
@@ -90,6 +103,7 @@ export function height(x,z){
  return base-max(0,min(4.5,-s*.235))*smooth(d,3.8,5.6)
 }
 export function green(x,z,d=distance(x,z),s=shore(x,z)){
+ if(z>176)return smooth(d+.33*sin(x*1.27+z*.66)+.22*cos(z*1.71),3.7,5.55)*smooth(s,1,3)*smooth(height(x,z),-.24,.56)
  if(approach(x,z)||abs(x-105)<4.96&&abs(z-143.84)<2.06||abs(x-221)<5.2&&abs(z-35.6)<2.12)return 0
  if(abs(x)<6.7&&z>-.95&&z<6.9)return 0
  if(abs(x-14)<2.2&&abs(z-43)<1.9||abs(x-26.6)<2.12&&abs(z-46.6)<1.05)return 0
@@ -99,25 +113,32 @@ export function green(x,z,d=distance(x,z),s=shore(x,z)){
  for(let q of stops)if(abs(x-q.x)<5.4&&z<q.z&&z>q.z-8.5&&q!==stops[0]&&q!==stops[17]&&q!==stops[18])return 0
  return smooth(d+.34*sin(x*1.4+z*.16)+.28*sin(z*1.57),3.25,4.52)*smooth(s,.25,2.4)
 }
-export const solids=[],props=[],terrain=[]
+export const solids=[],props=[],terrain=[],trailBodies=[]
 export function solid(x,y,z,w,h,d,r=0,tilt=0){solids.push({x,y,z,w,h,d,r,tilt})}
 export function groundGeometry(){
  const cells=[]
- for(let a=-120;a<300;a+=35)for(let b=-35;b<175;b+=35){
- let geo=new T.PlaneGeometry(35,35,56,56);geo.rotateX(-PI/2);geo.translate(a+17.5,0,b+17.5)
+ const ochre=new T.Color(0xcf8c52),rust=new T.Color(0xa36945),shale=new T.Color(0x9a8271),peat=new T.Color(0x58372a),reed=new T.Color(0x7b8737)
+ for(let a=-120;a<300;a+=35)for(let b=-35;b<315;b+=35){
+ const n=b>=175&&(a< -50||a>260)?12:56
+ let geo=new T.PlaneGeometry(35,35,n,n);geo.rotateX(-PI/2);geo.translate(a+17.5,0,b+17.5)
  let p=geo.attributes.position,colors=[],depth=[],paths=[]
  let sand=new T.Color(0xffbb71),earth=new T.Color(0x946035),turf=new T.Color(0x868c31),gold=new T.Color(0xb3a83b),color=new T.Color()
  for(let j=0;j<p.count;j++){
- let x=p.getX(j),z=p.getZ(j),y=height(x,z),s=shore(x,z),g=green(x,z,undefined,s)
- p.setY(j,y);depth.push(WATER-y);paths.push((1-g)*smooth(s,.25,3)*(1-smooth(x,120,146))*(1-smooth(z,42,66)))
+ let x=p.getX(j),z=p.getZ(j),y=height(x,z),s=shore(x,z),d=distance(x,z),g=green(x,z,d,s),q=nearest(x,z),wet=softness(q)
+ p.setY(j,y);depth.push(WATER-y);paths.push(d,wet,(1-g)*smooth(s,.1,2.1),q&&sector(q.m).type==='slush'?1:0)
  color.copy(sand).lerp(earth,.31*smooth(-s,0,3)).lerp(x>139?turf:gold,g).multiplyScalar(.98+rand(-.045,.045)+.04*sin(x*.7+z*.82))
+ if(z>174){
+ const type=q&&sector(q.m).type
+ const soil=type==='rocks'?shale:type==='logs'?rust:ochre
+ color.lerp(soil,smooth(z,174,187)*(.83+.12*cos(x+.4*z))).lerp(peat,wet).lerp(reed,g*.85)
+ }else color.lerp(ochre,.32*(1-g)*smooth(s,0,3))
  colors.push(...color)
  }
- geo.setAttribute('court',new T.Float32BufferAttribute(paths,1));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals()
+ geo.setAttribute('surface',new T.Float32BufferAttribute(paths,4));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals()
  terrain.push([p.array,new Uint32Array(geo.index.array)])
  let sea=null
  if(depth.some(d=>d>-.073)){
- sea=new T.PlaneGeometry(35,35,56,56);sea.rotateX(-PI/2);sea.translate(a+17.5,WATER,b+17.5)
+ sea=new T.PlaneGeometry(35,35,n,n);sea.rotateX(-PI/2);sea.translate(a+17.5,WATER,b+17.5)
  sea.setAttribute('depthToBed',new T.Float32BufferAttribute(depth,1))
  }
  cells.push({geo,sea})

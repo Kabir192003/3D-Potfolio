@@ -116,105 +116,138 @@ const rigid=new T.MeshLambertMaterial({vertexColors:true,flatShading:true})
 function coach(g,c,x,y,z,w,h,d,r=.055){
  return mesh(g,new RoundedBoxGeometry(w,h,d,1,r),c,x,y,z)
 }
+const rubber=0x1c1926,trim=0x332e39,alloy=0x706876,brass=0xffac45
+function tyre(w,s){
+ cyl(w,rubber,0,0,0,.582,.514,28).rotation.x=PI/2
+ for(let j=0;j<20;j++){
+ const t=TAU*j/20
+ for(const a of [-1,1]){
+ const g=group(w);g.rotation.z=t
+ box(g,trim,.578,0,.148*a,.084,.121,.294).rotation.x=.31*a
+ box(g,0x272433,.518,0,.258*a,.159,.087,.067)
+ }
+ }
+ for(const [z,c,r] of [[.263,rubber,.47],[.276,alloy,.392],[.292,brass,.352],[.31,trim,.299],[.321,rubber,.236],[.346,alloy,.147],[.362,red,.091]])
+ cyl(w,c,0,0,s*z,r,.035,24).rotation.x=PI/2
+ for(let i=0;i<12;i++){
+ const a=i*PI/6
+ cyl(w,cream,.329*cos(a),.329*sin(a),s*.321,.015,.022,6).rotation.x=PI/2
+ if(i%2)continue
+ box(w,0x938588,.207*cos(a),.207*sin(a),s*.335,.184,.078,.024).rotation.z=a
+ cyl(w,cream,.115*cos(a),.115*sin(a),s*.369,.021,.024,6).rotation.x=PI/2
+ }
+ compact(w)
+}
 export function buildCar(){
- const car=group(scene),body=group(car),wheels=[],lights=[],signals=[],black=0x211e2c,glass=new T.MeshPhongMaterial({color:0x173349,shininess:26,specular:0x847388,emissive:0x0c1421}),paint=0xfd3218
- let shade=blob(scene,0,.05,0,6.1,3.97)
- coach(body,black,0,0,0,4,.39,1.95,.11)
- coach(body,paint,0,.327,0,3.97,.59,1.91,.094)
- coach(body,paint,-.36,1.359,0,2.067,.14,1.876)
- box(body,glass,-.32,.945,0,1.995,.737,1.771)
- box(body,glass,.84,.986,0,.104,.909,1.78).rotation.z=.58
- box(body,glass,-1.536,.969,0,.103,.921,1.768).rotation.z=-.53
- box(body,black,-1.91,.833,0,.32,.053,2.059)
- box(body,red,-1.91,.885,0,.312,.061,2.06)
- coach(body,paint,1.46,.603,0,1.002,.102,1.788,.042)
+ const car=group(scene),body=group(car),wheels=[],lights=[],signals=[]
+ const paint=0xf73716,shadow=0x85151a,glass=new T.MeshPhongMaterial({color:0x102e42,emissive:0x0b1622,shininess:27,specular:0x77568b})
+ const shade=blob(scene,0,.05,0,6.8,4.7),reverse=[],struts=[],splatter=group(car)
+ // High sills, a boxed frame, short overhangs and a stepped bonnet.
+ coach(body,rubber,0,-.076,0,4.11,.369,1.93,.12)
+ coach(body,shadow,0,.186,0,4.154,.438,2.088,.105)
+ coach(body,paint,-.014,.487,0,4.21,.684,2.15,.122)
+ coach(body,paint,1.487,.793,0,1.295,.173,2.015,.084)
+ coach(body,trim,1.49,.882,0,.816,.09,.797,.04)
+ coach(body,paint,1.41,.934,0,.59,.056,.644,.036)
+ box(body,rubber,1.767,.937,0,.147,.05,.611)
+ // An upright glasshouse with a raked windscreen and visible pillars.
+ coach(body,rubber,-.449,1.535,0,2.625,.197,2.084,.092)
+ coach(body,paint,-.449,1.625,0,2.572,.083,2.067)
+ box(body,glass,-.466,1.136,0,2.462,.724,1.959)
+ box(body,glass,.888,1.123,0,.112,.778,1.962).rotation.z=.34
+ box(body,glass,-1.795,1.119,0,.1,.757,1.994).rotation.z=-.127
  for(let s of [-1,1]){
- box(body,cream,-.36,1.431,s*.162,1.98,.015,.216)
- box(body,cream,1.485,.659,s*.162,.934,.017,.216)
- box(body,paint,-1.55,.976,s*.893,.159,.94,.096).rotation.z=-.55
- box(body,paint,.836,.982,s*.883,.105,.961,.115).rotation.z=.58
- box(body,paint,-.584,.958,s*.89,.093,.751,.094)
- // Side glass closes the quarter windows and catches a thin sky reflection.
  const pane=new T.Shape()
- pane.moveTo(-1.715,.635);pane.lineTo(-1.295,1.309);pane.lineTo(.583,1.309);pane.lineTo(1.034,.635);pane.closePath()
- let sidePane=mesh(body,new T.ShapeGeometry(pane),glass,0,0,s*.899)
- sidePane.material.side=T.DoubleSide
- box(body,black,-.17,.617,s*.96,2.234,.065,.044)
- box(body,0x405266,-.35,1.259,s*.904,1.827,.045,.009)
- box(body,0xc71b17,-.55,.314,s*.961,.022,.54,.016)
- box(body,0xc71b17,.68,.318,s*.961,.021,.54,.016)
- box(body,black,-.014,-.085,s*1.013,1.472,.142,.118)
- box(body,0xed8c48,-.012,-.051,s*1.077,1.411,.033,.016)
- for(let n=0;n<3;n++)box(body,0x771820,1.37+n*.116,.671,s*.599,.061,.029,.26)
- for(let k=0;k<2;k++)box(body,0xffcb87,-.894+k*.22,.452,s*.962,.155,.066,.028)
- for(let x of [-1.28,1.28]){
- box(body,0x271e27,x-.508,-.306,s*.911,.065,.48,.35)
- box(body,red,x-.512,-.505,s*.911,.075,.096,.36)
+ pane.moveTo(-1.84,.792);pane.lineTo(-1.741,1.481);pane.lineTo(.77,1.481);pane.lineTo(1.02,.792);pane.closePath()
+ mesh(body,new T.ShapeGeometry(pane),glass,0,0,s*.996).material.side=T.DoubleSide
+ for(let [x,a] of [[-1.773,-.14],[-1.147,0],[-.26,0],[.9,.34]])
+ box(body,x===-.26?rubber:paint,x,1.145,s*1.005,.111,.805,.104).rotation.z=a
+ box(body,0x445667,-.463,1.397,s*1.003,2.277,.044,.014)
+ box(body,rubber,-.359,.786,s*1.078,2.786,.068,.049)
+ box(body,paint,.711,.995,s*1.154,.241,.179,.269)
+ box(body,alloy,.576,.994,s*1.17,.029,.121,.18)
+ for(let x of [-.97,-.103]){
+ box(body,rubber,x,.671,s*1.085,.211,.062,.047)
+ box(body,shadow,x-.134,.476,s*1.079,.024,.551,.015)
  }
- // A slim roof basket and four amber auxiliary rally lights.
- box(body,black,-.39,1.508,s*.77,1.82,.076,.098)
- for(let x of [-1.17,.379])box(body,0x3c3440,x,1.474,s*.77,.125,.129,.117)
- box(body,0xd73122,-.232,1.389,s*.93,1.744,.036,.038)
- for(let n of [.20,.60]){
- coach(body,black,.47,1.531,s*n,.218,.206,.344,.039)
- box(body,basic(0xffcc67),.586,1.542,s*n,.022,.112,.226)
+ for(let y of [.309,.58])box(body,trim,.541,y,s*1.079,.094,.069,.024)
+ box(body,rubber,-.006,.014,s*1.126,1.27,.152,.26)
+ for(let j=0;j<7;j++)box(body,alloy,(j-3)*.153,.093,s*1.176,.059,.029,.146)
+ const disk=cyl(body,cream,.095,.417,s*1.089,.244,.034,24);disk.rotation.x=PI/2
+ label(body,'19',.095,.421,s*1.113,.396,.314,'#252537').rotation.y=s<0?PI:0
+ for(let x of [-1.34,1.34]){
+ for(let i=-3;i<=3;i++){
+ const a=i*.415,r=.762
+ const edge=group(body,x+r*sin(a),-.122+r*cos(a),s*1.169);edge.rotation.z=-a
+ box(edge,rubber,0,0,0,.355,.195,.417)
+ box(edge,alloy,0,.025,s*.214,.318,.08,.019)
+ cyl(edge,cream,0,.028,s*.226,.018,.02,6).rotation.x=PI/2
  }
- box(body,0x40303a,-1.816,.939,s*.728,.087,.225,.079)
- if(s===1)coach(body,0x24212a,-1.90,1.057,0,.255,.091,2.06,.041)
- box(body,black,-1.98,.047,s*.81,.264,.098,.161)
- cyl(body,0x695555,-2.059,-.142,s*.688,.109,.191,10).rotation.z=PI/2
- cyl(body,black,-2.161,-.142,s*.688,.073,.021,10).rotation.z=PI/2
- box(body,cream,1.791,.35,s*.966,.275,.066,.024)
- box(body,black,1.967,-.11,s*.516,.28,.114,.211)
- box(body,0xffac29,2.132,-.099,s*.516,.082,.113,.108)
-
- box(body,black,-.475,.521,s*.977,.191,.051,.041)
- box(body,black,-1.87,.731,s*.693,.1,.221,.095)
- coach(body,paint,.648,.754,s*1.04,.174,.164,.25,.041)
- box(body,0x424255,.553,.763,s*1.055,.019,.099,.156)
- box(body,black,s*1.97,-.022,0,.231,.168,2.022)
- let disc=cyl(body,cream,-.015,.318,s*.967,.242,.027,24);disc.rotation.x=PI/2
- label(body,'19',-.015,.319,s*.984,.39,.33,'#202334').rotation.y=s<0?PI:0
- for(let x of [-1.28,1.28])for(let i=-3;i<=3;i++){
- let a=i*.426;box(body,black,x+.59*sin(a),-.176+.59*cos(a),s*1.027,.294,.136,.289).rotation.z=-a
- box(body,0x564350,x+.589*sin(a),-.176+.589*cos(a),s*1.173,.252,.069,.014).rotation.z=-a
- if(!(i%2))cyl(body,0xac9890,x+.589*sin(a),-.176+.589*cos(a),s*1.186,.019,.022,6).rotation.x=PI/2
+ box(body,rubber,x-.683,-.218,s*1.086,.075,.437,.472)
+ box(body,red,x-.683,-.416,s*1.091,.084,.084,.479)
  }
- for(let x of [-1,1]){
- let m=box(body,basic(0xffaf15),x*2.098,.524,s*.871,.094,.096,.139)
- signals.push({s,indicator:m})
- signals.push({s,indicator:glow(body,x*2.147,.536,s*.894,.85,0xff7310)})
+ // Painted flanks pick up clay progressively and wash clean in the water.
+ for(let i=0;i<54;i++){
+ const u=Math.sin(i*17.892)*.59,y=.113+Math.pow(Math.cos(i*31.21),6)*.412
+ box(splatter,i%3?0x643a25:0x925332,u,y,s*1.116,.047+.061*abs(sin(i)),.052+.05*abs(cos(i)),.015).rotation.z=u*1.88
  }
- for(let p of [.36,.674]){
- cyl(body,black,2.02,p>.4?.35:.115,s*p,p>.4?.22:.16,.126,16).rotation.z=PI/2
- cyl(body,basic(0xffedb5),2.101,p>.4?.35:.115,s*p,p>.4?.164:.113,.063,16).rotation.z=PI/2
+ box(body,cream,-.45,1.672,s*.182,2.42,.022,.21)
+ box(body,cream,1.515,.886,s*.452,1.046,.026,.097)
+ for(let j=0;j<5;j++)box(body,trim,1.265+.116*j,.892,s*.754,.06,.027,.29)
+ // Roof rack, sealed spotlights and rolled canvas.
+ for(let x of [-1.41,.53])box(body,rubber,x,1.711,s*.81,.162,.13,.134)
+ box(body,trim,-.406,1.812,s*.808,2.301,.102,.127)
+ for(let z of [.206,.625]){
+ coach(body,rubber,.726,1.809,s*z,.255,.214,.392,.04)
+ box(body,basic(0xffcc66),.862,1.818,s*z,.017,.108,.263)
  }
- box(body,black,-2.014,.35,s*.703,.062,.281,.391)
- for(let j=-1;j<=1;j++)box(body,basic(j===1?0xff8616:0xff3120),-2.057,.35,s*(.703+.109*j),.054,.191,.081)
- if(s===1)box(body,0x403046,-2.027,.581,0,.046,.071,1.765)
- lights.push(glow(body,-2.13,.345,s*.706,1.218,0xff1908))
- lights.push(box(body,basic(0xff8664),-2.094,.35,s*.703,.054,.214,.319))
+ box(body,trim,-1.23,1.951,s*.478,.626,.071,.089)
+ // Flush DRLs, separate hazards, brake and reversing lamps.
+ box(body,rubber,2.093,.568,s*.768,.179,.376,.586)
+ box(body,basic(0xffe6aa),2.196,.648,s*.769,.039,.102,.455)
+ box(body,basic(0xfff3d9),2.196,.549,s*.94,.039,.231,.109)
+ box(body,rubber,-2.085,.566,s*.842,.127,.529,.34)
+ for(let j=0;j<2;j++)box(body,basic(0xff3d17),-2.161,.469+j*.111,s*.843,.046,.066,.247)
+ lights.push(glow(body,-2.293,.534,s*.881,1.38,0xff1700),box(body,basic(0xff9a73),-2.202,.536,s*.842,.054,.202,.285))
+ reverse.push(box(body,basic(0xf6ffff),-2.184,.352,s*.841,.046,.086,.237))
+ for(let a of [-1,1]){
+ const x=a===1?2.206:-2.193,y=a===1?.434:.729
+ for(const indicator of [box(body,basic(0xffb000),x,y,s*.805,.061,.084,.256),glow(body,x+.05*a,y,s*.902,.95,0xff8a02)])
+ signals.push({s,indicator})
  }
- for(let x of [-1.173,.39])box(body,black,x,1.501,0,.09,.067,1.67)
- beam(body,black,V(-1.18,1.513,-.69),V(-1.449,2.04,-.69),.019)
- box(body,0x492f3b,2.092,-.041,0,.115,.189,.72)
- for(let i=-2;i<=2;i++)box(body,0xaaa9ae,2.159,-.041,i*.119,.03,.106,.045)
- box(body,black,2.004,.34,0,.054,.292,1.152)
- for(let j=0;j<3;j++)box(body,0x616678,2.044,.25+.078*j,0,.022,.031,.91)
- label(body,'KS 19',-2.012,.36,0,.703,.244,'#241a25','#ffbf22').rotation.y=-PI/2
+ signals.push({s,indicator:box(body,basic(0xffbb27),.748,.999,s*1.296,.204,.058,.031)})
+ for(let x of [-2.073,2.073])coach(body,trim,x,.076,0,.371,.342,2.21,.087)
+ for(let a of [-1,1]){
+ const eye=mesh(body,new T.TorusGeometry(.102,.034,6,9),brass,2.293*a,.012,s*.64);eye.rotation.y=PI/2
+ }
+ }
+ // Spare wheel, bed rack, intake, winch, tow line and flexible radio whip.
+ const spare=group(body,-2.286,.882,0);spare.rotation.y=-PI/2
+ tyre(spare,1)
+ for(let x of [-1.484,-.893,.54])box(body,trim,x,1.796,0,.085,.081,1.66)
+ cyl(body,0xba7c41,-1.211,1.84,0,.155,1.42,12).rotation.x=PI/2
+ for(let s of [-1,1])cyl(body,rubber,-1.21,1.84,s*.5,.165,.099).rotation.x=PI/2
+ beam(body,trim,V(1.232,.814,-1.08),V(.797,1.604,-1.08),.091)
+ box(body,rubber,.859,1.669,-1.078,.298,.174,.196)
+ box(body,alloy,1.013,1.666,-1.079,.029,.089,.147)
+ box(body,rubber,2.119,.528,0,.146,.409,1.25)
+ for(let j=-3;j<=3;j++)box(body,alloy,2.201,.469,.146*j,.034,.164,.044)
+ box(body,basic(0xffefc8),2.207,.647,0,.017,.064,1.141)
+ coach(body,alloy,2.211,.107,0,.212,.242,.976,.048)
+ box(body,rubber,2.32,.109,0,.024,.155,.699)
+ for(let i=-4;i<=4;i++)box(body,0xac9f8c,2.338,.109,.068*i,.026,.116,.039)
+ label(body,'KS 19',-2.281,.119,0,.608,.197,'#191a26','#ffb438').rotation.y=-PI/2
+ const whip=group(car,-1.556,1.831,-.8)
+ cyl(whip,rubber,0,.395,0,.018,.79,6)
+ cyl(whip,brass,0,.82,0,.028,.091,6)
  compact(body)
+ compact(splatter)
+ const mud=splatter.children[0]
+ mud.material=mud.material.clone();mud.material.transparent=true;mud.castShadow=false
  for(let [x,z] of wheelPositions){
- let w=group(car,x,-.16,z),s=Math.sign(z)
- cyl(w,black,0,0,0,.467,.366,24).rotation.x=PI/2
- for(let j=0;j<20;j++){let a=TAU*j/20;box(w,0x30293a,.461*cos(a),.461*sin(a),0,.047,.096,.383).rotation.z=a}
- for(let [d,c,r] of [[.188,cream,.329],[.207,black,.233],[.218,cream,.149],[.23,ink,.073]])cyl(w,c,0,0,s*d,r,.028,16).rotation.x=PI/2
- for(let i=0;i<6;i++)cyl(w,cream,.183*cos(i*PI/3),.183*sin(i*PI/3),s*.226,.031,.023,6).rotation.x=PI/2
- for(let i=0;i<8;i++){
- let b=i*PI/4
- box(w,0xffedc1,.226*cos(b),.226*sin(b),s*.224,.163,.05,.024).rotation.z=b
+ const w=group(car,x,-.16,z)
+ tyre(w,Math.sign(z));wheels.push(w)
+ struts.push(cyl(car,brass,x,0,z*.755,.088,1,7))
  }
- cyl(w,0xff5127,0,0,s*.248,.071,.028,8).rotation.x=PI/2
- compact(w);wheels.push(w)
- }
- return {car,shade,wheels,lights,signals}
+ return {car,shade,wheels,lights,signals,extras:{whip,struts,reverse,mud}}
 }
