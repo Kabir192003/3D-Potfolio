@@ -1,29 +1,37 @@
+import valley from './valley.json' with {type:'json'}
+import {roads,outposts,outside,transition,approachDistance} from './mainland.js'
 import {nearest,route,sector,terrainY,softness,siltDepth} from './trail.js'
 import * as T from 'three'
-import {landEdge,landHeight,patchColor,patchBump,patchWeight,setPatches,generatePatches,generateTrails,assignPlaces,bounds} from './open.js'
+import {valleyEdge,valleyLandHeight,landEdge,landHeight,patchColor,patchBump,patchWeight,setPatches,generatePatches,bounds} from './open.js'
 export const {sin,cos,hypot,abs,min,max,PI,sqrt}=Math,TAU=PI*2
 export const V=(...a)=>new T.Vector3(...a),clamp=T.MathUtils.clamp,smooth=T.MathUtils.smoothstep
 let seed=98473
+export const scenerySeed=value=>seed=value
+// The original vegetation scatter uses conditional random draws. Survey its
+// positions on the original valley before opening the four new exits.
+let survey=false
+export function surveyValley(on){survey=on}
+const edgeAt=(x,z)=>survey?valleyEdge(x,z):landEdge(x,z)
 export function rand(a=0,b=1){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return a+(b-a)*seed/4294967296}
 export const pick=a=>a[Math.floor(rand(0,a.length))]
 export const stops=[
- ['About Kabir','Harbour green',0,2.1,-.155],
- ['Projects','Studio row',29,2,0],
- ['Experience','Old station',-28,2,PI],
- ['Kabiroscope','Film club',-23,30,.1],
- ['Contact','Post office',27,139,.1],
+ ['Harbour green','Harbour green',0,2.1,-.155],
+ ['Workshop','Studio row',29,2,0],
+ ['Station','Old station',-28,2,PI],
+ ['Film club','Film club',-23,30,.1],
+ ['Post office','Post office',27,139,.1],
  ['Time trial','West Head',-45,70,0],
  ['Lagoon','Saltwater Cove',47,77,-PI/2],
- ['Research','Observatory',64,28,0],
- ['Photography','Boathouse',83,52,-.27],
+ ['Star watch','Observatory',64,28,0],
+ ['Boathouse','Boathouse',83,52,-.27],
  ['Meadow','Gorse Valley',85,115,-.14],
  ['Stunts','Practice yard',-13,17,0],
  ['Lookout','Heather Pass',221,42,0],
  ['Campfire','Pine Hollow',181,118,-.6],
  ['Sea arches','Copper Strand',105,150,0],
- ['Settld','Dublin in miniature',26,30,-.07],
- ['StyleBook AI','Colour studio',155,43,-.32],
- ['WorkHive','Hive lookout',211,149,.17],
+ ['Old town','Dublin in miniature',26,30,-.07],
+ ['Paint shop','Colour studio',155,43,-.32],
+ ['Cliff trail','Hive lookout',211,149,.17],
  ['Blossom walk','Cherry grove',20,47,-.48],
  ['River crossing','Timber bridge',108,86,0],
  ['Off-road trail','Copper Ridge',108,197,0]
@@ -50,6 +58,7 @@ export function distance(x,z,kind=-1){
  let list=index.get(key(x,z)),best=144
  if(list)for(let q of list){
  if(kind>=0&&q.n!==kind)continue
+ if(survey&&q.n>=100)continue
  let a=x-q.x,b=z-q.z,f=clamp((a*q.dx+b*q.dz)/q.d,0,1)
  best=min(best,(a-q.dx*f)**2+(b-q.dz*f)**2)
  }return sqrt(best)
@@ -61,6 +70,7 @@ export function clear(x,z,gap){
  const list=index.get(key(x,z));if(!list)break
  let best=gap*gap,bx=0,bz=0,hit=false
  for(const q of list){
+ if(survey&&q.n>=100)continue
  const a=x-q.x,b=z-q.z,f=clamp((a*q.dx+b*q.dz)/q.d,0,1),px=q.x+q.dx*f,pz=q.z+q.dz*f,d=(x-px)**2+(z-pz)**2
  if(d<best){best=d;bx=px;bz=pz;hit=true}
  }
@@ -98,7 +108,12 @@ export function roadHeight(x,z){return onBridge(x,z)?.106:max(FORD,height(x,z))}
 export const tide=(x,z,t)=>WATER+.045*sin(x*.93+z*.37+t*1.6)+.018*sin(z*1.4-t*1.81)
 function oval(x,z,a,b,w,h){return (hypot((x-a)/w,(z-b)/h)-1)*min(w,h)}
 export function shore(x,z){
- const w=landEdge(x,z),s=islandShore(x,z)
+ if(!survey&&x<-18&&x>=-120&&z>169&&z<=315){
+  const blend=smooth(-x,18,42)*smooth(z,169,196)
+  const s=max(edgeAt(x,z),islandShore(x,z))
+  return s+(min(8,(hypot((x+58)/24,(z-225)/33)-1)*17)-s)*blend
+ }
+ const w=edgeAt(x,z),s=islandShore(x,z)
  return w>s?w:s
 }
 function islandShore(x,z){
@@ -118,13 +133,32 @@ function islandShore(x,z){
  return max(mainland,link,peninsula)
 }
 export function height(x,z){
- return baseHeight(x,z)+(patchEdge?patchBump(x,z)*smooth(baseHeight(x,z),.15,.9):0)
+ const base=baseHeight(x,z);return base+patchBump(x,z)*smooth(base,.15,.9)
 }
-let patchEdge=false
 function baseHeight(x,z){
- const we=landEdge(x,z)
- if(we>-24){const s0=islandShore(x,z);if(we>s0){const w=landHeight(x,z,s0);if(w!==null)return w}}
- let s=shore(x,z),uplift=smooth(x,132,215)*(8+4*sin(.077*x+.01*z)*cos(.069*z)+3*cos(z*.04))
+ if(survey)return valleyHeight(x,z)
+ if(outside(x,z))return landHeight(x,z)
+ const margin=max(-120-x,x-300,-35-z,z-315)
+ let base=valleyHeight(x,z)
+ // Round the banks of the inlet west of Copper Ridge.
+ if(x<-18&&z>169){
+  const k=smooth(-x,18,42)*smooth(z,169,196)
+  const r=hypot((x+58)/24,(z-225)/33)
+  const bank=1.6+.93*sin(x*.084+z*.047)+.65*cos(z*.14-x*.048)
+  base+=(min(bank,(r-1)*6)-base)*k
+ }
+ if(margin<=-35)return base
+ // Preserve the south course to its furthest ford. Blend the new terrain
+ // along the coast, then grade the four valley exit roads independently.
+ const edgeWidth=z>280&&abs(x-104)>22?6:23
+ const w=smooth(margin,-edgeWidth,0)
+ const mix=base+(landHeight(x,z)-base)*w
+ return transition(x,z,approachDistance(x,z),shore(x,z),mix)
+}
+function valleyHeight(x,z){
+ const we=valleyEdge(x,z),s0=islandShore(x,z)
+ if(we>-24&&we>s0){const w=valleyLandHeight(x,z,s0);if(w!==null)return w}
+ let s=max(we,s0),uplift=smooth(x,132,215)*(8+4*sin(.077*x+.01*z)*cos(.069*z)+3*cos(z*.04))
  let base=uplift*smooth(s,-1,25)
  if(z>170){
  let d=smooth(z,170,178)
@@ -146,7 +180,7 @@ export function green(x,z,d=distance(x,z),s=shore(x,z)){
  const g=baseGreen(x,z,d,s);return g?g*(1-patchWeight(x,z).w):0
 }
 function baseGreen(x,z,d,s){
- if(landEdge(x,z)>-2&&islandShore(x,z)<=0)return smooth(d+.34*sin(x*1.4+z*.16)+.28*sin(z*1.57),3.25,4.52)*smooth(s,.25,2.4)
+ if(edgeAt(x,z)>-2&&islandShore(x,z)<=0)return smooth(d+.34*sin(x*1.4+z*.16)+.28*sin(z*1.57),3.25,4.52)*smooth(s,.25,2.4)
  if(z>176)return smooth(d+.33*sin(x*1.27+z*.66)+.22*cos(z*1.71),3.7,5.55)*smooth(s,1,3)*smooth(height(x,z),-.24,.56)
  if(approach(x,z)||abs(x-105)<4.96&&abs(z-143.84)<2.06||abs(x-221)<5.2&&abs(z-35.6)<2.12)return 0
  if(abs(x)<6.7&&z>-.95&&z<6.9)return 0
@@ -162,11 +196,15 @@ export function solid(x,y,z,w,h,d,r=0,tilt=0){solids.push({x,y,z,w,h,d,r,tilt})}
 export function groundGeometry(){
  const cells=[]
  const ochre=new T.Color(0xcf8c52),rust=new T.Color(0xa36945),shale=new T.Color(0x9a8271),peat=new T.Color(0x58372a),reed=new T.Color(0x7b8737)
- for(let a=-365;a<560;a+=35)for(let b=-210;b<525;b+=35){
+ for(let a=bounds.minX;a<bounds.maxX;a+=35)for(let b=bounds.minZ;b<bounds.maxZ;b+=35){
  const island=a>=-120&&a<300&&b>=-35&&b<315
  const far=!island&&[0,.5,1].some(u=>[0,.5,1].some(v=>landEdge(a+u*35,b+v*35)>-20))
- if(!island&&!far)continue
- const n=far?32:b>=175&&(a< -50||a>260)?12:56
+ if(!island&&!far){
+ const sea=new T.PlaneGeometry(35,35,3,3);sea.rotateX(-PI/2);sea.translate(a+17.5,WATER,b+17.5)
+ sea.setAttribute('depthToBed',new T.Float32BufferAttribute(new Float32Array(16).fill(5),1))
+ cells.push({geo:null,sea});continue
+ }
+ const n=far? (a===-155||a===300||b===-70||b===315?28:14):b>=175&&(a< -50||a>260)?12:56
  let geo=new T.PlaneGeometry(35,35,n,n);geo.rotateX(-PI/2);geo.translate(a+17.5,0,b+17.5)
  let p=geo.attributes.position,colors=[],depth=[],paths=[]
  let sand=new T.Color(0xffbb71),earth=new T.Color(0x946035),turf=new T.Color(0x868c31),gold=new T.Color(0xb3a83b),color=new T.Color()
@@ -190,40 +228,28 @@ export function groundGeometry(){
  sea.setAttribute('depthToBed',new T.Float32BufferAttribute(depth,1))
  }
  cells.push({geo,sea})
- }return cells
+ }
+ // Keep scenery placement independent of the number of new terrain tiles.
+ seed=464371380
+ return cells
 }
 
-// ---- open world: dirt trails and ground patches, generated once at load ----------------------
-const dry=(x,z)=>height(x,z)>.9&&shore(x,z)>4&&!stops.some(q=>hypot(q.x-x,q.z-z)<16)&&!approach(x,z)&&!pads.some(([a,b,r])=>hypot(x-a,z-b)<r+14)
-function isOpen(x,z){
- if(!dry(x,z))return false
- if(z>172&&z<312&&landEdge(x,z)<0)return false
- if(x>85&&x<135&&z>40&&z<135)return false
- return distance(x,z,0)>9
-}
-const passable=(x,z)=>height(x,z)>-.1&&shore(x,z)>2&&!stops.some(q=>hypot(q.x-x,q.z-z)<10)&&!approach(x,z)
-export const openWorld=generateTrails(isOpen,12,[[-82,112],[-14,2],[266,75],[108,296]],22,passable)
-openWorld.trails.forEach((t,i)=>addToIndex(30+i,line(t.points,t.n)))
-export const places=assignPlaces(openWorld.hubs)
-// Natural obstacles along the trails, as on the Copper Ridge course: rock steps, fallen timber,
-// slush pools (which can bog the car) and mud pits. Slush and mud sit to one side of the line.
-export const obstacles=[]
-export const obstaclePatches=[]
-{
- let s=424242;const r=()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296}
- openWorld.trails.forEach(t=>{
- const pts=line(t.points,t.n);if(pts.length<12)return
- for(let k=0;k<(pts.length>40?3:2);k++){
- const i=Math.floor(3+r()*(pts.length-9)),p=pts[i],n=pts[i+3],dx=n.x-p.x,dz=n.z-p.z,len=hypot(dx,dz)||1,yaw=Math.atan2(dz,dx),roll=r()
- if(stops.some(q=>hypot(q.x-p.x,q.z-p.z)<14))continue
- const side=r()<.5?-1:1
- if(roll<.3)obstacles.push({type:'rocks',x:p.x,z:p.z,yaw})
- else if(roll<.46)obstacles.push({type:'logs',x:p.x,z:p.z,yaw})
- else if(roll<.74)obstaclePatches.push({x:p.x-dz/len*2.3*side,z:p.z+dx/len*2.3*side,rx:9+r()*4,rz:3.6,yaw,seed:r()*10,kind:'slush'})
- else obstaclePatches.push({x:p.x,z:p.z,rx:6+r()*3,rz:3.8,yaw,seed:r()*10,kind:'mud'})
+// Valley holds the five original feeder tracks and the surveyed terrain patches from main.
+// Retain the original tyre contacts near the valley boundary.
+for(const t of valley.trails.filter(t=>!t.points.every(([x,z])=>!outside(x,z)))){
+ const pts=line(t.points,t.n)
+ let r=[]
+ for(const p of pts){
+  if(!outside(p.x,p.z))r.push(p)
+  else if(r.length){if(r.length>1)addToIndex(29,r);r=[]}
  }
- })
+ if(r.length>1)addToIndex(29,r)
 }
-setPatches([...obstaclePatches,...generatePatches((x,z)=>isOpen(x,z)&&distance(x,z)>7&&(landEdge(x,z)>10||shore(x,z)>10),230)])
-patchEdge=true
+export const openWorld={trails:[...valley.trails.filter(t=>t.points.every(([x,z])=>!outside(x,z))),...roads.map(line=>({line,points:line.map(p=>[p.x,p.z]),n:line.length-1}))]}
+openWorld.trails.forEach((t,i)=>addToIndex((t.line?100:30)+i,t.line||line(t.points,t.n)))
+const buildings=['hut','camp','lookout','farm','stones','picnic','lookout','camp']
+export const places=outposts.map((p,i)=>({...p,land:p.region,type:buildings[i%8]}))
+export const obstacles=valley.obstacles.filter(p=>!outside(p.x,p.z)&&approachDistance(p.x,p.z)>6)
+export const obstaclePatches=valley.patches.filter(p=>p.kind==='slush')
+setPatches([...valley.patches,...generatePatches((x,z)=>outside(x,z)&&distance(x,z)>9&&shore(x,z)>12&&height(x,z)>1,540)])
 export {bounds}

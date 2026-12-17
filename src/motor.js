@@ -11,7 +11,7 @@ export class Motor{
  constructor(){
  let w=this.world=new R.World(V(0,-20,0));w.timestep=dt
  // A continuous submerged shelf keeps all four tyre rays supported in the ocean.
- w.createCollider(R.ColliderDesc.cuboid(460,.6,350).setTranslation(97,FORD-.6,170))
+ w.createCollider(R.ColliderDesc.cuboid(720,.6,545).setTranslation(90,FORD-.6,140))
  for(const [vertices,indices] of terrain)w.createCollider(R.ColliderDesc.trimesh(vertices,indices).setFriction(.76))
  this.hulls=new Map()
  for(const {points,type} of trailBodies){
@@ -221,7 +221,7 @@ export class Motor{
  this.bonk=max(0,hypot(post.x-vel.x,post.y-vel.y,post.z-vel.z)-1.7)
  if(this.bonk>1)this.impact?.(this.bonk)
  this.upset=up.y<.34?this.upset+dt:0
- if(this.upset>1.8||p.y>40||!inPlay(p.x,p.z,12)){this.reset();this.onRescue?.(previous)}
+ if(this.upset>1.8||(p.y>40&&p.y>height(p.x,p.z)+40)||!inPlay(p.x,p.z,12)){this.reset();this.onRescue?.(previous)}
  }
  // Spring and damper for body pitch and roll. Braking dives the nose, throttle
  // squats the tail and cornering leans the body onto the outside springs.

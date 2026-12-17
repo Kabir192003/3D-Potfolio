@@ -2,7 +2,7 @@
 import {spawn} from 'node:child_process'
 import {availableParallelism} from 'node:os'
 const scripts=['opentest.js','trailtest.js','sim.js','laptest.js','water-test.js','padtest.js']
-const limit=Math.max(2,Math.min(4,availableParallelism()))
+const limit=Math.min(2,availableParallelism())
 let next=0,failed=0,running=0
 function launch(){
  while(running<limit&&next<scripts.length){

@@ -1,3 +1,6 @@
+import {seaMaterial} from './coastal/coast.js'
+import {coastStone} from './coastal/maps.mjs'
+import {surfaceCode} from './coastal/light.mjs'
 import {axle} from './motor.js'
 import * as T from 'three'
 import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,solid,groundGeometry,approach,stops,green,shore,clamp,distance,tide,WATER,smooth,clear} from './land.js'
@@ -15,10 +18,10 @@ export function ground(){
  noise.magFilter=T.LinearFilter;noise.minFilter=T.LinearMipMapLinearFilter
  noise.generateMipmaps=true;noise.wrapS=noise.wrapT=T.RepeatWrapping;noise.needsUpdate=true
  bed.onBeforeCompile=s=>{
- Object.assign(s.uniforms,{soilNoise:{value:noise},time,focus})
+ Object.assign(s.uniforms,{coastStone,soilNoise:{value:noise},time,focus})
  s.vertexShader='attribute vec4 surface; varying vec2 soilPos; varying vec4 lane;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
  soilPos=position.xz;lane=surface;`)
- s.fragmentShader='uniform sampler2D soilNoise;uniform float time;uniform vec3 focus;varying vec2 soilPos;varying vec4 lane;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ s.fragmentShader=surfaceCode+'uniform sampler2D soilNoise;uniform float time;uniform vec3 focus;varying vec2 soilPos;varying vec4 lane;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
  vec2 p=soilPos;
  vec4 cloud=texture2D(soilNoise,p*.00163);
  vec4 clod=texture2D(soilNoise,p*.0069);
@@ -50,46 +53,22 @@ export function ground(){
  vec3 silt=mix(vec3(.047,.024,.021),vec3(.132,.076,.056),cloud.z)+.045*clod.x;
  dirt=mix(dirt,silt+shine*vec3(.46,.341,.239)+.015*ripple,basin*.92);
  dirt+=vec3(.106,.066,.029)*4.*basin*(1.-basin)*smoothstep(.42,.9,clod.z);
- diffuseColor.rgb=mix(diffuseColor.rgb*(.96+tint*.43),dirt,lane.z);
- `)
+ vec4 rockSample=stoneField(p);
+ float clarity=(1.-smoothstep(15.,52.,skid))*(1.-.7*mud);
+ dirt*=vec3(.88,.9,.84)*(1.+clarity*((rockSample.b-.5)*1.42+.26*(rockSample.a-.5)));
+ vec3 field=diffuseColor.rgb*(.82+tint*.95)*vec3(.66,.93,.87);
+ diffuseColor.rgb=mix(field,dirt,lane.z);
+ `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+ normal=normalize(normal+mat3(viewMatrix)*vec3(rockSample.x,0.,rockSample.y)*clarity*(.28+1.11*lane.z));`)
  }
- const sea=new T.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.91,depthWrite:false})
- sea.onBeforeCompile=s=>{
- Object.assign(s.uniforms,{time,night,warm,focus})
- s.vertexShader='uniform float time; attribute float depthToBed; varying float wet; varying vec2 uvSea;\n'+s.vertexShader.replace('#include <begin_vertex>',`vec3 transformed=position;
- uvSea=position.xz;
- float wave=.045*sin(position.x*.93+position.z*.37+time*1.6)+.018*sin(position.z*1.4-time*1.81);
- transformed.y+=wave;wet=depthToBed+wave;`)
- s.fragmentShader='uniform vec3 focus;uniform float time;uniform float night;uniform float warm;varying float wet; varying vec2 uvSea;\n'+s.fragmentShader.replace('#include <color_fragment>',`
- vec2 p=uvSea;
- float a=sin(p.x*1.1+p.y*.47+time*1.18)+sin(p.y*1.49-time*.82);
- vec3 shallow=mix(vec3(.123,.77,.57),vec3(.16,.18,1.),night);
- vec3 deep=mix(vec3(.012,.085,.202),vec3(.068,.044,.51),night);
- vec3 col=mix(shallow,deep,smoothstep(.04,1.9,wet+.06*a));
- col=mix(vec3(.62,.85,.58),col,smoothstep(.0,.32,wet));col+=vec3(.003,.01,.017)*a;
- float line1=1.-smoothstep(.007,.027,abs(wet-.088-.033*a));
- float line2=1.-smoothstep(.006,.016,abs(wet-.28-.067*a));
- float glint=sin(p.x*1.84+p.y*1.15+time)+sin(p.y*13.+time*2.35+.63*sin(p.x*2.12))+sin(p.y*4.9-p.x*.75-time);
- float crest=smoothstep(2.74,2.95,glint);
- float radial=length(p-focus.xz);
- float disturbance=(1.-smoothstep(.2,.8,focus.y))*(1.-smoothstep(1.3,4.,radial));
- float wake=1.-smoothstep(.03,.13,abs(sin(radial*5.2-time*4.8+a*.86)));
- float foam=max(crest,max(line1*smoothstep(-1.35,.04,a),line2*smoothstep(-.4,.75,-a)));
- foam=max(foam,wake*disturbance*.61);
- float glitter=smoothstep(1.84,2.91,glint)*(.5+.5*sin(p.x*1.39+p.y*.54+time*.69));
- col+=vec3(.11,.18,.23)*glitter;
- col=mix(col,vec3(.017,.041,.14),.36*disturbance);
- diffuseColor.rgb=mix(col,vec3(1.,1.,.98),foam);
- diffuseColor.a=mix(.53,.963,smoothstep(.0,.87,wet));`).replace('#include <opaque_fragment>',`outgoingLight+=vec3(.043,.029,.177)*night+foam*.47+vec3(.15,.077,.034)*glitter*warm;
- #include <opaque_fragment>`)
- }
+ const sea=seaMaterial(focus)
  for(let {geo,sea:surface} of groundGeometry()){
- let land=mesh(scene,geo,bed);land.castShadow=false
+ if(geo){let land=mesh(scene,geo,bed);land.castShadow=false}
  if(!surface)continue
  let water=mesh(scene,surface,sea);water.castShadow=false;water.renderOrder=1
  }
  for(let x=-2;x<=2;x++)for(let z=-2;z<=2;z++)if(x||z){
- let g=new T.PlaneGeometry(420,350,90,52);g.rotateX(-PI/2);g.translate(90+x*420,WATER,140+z*350);g.setAttribute('depthToBed',new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(5),1))
+ let g=new T.PlaneGeometry(1400,1050,50,40);g.rotateX(-PI/2);g.translate(90+x*1400,WATER,140+z*1050);g.setAttribute('depthToBed',new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(5),1))
  let m=mesh(scene,g,sea);m.castShadow=false;m.renderOrder=1
  }
 }
@@ -116,7 +95,7 @@ export function tree(x,z,size=1,kind=1,base=height(x,z)){
 let crownDensity=1
 export const setCrownDensity=v=>{crownDensity=v}
 function crown(x,y,z,r,kind){
- const c=[0x88af23,0xff6824,0xff88b7,0xffac20,0xff4362,0xaecb34,0xd18cfa,0xffb7d1][kind%8]
+ const c=[0x88af23,0x83a03b,0xf6a7b3,0xba9a39,0xbb5c34,0x7d9a39,0xcf87b3,0xffc7cf][kind%8]
  rock(batch,c,x,y,z,r*.884,r*.93,r*.884)
  crowns.push([x,y,z,r,c,kind===2||kind>5,crownDensity])
 }
@@ -251,7 +230,7 @@ export class Meadow{
  let seed=(i*73856093^j*19349663^21327)>>>0
  const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
  let points=new Float32Array(count*18),colors=new Float32Array(count*18),data=new Float32Array(count*12),normals=new Float32Array(count*18)
- const tip=new T.Color(),root=new T.Color(),gold=new T.Color(0xffcb38),lime=new T.Color(0xa6c535),rust=new T.Color(0x734227),olive=new T.Color(0x585922)
+ const tip=new T.Color(),root=new T.Color(),gold=new T.Color(0xc5ac58),lime=new T.Color(0x83a738),rust=new T.Color(0x734227),olive=new T.Color(0x585922)
  for(let k=0;k<count;k++){
  const x=x0+(k%sz+rng())*7/sz,z=z0+(Math.floor(k/sz)+rng())*7/sz,g=green(x,z)
  if(g<.16||abs(x+49)<10&&abs(z-61)<4)continue

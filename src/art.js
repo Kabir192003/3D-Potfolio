@@ -7,7 +7,7 @@ import letters from 'three/examples/fonts/helvetiker_bold.typeface.json' with {t
 import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,solid,props,clear} from './land.js'
 import {wheelPositions,axle,extension} from './motor.js'
 export const scene=new T.Scene(),batch=new T.Group(),animations=[],lights=[],windows=[],ink=0x20343c,red=0xff4121,cream=0xfff3cf,wood=0xb65a31,teal=0x12514e
-scene.background=new T.Color(0xffdfaa);scene.fog=new T.Fog(0xffdfaa,51,108)
+scene.background=new T.Color(0xffdfaa);scene.fog=new T.Fog(0xffdfaa,46,184)
 const unit=new T.BoxGeometry(),stone=new T.DodecahedronGeometry(1,0),mats=new Map(),font=new FontLoader().parse(letters)
 export function mat(c){if(c.isMaterial)return c;if(!mats.has(c))mats.set(c,new T.MeshLambertMaterial({color:c,flatShading:true}));return mats.get(c)}
 export function basic(c){return new T.MeshBasicMaterial({color:c})}
@@ -60,8 +60,8 @@ export function sign(){
  box(g,teal,0,.62,0,14.4,1.1,.84)
  box(g,wood,0,1.18,0,14.75,.12,1.04)
  for(let s of [-1,1])for(let i=0;i<3;i++)box(g,0xffb52b,s*(5.68+i*.35),.63,.43,.167,.45,.06).rotation.z=-.42
- label(g,'P R O D U C T   D E S I G N   E N G I N E E R',0,.64,.44,10.6,.89)
- let geo=new TextGeometry('KABIR SHARMA',{font,size:2,depth:.48,curveSegments:6,bevelEnabled:true,bevelSize:.026,bevelThickness:.03,bevelSegments:2})
+ label(g,'H I G H L A N D    R A L L Y',0,.64,.44,10.6,.89)
+ let geo=new TextGeometry('COASTAL DRIVE',{font,size:2,depth:.48,curveSegments:6,bevelEnabled:true,bevelSize:.026,bevelThickness:.03,bevelSegments:2})
  geo.computeBoundingBox();let size=geo.boundingBox.getSize(V())
  let title=mesh(scene,geo,[mat(0xfff3d9),mat(0xea642b)],-7.17,1.255,-3.26);title.scale.set(14.34/size.x,2.34/size.y,1)
  solid(0,0,-3.04,14.5,3.54,.9)

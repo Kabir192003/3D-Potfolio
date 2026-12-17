@@ -1,3 +1,4 @@
+import {forest} from './forest.js'
 // Scenery for the open world, built to match the main island: dense leafy woods mixed with pines, bushes,
 // flower meadows, boulders, sheep, market stalls, lamps, fences, cairns and log piles along the trails,
 // wind turbines, farms, camps, huts, standing stones and lookouts. Trails carry natural obstacles like the
@@ -104,18 +105,28 @@ function patchDetail(kind,x,z,r){
  else if(kind==='scrub'&&r<.6)bush(x,z,.9)
 }
 function haybale(x,z){
+ if(distance(x,z)<4.4)return
  const y=height(x,z),g=group(batch,x,y+.55,z);g.rotation.y=rnd()*PI
  cyl(g,0xe6c565,0,0,0,.6,1.2,10).rotation.z=PI/2
  cyl(g,0xc79a3a,.61,0,0,.5,.02,10).rotation.z=PI/2
  solid(x,y,z,1.3,1.1,1.3,0)
 }
 function fenceRun(x,z,yaw,n){
- const y=height(x,z),g=group(batch,x,y,z);g.rotation.y=yaw
+ const c=cos(yaw),s=sin(yaw)
+ let last=null
  for(let j=0;j<=n;j++){
- box(g,wood,j*1.35,.45,0,.144,.99,.144);box(g,0xeea65f,j*1.35,.948,0,.163,.084,.173)
- if(j)for(const h of [.35,.737])box(g,0xd58445,(j-.5)*1.35,h,0,1.36,.129,.072)
+  const px=x+j*c*1.35,pz=z-j*s*1.35,h=height(px,pz)
+  if(distance(px,pz)<4.1||h<.1){last=null;continue}
+  box(batch,wood,px,h+.41,pz,.144,1.08,.144)
+  box(batch,0xeea65f,px,h+.948,pz,.163,.084,.173)
+  if(last!==null&&Math.abs(h-last)<.86){
+   const mx=px-.675*c,mz=pz+.675*s,my=(h+last)*.5
+   const g=group(batch,mx,my,mz);g.rotation.y=yaw
+   for(const H of [.35,.737])box(g,0xd58445,0,H,0,hypot(1.36,h-last),.129,.072).rotation.z=Math.atan2(h-last,1.35)
+   solid(mx,my,mz,1.35,.8,.2,yaw)
+  }
+  last=h
  }
- solid(x+cos(yaw)*n*.675,y,z-sin(yaw)*n*.675,n*1.35,.8,.2,yaw)
 }
 function cairn(x,z){
  const y=height(x,z)
@@ -139,6 +150,7 @@ function trailSign(x,z,yaw,a,b){
  solid(x,y,z,.235,2.13,.235)
 }
 function sheep(x,z){
+ if(distance(x,z)<4.5)return
  const y=height(x,z),g=group(batch,x,y,z);g.rotation.y=rnd()*TAU
  for(const s of [-1,1])for(const q of [-1,1])cyl(g,navy,s*.337,.149,q*.21,.086,.649,6)
  rock(g,cream,0,.711,0,.771,.49,.539)
@@ -221,7 +233,10 @@ function sign(name,hx,hz,face){
  box(g,wood,0,1,0,.16,2,.19);box(g,teal,0,1.87,0,4.56,.956,.194)
  label(g,name,0,1.87,.107,4.356,.836)
  solid(sx,y,sz,.22,2.32,.22)
- lamp(sx+cos(face+PI/2)*2.83,sz-sin(face+PI/2)*2.83);lamp(sx-cos(face+PI/2)*2.83,sz+sin(face+PI/2)*2.83)
+ for(const side of [-1,1]){
+  const [x,z]=clear(sx+side*cos(face+PI/2)*2.83,sz-side*sin(face+PI/2)*2.83,4.3)
+  lamp(x,z)
+ }
 }
 const nearPlace=(x,z)=>places.some(p=>hypot(p.x-x,p.z-z)<8)
 export function openWorld(){
@@ -231,7 +246,7 @@ export function openWorld(){
  let best=null
  for(let k=0;k<16&&!best;k++){
  const a=k*PI/8,x=p.x+cos(a)*(11+(k>>3)*3),z=p.z-sin(a)*(11+(k>>3)*3)
- if(dry(x,z)&&distance(x,z)>7&&!used.some(u=>hypot(u[0]-x,u[1]-z)<12))best={x,z,a}
+ if(dry(x,z)&&distance(x,z)>8.45&&!used.some(u=>hypot(u[0]-x,u[1]-z)<12))best={x,z,a}
  }
  if(!best)continue
  used.push([best.x,best.z]);claim(best.x,best.z,3)
@@ -258,59 +273,22 @@ export function openWorld(){
  // ---- along every trail: lamps, fences, cairns, log piles, picnic tables and direction posts ----
  let posts=0
  for(const t of trailNet.trails){
- const curve=new T.CatmullRomCurve3(t.points.map(([x,z])=>new T.Vector3(x,0,z))),len=curve.getLength(),n=Math.max(2,Math.floor(len/36))
+ if(!t.line)continue
+ const curve=new T.CatmullRomCurve3(t.points.map(([x,z])=>new T.Vector3(x,0,z))),len=curve.getLength(),n=Math.max(2,Math.floor(len/26))
  for(let k=1;k<n;k++){
  const u=k/n,p=curve.getPoint(u),q=curve.getPoint(Math.min(1,u+.01)),dx=q.x-p.x,dz=q.z-p.z,l=hypot(dx,dz)||1
  const side=k%2?1:-1,off=between(4.9,6.2)
  const x=p.x-dz/l*off*side,z=p.z+dx/l*off*side
- if(!dry(x,z)||!free(x,z,0)||nearPlace(x,z))continue
+ if(distance(x,z)<4.35||!dry(x,z)||!free(x,z,0)||nearPlace(x,z))continue
  const r=rnd(),yaw=Math.atan2(-dz,dx)
  if(r<.28){lamp(x,z,rnd()<.4);claim(x,z,0)}
  else if(r<.5){fenceRun(x-cos(yaw)*4,z+sin(yaw)*4,yaw,6);claim(x,z,1)}
  else if(r<.66){cairn(x,z);claim(x,z,0)}
  else if(r<.8){logPile(x,z);claim(x,z,0)}
  else if(r<.9){picnic(x,z,yaw);claim(x,z,1)}
- else if(posts++%3===0){trailSign(x,z,yaw+PI/2,'TRAIL','TO '+pick(places).name.toUpperCase().slice(0,14));claim(x,z,0)}
+ else if(posts++%3===0){trailSign(x,z,yaw+PI/2,'TRAIL','TO '+places.reduce((a,b)=>hypot(a.x-x,a.z-z)<hypot(b.x-x,b.z-z)?a:b).name.toUpperCase().slice(0,14));claim(x,z,0)}
  }
  }
- // ---- the land itself ----
- for(const l of lands){
- const east=l.id==='east'
- // Leafy trees (the island's round, coloured canopies) with a good share of pines (the Christmas-tree shape),
- // grown in woods. About 10 trees per 1000 m2, matching the island's densest meadows.
- for(let x=l.cx-l.rx;x<l.cx+l.rx;x+=3.7)for(let z=l.cz-l.rz;z<l.cz+l.rz;z+=3.7){
- const px=x+rnd()*3.7,pz=z+rnd()*3.7
- if(landEdge(px,pz)<3||height(px,pz)<.3||shore(px,pz)<3||distance(px,pz)<4.6||!free(px,pz,0))continue
- const [cx,cz]=clear(px,pz,4.6)
- if(!free(cx,cz,0)||height(cx,cz)<.3)continue
- const wd=Math.max(0,noise(cx*.6,cz*.6)),chance=.26+.5*wd,r=rnd()
- const {w,kind}=patchWeight(cx,cz)
- if(w>.55){patchDetail(kind,cx,cz,r);continue}
- if(r<chance){
- claim(cx,cz,0)
- if(rnd()<(east?.6:.36))tree(cx,cz,.85+rnd()*.75,0)
- else{setCrownDensity(.38);tree(cx,cz,.8+rnd()*.7,LEAFY[Math.floor(rnd()*LEAFY.length)]);setCrownDensity(1)}
- }else if(r<chance+.2)bush(cx,cz,.8+rnd()*.6)
- else if(r<chance+.24){claim(cx,cz,0);boulder(cx,cz,.7+rnd()*1.2,pick([0x826b63,0x615262,0x8d716a]))}
- else if(r<chance+.265)log(cx,cz,.8+rnd()*.5)
- else if(r<chance+.285)stump(cx,cz,.8+rnd()*.5)
- }
- // Meadow flowers wherever the grass grows, as thick as the island's first meadow.
- for(let i=0;i<16000;i++){
- const x=l.cx+(rnd()*2-1)*l.rx,z=l.cz+(rnd()*2-1)*l.rz
- if(landEdge(x,z)<6||green(x,z)<.45||distance(x,z)<4||height(x,z)<.3)continue
- flowers(x,z)
- }
- // Sheep on the open meadows and wind turbines on the high ground, as on the island.
- for(let f=0;f<9;f++){
- const x=l.cx+(rnd()*2-1)*l.rx*.8,z=l.cz+(rnd()*2-1)*l.rz*.8
- if(landEdge(x,z)<12||green(x,z)<.7||distance(x,z)<9||height(x,z)<.3)continue
- for(let i=0;i<3+Math.floor(rnd()*3);i++)sheep(x+i*1.9+between(-.6,.6),z+between(-2,2))
- }
- for(let f=0;f<(east?3:1);f++){
- const x=l.cx+(rnd()*2-1)*l.rx*.7,z=l.cz+(rnd()*2-1)*l.rz*.7
- if(landEdge(x,z)>16&&dry(x,z)&&distance(x,z)>10)turbine(x,z,.85+rnd()*.2)
- }
- }
+ forest()
  buildFlowers();buildGlowStakes()
 }

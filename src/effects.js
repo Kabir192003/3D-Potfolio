@@ -15,7 +15,7 @@ export class Daylight {
  this.fill=new T.DirectionalLight(0xbde9ff,.51);this.fill.position.set(6,5,-12)
  scene.add(sun,sun.target,this.sky,this.fill)
  this.local=Array.from({length:3},()=>{let b=new T.PointLight(0xffa12f,0,8.4,1.68);scene.add(b);return b})
- this.head=new T.SpotLight(0xffe49c,0,14,.62,.75,1.25)
+ this.head=new T.SpotLight(0xffe5b3,0,19,.62,.75,1.25)
  this.head.position.set(2.31+extension,.57,0);this.head.target.position.set(8.7,-.99,0)
  this.tail=new T.PointLight(0xff1d06,0,3.4,1.5);this.tail.position.set(-2.31-extension,.24,0)
  rig.car.add(this.head,this.tail,this.head.target)
@@ -52,16 +52,17 @@ export class Daylight {
  const warm=1-smooth(abs(day),.055,.61),night=1-smooth(day,-.41,.148)
  this.moon=night;this.dusk=warm;const on=smooth(night+warm*.39,.14,.86)
  let sun=this.sun
- sun.position.copy(follow).add(V(-28+14*cos(u*TAU),38-19*warm-14*night,18+11*sin(u*TAU)+13*night))
+ sun.position.copy(follow).add(V(-28+14*cos(u*TAU),37-25*warm-12*night,18+11*sin(u*TAU)+13*night))
  sun.target.position.copy(follow)
- sun.intensity=2.39-.38*warm-1.42*night
- sun.color.copy(color(0xffedd5)).lerp(color(0xff8750),warm).lerp(color(0x9897ff),night)
- this.sky.color.copy(color(0xe4eeff)).lerp(color(0xff9aab),warm*.68).lerp(color(0x8069de),night)
- this.sky.groundColor.copy(color(0xcc9fc0)).lerp(color(0x493998),night)
- this.sky.intensity=1.54-.25*night
+ sun.intensity=2.62-.48*warm-1.78*night
+ sun.color.copy(color(0xfff0d4)).lerp(color(0xffac67),warm).lerp(color(0x798dc3),night)
+ this.sky.color.copy(color(0xd3e5ff)).lerp(color(0xffbea4),warm*.68).lerp(color(0x6074a4),night)
+ this.sky.groundColor.copy(color(0xaa9877)).lerp(color(0x283454),night)
+ this.sky.intensity=1.44-.65*night
  this.fill.color.copy(color(0xffdeaf)).lerp(color(0xf38998),warm).lerp(color(0x3e75ff),night)
  this.fill.intensity=.58+.24*warm
- scene.fog.color.copy(color(0xffefcf)).lerp(color(0xffad7d),warm).lerp(color(0x211556),night)
+ scene.fog.near=48-13*night;scene.fog.far=181-67*night+Math.max(0,car.y-34)*2.8
+ scene.fog.color.copy(color(0xc0e1e9)).lerp(color(0xffbe83),warm).lerp(color(0x233450),night)
  scene.background.copy(scene.fog.color);weather(t,warm,night,car)
  this.head.intensity=104*on;this.tail.intensity=brake?4.7:1.55*on;this.tower.material.opacity=.31+on*.65
  for(let g of this.headGlow)g.material.opacity=.018+.66*on
