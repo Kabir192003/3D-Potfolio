@@ -1,10 +1,12 @@
 import {ridge} from './ridge.js'
 import {exhibits} from './exhibits.js'
 import * as T from 'three'
-import {V,PI,TAU,clamp,rand,cos,sin,pick,abs,max,min,height,solid,stops,track,mountain,shore,WATER,bridges,distance,clear} from './land.js'
+import {surveyValley,scenerySeed,V,PI,TAU,clamp,rand,cos,sin,pick,abs,max,min,height,solid,stops,track,mountain,shore,WATER,bridges,distance,clear} from './land.js'
 import {scene,batch,box,cyl,mesh,rock,beam,group,wood,ink,cream,red,teal,animations,mat,blob,sign,label,glow,lamp,windows,crate,basic,bake} from './art.js'
-import {ground,flora,leaves,blossomWind,windfall} from './nature.js'
-import {openWorld} from './openworld.js'
+import {ground,flora,leaves,blossomWind,detailed} from './nature.js'
+import {country} from './backcountry.js'
+import {finish} from './materials.js'
+import {valleyObstacles} from './openworld.js'
 export const gates=[],links=[]
 function fence(x,z,n){
  [x,z]=clear(x+n*.675,z,3.2);x-=n*.675
@@ -76,7 +78,7 @@ function harbour(){
  cabin(13.45,-4.58,-1,1.18)
  lamp(7.83,-.76);lamp(-8.14,-.22)
  fence(-15,-1.25,4);fence(7.5,-1.16,6);fence(9.8,7.79,3)
- board(8.37,6.5,[['Projects',1,teal],['Experience',2,0xbc4a23]])
+ board(8.37,6.5,[['Workshop',1,teal],['Station',2,0xbc4a23]])
  crate(13.13,8.48)
  for(let j=0;j<17;j++){
  let a=rand(-15,15);if(abs(a)<7||abs(a-11)<1)continue
@@ -176,14 +178,14 @@ function districts(){
  solid(x,-1.62,z,18.225,1.725,7.42,a)
  box(g,0x6a3831,0,-.153,0,18.23,.284,7.39)
  for(let j=-12;j<=12;j++){
- box(g,[0xcd7336,0xe68c47,0xdc8241,0xc9703d][(j+12)%4],j*.729,.048,0,.716,.113,7.4)
+ finish(box(g,[0xb8855e,0xc69b72,0xaa7c58,0xb78f70][(j+12)%4],j*.729,.048,0,.716,.113,7.4),1,2)
  for(let s of [-1,1])cyl(g,ink,j*.729,.111,s*3.16,.048,.018,6)
  }
  for(let s of [-1,1]){
- box(g,wood,0,.894,s*3.635,18.55,.137,.157)
+ finish(box(g,0xac815b,0,.894,s*3.635,18.55,.137,.157),1)
  box(g,0x99512e,0,.42,s*3.634,18.45,.09,.093)
  for(let j=-3;j<=3;j++){
- box(g,wood,j*3,-.48,s*3.648,.238,3.226,.238)
+ finish(box(g,0xa27551,j*3,-.48,s*3.648,.238,3.226,.238),1,1)
  box(g,ink,j*3,1.166,s*3.648,.298,.092,.298)
  box(g,0xffbb65,j*3,.818,s*3.648,.25,.121,.25)
  if(abs(j)===3){
@@ -213,7 +215,7 @@ function districts(){
  if(j===0||j===8)solid(x,0,z,2.72,4,2.8)
  }
 }
-export function buildWorld(){ground();harbour();districts();details();circuit();exhibits(links);flora();ridge(links);openWorld();leaves();blossomWind();windfall();bake()}
+export function buildWorld(){ground();surveyValley(true);harbour();districts();details();circuit();exhibits(links);scenerySeed(1521132895);flora();surveyValley(false);scenerySeed(2210085708);ridge(links);valleyObstacles();country(links,detailed);leaves();blossomWind();bake()}
 export const buoys=[]
 function details(){
  for(let i=0;i<8;i++){
@@ -247,7 +249,7 @@ function details(){
  box(g,ink,0,1.663,0,3.126,1.718,.24)
  let c=[0x287583,0x994769,0x43288d][j]
  box(g,c,0,1.676,.128,2.949,1.5,.04)
- label(g,['Settld','StyleBook AI','WorkHive'][j],0,1.866,.155,2.662,.62)
+ label(g,['Old town','Paint shop','Cliff trail'][j],0,1.866,.155,2.662,.62)
  for(let k=0;k<6;k++)box(g,[cream,0xff9836,0xff6271,0x7be6d6,0xc0db59,cream][(k+j)%6],-.916+k*.366,1.323,.156,.318,.208,.052)
  solid(a,0,b,3.18,2.419,.242);links.push({i:14+j,p:V(a,1.66,b),r:1.55,h:.9})
  }

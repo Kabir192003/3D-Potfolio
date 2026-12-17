@@ -1,8 +1,10 @@
-# Coastal Drive · Copper Ridge 4×4
+# Coastal Drive · Highland Rally
 
-[Drive the island](https://kabir192003.github.io/3D-Potfolio/) · [Start Copper Ridge](https://kabir192003.github.io/3D-Potfolio/?trail=run) · [Explore without a timer](https://kabir192003.github.io/3D-Potfolio/?trail=explore)
+[Drive the highlands](https://kabir192003.github.io/3D-Potfolio/) · [Start Copper Ridge](https://kabir192003.github.io/3D-Potfolio/?trail=run) · [Explore without a timer](https://kabir192003.github.io/3D-Potfolio/?trail=explore)
 
-Kabir Sharma’s interactive portfolio. Drive a lifted 4×4 between 20 stops on a coastal island, visit Settld, StyleBook AI and WorkHive, or run the eight gates at West Head Circuit. The music is optional.
+Drive a 4×4 across the original valley and eight connected districts. Open the map with **M** to set a waypoint, travel to one of 52 stops or enter a rally. Climb High Tor from Granite Gate, take the north face downhill or race from coast to crest.
+
+Rear chase is the default camera. Press **Esc** to select Orbit or Overview, switch the lighting or choose Ultra, Adaptive or Low graphics. Use **P** to save an in-game photo. Visit the Paint shop to change the truck finish.
 
 ## Copper Ridge
 
@@ -20,7 +22,7 @@ npm test
 npm run build
 ```
 
-Open `dist/index.html` in a browser. This file bundles the game, physics, fonts and music code, so it works offline. Portfolio links require internet access. An offline copy always shows the edition you downloaded. Use the live link above for updates.
+Open `dist/index.html` in a browser. This file bundles the game, physics, fonts and music code, so it works offline. An offline copy always shows the edition you downloaded. Use the live link above for updates.
 
 ## Controls
 
@@ -41,7 +43,7 @@ Open **Controls and settings** for the driving guide. To use an Xbox or PlayStat
 | Toggle music | N | Press left stick |
 | Auxiliary roof lights (on, full beam, off) | L | |
 | Horn | H | LB / L1 |
-| Camera | Drag, scroll or pinch | Right stick, press to centre |
+| Orbit camera | Drag, scroll or pinch | Right stick, press to centre |
 
 On a phone, hold it in landscape and tilt it like a steering wheel. Use the right pedal to accelerate (press higher for more throttle) and the left pedal to brake, then reverse. The Tilt button switches the gyroscope off and brings back an on-screen stick. iPhones ask for motion permission the first time you press a pedal.
 
@@ -53,7 +55,7 @@ Use the D-pad to move through menus and B or Circle to go back. Press P on a key
 
 The simulation uses a fixed 90 Hz time step, a Rapier rigid body, four independent wheel rays and a triangle mesh shared with the terrain renderer. Three.js renders the scene on WebGL 2. A lower frame rate CPU path supports browsers without WebGL. The time trial saves the best time in browser storage.
 
-- Edit `src/content.js` for the portfolio copy, `src/land.js` for terrain and stops, `src/world.js` and `src/exhibits.js` for landmarks, and `src/motor.js` for handling.
+- Edit `src/mainland.js` for highland roads, `src/backcountry.js` for scenery, `src/content.js` for the driving guide, `src/land.js` for terrain and stops, `src/world.js` and `src/exhibits.js` for landmarks, and `src/motor.js` for handling.
 - Run `node sim.js` to test suspension, steering, coasting, parking positions and grass recovery.
 - Run `node water-test.js` to cross three bridges in both directions and traverse the lagoon with and without boost.
 - Run `node laptest.js` for a complete computer-controlled lap. Use `node check.js` for extra driving diagnostics.

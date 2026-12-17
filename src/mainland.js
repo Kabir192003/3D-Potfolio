@@ -1,0 +1,210 @@
+import {CatmullRomCurve3,Vector3,MathUtils} from 'three'
+const {cos,sin,abs,min,max,hypot,floor,exp}=Math
+const {smoothstep:smooth,clamp}=MathUtils
+export const bounds={west:-610,east:790,north:-385,south:665}
+export const outside=(x,z)=>x< -120||x>300||z< -35||z>315
+export const roads=[],districts=[],outposts=[]
+function road(points,loop=false){
+ const spline=new CatmullRomCurve3(points.map(([x,z,y])=>new Vector3(x,typeof y==='number'?y:0,z)),loop)
+ spline.arcLengthDivisions=1600
+ const line=spline.getSpacedPoints(Math.ceil(spline.getLength()/1.85))
+ roads.push(line)
+ return line
+}
+
+// Landmarks are control points. Districts share junctions and country lanes.
+function course(name,x,z,points){
+ const id=districts.length,line=road(points,true)
+ districts.push({name,x,z,id,line})
+ for(const [a,b,y,place] of points){
+  const label=place||typeof y==='string'&&y
+  if(!label)continue
+  const p=line.reduce((best,p)=>hypot(a-p.x,b-p.z)<hypot(a-best.x,b-best.z)?p:best)
+  const next=line[(line.indexOf(p)+3)%(line.length-1)]
+  outposts.push({x:a,z:b,yaw:Math.atan2(p.z-next.z,next.x-p.x),name:label,place:name,region:id})
+ }
+ return line
+}
+course('Rowan Sound',-379,-228,[
+ [-415,-299,'North Light'],[-363,-327],[-312,-310],[-279,-269],[-217,-282],[-142,-251,'Rowan Farm'],
+ [-173,-203],[-248,-218],[-286,-185],[-269,-139],[-305,-103],[-372,-92,'Tidewatch'],
+ [-429,-61],[-502,-111],[-488,-163],[-540,-201,'Kelp Bay'],[-507,-252],[-448,-252]
+])
+course('Skylark Downs',59,-195,[
+ [6,-308,'Sky Mill'],[72,-324],[147,-280],[199,-298],[276,-265,'Honey Fields'],
+ [239,-220],[165,-211],[132,-156],[165,-98],[114,-76],[58,-111,'Skylark Gate'],
+ [18,-152],[-34,-134],[-81,-170,'Long Beach'],[-142,-251],[-99,-286],[-62,-256]
+])
+course('Juniper Cape',532,-215,[
+ [459,-302,'Juniper Point'],[525,-322],[588,-275],[659,-286],[696,-212,'Copper Lantern'],
+ [654,-172],[588,-185],[569,-138],[631,-85],[609,-51],[539,-71,'Cedar Camp'],
+ [455,-109],[426,-164],[371,-151],[333,-196,'Pinecrest'],[396,-253]
+])
+course('Mallow Banks',-411,117,[
+ [-405,7,'Dawn Orchard'],[-355,29],[-310,-10],[-232,1],[-219,65],[-266,86],
+ [-217,128,'Mallow Ferry'],[-263,161],[-311,147],[-358,197],[-343,241],[-354,279,'Whale Rock'],
+ [-389,276],[-407,249],[-428,185],[-499,186,'Bankside Mill'],[-536,122],[-475,105],[-452,54]
+])
+// Engineering elevations in metres for both sides of the mountain.
+export const pass=course('Granite Reach',527,167,[
+ [365,158,9,'Granite Gate'],[396,194,12],[386,248,16],[426,268,20],[481,236,25,'Quarry Bend'],
+ [528,219,28],[542,199,31],[521,183,34],[454,204,41],[427,184,44],[448,161,47],
+ [512,155,53],[536,139,56],[524,119,59],[464,126,64],[447,108,66],[472,89,69],
+ [531,91,74],[557,113,78,'High Tor'],[592,125,77],[610,105,73],[582,73,69],
+ [514,57,62],[494,34,58],[520,12,54],[603,39,45],[656,21,39,'Cloud Rest'],
+ [637,-6,35],[562,-24,26],[494,-19,20],[465,15,16],[394,26,12],[349,67,9]
+])
+course('Heather Cliffs',-405,451,[
+ [-478,351,'Red Bluff'],[-449,292],[-395,310],[-386,373],[-316,396],
+ [-249,355],[-185,379,'Foxglove Hill'],[-135,452],[-198,481],[-273,463],[-286,523],
+ [-347,582,'Heather Beacon'],[-415,537],[-458,551],[-524,509,'Driftwood'],[-537,434],[-481,408]
+])
+course('Fernwater',77,471,[
+ [114,371,'Fern Lodge'],[178,340],[219,372],[195,416],[260,462,'Marsh Mill'],
+ [215,521],[146,534],[132,588],[59,608,'Sand Dollar'],[12,570],[20,507],
+ [-46,477],[-108,512,'Willowmere'],[-134,439],[-88,390],[-21,416],[33,380]
+])
+course('Southwind',531,488,[
+ [400,370,'Reed Village'],[494,389],[580,340],[624,392],[694,411,'Windward'],
+ [730,485],[693,532],[601,520],[542,598,'South Light'],[450,584],[402,528],
+ [338,532,'Salt Barns'],[299,493],[335,419]
+])
+const j=(id,i)=>{const p=outposts[id*4+i];return [p.x,p.z]}
+road([[-142,-251],[-135,-211],[-119,-163],[-177,-131],[-185,-81],[-155,-4],[-219,65]])
+road([[-507,-252],[-433,-215],[-407,-157],[-351,-163],[-286,-185]])
+road([[-429,-61],[-482,-20],[-452,54]])
+road([[-372,-92],[-337,-50],[-310,-10],[-300,52],[-266,86]])
+road([[18,-152],[43,-203],[108,-232],[147,-280]])
+road([[239,-220,7.27],[295,-239,5.4],[333,-196,6.6],[327,-134,6.46],[389,-87,9],[394,26,12]])
+road([[396,-253],[467,-218],[517,-237],[588,-185]])
+road([[609,-51],[680,-69],[722,-10],[685,56],[711,108],[674,176],[702,239],[633,287],[580,340]])
+road([[349,67],[316,24],[346,-48],[284,-102],[208,-79],[165,-98]])
+road([[-475,105],[-422,142],[-372,124],[-373,76],[-300,52],[-266,86]])
+road([[-536,122],[-550,193],[-503,229],[-533,293],[-478,351]])
+road([[-354,279],[-294,253],[-268,298],[-212,290],[-185,379]])
+road([[-217,128],[-156,183],[-182,242],[-268,298]])
+road([[-537,434],[-464,476],[-391,423],[-316,396]])
+road([[-415,537],[-389,488],[-321,478],[-273,463]])
+road([[-347,582],[-274,610],[-199,572],[-146,582],[-108,512]])
+road([[-88,390],[-126,342],[-185,379]])
+road([[20,507],[58,475],[106,495],[147,440],[195,416]])
+road([[260,462],[282,418],[335,419]])
+road([[132,588],[216,592],[249,556],[322,582],[402,528]])
+road([[219,372,3.22],[287,334,4],[320,278,6],[386,248,16]])
+road([[426,268,20],[461,307,13],[434,336,9],[400,370,7.27]])
+road([[481,236,25],[583,253,16],[633,287,10.81]])
+road([[494,389],[470,434],[528,458],[577,427],[601,470],[693,532]])
+road([[450,584],[486,530],[528,458]])
+road([[-88,118],[-123,116],[-163,91],j(3,1)])
+road([[44,4],[45,-26],[51,-62],j(1,2)])
+road([[266,75],[298,75],[323,89],[349,67]])
+road([[104,296],[104,322],[96,345],j(6,0)])
+
+export function region(x,z){
+ if(!outside(x,z))return null
+ let best=Infinity,area
+ for(const d of districts){
+  const v=(x-d.x)**2+1.3*(z-d.z)**2
+  if(v<best){best=v;area=d}
+ }
+ return area
+}
+const grid=new Map(),cell=(x,z)=>floor(x/14)*1000+floor(z/14)
+const passCells=new Map()
+function register(map,seg,r){
+ const {x,z}=seg
+ for(let u=-r;u<=r;u++)for(let v=-r;v<=r;v++){
+  const key=cell(x+u*14,z+v*14)
+  if(!map.has(key))map.set(key,[])
+  map.get(key).push(seg)
+ }
+}
+for(const line of roads)for(let i=1;i<line.length;i++){
+ const a=line[i-1],b=line[i],dx=b.x-a.x,dz=b.z-a.z
+ const seg={x:a.x,z:a.z,y:a.y,dy:b.y-a.y,dx,dz,inv:1/(dx*dx+dz*dz)}
+ register(grid,seg,1)
+ if(a.y>.01||b.y>.01)register(passCells,seg,2)
+}
+export function approachDistance(x,z){
+ const list=grid.get(cell(x,z))
+ if(!list)return 12
+ let best=144
+ for(const s of list){
+  const u=x-s.x,v=z-s.z,t=clamp((u*s.dx+v*s.dz)*s.inv,0,1)
+  best=min(best,(u-t*s.dx)**2+(v-t*s.dz)**2)
+ }
+ return Math.sqrt(best)
+}
+function hollow(x,z,a,b,w,h){
+ const u=(x-a)/w,v=(z-b)/h
+ return (Math.sqrt(u*u+v*v)-1)*min(w,h)
+}
+export function coast(x,z,d){
+ const tide=.5*sin(x*.38+z*.44)+1.04*sin(x*.21-.093*z)
+ const surf=13*sin(.038*x+.021*z)+8*cos(.057*z-.014*x)+4*sin(.091*x-.135*z)+tide
+ const u=abs(x-90)/658,v=abs(z-140)/482
+ const edge=min(762-x,x+581,z+359,637-z,(1-u**6-v**6)*85+surf,
+   hollow(x,z,-595,25,102,83)+surf,hollow(x,z,365,-375,104,72)+surf,
+   hollow(x,z,710,620,113,97)+surf,hollow(x,z,-97,665,131,91)+surf)
+ const basin=min(hollow(x,z,-372,-213,79,36),hollow(x,z,-163,68,31,76),
+   hollow(x,z,65,443,77,32),hollow(x,z,102,484,24,64),
+   hollow(x,z,279,246,60,99),hollow(x,z,633,177,42,65),
+   hollow(x,z,388,487,47,36),hollow(x,z,-228,531,44,57))
+ const water=min(edge,basin+.51*surf)
+ const inset=max(-93-x+sin(z*.055)*8,x-269+sin(z*.065)*9,
+  -z-34+cos(x*.043)*9,z-297+sin(x*.043)*6)
+ return max(min(water,inset),9.3+.68*tide-d*1.21-12*smooth(d,8,12))
+}
+function passHeight(x,z,base){
+ const set=passCells.get(cell(x,z))
+ if(!set)return base
+ let weight=0,total=0
+ for(const a of set){
+  const u=x-a.x,v=z-a.z,t=clamp((u*a.dx+v*a.dz)*a.inv,0,1)
+  const r2=(u-t*a.dx)**2+(v-t*a.dz)**2
+  if(r2>=484)continue
+  const factor=1/(1+r2*.028),w=factor**3*(1-smooth(r2,150,484))
+  weight+=w
+  total+=(a.y+t*a.dy)*w
+ }
+ return base+(total/(weight||1)-base)*smooth(Math.sqrt(weight),.005,.59)
+}
+function mound(x,z,a,b,w,h){return exp(-(((x-a)/w)**2+((z-b)/h)**2))}
+function grade(x,z){
+ const valley=4.2+1.6*sin(.026*x+.014*z)+1.2*cos(z*.031-x*.016)+1.1*cos(x*.029-z*.036)
+ const west=16*mound(x,z,-346,414,108,155)+11*mound(x,z,-203,-116,122,98)
+ const downs=13*mound(x,z,52,-216,172,111)+9*mound(x,z,499,469,119,125)
+ const slope=10*mound(x,z,508,-152,146,101)
+ const summit=76*mound(x,z,539,106,131,119)+14*mound(x,z,466,89,66,119)
+ return passHeight(x,z,valley+west+downs+slope+summit)*smooth(max(-120-x,x-300,-35-z,z-315),0,85)
+}
+export function transition(x,z,d,s,base){
+ let y=0,k=0
+ if(x<-95&&x>=-120&&abs(z-118)<18){
+  k=smooth(-x,95,101)
+ }else if(z<0&&z>=-35&&abs(x-44)<18){
+  y=.12*(1-smooth(-z,0,35));k=smooth(-z,0,6)
+ }else if(x>266&&x<343&&abs(z-75)<22){
+  y=6.1*(1-smooth(x,266,326));k=smooth(x,266,270)*(1-smooth(x,307,343))
+ }else if(z>296&&z<354&&abs(x-104)<30){
+  y=8.98*(1-smooth(z,296,354));k=smooth(z,296,300)*(1-smooth(z,328,354))
+ }
+ return base+(y-base)*k*(1-smooth(d,4,10))*smooth(s,0,3)
+}
+export function relief(x,z,d,s){
+ if(s<=0)return max(-5,s*.31)
+ let line=grade(x,z),blend=smooth(d,5.3,12)
+ for(const a of outposts){
+  if(abs(x-a.x)>27||abs(z-a.z)>27||a.region===4||a.name==="Skylark Gate")continue
+  const r2=(x-a.x)**2+(z-a.z)**2
+  if(r2>729)continue
+  const k=1-smooth(Math.sqrt(r2),4,27)
+  line+=(grade(a.x,a.z)-line)*k
+  blend*=1-k
+ }
+ const ridge=1.42*sin(x*.121+.05*z)+.92*cos(z*.16-x*.065)+.24*sin(z*.49+x*.27)
+ const rough=(ridge+2.56*sin(x*.059-z*.043)+1.32*cos(x*.032+z*.1))*blend
+ const hills=max(0,line+rough*(.7+min(line/24,1.35))*smooth(max(-120-x,x-300,-35-z,z-315),0,28))
+ const shoreFade=smooth(s,0,27)
+ return transition(x,z,d,s,hills*(shoreFade+(1-shoreFade)*(1-smooth(d,5,12))))
+}

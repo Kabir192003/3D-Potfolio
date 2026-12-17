@@ -1,0 +1,386 @@
+import {waysides} from './waysides.js'
+import * as T from 'three'
+import {V,height,shore,distance,solid,sin,cos,TAU,PI,rand,pick,abs} from './land.js'
+import {districts,roads,outposts,region,outside} from './mainland.js'
+import {scene,batch,box,cyl,mesh,group,rock,beam,lamp,glow,basic,bake,label,animations,ink,cream,wood,teal,windows,beacons} from './art.js'
+import {Branches} from './branches.js'
+import {finish,cottageGlass} from './materials.js'
+import {leafCloud,leafMaterial} from './nature.js'
+import {growPines} from './pines.js'
+import {plant} from './wildflowers.js'
+import {detailLayer} from './detail.js'
+
+const brick=0xb3432a,slate=0x30414d,brass=0xe49d37,oak=0x7d442f
+const timber=(...args)=>finish(box(...args),1)
+const hues=[0x87a547,0xe29d3a,0xe7a6bf,0x53813a,0xa9a544]
+const tiles=new Map(),reserves=[]
+export const census={trees:0,boulders:0,hedges:0,posts:0,buildings:0,flowers:0}
+const key=(x,z)=>Math.floor(x/35)*1000+Math.floor(z/35)
+function place(kind,x,z,size,angle=0,shade=1){
+ const id=key(x,z),y=height(x,z)-.068
+ if(!tiles.has(id))tiles.set(id,{center:V(Math.floor(x/35)*35+17.5,0,Math.floor(z/35)*35+17.5),lists:new Map()})
+ const {lists}=tiles.get(id)
+ if(!lists.has(kind))lists.set(kind,[])
+ lists.get(kind).push({shade,matrix:new T.Matrix4().makeRotationY(angle).scale(V(size,size,size)).setPosition(x,y,z)})
+}
+function reserve(x,z,r){reserves.push({x,z,r})}
+const clear=(x,z)=>!reserves.some(p=>abs(x-p.x)<p.r&&(x-p.x)**2+(z-p.z)**2<p.r*p.r)
+function merged(g){
+ const dest=new T.Group()
+ bake(g,dest)
+ return dest.children[0]
+}
+// Shared geometry for the full grove, including the same wind, leaf sprays,
+// roots, timber grain and needles used in the original harbour.
+function treeModel(kind,far,full){
+ const trunk=new T.Group(),c=kind<5?hues[kind]:0x234d32
+ if(kind===5){
+  finish(cyl(trunk,oak,0,2.38,0,.159,5.08,8,.029),4)
+  if(!full)for(let i=0;i<4;i++)cyl(trunk,[0x1d4834,0x275838,0x3e6b3b,0x597c42][i],0,1.94+i*.92,0,(1.67-.29*i)*(full?.81:1),2.46,10,.023)
+  if(!full)return [merged(trunk)]
+  const tree=growPines({x:0,y:0,z:0,s:1},far)
+  tree.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:tree.material.map,alphaTest:.225,side:T.DoubleSide})
+  return [merged(trunk),tree]
+ }
+ const limbs=!far&&full?new Branches(0,0,0,1):null
+ if(!limbs)finish(cyl(trunk,oak,0,1.37,0,.17,3.01,8,.081),4)
+ const leaves=[]
+ for(let i=0;i<5;i++){
+  const a=i*2.39+kind,r=i===4?0:.93,b=i===4?4.11:2.79+.41*cos(a*1.12)
+  const p=V(cos(a)*r,b,sin(a)*r),size=1.13+.14*sin(i*3.1+kind)
+  if(limbs)limbs.fork(p,i)
+  else if(i!==4)beam(trunk,oak,V(0,1.3,0),p,.081)
+  const core=mesh(trunk,new T.IcosahedronGeometry(1,0),c,...p)
+  core.scale.setScalar(size*(full?.55:.99))
+  finish(core,3)
+  leaves.push([...p,size,c,kind===2])
+ }
+ limbs?.bake(trunk)
+ const models=[merged(trunk)]
+ if(full)models.push({geometry:leafCloud(leaves,far?32:kind===2?184:135),material:leafMaterial(),leaves:true})
+ return models
+}
+function prop(kind,far,full){
+ const g=new T.Group()
+ if(kind===6){
+  for(let i=0;i<3;i++)rock(g,[0x716864,0x887869,0x625e55][i],.44*i-.39,.12,.17*cos(i*2),1.09-.16*i,1.26-.32*i,.91)
+ }else if(kind===7){
+  const cloud=[]
+  for(let i=0;i<3;i++){
+   const p=[i*.47-.47,.31+.19*sin(i*2),.16*cos(i*2)],c=[0x688732,0x9ca743,0x4a772e][i]
+   finish(rock(g,c,...p,.43),3);cloud.push([...p,.54,c,false,true])
+  }
+  if(full&&!far)return [merged(g),{geometry:leafCloud(cloud,21),material:leafMaterial(),leaves:true}]
+ }else if(kind===8){
+  timber(g,oak,0,.48,0,.16,1.44,.17)
+  box(g,cream,0,1.01,0,.184,.236,.19)
+  box(g,brick,0,1.05,0,.19,.108,.2)
+ }else if(kind===9){
+  for(let i=0;i<3;i++){
+   const y=i===2?1.41:.48,z=i===2?0:i-.5
+   cyl(g,0xcb8d38,0,y,z,.523,1.27,16).rotation.z=PI/2
+   for(const a of [-.35,.35])cyl(g,0x714836,a,y,z,.541,.058,16).rotation.z=PI/2
+  }
+ }else{
+  timber(g,oak,0,.48,0,.15,1.46,.14)
+  for(const y of [.35,.83])timber(g,wood,0,y,0,2.14,.135,.089)
+ }
+ return [merged(g)]
+}
+// Keep a separate bounding sphere for each stand. The mirror, shadow
+// camera and six faces of the paint probe can then reject entire stands.
+const models=new Map(),active=new Map(),spares=new Map()
+function acquire(type,count){
+ const kind=type%11,far=type>=11
+ if(!models.has(type))models.set(type,kind<6?treeModel(kind,far,detailed):prop(kind,far,detailed))
+ const capacity=Math.max(8,2**Math.ceil(Math.log2(count)))
+ const slot=type+','+capacity
+ const cache=spares.get(slot)||[]
+ spares.set(slot,cache)
+ const parts=cache.pop()||models.get(type).map(m=>{
+  const instances=new T.InstancedMesh(m.geometry,m.material,capacity)
+  instances.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  instances.receiveShadow=true;instances.castShadow=!far&&!m.leaves
+  if(m.customDepthMaterial)instances.customDepthMaterial=m.customDepthMaterial
+  if(far)instances.layers.set(detailLayer)
+  return instances
+ })
+ return {parts,cache}
+}
+const center=V(Infinity,0,Infinity),tint=new T.Color()
+let detailed=true
+export function surroundings(pos){
+ if((pos.x-center.x)**2+(pos.z-center.z)**2<16)return
+ center.copy(pos)
+ const radius=detailed?163:69,needed=new Map()
+ for(let u=-5;u<=5;u++)for(let v=-5;v<=5;v++){
+  const id=key(pos.x+35*u,pos.z+35*v),tile=tiles.get(id)
+  if(!tile)continue
+  const p=tile.center,range=(p.x-pos.x)**2+(p.z-pos.z)**2
+  if(range>radius*radius)continue
+  for(const [kind,items] of tile.lists){
+   if(kind===7&&range>86*86)continue
+   const type=kind+(range>66*66?11:0)
+   needed.set(id*32+type,{type,items})
+  }
+ }
+ for(const [key,entry] of active)if(!needed.has(key)){
+  for(const m of entry.parts)m.removeFromParent()
+  entry.cache.push(entry.parts);active.delete(key)
+ }
+ for(const [key,{type,items}] of needed)if(!active.has(key)){
+  const entry=acquire(type,items.length)
+  active.set(key,entry)
+  for(const m of entry.parts){
+   m.count=items.length
+   for(const [i,p] of items.entries()){
+    m.setMatrixAt(i,p.matrix)
+    m.setColorAt(i,tint.setRGB(p.shade,p.shade,p.shade))
+   }
+   m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true
+   m.computeBoundingSphere()
+   m.boundingSphere.radius+=1
+   scene.add(m)
+  }
+ }
+}
+
+function beacon(g){
+ for(let j=0;j<5;j++){
+  const r=2.34-.18*j
+  finish(cyl(g,j===1||j===3?brick:cream,0,1.23+2.52*j,0,r,2.52,32,r-.18),6)
+  cyl(g,slate,0,2.52*j,0,r+.032,.076,32)
+ }
+ for(let i=0;i<6;i++)timber(g,oak,(i-2.5)*.212,1,2.33,.2,2.03,.101)
+ for(const h of [.26,1.67])box(g,ink,0,h,2.39,1.31,.102,.056)
+ cyl(g,brass,.42,1.04,2.44,.076,.13).rotation.x=PI/2
+ for(let j=0;j<12;j++){
+  const a=j*PI/6
+  beam(g,slate,V(1.544*sin(a),11.74,1.544*cos(a)),V(2.012*sin(a),12.69,2.012*cos(a)),.067)
+ }
+
+ for(const y of [12.73,15.17])cyl(g,slate,0,y,0,2.08,.36,24)
+ const lens=cyl(g,basic(0xffcc79),0,13.95,0,1.11,2.2,20)
+ windows.push(lens)
+ for(let j=0;j<16;j++){
+  const a=j*PI/8
+  cyl(g,ink,1.91*cos(a),13.3,1.91*sin(a),.046,.92,6)
+  if(j%2===0)cyl(g,ink,1.22*cos(a),13.95,1.22*sin(a),.075,2.21,6)
+ }
+ mesh(g,new T.TorusGeometry(1.94,.054,6,32),ink,0,13.76,0).rotation.x=PI/2
+ cyl(g,brick,0,15.88,0,1.88,1.31,20,.17)
+ cyl(g,brass,0,16.91,0,.073,.93)
+ glow(g,0,14,1.35,3.5,0xffcb71)
+ for(let j=0;j<3;j++){
+  const t=j*2.4,h=j*3.4+3.3,r=2.22-j*.26
+  box(g,ink,r*sin(t),h,r*cos(t),.67,1.3,.16,t)
+  box(g,cream,r*sin(t),h+.69,r*cos(t),.88,.113,.23,t)
+ }
+}
+function mill(g,x,y,z,yaw){
+ finish(cyl(g,cream,0,4.27,0,2.44,9.52,24,1.66),6)
+ cyl(g,slate,0,10.05,0,2.18,2.25,16,.21)
+ for(const h of [2.4,6.6,8.85])cyl(g,oak,0,h,0,2.55-.081*h,.18,16)
+ const sails=group(scene,x,y+7.86,z)
+ sails.rotation.y=yaw
+ const rotor=group(sails,0,0,2.65)
+ for(let i=0;i<4;i++){
+  const blade=group(rotor);blade.rotation.z=i*PI/2
+  box(blade,oak,0,3.03,0,.163,6.26,.15)
+  box(blade,0xe5bb79,.62,3.95,.016,1.18,4.01,.04)
+  for(let j=0;j<9;j++)box(blade,wood,.62,1.94+j*.5,.07,1.3,.061,.082)
+  box(blade,oak,1.21,3.94,.07,.092,4.12,.09)
+ }
+ cyl(rotor,brick,0,0,.16,.43,.69,14).rotation.x=PI/2
+ animations.push(t=>{rotor.rotation.z=t*.39})
+}
+function watch(g){
+ for(const i of [-1,1])for(const j of [-1,1]){
+  timber(g,oak,i*1.66,4,j*1.66,.25,9.66,.25)
+  for(let k=0;k<2;k++)beam(g,wood,V(i*1.66,k*4,j*1.66),V(-i*1.66,4+k*4,j*1.66),.09)
+ }
+ for(let i=0;i<16;i++)timber(g,wood,0,8,(i-7.5)*.303,4.8,.22,.295)
+ for(let i=-1;i<=1;i++)for(const j of [-1,1]){
+  timber(g,oak,0,9+i*.42,j*2.28,4.76,.112,.112)
+  timber(g,oak,j*2.28,9+i*.42,0,.112,.112,4.76)
+ }
+ for(let j=0;j<23;j++)timber(g,wood,0,j*.35,1.75,1.12,.093,.13)
+ for(const j of [-1,1])timber(g,oak,.53*j,4,1.75,.09,8.12,.14)
+ cyl(g,brick,1.65,10.9,1.65,.055,4)
+ box(g,brass,2.46,12.41,1.65,1.64,.85,.042)
+}
+const glass=cottageGlass()
+function lodge(g,color){
+ finish(box(g,slate,0,-.66,0,5.61,2.91,4.02),5)
+ for(let k=0;k<5;k++){
+  const y=.53-.267*k
+  for(let n=0;n<6;n++)finish(box(g,k%2?0x786960:0x716356,(n-2.5)*.906,y,2.034,.894,.254,.118),2)
+ }
+ for(const i of [-1,1]){
+  const pane=box(g,glass,i*2.761,2.04,0,.065,1.35,1.25)
+  windows.push(pane)
+  for(const j of [-1,0,1]){
+   box(g,cream,2.804*i,2.04+j*.69,0,.074,.075,1.41)
+   box(g,cream,2.804*i,2.04,j*.645,.074,1.46,.074)
+  }
+  for(const j of [-1,1])box(g,teal,2.797*i,2.04,j*.991,.068,1.41,.551)
+ }
+ for(let j=0;j<13;j++)timber(g,j===0?oak:color,0,.82+j*.22,0,5.51,.211,3.83)
+ for(const i of [-1,1]){
+  box(g,cream,i*2.68,2,1.89,.16,3.19,.18)
+  for(let j=0;j<8;j++){
+   const r=1-j/8
+   timber(g,color,0,3.64+.175*j,i*1.82,5.24*r,.17,.16)
+  }
+  for(let j=0;j<12;j++){
+   const x=i*(j+.5)*.2667
+   finish(box(g,j%3?slate:0x394857,x,5.15-abs(x)*.536,0,.313,.14,4.74),7,2).rotation.z=-i*.49
+  }
+  cyl(g,ink,i*3.19,3.39,0,.093,4.93,8).rotation.x=PI/2
+  cyl(g,slate,i*2.85,1.68,-1.69,.062,3.68,8)
+  for(const a of [-1,1]){
+   const x=i*1.61+a*.89
+   timber(g,teal,x,2.03,1.948,.448,1.41,.083)
+   for(let j=-4;j<=4;j++)box(g,0x32746a,x,2.07+j*.151,2.011,.417,.093,.092).rotation.x=-.19
+  }
+  timber(g,cream,i*1.59,4.11,2.34,3.7,.2,.17).rotation.z=-i*.49
+  const pane=box(g,glass,i*1.61,2.03,1.94,1.19,1.25,.04)
+  windows.push(pane)
+  for(let j=-1;j<=1;j++){
+   box(g,cream,i*1.61+j*.62,2.03,1.98,.078,1.38,.081)
+   box(g,cream,i*1.61,2.03+j*.629,1.98,1.28,.071,.081)
+  }
+  timber(g,oak,i*1.61,1.25,2.17,1.41,.31,.36)
+  for(let j=0;j<7;j++)rock(g,j%2?0xffc448:0xd64736,i*1.61+(j-3)*.17,1.51,2.21,.13)
+ }
+ timber(g,oak,0,1.81,1.964,1.17,2.34,.12)
+ for(let i=-5;i<4;i++)timber(g,wood,0,.15+.17*i,2.94-.25*i,1.83,.21,.33)
+ for(const i of [-1,1]){
+  timber(g,cream,.614*i,1.79,1.98,.088,2.36,.139)
+  timber(g,oak,.841*i,.59,2.88,.085,1.33,.092)
+  timber(g,wood,.841*i,1.44,2.47,.112,.107,1.19).rotation.x=.42
+ }
+ box(g,brass,.411,1.76,2.067,.109,.14,.108)
+ timber(g,cream,0,3.04,1.98,1.34,.097,.139)
+ finish(box(g,brick,1.52,4.57,-.98,.53,2.13,.53),5)
+ cyl(g,ink,1.52,5.86,-.98,.15,.41,12)
+ box(g,slate,1.52,5.66,-.98,.71,.16,.71)
+}
+
+function settlements(links){
+ for(const [i,p] of outposts.entries()){
+  const {name,yaw}=p
+  // Put the buildings on the dry side and leave both road arms open.
+  let score=-Infinity,cx,cz,a
+  for(let j=0;j<16;j++){
+   const r=yaw+PI*j/8,x=p.x-11*sin(r),z=p.z-11*cos(r)
+   const clearance=distance(p.x-6.5*sin(r),p.z-6.5*cos(r))
+   const q=2.61*clearance+Math.min(9,distance(x,z))+.29*Math.min(20,shore(x,z))-1.22*abs(height(x,z)-height(p.x,p.z))+1.38*cos(r-yaw)
+   if(q>score){cx=x;cz=z;a=r;score=q}
+  }
+  p.scenic=a+((i%2)?.48:-.54)
+  const y=height(cx,cz),g=group(batch,cx,y,cz)
+  g.rotation.y=a
+  reserve(cx,cz,7);reserve(p.x,p.z,10)
+  finish(cyl(g,0x776558,0,-.61,0,2.47,1.46,18),5)
+  const tower=/Light|Lantern|Beacon/.test(name),wind=/Mill|Windward/.test(name)
+  const platform=/Point|Hill|Tidewatch|Rest|Tor|Bluff|Rock|Quarry/.test(name)
+  const h=tower?15:wind?9:platform?8:4
+  p.tall=h
+  if(tower){beacon(g);beacons.push(V(cx,y+13.99,cz))}
+  else if(wind)mill(g,cx,y,cz,a)
+  else if(platform)watch(g)
+  else lodge(g,[brick,teal,0xcb8036,0x627d8b,0xc96a4a][i%5])
+  census.buildings++
+  solid(cx,y-1,cz,h===4?5.5:4,h+1,4,a)
+  const x=p.x-6.48*sin(a),z=p.z-6.48*cos(a),base=height(x,z)
+  const sign=group(batch,x,base,z);sign.rotation.y=a
+  for(const s of [-1,1]){
+   timber(sign,oak,s*1.59,.98,0,.17,2.53,.174)
+   box(sign,brass,s*1.59,2.26,0,.22,.134,.22)
+  }
+  box(sign,teal,0,1.66,0,3.96,1.04,.179)
+  label(sign,name.toUpperCase(),0,1.69,.097,3.64,.691)
+  timber(sign,wood,0,2.19,0,4.06,.104,.259)
+  solid(x,base,z,3.71,2.17,.155,a)
+  links.push({i:i+20,p:V(x,base+1.66,z),r:2,h:.72})
+  const lampSide=distance(x+cos(a)*2.68,z-sin(a)*2.68)>distance(x-cos(a)*2.68,z+sin(a)*2.68)?1:-1
+  lamp(x+lampSide*cos(a)*2.68,z-lampSide*sin(a)*2.68)
+  label(sign,name.toUpperCase(),0,1.69,-.097,3.64,.691).rotation.y=PI
+  for(const side of [-1,1]){
+   const x=cx+side*9.22*cos(a),z=cz-side*9.22*sin(a)
+   if(distance(x,z)<7.69||shore(x,z)<5||!clear(x,z)||abs(height(x,z)-height(x+3*sin(a),z+3*cos(a)))>1.16)continue
+   const h=height(x,z)
+   const house=group(batch,x,h,z);house.rotation.y=a+side*.12
+   lodge(house,[0xefab55,0xf5ebca,0x44796c,0xa44734][(i+side+1)%4])
+   solid(x,h-.63,z,5.52,4.71,4,a+side*.12);reserve(x,z,5.1);census.buildings++
+  }
+ }
+}
+
+export function country(links,full){
+ detailed=full
+ settlements(links)
+ waysides(clear,reserve,census,full)
+ for(const [k,path] of roads.entries()){
+  const side=k%2?-1:1
+  for(let j=2;j<path.length-1;j++){
+   const p=path[j],next=path[j+1],a=Math.atan2(p.z-next.z,next.x-p.x)
+   for(const sign of [-1,1]){
+    const x=p.x+5.23*sin(a)*sign,z=p.z+5.23*cos(a)*sign
+    if(!outside(x,z)||distance(x,z)<4.4||!clear(x,z))continue
+    if(side===sign&&j%29<13&&shore(x,z)>2){
+     place(10,x,z,1,a);census.posts++
+    }else if(j%7===0){
+     place(8,x,z,1,a);census.posts++
+    }
+    if(j%57===0&&sign===side&&shore(x,z)>1.8)lamp(x,z,true)
+    if(full){
+     for(let l=0;l<9;l++){
+      const u=x+rand(-1,1),v=z+rand(-1,1)
+      if(distance(u,v)<4.11||shore(u,v)<1)continue
+      plant(u,height(u,v),v,rand(.37,.91),pick([cream,0xffce34,0xffedc4,0xfa7e41,0xb994e9]))
+      census.flowers++
+     }
+    }
+   }
+  }
+ }
+ // Stratified sampling keeps the trees separated, with clumps, sheltered
+ // orchards and gaps in the canopy. All transforms persist across travel.
+ for(let x0=-600;x0<782;x0+=5.8)for(let z0=-379;z0<651;z0+=5.8){
+  const x=x0+rand(1.48,4.32),z=z0+rand(1.48,4.32)
+  if(!outside(x,z))continue
+  const land=region(x,z)
+  if(!land||shore(x,z)<2.13||distance(x,z)<6.16||!clear(x,z))continue
+  // Leave a narrow view through the trees opposite the village entrance.
+  if(outposts.slice(land.id*4,land.id*4+4).some(p=>{
+   const dx=x-p.x,dz=z-p.z
+   const along=dx*sin(p.scenic)+dz*cos(p.scenic)
+   return along>0&&along<32&&abs(dx*cos(p.scenic)-dz*sin(p.scenic))<4.2
+  }))continue
+  const stand=.45*sin(x*.084+z*.149)+.34*sin(x*.168-.039*z)+.21*cos(z*.292)
+  const id=land.id
+  if(rand()>.56+.36*stand+(id===2?.18:0)){
+   if(rand()<.078&&distance(x,z)<11){
+    const type=id===1||id===3||id===7?9:6
+    place(type,x,z,1.18,rand(0,TAU));solid(x,height(x,z),z,1.53,1.39,1.48);census.boulders++
+   }
+   continue
+  }
+  const s=rand(.72,1.52)*(1+.152*stand)
+  const kind=rand()<.154?6:rand()<(id===2||id===4?.76:id===1||id===3?.16:.36)?5:
+   pick([[0,1,1,2,3],[0,4,4,2,0],[0,3,3,4,1],[0,2,2,2,4],[1,1,3,4,3],[0,1,1,3,4],[0,3,4,4,2],[0,3,1,2,4]][id])
+  const base=height(x,z)
+  place(kind,x,z,s,rand(0,TAU),rand(.74,1.23))
+  if(kind===6){solid(x,base-.12,z,1.6*s,1.26*s,1.45*s);census.boulders++}
+  else{
+   solid(x,base-.1,z,.35*s,3.55*s,.35*s);census.trees++
+  }
+  for(let j=0;j<3;j++){
+   const u=x+rand(-2.87,2.87),v=z+rand(-2.87,2.87)
+   if(distance(u,v)<4.29||shore(u,v)<.86)continue
+   place(7,u,v,rand(.63,1.39),rand(0,TAU),rand(.75,1.14));census.hedges++
+  }
+ }
+}

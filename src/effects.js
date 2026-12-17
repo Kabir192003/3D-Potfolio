@@ -1,21 +1,41 @@
+import {wake} from './waves.js'
 import {axle,extension} from './motor.js'
 import * as T from 'three'
 import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,clamp,smooth,tide,WATER,roadHeight,onBridge} from './land.js'
-import {scene,mesh,group,lights,windows,glow,basic,cream} from './art.js'
-import {weather} from './nature.js'
+import {scene,mesh,group,lights,windows,beacons,glow,basic,cream} from './art.js'
+import {air,skyState} from './sky.js'
+import {setFocus} from './nature.js'
 const color=c=>new T.Color(c)
-const DUST={sand:[0xe8c78d,0xf3d9a4,0xd6b278],snow:[0xffffff,0xeaf3ff,0xd5e6fb],ash:[0x5c5754,0x74706d,0x433f3d],ice:[0xeaf7ff,0xcde9fb],gravel:[0xb69168,0xa08069],rocks:[0x9a8271,0xb69168],dirt:[0xd9ac74,0xfad091,0xc99560],scrub:[0xc9a16b,0xdcb883],clay:[0xc7643a,0xb5582f,0xd98a5a],grass:[0xcdb27a]}
+// Twin dipped beams in the headlight projector's coordinate system.
+function beamPattern(){
+ const n=128,data=new Uint8Array(n*n*4)
+ for(let i=0;i<n*n;i++){
+  const x=Math.abs((i%n+.5)/n-.5),y=(Math.floor(i/n)+.5)/n-.5
+  const spread=.074+.16*(.5-y)
+  const lobe=Math.exp(-((x-.142)**2)/(spread*spread)-y*y*7)
+  const edge=1-smooth(y,.16,.29)
+  const power=Math.round(255*edge*(.23+.77*lobe))
+  data.set([power,power,power,255],4*i)
+ }
+ const tex=new T.DataTexture(data,n,n)
+ tex.minFilter=tex.magFilter=T.LinearFilter
+ tex.needsUpdate=true
+ return tex
+}
+
 export class Daylight {
  constructor(rig){
  const sun=this.sun=new T.DirectionalLight(0xffedd3,2.2);sun.castShadow=true
  sun.shadow.mapSize.set(2048,2048)
- Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:.8,far:116})
- sun.shadow.normalBias=.027;sun.shadow.bias=-.00015;sun.shadow.radius=2
+ Object.assign(sun.shadow.camera,{left:-32,right:32,top:32,bottom:-32,near:.4,far:154})
+ sun.shadow.normalBias=.019;sun.shadow.bias=-.00007;sun.shadow.radius=2
  this.sky=new T.HemisphereLight(0xfffaff,0xffdbcd,1.58)
  this.fill=new T.DirectionalLight(0xbde9ff,.51);this.fill.position.set(6,5,-12)
  scene.add(sun,sun.target,this.sky,this.fill)
  this.local=Array.from({length:3},()=>{let b=new T.PointLight(0xffa12f,0,8.4,1.68);scene.add(b);return b})
- this.head=new T.SpotLight(0xffe49c,0,14,.62,.75,1.25)
+ this.head=new T.SpotLight(0xffefcf,0,25,.5,.75,1.45)
+ this.head.map=beamPattern()
+ this.lenses=rig.extras
  this.head.position.set(2.31+extension,.57,0);this.head.target.position.set(8.7,-.99,0)
  this.tail=new T.PointLight(0xff1d06,0,3.4,1.5);this.tail.position.set(-2.31-extension,.24,0)
  rig.car.add(this.head,this.tail,this.head.target)
@@ -34,8 +54,9 @@ export class Daylight {
  m.position.set(.9+extension,1.82,s*.42);m.rotation.z=PI/2-.045;m.rotation.x=-s*.02;m.visible=false;m.renderOrder=2
  rig.car.add(m);return m
  })
+
  for(let s of [-1,1])this.headGlow.push(glow(rig.car,2.32+extension,.59,s*.77,1.91,0xffb548))
- const b=this.beacon=new T.SpotLight(0xffe8a9,0,40,.214,.6,1)
+ const b=this.beacon=new T.SpotLight(0xffe8a9,0,40,.248,.91,1.18)
  b.position.set(-11.15,4.92,-4.249);scene.add(b,b.target)
  this.tower=glow(scene,-11.15,4.91,-3.56,4.61,0xffb64a)
  this.mode='auto'
@@ -47,44 +68,75 @@ export class Daylight {
  for(const b of this.auxBeams)b.visible=n===1
  }
  step(t,follow,brake,car){
- let u=this.mode==='auto'?(t/205+.663)%1:{day:.49,dusk:.74,night:.927}[this.mode]
- const day=sin((u-.25)*TAU)
- const warm=1-smooth(abs(day),.055,.61),night=1-smooth(day,-.41,.148)
- this.moon=night;this.dusk=warm;const on=smooth(night+warm*.39,.14,.86)
- let sun=this.sun
- sun.position.copy(follow).add(V(-28+14*cos(u*TAU),38-19*warm-14*night,18+11*sin(u*TAU)+13*night))
- sun.target.position.copy(follow)
- sun.intensity=2.39-.38*warm-1.42*night
- sun.color.copy(color(0xffedd5)).lerp(color(0xff8750),warm).lerp(color(0x9897ff),night)
- this.sky.color.copy(color(0xe4eeff)).lerp(color(0xff9aab),warm*.68).lerp(color(0x8069de),night)
- this.sky.groundColor.copy(color(0xcc9fc0)).lerp(color(0x493998),night)
- this.sky.intensity=1.54-.25*night
- this.fill.color.copy(color(0xffdeaf)).lerp(color(0xf38998),warm).lerp(color(0x3e75ff),night)
- this.fill.intensity=.58+.24*warm
- scene.fog.color.copy(color(0xffefcf)).lerp(color(0xffad7d),warm).lerp(color(0x211556),night)
- scene.background.copy(scene.fog.color);weather(t,warm,night,car)
- this.head.intensity=104*on;this.tail.intensity=brake?4.7:1.55*on;this.tower.material.opacity=.31+on*.65
+ const {dir,warm,night,altitude}=skyState(t,this.mode)
+ this.moon=night;this.dusk=warm
+ const on=smooth(night+warm*.54,.21,.76)
+ const sun=this.sun
+ // Stabilize the shadow projection on a texel grid while driving.
+ const right=V(dir.z,0,-dir.x).normalize(),up=V().crossVectors(dir,right)
+ const anchor=sun.target.position.copy(follow),size=64/sun.shadow.mapSize.x
+ for(const axis of [right,up]){
+  const v=anchor.dot(axis)
+  anchor.addScaledVector(axis,Math.round(v/size)*size-v)
+ }
+ sun.position.copy(anchor).addScaledVector(dir,72)
+ sun.intensity=4.35*smooth(altitude,-.04,.29)+night*.68
+ sun.color.copy(air.radiance.value)
+ this.sky.color.set(0xc5deff).lerp(color(0xffddbe),warm*.42).lerp(color(0x739bd8),night)
+ this.sky.groundColor.set(0xc79b77).lerp(color(0x464568),night)
+ this.sky.intensity=1.52-.24*warm-.71*night
+ this.fill.color.set(0xffe6c6).lerp(color(0xffc798),warm).lerp(color(0x99aaff),night)
+ this.fill.intensity=.41-.24*night
+ this.fill.position.set(6,4,9)
+ scene.fog.color.copy(air.horizon.value).multiplyScalar(.69+.16*night+.19*warm)
+ scene.fog.near=20;scene.fog.far=151-48*night
+ scene.background.copy(scene.fog.color);setFocus(car)
+ this.lenses.drivingLights.color.set(0xffefd7).multiplyScalar(.84+on*4)
+ this.lenses.rearLights.color.set(0xff180a).multiplyScalar(.78+on*1.4)
+ this.head.intensity=174*on;this.tail.intensity=brake?4.7:1.55*on;this.tower.material.opacity=.31+on*.65
  for(let g of this.headGlow)g.material.opacity=.018+.66*on
- for(let pane of windows)pane.material.color.copy(color(0x274756)).lerp(color(0xffcc79),on)
- this.beacon.intensity=287*on
- this.beacon.target.position.set(-11.15+cos(t*.716)*18,0,-4.249+sin(t*.716)*18)
+ const lighting=color(0x274756).lerp(color(0xffbd66),on).multiplyScalar(1+on*.82)
+ for(let pane of windows)pane.material.color.copy(lighting)
+ const tower=beacons.reduce((a,b)=>a.distanceToSquared(follow)<=b.distanceToSquared(follow)?a:b)
+ const tall=tower!==beacons[0],radius=tall?41:18
+ this.beacon.position.copy(tower)
+ this.beacon.distance=tall?63:40
+ this.beacon.intensity=(tall?491:172)*on
+ this.beacon.target.position.set(tower.x+cos(t*.716)*radius,0,tower.z+sin(t*.716)*radius)
  let bulbColor=color(0xffcd6b).lerp(color(0xffefad),on)
  for(let l of lights){
- l.halo.material.opacity=.03+.89*on;l.bulb.material.color.copy(bulbColor);l.pool.material.opacity=on*.243
+ l.halo.material.opacity=.03+.89*on;l.bulb.material.color.copy(bulbColor).multiplyScalar(1+on*3);l.pool.material.opacity=on*.243
  l.dist=l.pos.distanceToSquared(follow)
  }
  lights.sort((a,b)=>a.dist-b.dist)
  for(let i=0;i<this.local.length;i++){
- let b=this.local[i],l=lights[i];b.position.copy(l.pos);b.intensity=(1-smooth(l.dist,144,370))*on*31.7
+ let b=this.local[i],l=lights[i];b.position.copy(l.pos);b.intensity=(1-smooth(l.dist,144,370))*on*26.7
  }
  }
 }
-export function effects(car){
- const pool=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshLambertMaterial(),420)
+// Read interpolated wheel transforms only after the stock motor has drawn
+// its suspension. Contact patches never take part in tyre ray casts.
+export function contactShadows({car,shade,wheels,extras},road){
+ for(const [i,w] of wheels.entries()){
+  const patch=extras.footprints[i]
+  const c=patch.position.copy(w.position).applyQuaternion(car.quaternion).add(car.position)
+  const base=roadHeight(c.x,c.z)
+  patch.material.opacity=.93*(1-smooth(c.y-base,.65,1.2))
+  patch.visible=base>WATER&&patch.material.opacity>.01
+  if(patch.visible){
+   c.y=base+(road?.076:.034)
+   patch.quaternion.copy(shade.quaternion)
+  }
+ }
+}
+export function effects(car,shaderWater=false){
+ const pool=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshLambertMaterial(),210)
  scene.add(pool);pool.frustumCulled=false;pool.count=0;pool.setColorAt(0,color(cream))
  let a=[],o=new T.Object3D(),col=new T.Color(),ripples=[],marks=[],last=[null,null],when=0,stir=0
- const ring=new T.RingGeometry(.947,1,42)
+ // Simple rings are only needed by the software renderer.
+ const ring=shaderWater?null:new T.RingGeometry(.947,1,42)
  function ripple(x,z){
+ if(!ring)return
  let obj=ripples.find(v=>!v.visible)
  if(!obj){
  if(ripples.length>=32)return
@@ -94,9 +146,9 @@ export function effects(car){
  obj.position.set(x,WATER+.11,z);obj.visible=true;obj.life=1
  }
  function puff(x,y,z,c,kind,force=1){
- if(a.length>=400)return
- const s=kind==='dust'?rand(.12,.3):rand(.033,.098)
- a.push({x,y,z,dx:rand(-2,2)*force,dy:rand(1.2,3.8)*force,dz:rand(-2,2)*force,s,c,kind,life:1,span:kind==='foam'?.49:kind==='dust'?rand(.75,1.4):rand(.46,.79)})
+ if(a.length>=208)return
+ const s=kind==='dust'?rand(.079,.193):rand(.033,.098)
+ a.push({x,y,z,dx:rand(-2,2)*force,dy:rand(1.2,3.8)*force,dz:rand(-2,2)*force,s,c,kind,life:1,span:kind==='foam'?.49:rand(.46,.79)})
  }
  function splash(p,v){
  for(let j=0;j<34;j++)puff(p.x+rand(-1,1),WATER+.06,p.z+rand(-1,1),pick([0xefffff,0x93f4fa,0xbfffea]),'foam',1+min(1,abs(v.y)*.12))
@@ -115,6 +167,7 @@ export function effects(car){
  })
  function update(m,dt,t,hits,state){
  let p=car.position,speed=abs(m.speed),trail=m.ground&&(speed>1.3||m.silt>.26&&m.sliding>.24),sliding=state.brake||abs(m.slip)>2.35
+ wake.step(p,t,speed,m.water)
  for(let q of winds){
  q.age+=dt
  if(q.age>1.92){q.age=-rand(4.1,10.2);q.obj.visible=false;continue}
@@ -136,13 +189,23 @@ export function effects(car){
  const slush=kind==='slush',wet=slush||kind==='mud'
  r.y=roadHeight(r.x,r.z)+.065
  if(m.water&&t>stir){
- ripple(r.x,r.z);for(let j=0;j<4;j++)puff(r.x,WATER+.127,r.z,0xc3fffc,'foam')
+ ripple(r.x,r.z)
+ const sideways=V(0,0,s).applyQuaternion(car.quaternion)
+ const amount=clamp(speed/10,.18,1)
+ for(let j=0;j<4+amount*6&&a.length<208;j++){
+  puff(r.x,WATER+.127,r.z,0xc3fffc,'foam')
+  const droplet=a[a.length-1],scatter=amount*rand(1.3,4)
+  droplet.dx+=sideways.x*scatter
+  droplet.dz+=sideways.z*scatter
+  droplet.dy*=.69+amount*.53
+  droplet.s*=.39+amount*.38
+ }
  if(s===1)stir=t+.09
  }else if(!m.water&&t>when&&(!m.road||sliding)){
  if(wet||kind==='gravel'||kind==='rocks'){
  const f=V(1,0,0).applyQuaternion(car.quaternion)
  const scatter=wet?(slush?[0xcbac83,0x8e7155,0xa48a71]:[0x5a321f,0x763a24,0x9a5634]):[0x776259,0xa08069,0xb69168]
- for(let j=0;j<(wet?5:1)&&a.length<400;j++){
+ for(let j=0;j<(wet?5:1)&&a.length<208;j++){
  puff(r.x,r.y,r.z,pick(scatter),'clay',wet?1.38:.74)
  const b=a[a.length-1],yaw=rand(.72,2.4)*s
  const fling=m.speed+(slush?m.sliding*state.gas*9:0)
@@ -150,12 +213,7 @@ export function effects(car){
  if(wet)b.s*=1.33
  }
  }
- if(!wet){
- // Loose ground throws more, and a different colour of, dust. Wheelspin and speed make it thicker.
- const palette=DUST[kind||m.surface],n=palette?1+Math.floor(min(5,speed*.2+abs(state.gas)*m.sliding*3.5)):1
- if(hits)puff(r.x,r.y,r.z,pick([0xb4e356,0x73ad28,0xffd865]),'grass')
- else for(let j=0;j<n;j++)puff(r.x,r.y,r.z,palette?pick(palette):m.road?0xadb5bc:0xfad091,'dust',palette?1.3:1)
- }
+ if(!wet)puff(r.x,r.y,r.z,hits?pick([0xb4e356,0x73ad28,0xffd865]):m.road?0xadb5bc:0xfad091,hits?'grass':'dust')
  if(s===1)when=t+.03
  }
  if(!m.water&&!onBridge(r.x,r.z,.12)&&(sliding||speed>10||kind||m.dirt>.2)){
@@ -198,5 +256,5 @@ export function effects(car){
  pool.count=count;pool.instanceMatrix.needsUpdate=true;pool.instanceColor.needsUpdate=true
  a=a.filter(v=>v.life>0)
  }
- return {update,splash,clear:()=>{a=[];last=[null,null];[...marks,...ripples].forEach(q=>q.visible=false)}}
+ return {update,splash,clear:()=>{wake.clear();stir=when=0;a=[];last=[null,null];[...marks,...ripples].forEach(q=>q.visible=false)}}
 }
