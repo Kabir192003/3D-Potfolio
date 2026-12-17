@@ -204,7 +204,7 @@ export function groundGeometry(){
  sea.setAttribute('depthToBed',new T.Float32BufferAttribute(new Float32Array(16).fill(5),1))
  cells.push({geo:null,sea});continue
  }
- const n=far? (a===-155||a===300||b===-70||b===315?28:14):b>=175&&(a< -50||a>260)?12:56
+ const n=far?28:b>=175&&(a< -50||a>260)?12:56
  let geo=new T.PlaneGeometry(35,35,n,n);geo.rotateX(-PI/2);geo.translate(a+17.5,0,b+17.5)
  let p=geo.attributes.position,colors=[],depth=[],paths=[]
  let sand=new T.Color(0xffbb71),earth=new T.Color(0x946035),turf=new T.Color(0x868c31),gold=new T.Color(0xb3a83b),color=new T.Color()

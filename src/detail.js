@@ -1,0 +1,129 @@
+import * as T from 'three'
+
+// Shared index buffers for the visual terrain. Every tile retains the full
+// outer row, even against a higher-resolution neighbour. The Rapier meshes
+// are independent arrays, created once by land.js and never edited here.
+const grids=new Map()
+export function terrainIndex(n,step){
+ const key=n+':'+step
+ if(grids.has(key))return grids.get(key)
+ const ix=[],stride=n+1
+ for(let y=0;y<n;y+=step)for(let x=0;x<n;x+=step){
+  const a=y*stride+x,b=a+step*stride,c=b+step,d=a+step
+  if(x&&y&&x+step<n&&y+step<n){
+   ix.push(a,b,d,b,c,d)
+   continue
+  }
+  const mid=a+(step/2)*(stride+1)
+  function edge(start,end,inc){
+   for(let p=start;p!==end;p+=inc)ix.push(p,p+inc,mid)
+  }
+  edge(a,b,x===0?stride:stride*step)
+  edge(b,c,y+step===n?1:step)
+  edge(c,d,x+step===n?-stride:-stride*step)
+  edge(d,a,y===0?-1:-step)
+ }
+ const index=new T.Uint16BufferAttribute(ix,1)
+ grids.set(key,index)
+ return index
+}
+
+export const detailLayer=2
+const terrain=[],shoreline=[],groves=[],crowns=[],statics=[]
+export function groundTile(m){
+ const geo=m.geometry,n=geo.parameters.widthSegments
+ geo.computeBoundingBox()
+ const {max}=geo.boundingBox
+ // A flat field doesn't cast a shadow on itself. Cliffs still cast on
+ // beaches, the lower road and water.
+ m.castShadow=max.y>.18
+ terrain.push({m,box:geo.boundingBox,n,full:geo.index,empty:max.y<-.65})
+}
+export function wetTile(geo){
+ const depth=geo.attributes.depthToBed
+ const index=geo.index.array,ix=[]
+ for(let i=0;i<index.length;i+=3){
+  const a=index[i],b=index[i+1],c=index[i+2]
+  if(Math.max(depth.getX(a),depth.getX(b),depth.getX(c))>-.074)ix.push(a,b,c)
+ }
+ geo.setIndex(ix)
+}
+export function beachDetail(m,casts){
+ m.computeBoundingSphere()
+ shoreline.push({m,casts,center:m.boundingSphere.center})
+}
+export function pineDetail(m){
+ m.geometry.computeBoundingSphere()
+ groves.push({m,center:m.geometry.boundingSphere.center})
+}
+export function sceneryDetail(m){
+ statics.push({m,center:m.geometry.boundingSphere.center})
+}
+export function crownDetail(m){
+ m.geometry.computeBoundingSphere()
+ m.geometry.boundingSphere.radius+=.7
+ // Distribute the first third of the faces across every tree, so the far
+ // draw can use a short prefix of the same mesh without removing branches.
+ const ix=m.geometry.index.array,ordered=new ix.constructor(ix.length)
+ let k=0
+ for(let band=0;band<3;band++)for(let j=band*6;j<ix.length;j+=18){
+  for(let i=0;i<6;i++)ordered[k++]=ix[j+i]
+ }
+ ix.set(ordered)
+ // The vertex shader derives the matching leaf size from distance.
+ crowns.push({m,center:m.geometry.boundingSphere.center,faces:ix.length/6})
+}
+
+export function updateDetail(camera,focus,tier){
+ const pos=camera.position
+ for(const {m,box,n,full,empty} of terrain){
+  const dist=box.distanceToPoint(pos)
+  m.visible=dist<164&&(!empty||dist<47)
+  if(!m.visible)continue
+  const mesh=m.geometry
+  const near=dist<(tier?32:44)||box.distanceToPoint(focus)<19
+  mesh.setIndex(near?full:terrainIndex(n,dist<82?2:4))
+  m.layers.set(dist>92?detailLayer:0)
+ }
+ for(const {m,center,casts} of shoreline){
+  const d=pos.distanceToSquared(center)
+  m.visible=d<64*64
+  m.castShadow=casts&&d<38*38
+  m.layers.set(d>36*36?detailLayer:0)
+ }
+ for(const {m,center} of groves){
+  const d=pos.distanceToSquared(center)
+  m.visible=d<150*150
+  m.layers.set(d>85*85?detailLayer:0)
+ }
+ for(const {m,center} of statics){
+  const d=pos.distanceToSquared(center)
+  m.visible=d<175*175
+  m.layers.set(d>99*99?detailLayer:0)
+ }
+ for(const {m,center,faces} of crowns){
+  const d=pos.distanceToSquared(center)
+  m.visible=d<148*148
+  m.layers.set(d>76*76?detailLayer:0)
+  const fraction=1-.67*T.MathUtils.smoothstep(Math.sqrt(d),30,78)
+  m.geometry.setDrawRange(0,6*Math.ceil(faces*fraction))
+ }
+}
+
+// Prefer reducing GPU load to slowing the fixed-step simulation. Wait for
+// sustained pressure, ignore tab switches and recover quality gradually.
+export class FrameBudget {
+ tier=0
+ slow=0
+ fast=0
+ observe(ms){
+  if(ms<=0||ms>300)return false
+  this.slow=ms>27?this.slow+1:Math.max(0,this.slow-2)
+  this.fast=ms<20?this.fast+1:0
+  if(this.slow>=14&&this.tier<2)this.tier++
+  else if(this.fast>=180&&this.tier>0)this.tier--
+  else return false
+  this.slow=this.fast=0
+  return true
+ }
+}

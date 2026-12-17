@@ -2,7 +2,7 @@
 // stakes costs two draw calls.
 import * as T from 'three'
 import {scene,animations} from './art.js'
-import {nightValue,warmValue} from './nature.js'
+import {air} from './sky.js'
 const spots=[]
 export const addGlowStake=(x,y,z)=>spots.push([x,y,z])
 export function buildGlowStakes(){
@@ -14,7 +14,7 @@ export function buildGlowStakes(){
  for(const m of [cap,halo]){m.frustumCulled=false;m.castShadow=false;scene.add(m)}
  halo.renderOrder=3
  animations.push(()=>{
- const on=T.MathUtils.smoothstep(nightValue()+warmValue()*.39,.14,.86)
+ const on=T.MathUtils.smoothstep(air.moonlight.value+air.dusk.value*.39,.14,.86)
  cap.material.color.copy(day).lerp(lit,on);halo.material.opacity=on*.1;halo.visible=on>.01
  })
 }

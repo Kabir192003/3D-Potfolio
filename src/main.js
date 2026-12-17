@@ -1,11 +1,12 @@
 import {RearCamera,lens,preferences,clearView} from './chase.js'
-import {Expedition} from './expedition.js'
+import {Expedition,finishes} from './expedition.js'
 import {eventsMenu,cameras,SpeedTraps,km} from './events.js'
 import {districts} from './mainland.js'
-import {updateForest} from './forest.js'
+import {surroundings} from './backcountry.js'
 import {roadHeight} from './land.js'
-import {loadCoast} from './coastal/maps.mjs'
-import {createCoast} from './coastal/coast.js'
+import {prepareSky} from './sky.js'
+import {CoastalRenderer} from './render.js'
+import {FrameBudget} from './detail.js'
 import {raceMarkers} from './markers.js'
 import {Pad,moveFocus} from './pad.js'
 import {StageRun,stages,sector,trailStop,route,nearest,point,length,slug} from './trail.js'
@@ -19,9 +20,9 @@ import {route as planRoute} from './nav.js'
 import {stops,V,track,mountain,bridges,clamp,sin,cos,PI,TAU,height,shore,distance,green,min,max,abs,hypot} from './land.js'
 import {buildWorld,gates,links,floatBuoys} from './world.js'
 import {ready,Motor,dt} from './motor.js'
-import {Meadow} from './nature.js'
+import {Meadow,setDetail} from './nature.js'
 import {Music} from './music.js'
-import {Daylight,effects} from './effects.js'
+import {Daylight,effects,contactShadows} from './effects.js'
 import {stories} from './content.js'
 import {Lap,clock} from './lap.js'
 const $=s=>document.querySelector(s),cnv=$('#world'),panel=$('#panel'),prompt=$('#prompt'),race=$('#race'),load=$('#load')
@@ -102,21 +103,6 @@ function chart(car){
  const wx=x/scale+X0,wz=y/scale+Z0
  if(height(wx,wz)>-.2)onPick?.('Pinned spot',wx,wz)}
 }
-// A small gradient sky with a hot sun patch gives the paint and glass something to reflect.
-function skyReflections(renderer,materials){
- if(!renderer.isWebGLRenderer)return
- const env=new T.Scene(),c=new T.Color(),g=new T.SphereGeometry(50,32,16),n=g.attributes.position.count,col=new Float32Array(n*3)
- for(let i=0;i<n;i++){
- const y=g.attributes.position.getY(i)/50
- if(y>0)c.set(0xfff0d8).lerp(c.clone().set(0x5a95e0),min(1,y*1.6));else c.set(0xb08a68).lerp(c.clone().set(0x3b3a38),min(1,-y*2))
- c.toArray(col,i*3)
- }
- g.setAttribute('color',new T.BufferAttribute(col,3))
- env.add(new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide})))
- const sun=new T.Mesh(new T.SphereGeometry(6,12,8),new T.MeshBasicMaterial({color:new T.Color(14,12,9)}));sun.position.set(-30,34,18);env.add(sun)
- const pm=new T.PMREMGenerator(renderer),map=pm.fromScene(env,.02).texture;pm.dispose()
- for(const m of materials)m.envMap=map
-}
 async function start(){
  const renderer=!cnv.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})?new Software(cnv):new T.WebGLRenderer({canvas:cnv,antialias:true,alpha:false,powerPreference:'high-performance'})
  const prefs=preferences(),rear=new RearCamera(),trip=new Expedition(),traps=new SpeedTraps()
@@ -125,26 +111,32 @@ async function start(){
  document.body.classList.toggle('handheld',handheld)
  const camera=new T.PerspectiveCamera(36,1,.21,390)
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
- if(renderer.isWebGLRenderer){renderer.toneMapping=T.NeutralToneMapping;renderer.toneMappingExposure=1}
- await Promise.all([ready,renderer.isWebGLRenderer?loadCoast():null,document.fonts.load('800 32px Coast')])
+ await Promise.all([ready,renderer.isWebGLRenderer?prepareSky():null,document.fonts.load('800 32px Coast')])
+ setDetail(!!renderer.isWebGLRenderer)
  buildWorld()
  const pad=new Pad(),run=new StageRun()
  let padState={},lastFlag=-2,practice=null
- let rig=buildCar(),motor=new Motor(),meadow=new Meadow(),light=new Daylight(rig),fx=effects(rig.car),sound=new Music(),lap=new Lap()
- skyReflections(renderer,rig.shiny)
+ let rig=buildCar(),motor=new Motor(),meadow=new Meadow(),light=new Daylight(rig),fx=effects(rig.car,!!renderer.isWebGLRenderer),sound=new Music(),lap=new Lap()
+ rig.extras.paint.color.set(finishes[trip.finish][1])
  const markers=raceMarkers(scene)
  const cut=clearView(scene,camera,rig.car)
- const water=renderer.isWebGLRenderer?createCoast(scene,renderer,light):null
+ renderer.car=rig.car;renderer.light=light
+ const graphics=renderer.isWebGLRenderer?new CoastalRenderer(renderer,scene,camera):null
+ const draw=()=>graphics?graphics.draw():renderer.render(scene,camera)
+ const budget=new FrameBudget()
+ let ultra=new URLSearchParams(location.search).get('quality')!=='adaptive'&&!handheld
  const cycle=new URLSearchParams(location.search).get('light')
  if(['day','dusk','night'].includes(cycle))light.mode=cycle
- renderer.car=rig.car;renderer.light=light;let zoom=1,angle=0,elevation=.583,dist=38,wide=38,drive=31,quality=true
+ let zoom=1,angle=0,elevation=.583,dist=38,wide=38,drive=31,quality=true
  let baseFov=camera.fov,placeNear=-1
  function resize(){
+ const scale=graphics&&!ultra?[1,.8,.625][budget.tier]:1
  let a=camera.aspect=innerWidth/innerHeight
  baseFov=camera.fov=view===1?lens(a):29+30*clamp((1.01-a)/.62,0,1)
  wide=clamp(54/a,32.5,43);drive=clamp(38/a,29.3,38)
- camera.updateProjectionMatrix();renderer.setPixelRatio(quality?min(1.5,devicePixelRatio):.82);renderer.setSize(innerWidth,innerHeight,false)
+ camera.updateProjectionMatrix();renderer.setPixelRatio(quality?min(ultra?2:1.5,devicePixelRatio,Math.sqrt((ultra?8300000:3000000)/(innerWidth*innerHeight)))*scale:.82);renderer.setSize(innerWidth,innerHeight,false)
  renderer.shadowMap.enabled=quality
+ graphics?.resize(quality,ultra?0:budget.tier)
  }
  resize();addEventListener('resize',resize);dist=wide
  const follow=V(0,.35,-1.45),keys=new Set(),control={gas:0,turn:0,pedal:0,tilt:0},pointers=new Map()
@@ -166,10 +158,14 @@ async function start(){
  angle=(practice.firmSide?-.57:.37)+practice.yaw;angle=Math.atan2(sin(angle),cos(angle))
  elevation=practice.firmSide?.83:.68;zoom=practice.firmSide?.95:.88;note(practice.name)
  }
+ function garage(){
+  return '<article><h2>Truck paint</h2><p>Finish rallies on different districts to unlock colours. Collect all 52 stamps for Sea glass.</p><div class="switches">'+finishes.map(([name,color,level,stamps],id)=>'<button data-paint="'+id+'" aria-pressed="'+(id===trip.finish)+'" '+(trip.unlocked(id)?'':'disabled')+'><i class="swatch" style="background:#'+color.toString(16).padStart(6,'0')+'"></i>'+name+(trip.unlocked(id)?'':' · '+(stamps?stamps+' stamps':level+(level===1?' rally':' rallies')))+'</button>').join('')+'</div></article>'
+ }
  function read(i){
+ if(i>=stops.length)return readPlace(i-stops.length)
  if(i<0||!stories[i])return
  clear()
- show(stories[i][0],stories[i][1]+(i===near||i===trailStop?'':'<button class="btn" data-go="'+i+'">Go to '+stops[i].place+' →</button>'),false,stops[i].place)
+ show(stories[i][0],stories[i][1]+(i===15?garage():'')+(i===near||i===trailStop?'':'<button class="btn" data-go="'+i+'">Go to '+stops[i].place+' →</button>'),false,stops[i].place)
  if(i===trailStop){
  const rec=$('#ridgeTimes')
  rec.insertAdjacentHTML('afterend','<h2>Practise a section</h2><div class="switches">'+stages.slice(1).map(s=>'<button data-section="'+s.i+'">'+s.name+'</button>').join('')+'</div>')
@@ -181,10 +177,10 @@ async function start(){
  function help(){
  clear()
  const rows=[['Drive and steer','WASD / arrows'],['Brake and slide','B'],['Boost','Shift'],['Jump','Space'],['Read nearby stop','Enter'],['Map','M'],['Reset or recover','R'],['Settings','Esc'],['Play or pause music','N'],['Auxiliary roof lights','L · on / full beam / off'],['Horn','H'],['Orbit view only','Drag · Scroll'],['Save photo','P']]
- show('Settings','<h2>Camera</h2><div class="switches">'+['Orbit','Rear chase','Overview'].map((v,i)=>'<button data-view="'+i+'" aria-pressed="'+(view===i)+'">'+v+'</button>').join('')+'</div><h2>Light</h2><div class="switches">'+['auto','day','dusk','night'].map(v=>'<button data-mode="'+v+'" aria-pressed="'+(v===light.mode)+'">'+v[0].toUpperCase()+v.slice(1)+'</button>').join('')+'</div><p>Auto cycles through a full day in just over three minutes.</p>'+rows.map(a=>'<div class="row">'+a[0]+'<b>'+a[1]+'</b></div>').join('')+'<article><h2>Xbox &amp; PlayStation</h2><p>Connect a controller, then press any button. '+(pad.current?(pad.ps?'PlayStation':'Xbox-style')+' controller connected.':'Use a browser with standard gamepad support.')+'</p>'+
- [['Steer · Look','Left · Right stick'],['Accelerate','RT / R2'],['Brake then reverse','LT / L2'],['Handbrake · Back','B / ○'],['Select · Open stop','A / ×'],['Jump','X / □'],['Boost','RB / R1'],['Horn','LB / L1'],['Reset or recover','Y / △'],['Map','View / Share'],['Settings','Menu / Options'],['Music · Centre view','L3 · R3'],['Navigate menu','D-pad']].map(([a,b])=>'<div class="row padkey">'+a+'<b>'+b+'</b></div>').join('')+'</article><div class="switches"><button data-camera>Reset view</button><button data-home>Return home</button><button data-reset>Reset car</button><button data-restore>Restore world</button><button data-quality>'+(quality?'Use low graphics':'Use full graphics')+'</button><button data-shot>Save photo</button></div><small>Coastal Drive · Highland Rally</small>')
+ show('Settings','<h2>Camera</h2><div class="switches">'+['Orbit','Rear chase','Overview'].map((v,i)=>'<button data-view="'+i+'" aria-pressed="'+(view===i)+'">'+v+'</button>').join('')+'</div><h2>Graphics</h2><div class="switches">'+['ultra','adaptive','low'].map(q=>'<button data-quality="'+q+'" aria-pressed="'+(quality?(ultra?q==='ultra':q==='adaptive'):q==='low')+'">'+q.toUpperCase()+'</button>').join('')+'</div><h2>Light</h2><div class="switches">'+['auto','day','dusk','night'].map(v=>'<button data-mode="'+v+'" aria-pressed="'+(v===light.mode)+'">'+v[0].toUpperCase()+v.slice(1)+'</button>').join('')+'</div><p>Auto cycles through a full day in just over three minutes.</p>'+rows.map(a=>'<div class="row">'+a[0]+'<b>'+a[1]+'</b></div>').join('')+'<article><h2>Xbox &amp; PlayStation</h2><p>Connect a controller, then press any button. '+(pad.current?(pad.ps?'PlayStation':'Xbox-style')+' controller connected.':'Use a browser with standard gamepad support.')+'</p>'+
+ [['Steer · Look','Left · Right stick'],['Accelerate','RT / R2'],['Brake then reverse','LT / L2'],['Handbrake · Back','B / ○'],['Select · Open stop','A / ×'],['Jump','X / □'],['Boost','RB / R1'],['Horn','LB / L1'],['Reset or recover','Y / △'],['Map','View / Share'],['Settings','Menu / Options'],['Music · Centre view','L3 · R3'],['Navigate menu','D-pad']].map(([a,b])=>'<div class="row padkey">'+a+'<b>'+b+'</b></div>').join('')+'</article><div class="switches"><button data-camera>Reset view</button><button data-home>Return home</button><button data-reset>Reset car</button><button data-restore>Restore world</button><button data-shot>Save photo</button></div><small>Coastal Drive · Highland Rally</small>')
  }
- function photo(){renderer.render(scene,camera);cnv.toBlob(b=>{if(!b)return;let a=document.createElement('a');a.download='Coastal-Drive.png';a.href=URL.createObjectURL(b);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)})}
+ function photo(){draw();cnv.toBlob(b=>{if(!b)return;let a=document.createElement('a');a.download='Coastal-Drive.png';a.href=URL.createObjectURL(b);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)})}
  function toggle(){
  let on=sound.toggle(),b=$('#sound')
  b.setAttribute('aria-label',on?'Pause music':'Play music')
@@ -309,7 +305,8 @@ async function start(){
  if('reset'in d){panel.close();resetCar()}
  if('restore'in d){motor.restoreProps();meadow.restore();jump(motor.last)}
  if('camera'in d){snap=true;angle=0;elevation=.583;zoom=1;panel.close()}
- if('quality'in d){quality=!quality;resize();panel.close()}
+ if('quality'in d){quality=d.quality!=='low';ultra=d.quality==='ultra';resize();panel.close()}
+ if('paint'in d&&trip.unlocked(+d.paint)){trip.repaint(+d.paint);rig.extras.paint.color.set(finishes[trip.finish][1]);panel.close();note(finishes[trip.finish][0])}
  if('shot'in d)photo()
  }
  function recover(){
@@ -517,6 +514,7 @@ async function start(){
  }
  const state=input()
  if(panel.open||document.hidden){requestAnimationFrame(frame);return}
+ if(quality&&!ultra&&graphics&&budget.observe(delta*1000))resize()
  acc+=delta
  while(acc>=dt){motor.step(state);pressed=false;acc-=dt;lap.update(motor.body.translation(),motor.body.linvel(),dt);run.update(motor.body.translation(),motor.body.linvel(),dt);trip.update(motor.body.translation(),motor.body.linvel(),dt,motor.ground&&!motor.water)
  const trap=traps.sample(motor.body.translation(),abs(motor.speed)*3.6,motor.ground&&!motor.water)
@@ -526,6 +524,7 @@ async function start(){
  if(state.gas||state.jump)moved=true
  const braking=state.brake||state.gas*motor.speed<0
  motor.draw(rig,braking,snap?1:acc/dt)
+ contactShadows(rig,motor.road)
  let pos=rig.car.position,v=motor.body.linvel()
  updateNav(pos,t);if((miniFrame++&3)===0)drawMini(pos)
  const speed=hypot(v.x,v.z),h=max(0,height(pos.x,pos.z))
@@ -549,12 +548,17 @@ async function start(){
  const pitch=trail?Math.max(elevation,.656):elevation
  let d=dist*filteredZoom;snap=false;kick*=Math.exp(-12*delta)
  camera.position.set(sin(angle)*cos(pitch)*d,d*sin(pitch)+kick*sin(t*53),cos(angle)*cos(pitch)*d).add(follow)
+ // Clear the hillside along the entire orbit arm on a switchback.
+ for(let i=1;i<=12;i++){
+  const u=i/12
+  const x=follow.x+(camera.position.x-follow.x)*u,z=follow.z+(camera.position.z-follow.z)*u
+  camera.position.y=max(camera.position.y,follow.y+(roadHeight(x,z)+.46-follow.y)/u)
+ }
  const fov=baseFov+min(speed,40)*.1+(state.boost&&state.gas>0?1.4:0)
  camera.fov+=(fov-camera.fov)*(1-Math.exp(-4*delta));camera.updateProjectionMatrix()
  camera.lookAt(follow)
  }
- cut(view===1);updateForest(pos)
- for(const m of rig.shiny)m.envMapIntensity=(m.isMeshPhysicalMaterial&&m.metalness>.8?1.5:1)*(.2+.8*(1-light.moon))
+ cut(view===1);surroundings(pos)
  let hits=0,previous=meadow.prev,len=previous?previous.distanceTo(pos):0
  if(len>1.3&&len<10&&motor.ground&&!motor.water){
  for(let q=1.3;q<len;q+=1.3)hits+=meadow.tick({position:previous.clone().lerp(pos,q/len),quaternion:rig.car.quaternion},true,t)
@@ -610,7 +614,7 @@ async function start(){
  let fast=speed>1||!!state.gas||pointers.size>0
  if(fast!==!!renderer.fast){renderer.fast=fast;renderer.setSize(innerWidth,innerHeight)}
  }
- water?.update(camera,pos,t,quality);renderer.render(scene,camera);requestAnimationFrame(frame)
+ draw();requestAnimationFrame(frame)
  }
  const target=new URLSearchParams(location.search).get('trail')
  const part=stages.find(s=>slug(s)===target)

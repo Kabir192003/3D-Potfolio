@@ -1,0 +1,200 @@
+import {detailLayer,updateDetail} from './detail.js'
+import {VehicleProbe} from './materials.js'
+import * as T from 'three'
+import {makeSky,air} from './sky.js'
+import {SeaMirror} from './water.js'
+
+// HDR until the final fullscreen triangle. UI and navigational aids remain
+// native elements, and a saved photo uses this identical rendering path.
+const vertexShader=`
+ varying vec2 uv0;
+ void main(){
+  uv0=position.xy*.5+.5;
+  gl_Position=vec4(position.xy,0.,1.);
+ }
+`
+const bloom=`
+ varying vec2 uv0;
+ uniform sampler2D source;
+ uniform vec2 stepUV;
+ uniform bool extract;
+ vec3 sampleLight(vec2 uv){
+  vec3 c=texture2D(source,uv).rgb;
+  float b=max(c.r,max(c.g,c.b));
+  return extract?c*smoothstep(.78,1.9,b)*min(1.,6./max(b,.01)):c;
+ }
+ void main(){
+  vec3 sum=sampleLight(uv0)*.227027;
+  for(int i=0;i<2;i++){
+   vec2 d=stepUV*(float(i)*2.-1.);
+   sum+=sampleLight(uv0+d*1.384615)*.316216;
+   sum+=sampleLight(uv0+d*3.230769)*.070270;
+  }
+  gl_FragColor=vec4(sum,1.);
+ }
+`
+const composite=`
+ varying vec2 uv0;
+ uniform sampler2D frame,depthTex,glowTex;
+ uniform vec2 pixel,frustum,planes;
+ uniform vec3 lightUV,radiance;
+ uniform float moonlight;
+
+ float linearDepth(vec2 uv){
+  float z=texture2D(depthTex,uv).r;
+  return planes.x*planes.y/(planes.y-z*(planes.y-planes.x));
+ }
+ vec3 positionAt(vec2 uv){
+  return vec3((uv*2.-1.)*frustum,-1.)*linearDepth(uv);
+ }
+ // Reconstruct a view-space hemisphere from the depth buffer. Take the
+ // shorter gradient on each axis so silhouettes don't shadow the sky.
+ float contact(vec2 uv){
+  vec3 p=positionAt(uv);
+  if(p.z < -74.)return 1.;
+  vec3 l=p-positionAt(uv-vec2(pixel.x,0.)),r=positionAt(uv+vec2(pixel.x,0.))-p;
+  vec3 b=p-positionAt(uv-vec2(0.,pixel.y)),t=positionAt(uv+vec2(0.,pixel.y))-p;
+  vec3 normal=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(b.z)<abs(t.z)?b:t));
+  float occ=0.;
+  float phase=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))*1.27;
+  vec2 dir=vec2(cos(phase),sin(phase));
+  for(int i=0;i<12;i++){
+   float rad=(float(i)+1.)/12.;
+   vec2 offset=dir*(.045+.76*rad*rad)/(-2.*p.z*frustum);
+   vec3 delta=positionAt(uv+offset)-p;
+   float len=length(delta);
+   occ+=max(0.,dot(normal,delta)/max(len,.001)-.14)*(1.-smoothstep(.12,1.18,len));
+   dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
+  }
+  return 1.-min(.56,occ*.122)*(1.-smoothstep(42.,74.,-p.z));
+ }
+ float luma(vec3 x){return dot(x,vec3(.2126,.7152,.0722));}
+ vec3 filterEdge(vec2 uv){
+  vec3 mid=texture2D(frame,uv).rgb;
+  float a=luma(texture2D(frame,uv+pixel*vec2(-1.,1.)).rgb);
+  float b=luma(texture2D(frame,uv+pixel).rgb);
+  float c=luma(texture2D(frame,uv-pixel).rgb);
+  float d=luma(texture2D(frame,uv+pixel*vec2(1.,-1.)).rgb);
+  float lo=min(luma(mid),min(min(a,b),min(c,d)));
+  float hi=max(luma(mid),max(max(a,b),max(c,d)));
+  if(hi-lo<max(.028,hi*.15))return mid;
+  vec2 dir=vec2(c+d-a-b,a+c-b-d);
+  dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+.03125*(a+b+c+d)+.008),-4.,4.)*pixel;
+  vec3 edge=.5*(texture2D(frame,uv+dir*.21).rgb+texture2D(frame,uv-dir*.21).rgb);
+  return mix(mid,edge,.76);
+ }
+ void main(){
+  vec3 col=filterEdge(uv0)*contact(uv0);
+  col+=texture2D(glowTex,uv0).rgb*(.135+.18*moonlight);
+  vec2 toSun=lightUV.xy-uv0;
+  float fade=lightUV.z*(1.-smoothstep(.12,.79,length(toSun)));
+  if(fade>.001){
+   float lit=0.;
+   for(int i=1;i<=12;i++){
+    vec2 sampleUV=uv0+toSun*(float(i)*.08);
+    lit+=step(.99998,texture2D(depthTex,sampleUV).r);
+   }
+   // Sky visibility along the ray makes shafts fan past leaves and roofs.
+   col+=radiance*lit*fade*.013;
+   vec2 offset=toSun*vec2(pixel.y/pixel.x,1.);
+   float radius=length(offset);
+   if(radius<.27){
+    vec2 spread=vec2(.004*pixel.x/pixel.y,.004);
+    float openSky=0.;
+    for(int i=0;i<4;i++){
+     vec2 q=vec2((i%2==0)?1.:-1.,i<2?1.:-1.);
+     openSky+=.25*step(.99998,texture2D(depthTex,lightUV.xy+q*spread).r);
+    }
+    float a=atan(offset.y,offset.x+.00001);
+    float aperture=pow(abs(cos(a*5.+.14)),55.)*.84+pow(abs(cos(a*3.)),94.)*.56;
+    float flare=aperture*exp(-radius*19.)*(1.-smoothstep(.16,.27,radius));
+    col+=radiance*flare*openSky*fade*.83;
+   }
+  }
+  vec2 p=uv0*2.-1.;
+  col*=1.-.145*smoothstep(.26,1.9,dot(p,p));
+  col=mix(vec3(luma(col)),col,.935);
+  gl_FragColor=vec4(max(col,vec3(0.)),1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  gl_FragColor.rgb+=(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))-.5)/255.;
+ }
+`
+const uniform=value=>({value})
+export class CoastalRenderer {
+ constructor(renderer,scene,camera){
+  this.renderer=renderer
+  this.scene=scene
+  this.camera=camera
+  camera.layers.enable(detailLayer)
+  scene.add(makeSky())
+  this.hdr=renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float')
+  const type=this.hdr?T.HalfFloatType:T.UnsignedByteType
+  this.probe=new VehicleProbe(type,renderer.car)
+  this.mirror=new SeaMirror(type,scene,camera)
+  this.frame=new T.WebGLRenderTarget(1,1,{type,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
+  this.horizontal=new T.WebGLRenderTarget(1,1,{type,depthBuffer:false})
+  this.vertical=this.horizontal.clone()
+  this.lightUV=new T.Vector3()
+  this.blur=new T.ShaderMaterial({vertexShader,fragmentShader:bloom,depthTest:false,depthWrite:false,
+   uniforms:{source:uniform(null),stepUV:uniform(new T.Vector2()),extract:uniform(true)}})
+  this.combine=new T.ShaderMaterial({vertexShader,fragmentShader:composite,depthTest:false,depthWrite:false,
+   uniforms:{frame:uniform(this.frame.texture),glowTex:uniform(this.vertical.texture),
+    depthTex:uniform(this.frame.depthTexture),pixel:uniform(new T.Vector2()),frustum:uniform(new T.Vector2()),
+    planes:uniform(new T.Vector2(camera.near,camera.far)),moonlight:air.moonlight,
+    lightUV:uniform(this.lightUV),radiance:air.radiance}})
+  const triangle=new T.BufferGeometry()
+  triangle.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
+  this.screen=new T.Mesh(triangle,this.combine)
+  this.screen.frustumCulled=false
+  this.ortho=new T.OrthographicCamera()
+  renderer.toneMapping=T.ACESFilmicToneMapping
+ }
+ resize(full,tier=0){
+  this.tier=tier
+  this.full=full
+  const {x:w,y:h}=this.renderer.getDrawingBufferSize(new T.Vector2())
+  this.frame.setSize(full?w:1,full?h:1)
+  this.mirror.resize(full?w:1,full?h:1,tier)
+  for(const buffer of [this.horizontal,this.vertical])
+   buffer.setSize(full?Math.ceil(w/4):1,full?Math.ceil(h/4):1)
+  this.combine.uniforms.pixel.value.set(1/w,1/h)
+ }
+ draw(){
+  const {renderer,scene,camera,horizontal,vertical,screen}=this
+  const night=air.moonlight.value
+  renderer.toneMappingExposure=.92+.38*night
+  updateDetail(camera,renderer.car.position,this.tier)
+  this.probe.capture(renderer,scene,this.full&&this.tier<2)
+  const reflected=this.mirror.capture(renderer,scene,camera,this.full)
+  // The key's projection is independent of the view. Render its map once.
+  const update=renderer.shadowMap.autoUpdate
+  if(reflected)renderer.shadowMap.autoUpdate=false
+  renderer.setRenderTarget(this.full?this.frame:null)
+  renderer.render(scene,camera)
+  renderer.shadowMap.autoUpdate=update
+  if(!this.full)return
+  const u=this.blur.uniforms
+  screen.material=this.blur
+  u.extract.value=true
+  u.stepUV.value.set(1/horizontal.width,0)
+  u.source.value=this.frame.texture
+  renderer.setRenderTarget(horizontal)
+  renderer.render(screen,this.ortho)
+  u.extract.value=false
+  u.stepUV.value.set(0,1/vertical.height)
+  u.source.value=horizontal.texture
+  renderer.setRenderTarget(vertical)
+  renderer.render(screen,this.ortho)
+  const m=camera.projectionMatrix.elements
+  this.combine.uniforms.frustum.value.set(1/m[0],1/m[5])
+  const p=this.lightUV.copy(air.solar.value).transformDirection(camera.matrixWorldInverse)
+  if(p.z<-.1){
+   p.applyMatrix4(camera.projectionMatrix).multiplyScalar(.5).addScalar(.5)
+   p.z=(1-night)*T.MathUtils.clamp((.59-Math.max(Math.abs(p.x-.5),Math.abs(p.y-.5)))*10,0,1)
+  }else p.z=0
+  screen.material=this.combine
+  renderer.setRenderTarget(null)
+  renderer.render(screen,this.ortho)
+ }
+}

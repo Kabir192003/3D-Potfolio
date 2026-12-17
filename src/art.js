@@ -1,21 +1,23 @@
+import {sceneryDetail} from './detail.js'
+import {addGrain,bakeShelter,finish,sceneryMaterial,vehicleFinish} from './materials.js'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {FontLoader} from 'three/addons/loaders/FontLoader.js'
 import {TextGeometry} from 'three/addons/geometries/TextGeometry.js'
 import letters from 'three/examples/fonts/helvetiker_bold.typeface.json' with {type:'json'}
-import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,solid,props,clear} from './land.js'
+import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,solid,props} from './land.js'
 import {wheelPositions,axle,extension} from './motor.js'
-export const scene=new T.Scene(),batch=new T.Group(),animations=[],lights=[],windows=[],ink=0x20343c,red=0xff4121,cream=0xfff3cf,wood=0xb65a31,teal=0x12514e
-scene.background=new T.Color(0xffdfaa);scene.fog=new T.Fog(0xffdfaa,46,184)
+export const scene=new T.Scene(),batch=new T.Group(),animations=[],lights=[],windows=[],beacons=[V(-11.15,4.92,-4.249)],ink=0x20343c,red=0xff4121,cream=0xfff3cf,wood=0xb65a31,teal=0x12514e
+scene.background=new T.Color(0xffdfaa);scene.fog=new T.Fog(0xffdfaa,51,108)
 const unit=new T.BoxGeometry(),stone=new T.DodecahedronGeometry(1,0),mats=new Map(),font=new FontLoader().parse(letters)
-export function mat(c){if(c.isMaterial)return c;if(!mats.has(c))mats.set(c,new T.MeshLambertMaterial({color:c,flatShading:true}));return mats.get(c)}
+export function mat(c){if(Array.isArray(c)||c.isMaterial)return c;if(!mats.has(c))mats.set(c,new T.MeshLambertMaterial({color:c,flatShading:true}));return mats.get(c)}
 export function basic(c){return new T.MeshBasicMaterial({color:c})}
 export function place(g,o,x,y,z){g.add(o);o.position.set(x,y,z);return o}
 export function group(g,x=0,y=0,z=0){return place(g,new T.Group(),x,y,z)}
 export function mesh(g,geo,c,x=0,y=0,z=0){let m=place(g,new T.Mesh(geo,mat(c)),x,y,z);m.castShadow=!m.material.isMeshBasicMaterial;m.receiveShadow=true;return m}
 export function box(g,c,x,y,z,w,h,d,r=0){let m=mesh(g,unit,c,x,y,z);m.scale.set(w,h,d);m.rotation.y=r;return m}
-export function rock(g,c,x,y,z,w,h=w,d=w){let m=mesh(g,stone,c,x,y,z);m.scale.set(w,h,d);m.rotation.set(rand(0,.35),rand(0,5),rand(0,.28));return m}
+export function rock(g,c,x,y,z,w,h=w,d=w){let m=finish(mesh(g,stone,c,x,y,z),2);m.scale.set(w,h,d);m.rotation.set(rand(0,.35),rand(0,5),rand(0,.28));return m}
 export function cyl(g,c,x,y,z,r,h,n=12,top=r){return mesh(g,new T.CylinderGeometry(top,r,h,n),c,x,y,z)}
 export function beam(g,c,a,b,r=.075){let v=b.clone().sub(a),p=a.clone().lerp(b,.5),m=cyl(g,c,...p,r,v.length(),7);m.quaternion.setFromUnitVectors(V(0,1,0),v.normalize());return m}
 export function label(g,text,x,y,z,w,h,fg='#fff4d8',bg=null,fs=.79){
@@ -30,20 +32,49 @@ const radial=()=>{let c=document.createElement('canvas');c.width=c.height=128;le
 let fade
 export function glow(g,x,y,z,size,c){
  const m=place(g,new T.Sprite(new T.SpriteMaterial({map:fade??=radial(),color:c,opacity:.7,transparent:true,blending:T.AdditiveBlending,depthWrite:false})),x,y,z)
+ // Avoid a full-screen flash when the chase camera passes through a halo.
+ m.material.onBeforeCompile=s=>{
+  s.vertexShader=s.vertexShader.replace('vec2 alignedPosition =',`
+   scale*=smoothstep(.72,4.4,-mvPosition.z);
+   vec2 alignedPosition =`)
+ }
  m.scale.setScalar(size);return m
 }
 export function blob(g,x,y,z,w,d,o=.55,c=0x391639){
  let m=mesh(g,new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({map:fade??=radial(),color:c,opacity:o,transparent:true,depthWrite:false}),x,y,z)
  m.rotation.x=-PI/2;return m
 }
+// A shared, weathered silhouette for the large roadside formations. Small
+// rocks on the driving line keep their original contact geometry.
+function boulder(){
+ const geo=new T.IcosahedronGeometry(1,2)
+ const pos=geo.attributes.position
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
+  const r=.97+.08*sin(x*6.7+y*4.1)+.053*sin(z*7.8-y*9.4)
+  const flatten=t=>Math.sign(t)*Math.pow(abs(t),.79)
+  pos.setXYZ(i,flatten(x)*r,flatten(y)*r,flatten(z)*r)
+ }
+ geo.computeVertexNormals()
+ // Blend facet normals towards the worn edges of the outcrop.
+ const normal=geo.attributes.normal
+ for(let i=0;i<pos.count;i++){
+  const v=V().fromBufferAttribute(normal,i).lerp(V().fromBufferAttribute(pos,i),.46).normalize()
+  normal.setXYZ(i,v.x,v.y,v.z)
+ }
+ return geo
+}
+const outcrop=boulder(),canopy=new T.IcosahedronGeometry(1,1)
 export function bake(root=batch,dest=scene){
  const chunks=new Map(),base=root===batch
  root.updateMatrixWorld(true)
  root.traverse(m=>{
  if(!m.isMesh)return
  if(!m.material.isMeshLambertMaterial)return
- let g=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone()
- g.deleteAttribute('uv');g.applyMatrix4(m.matrixWorld)
+ const type=m.userData.finish?.type
+ const geo=type===3?canopy:type===2&&m.scale.y>1.04?outcrop:m.geometry
+ let g=geo.index?geo.toNonIndexed():geo.clone()
+ addGrain(m,g);g.deleteAttribute('uv');g.applyMatrix4(m.matrixWorld)
  if(g.attributes.position.array.some(Number.isNaN))throw Error(JSON.stringify([m.position,m.scale,m.geometry.type,m.geometry.parameters,m.parent.position]))
  const c=m.material.color,n=g.attributes.position.count,arr=new Float32Array(n*3)
  for(let i=0;i<n;i++)c.toArray(arr,i*3)
@@ -51,8 +82,9 @@ export function bake(root=batch,dest=scene){
  let p=m.getWorldPosition(V()),k=base?Math.floor(p.x/14)+','+Math.floor(p.z/14):0
  if(!chunks.has(k))chunks.set(k,[]);chunks.get(k).push(g)
  })
- const material=new T.MeshLambertMaterial({vertexColors:true,flatShading:true})
- for(let list of chunks.values()){let m=mesh(dest,mergeGeometries(list),material);m.geometry.computeBoundingSphere()}
+ if(base)bakeShelter()
+ const material=sceneryMaterial()
+ for(let list of chunks.values()){let m=mesh(dest,mergeGeometries(list),material);m.geometry.computeBoundingSphere();if(base)sceneryDetail(m)}
  if(base){let keep=[];root.traverse(m=>{if(m.isMesh&&!m.material.isMeshLambertMaterial)keep.push(m)});for(let m of keep)scene.attach(m);root.clear()}
 }
 export function sign(){
@@ -60,14 +92,13 @@ export function sign(){
  box(g,teal,0,.62,0,14.4,1.1,.84)
  box(g,wood,0,1.18,0,14.75,.12,1.04)
  for(let s of [-1,1])for(let i=0;i<3;i++)box(g,0xffb52b,s*(5.68+i*.35),.63,.43,.167,.45,.06).rotation.z=-.42
- label(g,'H I G H L A N D    R A L L Y',0,.64,.44,10.6,.89)
+ label(g,'H I G H L A N D   E X P E D I T I O N',0,.64,.44,10.6,.89)
  let geo=new TextGeometry('COASTAL DRIVE',{font,size:2,depth:.48,curveSegments:6,bevelEnabled:true,bevelSize:.026,bevelThickness:.03,bevelSegments:2})
  geo.computeBoundingBox();let size=geo.boundingBox.getSize(V())
- let title=mesh(scene,geo,[mat(0xfff3d9),mat(0xea642b)],-7.17,1.255,-3.26);title.scale.set(14.34/size.x,2.34/size.y,1)
+ let title=mesh(scene,geo,[new T.MeshStandardMaterial({color:0xfff3d9,roughness:.48,emissive:0x493d2d}),mat(0xe46535)],-7.17,1.255,-3.26);title.scale.set(14.34/size.x,2.34/size.y,1)
  solid(0,0,-3.04,14.5,3.54,.9)
 }
 export function lamp(x,z,small=false){
- [x,z]=clear(x,z,3.4)
  let y=height(x,z),g=group(batch,x,y,z),h=small?1.12:3.1
  cyl(g,ink,0,.24,0,.26,.48,8,.17);cyl(g,ink,0,h*.48,0,.096,h*.95,8,.065)
  box(g,ink,0,h-.3,0,.55,.09,.55);box(g,ink,0,h+.3,0,.62,.09,.62)
@@ -97,9 +128,22 @@ export function crate(x,z,n=1,cone=false){
 }
 // Combine rigid, opaque parts in object coordinates without merging steering,
 // spinning wheels, lit glass, brake lights or indicators into the chassis.
+function joinFinish(root,material){
+ root.updateWorldMatrix(true,true)
+ const inverse=root.matrixWorld.clone().invert(),parts=[],old=[]
+ root.traverse(m=>{
+  if(m.material!==material||m.userData.joined)return
+  const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone()
+  g.applyMatrix4(new T.Matrix4().multiplyMatrices(inverse,m.matrixWorld))
+  parts.push(g);old.push(m)
+ })
+ if(!parts.length)return
+ old.forEach(m=>m.removeFromParent())
+ mesh(root,mergeGeometries(parts),material).userData.joined=true
+}
 export function compact(root){
  root.updateWorldMatrix(true,true)
- const inverse=root.matrixWorld.clone().invert(),keep=[],list=[],gloss=[]
+ const inverse=root.matrixWorld.clone().invert(),keep=[],list=[]
  root.traverse(m=>{
  if(!m.isMesh||!m.material.isMeshLambertMaterial||m.material.vertexColors)return
  const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone()
@@ -107,64 +151,62 @@ export function compact(root){
  const c=m.material.color,n=g.attributes.position.count,arr=new Float32Array(n*3)
  for(let i=0;i<n;i++)c.toArray(arr,i*3)
  g.setAttribute('color',new T.BufferAttribute(arr,3))
- // Body paint goes into its own glossy clear-coated mesh; everything else stays flat.
- if(c.getHex()===0xf73716)gloss.push(g);else list.push(g)
- keep.push(m)
+ list.push(g);keep.push(m)
  })
- if(!keep.length)return
+ if(!list.length)return
  for(let m of keep)m.removeFromParent()
- if(list.length)mesh(root,mergeGeometries(list),rigid)
- if(gloss.length)mesh(root,mergeGeometries(gloss),paintMaterial)
+ mesh(root,mergeGeometries(list),rigid)
 }
-const rigid=new T.MeshLambertMaterial({vertexColors:true,flatShading:true})
-// Clear-coated metallic paint and reflective glass. main.js adds a sky reflection map.
-const paintMaterial=new T.MeshPhysicalMaterial({color:0xf73716,metalness:.55,roughness:.3,clearcoat:1,clearcoatRoughness:.05,flatShading:true,envMapIntensity:1})
-const glassMaterial=new T.MeshPhysicalMaterial({color:0x0c2536,metalness:.85,roughness:.07,clearcoat:1,clearcoatRoughness:.02,envMapIntensity:1.5,side:T.DoubleSide})
-const shiny=[paintMaterial,glassMaterial]
+const rigid=new T.MeshStandardMaterial({vertexColors:true,roughness:.7,flatShading:false})
 function coach(g,c,x,y,z,w,h,d,r=.055){
- return mesh(g,new RoundedBoxGeometry(w,h,d,2,r*.62),c,x,y,z)
+ return mesh(g,new RoundedBoxGeometry(w,h,d,3,r),c,x,y,z)
 }
-const rubber=0x1c1926,trim=0x332e39,alloy=0x706876,brass=0xffac45
+const rubber=0x1c1e22,trim=0x323336,alloy=vehicleFinish(0x939698,'steel'),brass=0xe59a43
 function tyre(w,s){
- cyl(w,rubber,0,0,0,.582,.514,28).rotation.x=PI/2
- // Aggressive all-terrain tread: staggered chevron centre blocks, chunky shoulder lugs
- // that wrap onto the sidewall, and a ring of raised lettering and sipes.
- for(let j=0;j<28;j++){
- const t=TAU*j/28
- for(const a of [-1,1]){
- const g=group(w);g.rotation.z=t
- box(g,trim,.58,0,.148*a,.092,.13,.3).rotation.x=.31*a
- box(g,trim,.585,0,.066*a,.078,.095,.11).rotation.x=-.52*a
- box(g,0x272433,.52,0,.262*a,.17,.095,.075)
- box(g,rubber,.565,0,.236*a,.07,.075,.12).rotation.y=.4*a
+ // Rounded tyre carcass, staggered shoulder lugs and a turned bead.
+ const profile=[[0,-.238],[.384,-.252],[.489,-.264],[.554,-.231],[.582,-.165],
+  [.582,.165],[.554,.231],[.489,.264],[.384,.252],[0,.238]].map(p=>new T.Vector2(...p))
+ mesh(w,new T.LatheGeometry(profile,44),rubber).rotation.x=PI/2
+ for(let j=0;j<24;j++){
+  const t=TAU*j/24
+  const g=group(w);g.rotation.z=t
+  for(const a of [-1,1]){
+   const offset=.026*a*(j%2?1:-1)
+   box(g,trim,.595,offset,.12*a,.05,.096,.237).rotation.x=.34*a
+   box(g,0x292a2b,.556,offset,.225*a,.085,.089,.073).rotation.y=.52*a
+   box(g,0x232429,.511,offset,.255*a,j%2?.055:.082,.069,.023).rotation.z=.21
+  }
+  box(g,0x262724,.597,0,0,.053,.105,.061).rotation.x=.42
  }
- const g=group(w);g.rotation.z=t+TAU/56
- box(g,trim,.588,0,0,.082,.12,.13)
- box(g,0x2a2735,.5,0,.288,.105,.06,.032);box(g,0x2a2735,.5,0,-.288,.105,.06,.032)
- }
- for(const a of [-1,1])for(let j=0;j<36;j++){
- const g=group(w);g.rotation.z=TAU*j/36
- box(g,0x2c2938,.46,0,.272*a,j%3?.034:.07,.02,.022)
- }
- for(const a of [-1,1])cyl(w,rubber,0,0,.272*a,.49,.02,36).rotation.x=PI/2
- for(const [z,c,r] of [[.263,rubber,.47],[.276,alloy,.392],[.292,brass,.352],[.31,trim,.299],[.321,rubber,.236],[.346,alloy,.147],[.362,red,.091]])
- cyl(w,c,0,0,s*z,r,.035,24).rotation.x=PI/2
+ for(const [z,c,r] of [[.263,rubber,.47],[.276,alloy,.392],[.292,brass,.352],[.31,trim,.304],[.321,rubber,.258],[.346,alloy,.147],[.362,red,.091]])
+  cyl(w,c,0,0,s*z,r,.035,40).rotation.x=PI/2
+ for(const [r,z,c] of [[.471,.277,trim],[.439,.278,trim],[.375,.307,alloy],[.306,.326,alloy],[.094,.38,trim]])
+  mesh(w,new T.TorusGeometry(r,.0085,5,44),c,0,0,s*z)
  for(let i=0;i<12;i++){
- const a=i*PI/6
- cyl(w,cream,.329*cos(a),.329*sin(a),s*.321,.015,.022,6).rotation.x=PI/2
- if(i%2)continue
- box(w,0x938588,.207*cos(a),.207*sin(a),s*.335,.184,.078,.024).rotation.z=a
- cyl(w,cream,.115*cos(a),.115*sin(a),s*.369,.021,.024,6).rotation.x=PI/2
+  const a=i*PI/6
+  cyl(w,cream,.335*cos(a),.335*sin(a),s*.321,.013,.022,6).rotation.x=PI/2
+  if(i%2)continue
+  for(const sign of [-1,1]){
+   const t=a+sign*.118
+   box(w,alloy,.207*cos(t),.207*sin(t),s*.335,.194,.034,.024).rotation.z=t+.147*sign
+  }
+  cyl(w,rubber,.115*cos(a),.115*sin(a),s*.363,.025,.02,8).rotation.x=PI/2
+  cyl(w,cream,.115*cos(a),.115*sin(a),s*.379,.016,.024,6).rotation.x=PI/2
  }
- cyl(w,0xaeb4ba,0,0,s*.14,.36,.035,28).rotation.x=PI/2
- for(let i=0;i<8;i++){const a=i*PI/4;cyl(w,0x6c7076,.27*cos(a),.27*sin(a),s*.14,.022,.04,6).rotation.x=PI/2}
- compact(w)
+ compact(w);joinFinish(w,alloy)
 }
 export function buildCar(){
  const car=group(scene),body=group(car),wheels=[],lights=[],signals=[]
- const paint=0xf73716,shadow=0x85151a,glass=glassMaterial
- const auxLens=new T.MeshBasicMaterial({color:0xffcc66})
- const shade=blob(scene,0,.05,0,6.8+2*extension,4.7),reverse=[],struts=[],splatter=group(car)
+ const paint=vehicleFinish(0xe43415,'paint'),shadow=0x85151a,glass=vehicleFinish(0x0e2131,'glass')
+ const shade=blob(scene,0,.05,0,7.6+2*extension,5.15,.85,0x151219),reverse=[],struts=[],splatter=group(car)
+ const footprints=wheelPositions.map(()=>{
+  const patch=blob(scene,0,0,0,1.88,1.49,.9,0x08070b)
+  patch.material.polygonOffset=true
+  patch.material.polygonOffsetFactor=-1
+  patch.material.polygonOffsetUnits=-2
+  return patch
+ })
+ const auxLens=basic(0xffcc66),drivingLights=basic(0xffefd7),rearLights=basic(0xff3514)
  // Add a centre section between the wheel arches. Keep the tyres, fenders,
  // overhangs, number roundels and bolt-on gear at their original sizes.
  const nose=group(body,extension,0,0),rear=group(body,-extension,0,0),stretch=2*extension
@@ -179,6 +221,33 @@ export function buildCar(){
  // An upright glasshouse with a raked windscreen and visible pillars.
  coach(body,rubber,-.449,1.535,0,2.625+stretch,.197,2.084,.092)
  coach(body,paint,-.449,1.625,0,2.572+stretch,.083,2.067)
+ // Laminated windscreen seal, wipers, demister traces and a high stop lamp.
+ box(nose,rubber,.894,1.126,0,.049,.808,2.016).rotation.z=.34
+ for(const side of [-1,1]){
+  const offset=.43*side
+  beam(nose,rubber,V(1.081,.827,offset-.28),V(1.049,.928,offset+.09),.018)
+  beam(nose,trim,V(1.072,.877,offset-.31),V(1.05,.938,offset+.33),.021)
+ }
+ for(let i=0;i<8;i++){
+  const y=.86+i*.073
+  box(rear,0x493733,-1.848+(y-1.119)*.127,y,0,.005,.006,1.946)
+ }
+ // Recessed rear screen, rubber gasket, tailgate latch and two hinges.
+ for(const side of [-1,1]){
+  coach(rear,rubber,-1.838,1.134,.953*side,.093,.735,.111,.032).rotation.z=-.127
+  coach(rear,paint,-1.819,1.134,1.013*side,.107,.764,.072,.022).rotation.z=-.127
+  box(rear,shadow,-2.116,.544,side*.632,.016,.526,.025)
+ }
+ for(const y of [.365,.69]){
+  box(rear,trim,-2.135,y,-.624,.058,.076,.155)
+  cyl(rear,rubber,-2.162,y,-.632,.041,.117,10)
+  for(const z of [-.68,-.567])cyl(rear,alloy,-2.17,y,z,.014,.017,6).rotation.z=PI/2
+ }
+ box(rear,trim,-2.138,.551,.618,.061,.16,.057)
+ coach(rear,rubber,-1.917,.815,0,.147,.079,2.038,.029)
+ coach(rear,rubber,-1.81,1.461,0,.116,.093,1.978,.032)
+ box(rear,rubber,-1.873,1.467,0,.116,.071,.84)
+ lights.push(box(rear,basic(0xff2211),-1.939,1.468,0,.02,.038,.74))
  box(body,glass,-.466,1.136,0,2.462+stretch,.724,1.959)
  box(nose,glass,.888,1.123,0,.112,.778,1.962).rotation.z=.34
  box(rear,glass,-1.795,1.119,0,.1,.757,1.994).rotation.z=-.127
@@ -189,10 +258,8 @@ export function buildCar(){
  for(let [x,a] of [[-1.773-extension,-.14],[-1.147-extension,0],[-.26,0],[.9+extension,.34]])
  box(body,x===-.26?rubber:paint,x,1.145,s*1.005,.111,.805,.104).rotation.z=a
  box(body,0x445667,-.463,1.397,s*1.003,2.277+stretch,.044,.014)
- for(const hx of [.38,-.96-extension*.4])box(body,0x2b2e34,hx,.8,s*1.088,.24,.05,.05)
- box(body,rubber,-.2,.5,s*1.079,.014,.62,.02);box(body,rubber,.9+extension*.5,.5,s*1.079,.014,.62,.02)
  box(body,rubber,-.359,.786,s*1.078,2.786+stretch,.068,.049)
- box(nose,rubber,.711,.995,s*1.154,.241,.179,.269)
+ coach(nose,paint,.711,.995,s*1.154,.241,.179,.269,.048)
  box(nose,alloy,.576,.994,s*1.17,.029,.121,.18)
  for(let x of [-.97-extension,-.103]){
  box(body,rubber,x,.671,s*1.085,.211,.062,.047)
@@ -223,8 +290,8 @@ export function buildCar(){
  box(nose,cream,1.515,.886,s*.452,1.046,.026,.097)
  for(let j=0;j<5;j++)box(nose,trim,1.265+.116*j,.892,s*.754,.06,.027,.29)
  // Roof rack, sealed spotlights and rolled canvas.
- for(let x of [-1.41-extension,.53+extension])box(body,rubber,x,1.7,s*.81,.12,.1,.1)
- box(body,trim,-.406,1.8,s*.808,2.301+stretch,.07,.09)
+ for(let x of [-1.41-extension,.53+extension])box(body,rubber,x,1.711,s*.81,.162,.13,.134)
+ box(body,trim,-.406,1.812,s*.808,2.301+stretch,.102,.127)
  for(let z of [.206,.625]){
  coach(nose,rubber,.726,1.809,s*z,.255,.214,.392,.04)
  box(nose,auxLens,.862,1.818,s*z,.017,.108,.263)
@@ -232,29 +299,43 @@ export function buildCar(){
  box(rear,trim,-1.23,1.951,s*.478,.626,.071,.089)
  // Flush DRLs, separate hazards, brake and reversing lamps.
  box(nose,rubber,2.093,.568,s*.768,.179,.376,.586)
- box(nose,basic(0xffe6aa),2.196,.648,s*.769,.039,.102,.455)
- box(nose,basic(0xfff3d9),2.196,.549,s*.94,.039,.231,.109)
- box(rear,rubber,-2.085,.6,s*.88,.127,.5,.5)
- box(rear,basic(0xff3d17),-2.158,.72,s*.88,.046,.2,.4)
- signals.push({s,indicator:box(rear,basic(0xffb000),-2.158,.52,s*(.88+.1),.046,.16,.18)})
- lights.push(glow(rear,-2.293,.66,s*.88,1.38,0xff1700),box(rear,basic(0xff9a73),-2.19,.72,s*.88,.04,.14,.3))
- reverse.push(box(rear,basic(0xf6ffff),-2.164,.52,s*(.88-.1),.046,.16,.18))
+ box(nose,drivingLights,2.196,.648,s*.769,.039,.102,.455)
+ box(nose,drivingLights,2.196,.549,s*.94,.039,.231,.109)
+ for(let j=0;j<4;j++)box(nose,alloy,2.193,.529,s*(.634+j*.067),.019,.089,.033)
+ coach(rear,rubber,-2.085,.566,s*.842,.127,.529,.34,.047)
+ for(const dz of [-.138,.138])for(const y of [.353,.775])
+  cyl(rear,alloy,-2.156,y,s*(.842+dz),.015,.022,6).rotation.z=PI/2
+ coach(rear,trim,-2.215,.214,s*.877,.154,.052,.401,.015)
+ for(let i=0;i<4;i++)box(rear,rubber,-2.279,.044,s*(.767+i*.076),.014,.042,.044)
+ for(let j=0;j<2;j++)box(rear,rearLights,-2.161,.469+j*.111,s*.843,.046,.066,.247)
+ lights.push(glow(rear,-2.293,.534,s*.881,1.38,0xff1700),box(rear,basic(0xff9a73),-2.202,.536,s*.842,.054,.202,.285))
+ reverse.push(box(rear,basic(0xf6ffff),-2.184,.352,s*.841,.046,.086,.237))
  for(let a of [-1,1]){
  const x=a===1?2.206+extension:-2.193-extension,y=a===1?.434:.729
  for(const indicator of [box(body,basic(0xffb000),x,y,s*.805,.061,.084,.256),glow(body,x+.05*a,y,s*.902,.95,0xff8a02)])
  signals.push({s,indicator})
  }
  signals.push({s,indicator:box(nose,basic(0xffbb27),.748,.999,s*1.296,.204,.058,.031)})
- for(let x of [-2.073-extension,2.073+extension])coach(body,trim,x,.076,0,.371,.342,2.21,.087)
+
  for(let a of [-1,1]){
  const eye=mesh(body,new T.TorusGeometry(.102,.034,6,9),brass,(2.293+extension)*a,.012,s*.64);eye.rotation.y=PI/2
  }
+ }
+ for(let x of [-2.073-extension,2.073+extension])coach(body,trim,x,.076,0,.371,.342,2.21,.087)
+ for(let j=0;j<9;j++){
+  const x=-1.42+j*.251
+  box(body,trim,x,1.741,0,.061,.036,1.532)
  }
  // Spare wheel, bed rack, intake, winch, tow line and flexible radio whip.
  const spare=group(rear,-2.286,.882,0);spare.rotation.y=-PI/2
  tyre(spare,1)
  for(let x of [-1.484-extension,-.893-extension,.54+extension])box(body,trim,x,1.796,0,.085,.081,1.66)
- cyl(rear,0xba7c41,-1.211,1.84,0,.155,1.42,12).rotation.x=PI/2
+ cyl(rear,0xba7c41,-1.211,1.84,0,.155,1.42,24).rotation.x=PI/2
+ for(let s of [-1,1]){
+  for(let i=0;i<3;i++)mesh(rear,new T.TorusGeometry(.046+i*.048,.008,5,24),0x6a462b,-1.211,1.84,s*.708)
+  box(rear,alloy,-1.377,1.862,s*.5,.014,.073,.113)
+  box(rear,rubber,-1.385,1.862,s*.5,.014,.037,.081)
+ }
  for(let s of [-1,1])cyl(rear,rubber,-1.21,1.84,s*.5,.165,.099).rotation.x=PI/2
  beam(nose,trim,V(1.232,.814,-1.08),V(.797,1.604,-1.08),.091)
  box(nose,rubber,.859,1.669,-1.078,.298,.174,.196)
@@ -265,11 +346,11 @@ export function buildCar(){
  coach(nose,alloy,2.211,.107,0,.212,.242,.976,.048)
  box(nose,rubber,2.32,.109,0,.024,.155,.699)
  for(let i=-4;i<=4;i++)box(nose,0xac9f8c,2.338,.109,.068*i,.026,.116,.039)
- label(rear,'KS 19',-2.281,.119,0,.608,.197,'#191a26','#ffb438').rotation.y=-PI/2
+ label(rear,'CD 19',-2.281,.119,0,.608,.197,'#191a26','#ffb438').rotation.y=-PI/2
  const whip=group(car,-1.556-extension,1.831,-.8)
  cyl(whip,rubber,0,.395,0,.018,.79,6)
  cyl(whip,brass,0,.82,0,.028,.091,6)
- compact(body)
+ compact(body);joinFinish(body,paint);joinFinish(body,alloy)
  compact(splatter)
  const mud=splatter.children[0]
  mud.material=mud.material.clone();mud.material.transparent=true;mud.castShadow=false
@@ -278,5 +359,5 @@ export function buildCar(){
  tyre(w,Math.sign(z));wheels.push(w)
  struts.push(cyl(car,brass,x,0,z*.755,.088,1,7))
  }
- return {car,body,shade,wheels,lights,signals,shiny,aux:{lens:auxLens},extras:{whip,struts,reverse,mud}}
+ return {car,body,shade,wheels,lights,signals,aux:{lens:auxLens},extras:{paint,whip,struts,reverse,mud,footprints,drivingLights,rearLights}}
 }
