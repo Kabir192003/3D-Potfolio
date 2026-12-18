@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {roads,districts,outside,region} from './mainland.js'
 import {group,batch,box,cyl,mesh,rock,scene,beam,animations,ink,cream,wood,teal,compact} from './art.js'
-import {V,PI,WATER,cos,sin,abs,distance,height,shore,solid,rand,pick} from './land.js'
+import {V,PI,WATER,cos,sin,abs,distance,height,sampleLand,shore,solid,rand,pick} from './land.js'
 import {air} from './sky.js'
 import {finish} from './materials.js'
 import {plant} from './wildflowers.js'
@@ -96,6 +96,54 @@ function cutter(x,z,k){
  })
 }
 
+// Full local bounds including roof overhangs and the offset tent. Survey
+// the same triangles that support the tyres, not just the roadside edge.
+const footprints=[[-2,2,-1,1.4],[-2.3,2.3,-2,1.5],[-1.68,1.68,-1.43,1.43],[-2.26,4.05,-2.49,1.58]]
+function fitWayside(g,kind,clear){
+ const [left,right,back,front]=footprints[kind]
+ const a=g.rotation.y,c=cos(a),s=sin(a),{x,z}=g.position
+ const nx=Math.ceil((right-left)/.65),nz=Math.ceil((front-back)/.65)
+ // Keep the entire footprint within the original 4.7 m reservation.
+ const offsets=kind===3?[[-.85,.45],[-1.25,0],[-.65,.25]]:[[0,0],[0,1.1],[0,-1.1],[1.35,0],[-1.35,0]]
+ sites:for(const [dx,dz] of offsets){
+  const u=x+c*dx+s*dz,v=z-s*dx+c*dz
+  let low=Infinity,high=-Infinity
+  for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){
+   const px=left+(right-left)*i/nx,pz=back+(front-back)*j/nz
+   const wx=u+c*px+s*pz,wz=v-s*px+c*pz,y=sampleLand(wx,wz)
+   if(y<.08||!clear(wx,wz)||distance(wx,wz)<4.8)continue sites
+   low=Math.min(low,y);high=Math.max(high,y)
+   if(high-low>1.05)continue sites
+  }
+  const base=high+.04,depth=base-low+.18
+  g.position.set(u,base,v)
+  // Solid stone footing and a level timber deck under all four corners.
+  const mx=(left+right)/2,mz=(front+back)/2,w=right-left,d=front-back
+  finish(box(g,0x72685a,mx,-depth/2-.05,mz,w-.1,depth-.1,d-.1),5)
+  plank(g,oak,mx,-.05,mz,w,.1,d)
+  function block(x0,y0,z0,width,h,length){
+   solid(u+c*x0+s*z0,base+y0,v-s*x0+c*z0,width,h,length,a)
+  }
+  block(mx,-depth,mz,w,depth,d)
+  if(kind===0){
+   block(0,0,.33,3.58,1.26,1.07)
+   block(0,1.85,.21,3.88,.75,2.23)
+   for(const side of [-1,1])block(side*1.72,1.23,0,.15,1.17,.15)
+  }else if(kind===1){
+   block(0,0,0,2.8,1.08,2.3)
+   for(const side of [-1,1])block(side*1.86,0,-1.48,.15,3.05,.15)
+   block(0,2.8,-.25,4.48,.38,3.36)
+  }else if(kind===2)block(0,0,0,3.17,1.63,2.75)
+  else{
+   block(2.49,0,-1,2.72,1.77,2.82)
+   block(-1.84,0,0,.67,.61,2.99)
+   block(0,0,0,1.75,.34,1.75)
+  }
+  return true
+ }
+ return false
+}
+
 export function waysides(clear,reserve,stats,full){
  stats.rests=stats.boats=0
  for(const [k,path] of roads.entries()){
@@ -116,8 +164,11 @@ export function waysides(clear,reserve,stats,full){
     g.rotation.y=a
     const kind=(k+j)%4
     ;[provisions,picnic,woodpile,shelter][kind](g)
-    solid(x,y-.22,z,3.41,kind===0?2.54:1.39,2.26,a)
-    reserve(x,z,4.7);stats.rests++
+    // Generate the same detail and reserve the original clearing even
+    // when the site is unsuitable, preserving the world random stream.
+    if(fitWayside(g,kind,clear))stats.rests++
+    else g.removeFromParent()
+    reserve(x,z,4.7)
     if(full)for(let f=0;f<126;f++){
      const x0=x+rand(-9,9),z0=z+rand(-8,8)
      if(distance(x0,z0)<4.4||shore(x0,z0)<1.17||!clear(x0,z0))continue

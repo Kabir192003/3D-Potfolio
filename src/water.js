@@ -37,6 +37,11 @@ export class SeaMirror {
   this.eye=new T.PerspectiveCamera()
   camera.layers.enable(waterLayer)
   this.bounds=[]
+  this.lastEye=V(1e4,0,0)
+  this.lastRotation=new T.Quaternion()
+  this.lastTime=-5
+  this.vp=new T.Matrix4()
+  this.lastLight=-5
   scene.traverse(m=>{
    if(!m.geometry?.attributes.depthToBed)return
    m.layers.set(waterLayer)
@@ -51,14 +56,25 @@ export class SeaMirror {
  }
  resize(w,h,tier=0){
   const k=Math.min([.59,.48,.36][tier],[1024,768,512][tier]/Math.max(w,h))
+  this.lastTime=-5
   this.buffer.setSize(Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k)))
  }
  capture(renderer,scene,camera,enabled){
   reflecting.value=false
   if(!enabled||camera.position.y<=WATER+.07)return false
   camera.updateMatrixWorld()
-  this.frustum.setFromProjectionMatrix(mirrorVP.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-  if(!this.bounds.some(b=>this.frustum.intersectsBox(b)))return false
+  this.frustum.setFromProjectionMatrix(this.vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+  const eyePos=camera.position
+  if(!this.bounds.some(b=>b.distanceToPoint(eyePos)<150&&this.frustum.intersectsBox(b)))return false
+  // Project against the last capture matrix. Small camera motion can reuse
+  // that texture while the normal field keeps rippling at the display rate.
+  const t=air.clockTime.value,light=air.moonlight.value+air.dusk.value*.45
+  const travel=this.lastEye.distanceToSquared(eyePos)
+  const turn=1-Math.abs(this.lastRotation.dot(camera.quaternion))
+  if(t-this.lastTime<(travel<.001?.095:.043)&&travel<1.6&&turn<.00017&&Math.abs(light-this.lastLight)<.035){
+   reflecting.value=true;return false
+  }
+  this.lastTime=t;this.lastEye.copy(eyePos);this.lastRotation.copy(camera.quaternion);this.lastLight=light
   const eye=reflectCamera(camera,this.eye)
   mirrorVP.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
   // Layer zero contains the shore, car, lights and sky, never water.

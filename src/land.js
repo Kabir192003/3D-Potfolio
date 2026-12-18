@@ -193,6 +193,26 @@ function baseGreen(x,z,d,s){
 }
 export const solids=[],props=[],terrain=[],trailBodies=[]
 export function solid(x,y,z,w,h,d,r=0,tilt=0){solids.push({x,y,z,w,h,d,r,tilt})}
+// Reuse the exact triangle plane and coverage for vegetation and navigation.
+// These are visual queries. Wheel contacts continue to use Rapier.
+const tiles=new Map()
+function tileId(x,z){
+ return Math.floor((x-bounds.minX)/35)+64*Math.floor((z-bounds.minZ)/35)
+}
+export function sampleLand(x,z,channel=0){
+ const tile=tiles.get(tileId(x,z))
+ if(!tile)return channel===0?-5:channel===1?0:12
+ const {n,a,b,field}=tile
+ const u=(x-a)*n/35,v=(z-b)*n/35,i=Math.min(n-1,Math.floor(u)),j=Math.min(n-1,Math.floor(v))
+ const du=u-i,dv=v-j,stride=(n+1)*3,k=(i+j*(n+1))*3+channel
+ if(du+dv<=1)return field[k]*(1-du-dv)+field[k+3]*du+field[k+stride]*dv
+ return field[k+stride+3]*(du+dv-1)+field[k+3]*(1-dv)+field[k+stride]*(1-du)
+}
+// Visual contacts use the rendered triangle plane. Spawn height and
+// tyre physics retain the original analytic query and suspension rays.
+export function visibleHeight(x,z){
+ return onBridge(x,z)?.106:max(FORD,sampleLand(x,z))
+}
 export function groundGeometry(){
  const cells=[]
  const ochre=new T.Color(0xcf8c52),rust=new T.Color(0xa36945),shale=new T.Color(0x9a8271),peat=new T.Color(0x58372a),reed=new T.Color(0x7b8737)
@@ -207,9 +227,12 @@ export function groundGeometry(){
  const n=far?28:b>=175&&(a< -50||a>260)?12:56
  let geo=new T.PlaneGeometry(35,35,n,n);geo.rotateX(-PI/2);geo.translate(a+17.5,0,b+17.5)
  let p=geo.attributes.position,colors=[],depth=[],paths=[]
+ const field=new Float32Array(p.count*3)
+ tiles.set(tileId(a,b),{n,a,b,field})
  let sand=new T.Color(0xffbb71),earth=new T.Color(0x946035),turf=new T.Color(0x868c31),gold=new T.Color(0xb3a83b),color=new T.Color()
  for(let j=0;j<p.count;j++){
  let x=p.getX(j),z=p.getZ(j),y=height(x,z),s=shore(x,z),d=distance(x,z),g=green(x,z,d,s),q=nearest(x,z),wet=softness(q),silt=siltDepth(q)
+ field[3*j]=y;field[3*j+1]=g;field[3*j+2]=d
  p.setY(j,y);depth.push(WATER-y);const pw=patchWeight(x,z);paths.push(d,wet,(1-g)*smooth(s,.1,2.1),q&&sector(q.m).type==='slush'?.25+.75*silt:pw.kind==='slush'?.25+.75*pw.w:0)
  color.copy(sand).lerp(earth,.31*smooth(-s,0,3)).lerp(x>139?turf:gold,g).multiplyScalar(.98+rand(-.045,.045)+.04*sin(x*.7+z*.82))
  if(z>174&&islandShore(x,z)>-30&&landEdge(x,z)<0){

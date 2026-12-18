@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict'
+import {PerspectiveCamera,Group} from 'three'
+import {Motor,ready,dt} from './src/motor.js'
+import {terrain,props,V} from './src/land.js'
+import {verge} from './src/impacts.js'
+import {Expedition} from './src/expedition.js'
+import {RearCamera} from './src/chase.js'
+import {Career,threshold} from './src/career.js'
+import {SpeedTraps,cameras} from './src/events.js'
+import {CollisionGrid} from './src/streaming.js'
+
+const saved=new Map()
+globalThis.localStorage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)}
+const camera=new PerspectiveCamera(),truck=new Group(),focus=V()
+let chase=new RearCamera()
+const follow=()=>chase.update(camera,focus,truck,()=>0,1/60,true)
+follow()
+assert(camera.position.x<0)
+chase.adjust(.87,.13,.8)
+chase.save()
+follow()
+const view=camera.position.clone().sub(focus)
+truck.rotation.y=1.5
+truck.position.set(145,0,-109)
+for(let i=0;i<240;i++)chase.update(camera,focus,truck,()=>0,1/60)
+assert(camera.position.clone().sub(focus).applyAxisAngle(V(0,1,0),-1.5).distanceTo(view)<.00001)
+chase=new RearCamera()
+assert.equal(chase.yaw,.87)
+chase.reset()
+assert.equal(chase.zoom,1)
+assert.equal(chase.yaw,0)
+const career=new Career(),traps=new SpeedTraps()
+traps.onTarget=i=>career.award('Speed target',100,'speed'+i)
+for(let j=0;j<3;j++){
+ traps.sample(cameras[0],110,true)
+ traps.sample({x:0,z:0},0,true)
+}
+assert.equal(career.xp,100)
+career.award('Finish',threshold(2)-100)
+assert.equal(new Career().level,2)
+assert.equal(new Career().xp,threshold(2))
+const trip=new Expedition(career)
+assert(trip.unlocked(8)&&!trip.unlocked(9))
+trip.repaint(8)
+assert.equal(new Expedition(new Career()).finish,8)
+const live=new Set()
+const grid=new CollisionGrid({removeCollider:c=>{assert(live.delete(c))}})
+for(let i=20;i<52;i++)grid.register(i*35,0,()=>{live.add(i);return i})
+for(const i of [25,26,27,28,44,43,40,25]){
+ grid.sync(i*35,0)
+ assert(live.has(i)&&live.has(i-2)&&live.has(i+2)&&live.size<=7)
+}
+await ready
+// Long, flat dynamometer, centred on the West Head start line.
+terrain.push([new Float32Array([-100,0,45,-100,0,95,300,0,95,300,0,45]),new Uint32Array([0,1,2,2,3,0])])
+const m=new Motor()
+for(const boost of [false,true]){
+ m.reset(5)
+ let kph=0,max=0,launchTime=0
+ for(let i=0;i<540;i++){
+  const p=m.body.translation()
+  if(p.x>-26)m.body.setTranslation(V(-45,p.y,p.z),true)
+  m.step({gas:+(i>60),boost})
+  kph=m.speed*3.6;max=Math.max(kph,max)
+  if(!launchTime&&kph>=100)launchTime=(i-60)*dt
+ }
+ console.log('boost',boost,'speed',kph,'peak',max)
+ assert(Math.abs(kph-(boost?150:120))<.5)
+ assert(launchTime>0&&launchTime<1)
+ if(!boost)for(const mode of [{brake:true},{gas:-1}]){
+  m.body.setTranslation(V(-45,.85,70),true)
+  m.body.setLinvel(V(120/3.6,0,0),true)
+  let ticks=0
+  while(m.body.linvel().x>.5&&ticks<90){m.step(mode);ticks++}
+  console.log('0–100 km/h',launchTime,'120–0 km/h',mode,ticks*dt,'seconds',45+m.body.translation().x,'m')
+  assert(ticks<45)
+ }
+}
+// A glancing push should move a cone without breaking it. A fast direct
+// impact should produce real rigid bodies and never leave an invisible box.
+const scene=new Group()
+for(const [type,width,h,mass] of [['cone',.58,.92,1.05],['crate',1.04,1.04,6.7],['tyres',1.036,1.056,4.66]]){
+ props.length=0
+ const g=new Group();scene.add(g);g.position.set(-39,h/2+.01,70)
+ props.push([g,width,h,mass,type])
+ const car=new Motor()
+ const run=speed=>{
+  car.reset(5)
+  for(let i=0;i<60;i++)car.step()
+  car.body.setLinvel(V(speed,0,0),true)
+  for(let i=0;i<60&&g.visible;i++)car.step({gas:speed>10?1:.1})
+ }
+ run(4)
+ assert(g.visible&&car.movers[0].b.translation().x>-38.95)
+ car.restoreProps()
+ run(20)
+ assert(!g.visible&&!car.movers[0].b.isEnabled(),type)
+ const pieces=car.impacts.active
+ assert(pieces.length>=3&&pieces.some(f=>f.body.linvel().y>1))
+ for(let i=0;i<20;i++)car.step()
+ car.impacts.draw(car.clock)
+ assert(car.impacts.meshes.some(mesh=>mesh.visible&&mesh.count>0))
+ for(const m of car.impacts.meshes)assert(m.instanceMatrix.array.every(Number.isFinite))
+ car.restoreProps()
+ assert(!pieces.length&&g.visible&&car.movers[0].b.isEnabled())
+ console.log(type,'low speed, fracture, restore passed')
+}
+const stake={},fence={}
+verge(stake,8,-40,0,69,0);verge(fence,10,-39,0,71,0)
+m.reset(5)
+for(let i=0;i<80;i++)m.step({gas:1})
+assert(stake.broken&&fence.broken)
+m.restoreProps()
+assert(!stake.broken&&!fence.broken)

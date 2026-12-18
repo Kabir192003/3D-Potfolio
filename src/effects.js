@@ -1,20 +1,21 @@
 import {wake} from './waves.js'
 import {axle,extension} from './motor.js'
 import * as T from 'three'
-import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,clamp,smooth,tide,WATER,roadHeight,onBridge} from './land.js'
+import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,clamp,smooth,tide,WATER,visibleHeight,onBridge} from './land.js'
 import {scene,mesh,group,lights,windows,beacons,glow,basic,cream} from './art.js'
 import {air,skyState} from './sky.js'
 import {setFocus} from './nature.js'
 const color=c=>new T.Color(c)
-// Twin dipped beams in the headlight projector's coordinate system.
+// A projected dipped beam in the headlight projector's coordinate system.
 function beamPattern(){
  const n=128,data=new Uint8Array(n*n*4)
  for(let i=0;i<n*n;i++){
   const x=Math.abs((i%n+.5)/n-.5),y=(Math.floor(i/n)+.5)/n-.5
-  const spread=.074+.16*(.5-y)
-  const lobe=Math.exp(-((x-.142)**2)/(spread*spread)-y*y*7)
-  const edge=1-smooth(y,.16,.29)
-  const power=Math.round(255*edge*(.23+.77*lobe))
+  // Cut off above the horizon, with a bright core and a wide soft shoulder.
+  const edge=1-smooth(y,.043,.125)
+  const core=Math.exp(-x*x*32-y*y*86)
+  const spill=Math.exp(-x*x*7-y*y*15)
+  const power=Math.round(255*edge*(.57*core+.43*spill))
   data.set([power,power,power,255],4*i)
  }
  const tex=new T.DataTexture(data,n,n)
@@ -33,29 +34,25 @@ export class Daylight {
  this.fill=new T.DirectionalLight(0xbde9ff,.51);this.fill.position.set(6,5,-12)
  scene.add(sun,sun.target,this.sky,this.fill)
  this.local=Array.from({length:3},()=>{let b=new T.PointLight(0xffa12f,0,8.4,1.68);scene.add(b);return b})
- this.head=new T.SpotLight(0xffefcf,0,25,.5,.75,1.45)
- this.head.map=beamPattern()
  this.lenses=rig.extras
- this.head.position.set(2.31+extension,.57,0);this.head.target.position.set(8.7,-.99,0)
- this.tail=new T.PointLight(0xff1d06,0,3.4,1.5);this.tail.position.set(-2.31-extension,.24,0)
- rig.car.add(this.head,this.tail,this.head.target)
- this.headGlow=[]
- // Auxiliary roof lights. State 0: lamps lit but no throw (as before); 1: full beam; 2: off.
  this.auxLens=rig.aux.lens;this.auxState=0
- this.auxSpots=[-1,1].map(s=>{
- const l=new T.SpotLight(0xfff4de,0,75,.3,.55,1.05)
- l.position.set(.862+extension,1.82,s*.42);l.target.position.set(28+extension,-.5,s*.12)
- rig.car.add(l,l.target);return l
+ const pattern=beamPattern()
+ // Lamps, targets and lenses share the sprung body's frame. Their pitch
+ // follows braking and the grade, even when the chase camera looks sideways.
+ this.projectors=[-1,1].map(side=>{
+  const z=side*.761,x=2.245+extension
+  const head=new T.SpotLight(0xfff1de,0,38,.51,.73,1.43)
+  head.map=pattern
+  head.position.set(x,.564,z)
+  head.target.position.set(x+16,-1.47,side*1.52)
+  rig.body.add(head,head.target)
+  const halo=glow(rig.body,x+.025,.564,z,1.09,0xffebcc)
+  const aux=glow(rig.body,.89+extension,1.818,side*.415,.86,0xffc071)
+  const tail=new T.PointLight(0xff1d06,0,2.65,1.68)
+  tail.position.set(-2.28-extension,.49,side*.842)
+  rig.body.add(tail)
+  return {head,tail,halo,aux}
  })
- this.auxBeams=[-1,1].map(s=>{
- // A faint cone of lit air so the beam reads as a beam, not just a pool on the ground.
- const g=new T.ConeGeometry(3.6,26,24,1,true);g.translate(0,-13,0)
- const m=new T.Mesh(g,new T.MeshBasicMaterial({color:0xfff0c8,transparent:true,opacity:.05,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}))
- m.position.set(.9+extension,1.82,s*.42);m.rotation.z=PI/2-.045;m.rotation.x=-s*.02;m.visible=false;m.renderOrder=2
- rig.car.add(m);return m
- })
-
- for(let s of [-1,1])this.headGlow.push(glow(rig.car,2.32+extension,.59,s*.77,1.91,0xffb548))
  const b=this.beacon=new T.SpotLight(0xffe8a9,0,40,.248,.91,1.18)
  b.position.set(-11.15,4.92,-4.249);scene.add(b,b.target)
  this.tower=glow(scene,-11.15,4.91,-3.56,4.61,0xffb64a)
@@ -63,9 +60,7 @@ export class Daylight {
  }
  setAux(n){
  this.auxState=n
- this.auxLens.color.setHex(n===2?0x2b2418:0xffcc66)
- for(const l of this.auxSpots)l.intensity=n===1?650:0
- for(const b of this.auxBeams)b.visible=n===1
+ this.auxLens.color.setHex(n===2?0x292621:0xffb661).multiplyScalar(n===1?2.12:.9)
  }
  step(t,follow,brake,car){
  const {dir,warm,night,altitude}=skyState(t,this.mode)
@@ -91,10 +86,19 @@ export class Daylight {
  scene.fog.color.copy(air.horizon.value).multiplyScalar(.69+.16*night+.19*warm)
  scene.fog.near=20;scene.fog.far=151-48*night
  scene.background.copy(scene.fog.color);setFocus(car)
- this.lenses.drivingLights.color.set(0xffefd7).multiplyScalar(.84+on*4)
- this.lenses.rearLights.color.set(0xff180a).multiplyScalar(.78+on*1.4)
- this.head.intensity=174*on;this.tail.intensity=brake?4.7:1.55*on;this.tower.material.opacity=.31+on*.65
- for(let g of this.headGlow)g.material.opacity=.018+.66*on
+ const high=this.auxState===1
+ const power=high?Math.max(.67,on):on
+ this.lenses.drivingLights.color.set(0xfff2de).multiplyScalar(.85+power*3.1)
+ this.lenses.rearLights.color.set(0xff1606).multiplyScalar(.91+on*1.19+(brake?1.7:0))
+ for(const {head,tail,halo,aux} of this.projectors){
+  head.intensity=power*(high?127:91)
+  head.distance=high?53:37
+  head.target.position.y=high?-.83:-1.47
+  halo.material.opacity=.018+.32*power
+  aux.material.opacity=high?.23:this.auxState===2?0:.048*on
+  tail.intensity=brake?2.7:1.04*on
+ }
+ this.tower.material.opacity=.31+on*.65
  const lighting=color(0x274756).lerp(color(0xffbd66),on).multiplyScalar(1+on*.82)
  for(let pane of windows)pane.material.color.copy(lighting)
  const tower=beacons.reduce((a,b)=>a.distanceToSquared(follow)<=b.distanceToSquared(follow)?a:b)
@@ -105,8 +109,10 @@ export class Daylight {
  this.beacon.target.position.set(tower.x+cos(t*.716)*radius,0,tower.z+sin(t*.716)*radius)
  let bulbColor=color(0xffcd6b).lerp(color(0xffefad),on)
  for(let l of lights){
- l.halo.material.opacity=.03+.89*on;l.bulb.material.color.copy(bulbColor).multiplyScalar(1+on*3);l.pool.material.opacity=on*.243
  l.dist=l.pos.distanceToSquared(follow)
+ l.halo.visible=l.pool.visible=l.bulb.visible=l.dist<155*155
+ if(!l.halo.visible)continue
+ l.halo.material.opacity=.03+.76*on;l.bulb.material.color.copy(bulbColor).multiplyScalar(1+on*2.7);l.pool.material.opacity=on*.223
  }
  lights.sort((a,b)=>a.dist-b.dist)
  for(let i=0;i<this.local.length;i++){
@@ -120,7 +126,7 @@ export function contactShadows({car,shade,wheels,extras},road){
  for(const [i,w] of wheels.entries()){
   const patch=extras.footprints[i]
   const c=patch.position.copy(w.position).applyQuaternion(car.quaternion).add(car.position)
-  const base=roadHeight(c.x,c.z)
+  const base=visibleHeight(c.x,c.z)
   patch.material.opacity=.93*(1-smooth(c.y-base,.65,1.2))
   patch.visible=base>WATER&&patch.material.opacity>.01
   if(patch.visible){
@@ -187,7 +193,7 @@ export function effects(car,shaderWater=false){
  let r=V(-axle,-.68,s*1.092).applyQuaternion(car.quaternion).add(p),i=s<0?0:1
  const kind=m.contacts.find(c=>c.i===i*2)?.kind
  const slush=kind==='slush',wet=slush||kind==='mud'
- r.y=roadHeight(r.x,r.z)+.065
+ r.y=visibleHeight(r.x,r.z)+.065
  if(m.water&&t>stir){
  ripple(r.x,r.z)
  const sideways=V(0,0,s).applyQuaternion(car.quaternion)
@@ -232,7 +238,7 @@ export function effects(car,shaderWater=false){
  for(let k=0;k<4;k++){
  const u=(k%2?1:-1)*(.5*len+.018),v=(k<2?1:-1)*width
  const x=dx*u-dz*v,z=dz*u+dx*v
- vertices.setXYZ(k,x,roadHeight(x+q.position.x,z+q.position.z)-q.position.y+(m.road?.075:.03),z)
+ vertices.setXYZ(k,x,visibleHeight(x+q.position.x,z+q.position.z)-q.position.y+(m.road?.075:.03),z)
  }
  vertices.needsUpdate=true;q.material.side=T.DoubleSide
  q.visible=true;q.life=1;q.density=wet?.54:sliding?.41:m.dirt>.2?.33:.167

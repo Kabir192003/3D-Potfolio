@@ -123,7 +123,7 @@ export function crate(x,z,n=1,cone=false){
  for(let a of [-1,1])for(let b of [-1,1])box(v,0x75463b,a*.427,b*.427,.539,.068,.068,.018)
  }for(let j=-2;j<3;j++)box(g,0xc96b31,j*.195,.506,0,.18,.04,.94)
  }
- compact(g);props.push([g,w,h,cone?1.05:6.7])
+ compact(g);props.push([g,w,h,cone?1.05:6.7,cone?'cone':'crate'])
  }
 }
 // Combine rigid, opaque parts in object coordinates without merging steering,
@@ -298,17 +298,27 @@ export function buildCar(){
  }
  box(rear,trim,-1.23,1.951,s*.478,.626,.071,.089)
  // Flush DRLs, separate hazards, brake and reversing lamps.
- box(nose,rubber,2.093,.568,s*.768,.179,.376,.586)
- box(nose,drivingLights,2.196,.648,s*.769,.039,.102,.455)
- box(nose,drivingLights,2.196,.549,s*.94,.039,.231,.109)
- for(let j=0;j<4;j++)box(nose,alloy,2.193,.529,s*(.634+j*.067),.019,.089,.033)
+ // Individual projector bowls, a slim light guide and a gloss-black surround.
+ coach(nose,rubber,2.093,.568,s*.768,.179,.376,.586,.047)
+ coach(nose,drivingLights,2.194,.69,s*.769,.035,.038,.484,.015)
+ coach(nose,drivingLights,2.194,.588,s*.994,.034,.23,.041,.013)
+ coach(nose,alloy,2.19,.456,s*.769,.026,.018,.455,.008)
+ for(const dz of [-.082,.082]){
+  const z=s*(.761+dz)
+  cyl(nose,alloy,2.19,.564,z,.084,.032,20).rotation.z=Math.PI/2
+  cyl(nose,rubber,2.212,.564,z,.069,.023,20).rotation.z=Math.PI/2
+  cyl(nose,drivingLights,2.23,.564,z,.052,.016,24).rotation.z=Math.PI/2
+ }
  coach(rear,rubber,-2.085,.566,s*.842,.127,.529,.34,.047)
  for(const dz of [-.138,.138])for(const y of [.353,.775])
   cyl(rear,alloy,-2.156,y,s*(.842+dz),.015,.022,6).rotation.z=PI/2
  coach(rear,trim,-2.215,.214,s*.877,.154,.052,.401,.015)
  for(let i=0;i<4;i++)box(rear,rubber,-2.279,.044,s*(.767+i*.076),.014,.042,.044)
- for(let j=0;j<2;j++)box(rear,rearLights,-2.161,.469+j*.111,s*.843,.046,.066,.247)
- lights.push(glow(rear,-2.293,.534,s*.881,1.38,0xff1700),box(rear,basic(0xff9a73),-2.202,.536,s*.842,.054,.202,.285))
+ // Stepped red perimeter, segmented stop lamps and a narrow reversing strip.
+ for(const y of [.438,.634])coach(rear,rearLights,-2.161,y,s*.843,.046,.035,.249,.011)
+ for(const dz of [-.107,.107])box(rear,rearLights,-2.161,.534,s*(.843+dz),.045,.186,.033)
+ for(let j=0;j<3;j++)box(rear,rearLights,-2.16,.486+j*.05,s*.843,.046,.017,.127)
+ lights.push(glow(rear,-2.293,.534,s*.881,1.12,0xff1700),box(rear,basic(0xff3924),-2.202,.536,s*.842,.054,.202,.285))
  reverse.push(box(rear,basic(0xf6ffff),-2.184,.352,s*.841,.046,.086,.237))
  for(let a of [-1,1]){
  const x=a===1?2.206+extension:-2.193-extension,y=a===1?.434:.729
@@ -350,7 +360,8 @@ export function buildCar(){
  const whip=group(car,-1.556-extension,1.831,-.8)
  cyl(whip,rubber,0,.395,0,.018,.79,6)
  cyl(whip,brass,0,.82,0,.028,.091,6)
- compact(body);joinFinish(body,paint);joinFinish(body,alloy)
+ compact(body)
+ for(const material of [paint,alloy,auxLens,drivingLights,rearLights])joinFinish(body,material)
  compact(splatter)
  const mud=splatter.children[0]
  mud.material=mud.material.clone();mud.material.transparent=true;mud.castShadow=false

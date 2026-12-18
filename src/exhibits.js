@@ -250,7 +250,7 @@ function slalom(){
  cyl(g,0x4e3b42,0,h+.138,0,.519,.03,16)
  }
  cyl(g,0x131320,0,.526,0,.273,.022)
- compact(g);props.push([g,1.036,1.056,4.66])
+ compact(g);props.push([g,1.036,1.056,4.66,'tyres'])
  }
  }
 }

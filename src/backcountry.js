@@ -1,6 +1,8 @@
+import {verge} from './impacts.js'
+import {patches} from './open.js'
 import {waysides} from './waysides.js'
 import * as T from 'three'
-import {V,height,shore,distance,solid,sin,cos,TAU,PI,rand,pick,abs} from './land.js'
+import {V,height,sampleLand,shore,distance,solid,sin,cos,TAU,PI,rand,pick,abs} from './land.js'
 import {districts,roads,outposts,region,outside} from './mainland.js'
 import {scene,batch,box,cyl,mesh,group,rock,beam,lamp,glow,basic,bake,label,animations,ink,cream,wood,teal,windows,beacons} from './art.js'
 import {Branches} from './branches.js'
@@ -21,7 +23,9 @@ function place(kind,x,z,size,angle=0,shade=1){
  if(!tiles.has(id))tiles.set(id,{center:V(Math.floor(x/35)*35+17.5,0,Math.floor(z/35)*35+17.5),lists:new Map()})
  const {lists}=tiles.get(id)
  if(!lists.has(kind))lists.set(kind,[])
- lists.get(kind).push({shade,matrix:new T.Matrix4().makeRotationY(angle).scale(V(size,size,size)).setPosition(x,y,z)})
+ const item={shade,matrix:new T.Matrix4().makeRotationY(angle).scale(V(size,size,size)).setPosition(x,y,z)}
+ lists.get(kind).push(item)
+ if(kind===8||kind===10)verge(item,kind,x,y,z,angle)
 }
 function reserve(x,z,r){reserves.push({x,z,r})}
 const clear=(x,z)=>!reserves.some(p=>abs(x-p.x)<p.r&&(x-p.x)**2+(z-p.z)**2<p.r*p.r)
@@ -51,7 +55,7 @@ function treeModel(kind,far,full){
   if(limbs)limbs.fork(p,i)
   else if(i!==4)beam(trunk,oak,V(0,1.3,0),p,.081)
   const core=mesh(trunk,new T.IcosahedronGeometry(1,0),c,...p)
-  core.scale.setScalar(size*(full?.55:.99))
+  core.scale.setScalar(size*(full||far?.55:.99))
   finish(core,3)
   leaves.push([...p,size,c,kind===2])
  }
@@ -87,60 +91,79 @@ function prop(kind,far,full){
  }
  return [merged(g)]
 }
-// Keep a separate bounding sphere for each stand. The mirror, shadow
-// camera and six faces of the paint probe can then reject entire stands.
-const models=new Map(),active=new Map(),spares=new Map()
-function acquire(type,count){
- const kind=type%11,far=type>=11
- if(!models.has(type))models.set(type,kind<6?treeModel(kind,far,detailed):prop(kind,far,detailed))
- const capacity=Math.max(8,2**Math.ceil(Math.log2(count)))
- const slot=type+','+capacity
- const cache=spares.get(slot)||[]
- spares.set(slot,cache)
- const parts=cache.pop()||models.get(type).map(m=>{
-  const instances=new T.InstancedMesh(m.geometry,m.material,capacity)
-  instances.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  instances.receiveShadow=true;instances.castShadow=!far&&!m.leaves
-  if(m.customDepthMaterial)instances.customDepthMaterial=m.customDepthMaterial
-  if(far)instances.layers.set(detailLayer)
-  return instances
- })
- return {parts,cache}
-}
+// Bake each stand once, including its world-space transforms, tint and
+// bounds. Only attach the groups in front of the fog horizon. A camera
+// turn or a return trip never regenerates the trees or reallocates buffers.
 const center=V(Infinity,0,Infinity),tint=new T.Color()
+const hidden=new T.Matrix4().makeTranslation(0,-800,0)
 let detailed=true
-export function surroundings(pos){
- if((pos.x-center.x)**2+(pos.z-center.z)**2<16)return
- center.copy(pos)
- const radius=detailed?163:69,needed=new Map()
- for(let u=-5;u<=5;u++)for(let v=-5;v<=5;v++){
-  const id=key(pos.x+35*u,pos.z+35*v),tile=tiles.get(id)
-  if(!tile)continue
-  const p=tile.center,range=(p.x-pos.x)**2+(p.z-pos.z)**2
-  if(range>radius*radius)continue
-  for(const [kind,items] of tile.lists){
-   if(kind===7&&range>86*86)continue
-   const type=kind+(range>66*66?11:0)
-   needed.set(id*32+type,{type,items})
+function bakeCountry(){
+ const models=[]
+ for(let kind=0;kind<=10;kind++){
+  const parts=kind<6?treeModel(kind,false,detailed):prop(kind,false,detailed)
+  if(detailed&&kind<5)parts[0].distant=treeModel(kind,true,false)[0].geometry
+  for(const part of parts)if(part.leaves){
+   // Share actual leaf vertices between both levels. The extra three
+   // sprays have already faded to zero before this index buffer takes over.
+   const coarse=new T.BufferGeometry(),geo=part.geometry,ix=[]
+   for(const [name,attr] of Object.entries(geo.attributes))coarse.setAttribute(name,attr)
+   for(let i=0;i<geo.index.count;i+=24)for(let k=0;k<6;k++)ix.push(geo.index.array[i+k])
+   coarse.setIndex(ix)
+   part.distant=coarse
   }
+  models.push(parts)
  }
- for(const [key,entry] of active)if(!needed.has(key)){
-  for(const m of entry.parts)m.removeFromParent()
-  entry.cache.push(entry.parts);active.delete(key)
- }
- for(const [key,{type,items}] of needed)if(!active.has(key)){
-  const entry=acquire(type,items.length)
-  active.set(key,entry)
-  for(const m of entry.parts){
-   m.count=items.length
-   for(const [i,p] of items.entries()){
-    m.setMatrixAt(i,p.matrix)
-    m.setColorAt(i,tint.setRGB(p.shade,p.shade,p.shade))
+ for(const tile of tiles.values()){
+  const group=tile.group=new T.Group()
+  group.matrixAutoUpdate=false
+  for(const [kind,items] of tile.lists){
+   let first
+   for(const part of models[kind]){
+    const m=new T.InstancedMesh(part.geometry,part.material,items.length)
+    m.matrixAutoUpdate=false;m.receiveShadow=true
+    m.userData.stand=part
+    if(part.customDepthMaterial)m.customDepthMaterial=part.customDepthMaterial
+    if(first){
+     m.instanceMatrix=first.instanceMatrix;m.instanceColor=first.instanceColor
+    }else{
+     first=m
+     for(const [i,p] of items.entries()){
+      m.setMatrixAt(i,p.matrix)
+      m.setColorAt(i,tint.setRGB(p.shade,p.shade,p.shade))
+      if(kind===8||kind===10)p.refresh=()=>{
+       m.setMatrixAt(i,p.broken?hidden:p.matrix)
+       m.instanceMatrix.needsUpdate=true
+      }
+     }
+    }
+    m.computeBoundingSphere()
+    m.boundingSphere.radius+=1.3
+    group.add(m)
    }
-   m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true
-   m.computeBoundingSphere()
-   m.boundingSphere.radius+=1
-   scene.add(m)
+  }
+  tile.lists.clear()
+ }
+}
+export function surroundings(pos){
+ if((pos.x-center.x)**2+(pos.z-center.z)**2<9)return
+ center.copy(pos)
+ const radius=detailed?184:80
+ for(const tile of tiles.values()){
+  const {center:p,group}=tile
+  const range=(p.x-pos.x)**2+(p.z-pos.z)**2
+  if(range>radius*radius){
+   if(group.parent)group.removeFromParent()
+   continue
+  }
+  if(!group.parent)scene.add(group)
+  const far=range>85*85
+  if(tile.far===far)continue
+  tile.far=far
+  for(const m of group.children){
+   const part=m.userData.stand
+   m.geometry=far&&part.distant?part.distant:part.geometry
+   m.castShadow=!far&&!part.leaves
+   m.layers.set(far?detailLayer:0)
   }
  }
 }
@@ -275,7 +298,12 @@ function settlements(links){
   for(let j=0;j<16;j++){
    const r=yaw+PI*j/8,x=p.x-11*sin(r),z=p.z-11*cos(r)
    const clearance=distance(p.x-6.5*sin(r),p.z-6.5*cos(r))
-   const q=2.61*clearance+Math.min(9,distance(x,z))+.29*Math.min(20,shore(x,z))-1.22*abs(height(x,z)-height(p.x,p.z))+1.38*cos(r-yaw)
+   // Check the whole platform, not just its centre above a switchback.
+   const site=sampleLand(x,z)
+   let rise=0
+   for(const u of [-2.7,2.7])for(const v of [-2.2,2.2])
+    rise=Math.max(rise,abs(site-sampleLand(x+cos(r)*u+sin(r)*v,z-sin(r)*u+cos(r)*v)))
+   const q=2.61*clearance-6*Math.max(0,rise-.85)+Math.min(9,distance(x,z))+.29*Math.min(20,shore(x,z))-1.22*abs(height(x,z)-height(p.x,p.z))+1.38*cos(r-yaw)
    if(q>score){cx=x;cz=z;a=r;score=q}
   }
   p.scenic=a+((i%2)?.48:-.54)
@@ -293,6 +321,8 @@ function settlements(links){
   else lodge(g,[brick,teal,0xcb8036,0x627d8b,0xc96a4a][i%5])
   census.buildings++
   solid(cx,y-1,cz,h===4?5.5:4,h+1,4,a)
+  if(platform&&!tower&&!wind)solid(cx,y+7.86,cz,4.8,1.66,4.8,a)
+  if(h===4)solid(cx+2.64*sin(a),y-.33,cz+2.64*cos(a),1.85,1.57,1.3,a)
   const x=p.x-6.48*sin(a),z=p.z-6.48*cos(a),base=height(x,z)
   const sign=group(batch,x,base,z);sign.rotation.y=a
   for(const s of [-1,1]){
@@ -313,7 +343,10 @@ function settlements(links){
    const h=height(x,z)
    const house=group(batch,x,h,z);house.rotation.y=a+side*.12
    lodge(house,[0xefab55,0xf5ebca,0x44796c,0xa44734][(i+side+1)%4])
-   solid(x,h-.63,z,5.52,4.71,4,a+side*.12);reserve(x,z,5.1);census.buildings++
+   solid(x,h-.63,z,5.52,4.71,4,a+side*.12)
+   const yaw=house.rotation.y
+   solid(x+2.64*sin(yaw),h-.33,z+2.64*cos(yaw),1.85,1.57,1.3,yaw)
+   reserve(x,z,5.1);census.buildings++
   }
  }
 }
@@ -346,6 +379,18 @@ export function country(links,full){
    }
   }
  }
+ // Leave the driving line through each off-road surface and its runout
+ // clear of solid trunks. Short undergrowth continues across the verge.
+ const lanes=new Map()
+ for(const p of patches){
+  const c=cos(p.yaw),s=sin(p.yaw),reach=p.rx+15
+  const mark={...p,c,s,reach}
+  for(let a=-35;a<=35;a+=35)for(let b=-35;b<=35;b+=35){
+   const id=key(p.x+a,p.z+b)
+   if(!lanes.has(id))lanes.set(id,[])
+   lanes.get(id).push(mark)
+  }
+ }
  // Stratified sampling keeps the trees separated, with clumps, sheltered
  // orchards and gaps in the canopy. All transforms persist across travel.
  for(let x0=-600;x0<782;x0+=5.8)for(let z0=-379;z0<651;z0+=5.8){
@@ -353,6 +398,10 @@ export function country(links,full){
   if(!outside(x,z))continue
   const land=region(x,z)
   if(!land||shore(x,z)<2.13||distance(x,z)<6.16||!clear(x,z))continue
+  if(lanes.get(key(x,z))?.some(p=>abs((x-p.x)*p.s-(z-p.z)*p.c)<2.95&&abs((x-p.x)*p.c+(z-p.z)*p.s)<p.reach)){
+   if(distance(x,z)>6.6)place(7,x,z,.52,.71)
+   continue
+  }
   // Leave a narrow view through the trees opposite the village entrance.
   if(outposts.slice(land.id*4,land.id*4+4).some(p=>{
    const dx=x-p.x,dz=z-p.z
@@ -369,8 +418,12 @@ export function country(links,full){
    continue
   }
   const s=rand(.72,1.52)*(1+.152*stand)
-  const kind=rand()<.154?6:rand()<(id===2||id===4?.76:id===1||id===3?.16:.36)?5:
+  let kind=rand()<.154?6:rand()<(id===2||id===4?.76:id===1||id===3?.16:.36)?5:
    pick([[0,1,1,2,3],[0,4,4,2,0],[0,3,3,4,1],[0,2,2,2,4],[1,1,3,4,3],[0,1,1,3,4],[0,3,4,4,2],[0,3,1,2,4]][id])
+  // Trees cannot take root on a sheer cut. Keep the same random stream
+  // so the layout on adjacent pasture and the driving line stay stable.
+  const dx=sampleLand(x+1,z)-sampleLand(x-1,z),dz=sampleLand(x,z+1)-sampleLand(x,z-1)
+  if(dx*dx+dz*dz>7.84)kind=6
   const base=height(x,z)
   place(kind,x,z,s,rand(0,TAU),rand(.74,1.23))
   if(kind===6){solid(x,base-.12,z,1.6*s,1.26*s,1.45*s);census.boulders++}
@@ -383,4 +436,5 @@ export function country(links,full){
    place(7,u,v,rand(.63,1.39),rand(0,TAU),rand(.75,1.14));census.hedges++
   }
  }
+ bakeCountry()
 }

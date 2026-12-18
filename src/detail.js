@@ -30,7 +30,14 @@ export function terrainIndex(n,step){
 
 export const detailLayer=2
 const terrain=[],shoreline=[],groves=[],crowns=[],statics=[]
+// All vertices of these batches are baked in world coordinates. Their
+// transforms never change as the camera moves or the wind shader runs.
+function lockTransform(m){
+ m.updateMatrix()
+ m.matrixAutoUpdate=false
+}
 export function groundTile(m){
+ lockTransform(m)
  const geo=m.geometry,n=geo.parameters.widthSegments
  geo.computeBoundingBox()
  const {max}=geo.boundingBox
@@ -49,17 +56,21 @@ export function wetTile(geo){
  geo.setIndex(ix)
 }
 export function beachDetail(m,casts){
+ lockTransform(m)
  m.computeBoundingSphere()
  shoreline.push({m,casts,center:m.boundingSphere.center})
 }
 export function pineDetail(m){
+ lockTransform(m)
  m.geometry.computeBoundingSphere()
  groves.push({m,center:m.geometry.boundingSphere.center})
 }
 export function sceneryDetail(m){
+ lockTransform(m)
  statics.push({m,center:m.geometry.boundingSphere.center})
 }
 export function crownDetail(m){
+ lockTransform(m)
  m.geometry.computeBoundingSphere()
  m.geometry.boundingSphere.radius+=.7
  // Distribute the first third of the faces across every tree, so the far
@@ -118,8 +129,8 @@ export class FrameBudget {
  fast=0
  observe(ms){
   if(ms<=0||ms>300)return false
-  this.slow=ms>27?this.slow+1:Math.max(0,this.slow-2)
-  this.fast=ms<20?this.fast+1:0
+  this.slow=ms>22?this.slow+1:Math.max(0,this.slow-1)
+  this.fast=ms<19?this.fast+1:Math.max(0,this.fast-5)
   if(this.slow>=14&&this.tier<2)this.tier++
   else if(this.fast>=180&&this.tier>0)this.tier--
   else return false

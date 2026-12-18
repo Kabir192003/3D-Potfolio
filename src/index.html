@@ -94,17 +94,24 @@ body:not(.handheld) #touch{display:none!important}
 .events button{background:#1b4549;color:#fff8e6;display:grid;gap:4px}
 .events small{font-size:.77rem;color:#ffc463}
 #hud .round,#hud #map{background:#163235da;color:#fff8e6;border:1px solid #fff9;box-shadow:0 3px 14px #0002}
-#hud #mini{border-radius:50%;box-shadow:0 3px 26px #152b3852;border:3px solid #fff7dd}
+#hud #mini{border-radius:22px;box-shadow:0 6px 26px #09282d66;border:2px solid #faf9e9bd}
+#career{position:relative;overflow:hidden;height:48px;color:#fff9e6;background:#102e36ed;border:1px solid #fff6;gap:11px;padding:0 17px;font-size:.81rem;font-variant-numeric:tabular-nums}
+#rank{color:#ffcb71}#rankBar{position:absolute;height:3px;bottom:2px;left:12px;right:12px;background:#80f6ce;transform-origin:left}
+#fps{position:fixed;right:24px;bottom:149px;color:#b9ffdf;background:#102e36e6;padding:6px 11px;border-radius:8px;font:700 12px monospace;pointer-events:none}
+#award{position:fixed;left:50%;bottom:18%;transform:translateX(-50%);white-space:nowrap;pointer-events:none;color:#fff4cd;background:#0c282fdf;border-left:4px solid #ffc96c;padding:9px 16px;font-size:14px;letter-spacing:.03em;border-radius:4px 12px 12px 4px}
+#panel .swatch{height:15px;width:15px;display:inline-block;border-radius:50%;border:1px solid #3334}
+@media(max-width:900px){#career{height:40px;padding:0 12px;font-size:.72rem}#hud:has(#race:not([hidden])) #career{display:none}}
+@media(max-width:550px){#xp{display:none}#hud #mini{width:136px;height:136px}#hud #dest{top:204px}}
 #hud #prompt{background:#173637df;color:#fff3db;border:1px solid #fffa;box-shadow:0 3px 12px #172f3270}
 #hud #race{z-index:3}
-@media(min-width:761px){#hud #mini{width:142px;height:142px;top:auto;bottom:24px;left:24px}#hud #dest{top:80px}}
+@media(min-width:761px){#hud #mini{width:clamp(182px,25vh,226px);height:clamp(182px,25vh,226px);top:auto;bottom:24px;left:24px}#hud #dest{top:auto;bottom:calc(34px + clamp(182px,25vh,226px));left:24px;max-width:245px}#hud:has(#touch:not([hidden])) #dest{font-size:.77rem}}
 @media(max-width:760px){body:not(.handheld) #prompt{bottom:104px}}
 </style></head>
 <body>
 <canvas id="world" aria-label="Drive across the coast and highlands with WASD or the arrow keys. Press M for all destinations." tabindex="0"></canvas>
 <div id="load">Coastal Drive<small>Opening the harbour…</small></div>
 <main id="hud">
-<div class="top left"><button id="map" aria-label="Open map"><svg viewBox="0 0 24 24"><path d="M2 5l6-3 8 3 6-3v17l-6 3-8-3-6 3zM8 2v17m8 3V5"/></svg>Map</button></div>
+<div class="top left"><button id="map" aria-label="Open map"><svg viewBox="0 0 24 24"><path d="M2 5l6-3 8 3 6-3v17l-6 3-8-3-6 3zM8 2v17m8 3V5"/></svg>Map</button><button id="career" title="Driver progress and garage"><b id="rank"></b><span id="xp"></span><i id="rankBar"></i></button></div><div id="award" role="status" hidden></div>
 <div class="top right">
 <button class="round" id="aux" aria-label="Auxiliary roof lights" title="Auxiliary lights (L)" data-state="0"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="14" width="18" height="4" rx="1.5" fill="currentColor"/><path d="M6 11l-2-3M12 11V6M18 11l2-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button class="round" id="sound" aria-label="Play music" aria-pressed="false" title="Play music (N)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17V5l10-2v4l-10 2"/><ellipse cx="6.5" cy="17.5" rx="3.5" ry="2.9" fill="currentColor"/><path id="wave" d="M16 11l6 4.5-6 4.5z"/></svg></button>
 <button class="round" id="help" title="Controls and settings" aria-label="Controls and settings"><svg viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></button></div>
@@ -112,8 +119,8 @@ body:not(.handheld) #touch{display:none!important}
 <div id="ridgeNav" hidden><canvas id="navigator" width="300" height="152" aria-label="Local trail map"></canvas><div id="terrain"></div></div>
 <div id="sink" role="status" hidden>Sinking<i></i></div>
 <button id="recovery" hidden>Recover +5s</button>
-<div id="speed"><svg viewBox="0 0 120 120" aria-hidden="true"><g id="ticks"></g><path id="needle" d="M58 22L60 5L62 22Z" fill="#ff643c"/></svg><strong id="digits">0</strong><small>KM/H</small></div>
-<canvas id="mini" width="340" height="340" aria-label="Mini-map. Tap to change zoom"></canvas><div id="dest" hidden></div>
+<div id="fps" hidden></div><div id="speed"><svg viewBox="0 0 120 120" aria-hidden="true"><g id="ticks"></g><path id="needle" d="M58 22L60 5L62 22Z" fill="#ff643c"/></svg><strong id="digits">0</strong><small>KM/H</small></div>
+<canvas id="mini" width="480" height="480" aria-label="Mini-map. Tap to change zoom"></canvas><div id="dest" hidden></div>
 <div id="touch"><div class="col"><div id="stick"><i></i></div><button id="brake" class="pedal" aria-label="Brake and reverse">BRAKE</button></div><div class="col r"><button id="gas" class="pedal" aria-label="Accelerate">GAS</button></div></div>
 </main>
 <dialog id="panel" aria-labelledby="heading"><header><button id="back" class="plain">Map</button><button id="close" class="plain" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></svg></button></header><section></section></dialog>
