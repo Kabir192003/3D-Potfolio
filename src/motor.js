@@ -1,9 +1,11 @@
+import {Impacts} from './impacts.js'
+import {CollisionGrid} from './streaming.js'
 import {patch,handling,nearest,siltDepth} from './trail.js'
 import {inWild,wildKind,extraHandling,inPlay,patchSilt} from './surfaces.js'
 Object.assign(handling,extraHandling)
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
-import {V,solids,props,terrain,trailBodies,stops,clamp,tide,distance,height,roadHeight,FORD,WATER,abs,hypot,min,max} from './land.js'
+import {V,solids,props,terrain,trailBodies,stops,clamp,tide,distance,height,roadHeight,visibleHeight,FORD,WATER,abs,hypot,min,max} from './land.js'
 const sinusoid=t=>Math.sin(12*t),tint=new T.Color()
 export const ready=R.init(),dt=1/90,radius=.621,extension=.5,axle=1.34+extension
 export const wheelPositions=[[-axle,-1.092],[axle,-1.092],[-axle,1.092],[axle,1.092]]
@@ -12,7 +14,12 @@ export class Motor{
  let w=this.world=new R.World(V(0,-20,0));w.timestep=dt
  // A continuous submerged shelf keeps all four tyre rays supported in the ocean.
  w.createCollider(R.ColliderDesc.cuboid(720,.6,545).setTranslation(90,FORD-.6,140))
- for(const [vertices,indices] of terrain)w.createCollider(R.ColliderDesc.trimesh(vertices,indices).setFriction(.76))
+ const grid=this.grid=new CollisionGrid(w)
+ for(const [vertices,indices] of terrain){
+  const end=vertices.length
+  grid.register((vertices[0]+vertices[end-3])/2,(vertices[2]+vertices[end-1])/2,
+    ()=>w.createCollider(R.ColliderDesc.trimesh(vertices,indices).setFriction(.76)))
+ }
  this.hulls=new Map()
  for(const {points,type} of trailBodies){
  const desc=R.ColliderDesc.convexHull(points)
@@ -20,21 +27,23 @@ export class Motor{
  }
  for(let {x,z,y,w:width,d,h,r,tilt} of solids){
  let q=new T.Quaternion().setFromEuler(new T.Euler(0,r,tilt,'YXZ'))
- w.createCollider(R.ColliderDesc.cuboid(width/2,h/2,d/2).setTranslation(x,y+h/2,z).setRotation(q))
+ grid.register(x,z,()=>w.createCollider(R.ColliderDesc.cuboid(width/2,h/2,d/2).setTranslation(x,y+h/2,z).setRotation(q)))
  }
- this.movers=props.map(([g,width,h,mass])=>{
+ this.movers=props.map(([g,width,h,mass,type])=>{
  let pos=g.position.clone()
  let b=w.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...pos).setLinearDamping(.25).setAngularDamping(.53))
  w.createCollider(R.ColliderDesc.roundCuboid(width/2-.034,h/2-.04,width/2-.034,.035).setFriction(.67).setRestitution(.18).setMass(mass),b)
- return {g,b,pos}
+ return {g,b,pos,type}
  })
  let b=this.body=w.createRigidBody(R.RigidBodyDesc.dynamic().setAngularDamping(1.75).setCanSleep(false).setCcdEnabled(true))
  w.createCollider(R.ColliderDesc.roundCuboid(1.933+extension,.255,.96,.11).setMass(80).setFriction(.19).setRestitution(.18).setTranslation(0,.034,0),b)
  w.createCollider(R.ColliderDesc.roundCuboid(.99+extension,.315,.845,.1).setTranslation(-.32,.834,0).setMass(6),b)
+ this.impacts=new Impacts(w,this.movers,b)
  this.before=V();this.oldQ=new T.Quaternion();this.oldHeights=[];this.oldSpin=0;this.oldTurn=0
  this.clock=0;this.reset(0);w.updateSceneQueries()
  }
  reset(i=this.last,s=stops[i]){
+ this.grid.sync(s.x,s.z);this.world.updateSceneQueries()
  this.last=i;let b=this.body
  if(this.stuck)b.setBodyType(R.RigidBodyType.Dynamic,true)
  this.stuck=false;this.bog=0;this.silt=0
@@ -51,7 +60,13 @@ export class Motor{
  for(let j=0;j<4;j++)this.oldHeights[j]=this.heights[j]
  }
  restoreProps(){
- for(let {b,pos} of this.movers){b.setTranslation(pos,true);b.setLinvel(V(),true);b.setAngvel(V(),true);b.setRotation(new T.Quaternion(),true)}
+ this.impacts.clear()
+ for(const prop of this.movers){
+  const {b,g,pos}=prop
+  prop.broken=false;g.visible=true;b.setEnabled(true)
+  b.setTranslation(pos,true);b.setLinvel(V(),true);b.setAngvel(V(),true);b.setRotation(new T.Quaternion(),true)
+  g.position.copy(pos);g.quaternion.identity()
+ }
  }
  // Loss of forward motion gives the silt time to pack around the wheels.
  // Wheelspin and ploughing sideways speed it up. Traction returns on dry soil.
@@ -73,6 +88,7 @@ export class Motor{
  step({gas=0,turn=0,boost=false,jump=false,brake=false}={}){
  this.remember()
  let b=this.body,vel=V().copy(b.linvel()),p=V().copy(b.translation()),q=b.rotation(),ang=V().copy(b.angvel())
+ this.grid.sync(p.x,p.z)
  const up=V(0,1,0).applyQuaternion(q),front=V(1,0,0).applyQuaternion(q),side=V(0,0,1).applyQuaternion(q)
  this.speed=vel.dot(front);this.slip=vel.dot(side)
  this.clock+=dt
@@ -82,7 +98,7 @@ export class Motor{
  this.sliding=abs(this.throttle)
  this.spin-=this.throttle*dt*14
  this.phase=(this.phase+dt)%.62
- this.world.step()
+ this.impacts.step(b,vel,front,side,up,this.clock)
  return
  }
  const previous=this.water
@@ -105,7 +121,7 @@ export class Motor{
  for(let i=0;i<4;i++){
  let [x,z]=wheelPositions[i]
  let anchor=V(x,.325,z*.956).applyQuaternion(q),origin=anchor.clone().add(p),dir=up.clone().negate()
- let hit=this.world.castRayAndGetNormal(new R.Ray(origin,dir),1.5,true,undefined,undefined,undefined,b)
+ let hit=this.world.castRayAndGetNormal(new R.Ray(origin,dir),1.5,true,undefined,0x00010001,undefined,b)
  if(hit&&up.y>.21){
  const wk=south?wildKind(origin.x,origin.z):null,road=south&&!wk?nearest(origin.x,origin.z):null
  const kind=wk||(south?patch(origin.x,origin.z,road):null)
@@ -153,7 +169,7 @@ export class Motor{
  // small inputs of a thumbstick proportional and slow the initial bite at speed.
  const steerRate=!turn?55:turn*this.turn<0?62:44-min(12,abs(this.speed)*.5)
  this.turn+=(turn-this.turn)*(1-Math.exp(-steerRate*dt))
- this.throttle+=(gas-this.throttle)*(1-Math.exp(-(gas?43:53)*dt))
+ this.throttle+=(gas-this.throttle)*(1-Math.exp(-(gas?64:59)*dt))
  let signal=abs(turn)>.14?Math.sign(turn):0
  this.phase=signal===this.signal?(this.phase+dt)%.62:0;this.signal=signal
  if(this.stuck)return
@@ -162,7 +178,7 @@ export class Motor{
  this.jumping=jump;this.queue-=dt
  // Pedal and handbrake build up over a few frames instead of snapping to full force.
  const stopping=brake||gas*this.speed<-.6
- this.brakeAmt+=((stopping?1:0)-this.brakeAmt)*(1-Math.exp(-(stopping?28:16)*dt))
+ this.brakeAmt+=((stopping?1:0)-this.brakeAmt)*(1-Math.exp(-(stopping?61:20)*dt))
  if(this.ground){
  let v=this.speed,s=abs(v)
  const launch=max(0,1-s/11)
@@ -185,8 +201,25 @@ export class Motor{
  const pull=this.contacts.reduce((a,{i,kind})=>a+(i<2?-1:1)*handling[kind][2],0)
  b.applyTorqueImpulse(up.clone().multiplyScalar(-pull*v*1.6*dt),true)
  }
- if(brake){resist=60*clamp(this.brakeAmt*1.25,0,1);force=0}
+ // Build pressure quickly without sending the truck into reverse on
+ // the same tick. The handbrake still frees the rear tyres for slides.
+ const dry=!this.water&&this.silt===0&&!mud&&!rocks
+ const road=dry&&(this.road||this.surface==='dirt'&&distance(p.x,p.z)<4.2)
+ if(brake){resist=(dry?91:60)*clamp(this.brakeAmt*1.52,0,1);force=0}
  let drag=Math.sign(v)*min(s/dt,resist+s*s*(boost&&gas>0?.026:.042))
+ if(!brake&&gas*v<-.6&&dry){
+  const pressure=clamp(this.brakeAmt*1.62,0,1)
+  force=-Math.sign(v)*Math.max(0,min(s/dt-abs(drag),(road?89:71)*abs(gas)*pressure))
+ }else if(!brake&&gas>0&&v>=0&&road){
+  // Short lower gears punch out of a bend. Blend out the extra torque
+  // under steering lock so the tyres can still hold the original hairpins.
+  const limit=(boost?150:120)/3.6
+  const engage=T.MathUtils.smoothstep(v,11,20)*clamp(this.throttle,0,1)
+  const reserve=(boost?53:43)-.016*v*v
+  const thrust=min(reserve,(limit-v)*7.4)+front.y*20
+  force*=1+.34*(1-abs(this.turn))
+  force+=engage*(drag+thrust-force)
+ }
  let grip=brake&&s>2?1.95+(1-this.brakeAmt)*9:this.water?4.7:south?sideGrip/contact:this.road?15.7:distance(p.x,p.z)>4.1?8.35:11.95
  grip*=1-clamp((abs(this.slip)-5)*.028,0,.24)
  let lateral=clamp(this.slip*grip,-(this.road?35:26),this.road?35:26)
@@ -207,7 +240,7 @@ export class Motor{
  b.applyImpulse(V(0,86*9.952,0),true);this.queue=0;this.cooldown=.82;this.ground=false;this.onJump?.()
  }
  this.spin-=(this.speed+this.sliding*gas*7.9)/radius*dt
- this.world.step()
+ this.impacts.step(b,vel,front,side,up,this.clock)
  this.suspension(up,ang)
  // At speed a landing can briefly compress all the springs. Enforce the
  // visible waterline on the chassis as well as limiting the physical bed.
@@ -237,9 +270,9 @@ export class Motor{
  draw({car,body,shade,wheels,lights,signals,extras},brake,alpha=1){
  if(body)body.rotation.set(this.roll,0,this.pitch,'XYZ')
  car.position.lerpVectors(this.before,this.body.translation(),alpha);car.quaternion.copy(this.oldQ).slerp(new T.Quaternion().copy(this.body.rotation()),alpha)
- let p=car.position,h=roadHeight(p.x,p.z)
+ let p=car.position,h=visibleHeight(p.x,p.z)
  shade.position.set(p.x,h+(this.road?.09:.042),p.z)
- const grade=V(roadHeight(p.x-.5,p.z)-roadHeight(p.x+.5,p.z),1,roadHeight(p.x,p.z-.5)-roadHeight(p.x,p.z+.5)).normalize()
+ const grade=V(visibleHeight(p.x-.5,p.z)-visibleHeight(p.x+.5,p.z),1,visibleHeight(p.x,p.z-.5)-visibleHeight(p.x,p.z+.5)).normalize()
  shade.quaternion.setFromUnitVectors(V(0,1,0),grade).multiply(new T.Quaternion().setFromEuler(new T.Euler(-Math.PI/2,new T.Euler().setFromQuaternion(car.quaternion,'YXZ').y,0,'YXZ')))
  shade.material.opacity=max(0,.83-max(car.position.y-h,0)*.171);shade.visible=!this.water
  for(let {s,indicator} of signals)indicator.visible=(this.stuck||this.signal===-s)&&this.phase<.335
@@ -259,6 +292,7 @@ export class Motor{
  }
  }
  wheels.forEach((w,i)=>{w.position.y=T.MathUtils.lerp(this.oldHeights[i],this.heights[i],alpha);w.rotation.set(0,i%2?T.MathUtils.lerp(this.oldTurn,this.turn,alpha)*.48:0,T.MathUtils.lerp(this.oldSpin,this.spin,alpha),'YXZ')})
- for(let {g,b,pos} of this.movers){g.position.copy(b.translation());g.quaternion.copy(b.rotation());if(g.position.y< -5){b.setTranslation(pos,true);b.setLinvel(V(),true);b.setAngvel(V(),true)}}
+ this.impacts.draw(this.clock)
+ for(let {g,b,pos,broken} of this.movers){if(broken)continue;g.position.copy(b.translation());g.quaternion.copy(b.rotation());if(g.position.y< -5){b.setTranslation(pos,true);b.setLinvel(V(),true);b.setAngvel(V(),true)}}
  }
 }

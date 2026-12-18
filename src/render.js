@@ -85,7 +85,7 @@ const composite=`
  }
  void main(){
   vec3 col=filterEdge(uv0)*contact(uv0);
-  col+=texture2D(glowTex,uv0).rgb*(.135+.18*moonlight);
+  col+=texture2D(glowTex,uv0).rgb*(.128+.11*moonlight);
   vec2 toSun=lightUV.xy-uv0;
   float fade=lightUV.z*(1.-smoothstep(.12,.79,length(toSun)));
   if(fade>.001){
@@ -113,7 +113,10 @@ const composite=`
   }
   vec2 p=uv0*2.-1.;
   col*=1.-.145*smoothstep(.26,1.9,dot(p,p));
-  col=mix(vec3(luma(col)),col,.935);
+  // Retain warm highlights and cool ambient fill in the shadows.
+  float shade=1.-smoothstep(.03,.44,luma(col));
+  col*=mix(vec3(1.),vec3(.93,1.004,1.069),shade*(1.-.56*moonlight));
+  col=mix(vec3(luma(col)),col,.956);
   gl_FragColor=vec4(max(col,vec3(0.)),1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -127,6 +130,10 @@ export class CoastalRenderer {
   this.scene=scene
   this.camera=camera
   camera.layers.enable(detailLayer)
+  this.shadowTime=-1;this.shadowLight=-5;this.shadowCar=new T.Vector3()
+  // All passes share the same simulation pose. Update it once per display frame.
+  scene.matrixAutoUpdate=false
+  scene.matrixWorldAutoUpdate=false
   scene.add(makeSky())
   this.hdr=renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float')
   const type=this.hdr?T.HalfFloatType:T.UnsignedByteType
@@ -151,6 +158,7 @@ export class CoastalRenderer {
   renderer.toneMapping=T.ACESFilmicToneMapping
  }
  resize(full,tier=0){
+  this.shadowTime=-1
   this.tier=tier
   this.full=full
   const {x:w,y:h}=this.renderer.getDrawingBufferSize(new T.Vector2())
@@ -165,14 +173,22 @@ export class CoastalRenderer {
   const night=air.moonlight.value
   renderer.toneMappingExposure=.92+.38*night
   updateDetail(camera,renderer.car.position,this.tier)
-  this.probe.capture(renderer,scene,this.full&&this.tier<2)
+  scene.updateMatrixWorld()
+  const t=air.clockTime.value,light=night+air.dusk.value*.5
+  const moved=this.shadowCar.distanceToSquared(renderer.car.position)
+  const shadowDue=t-this.shadowTime>=(moved>.001?.032:.081)||moved>.42||Math.abs(this.shadowLight-light)>.026
+  this.probe.capture(renderer,scene,this.full)
+  const auto=renderer.shadowMap.autoUpdate
+  renderer.shadowMap.autoUpdate=auto&&shadowDue
+  if(shadowDue){
+   this.shadowTime=t;this.shadowCar.copy(renderer.car.position);this.shadowLight=light
+  }
   const reflected=this.mirror.capture(renderer,scene,camera,this.full)
   // The key's projection is independent of the view. Render its map once.
-  const update=renderer.shadowMap.autoUpdate
   if(reflected)renderer.shadowMap.autoUpdate=false
   renderer.setRenderTarget(this.full?this.frame:null)
   renderer.render(scene,camera)
-  renderer.shadowMap.autoUpdate=update
+  renderer.shadowMap.autoUpdate=auto
   if(!this.full)return
   const u=this.blur.uniforms
   screen.material=this.blur

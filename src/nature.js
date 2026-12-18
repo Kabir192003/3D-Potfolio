@@ -9,7 +9,7 @@ import {air,skyGLSL} from './sky.js'
 import {seaMaterial} from './water.js'
 import {axle} from './motor.js'
 import * as T from 'three'
-import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,solid,groundGeometry,approach,stops,green,shore,clamp,distance,WATER,smooth} from './land.js'
+import {sampleLand,V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,solid,groundGeometry,approach,stops,green,shore,clamp,distance,WATER,smooth} from './land.js'
 import {scene,batch,box,cyl,mesh,rock,beam,group,wood,ink,cream,red,animations,mat,blob} from './art.js'
 const time=air.clockTime,night=air.moonlight,focus={value:V()}
 export function setFocus(car){focus.value.copy(car);localFlowers(car)}
@@ -85,13 +85,28 @@ export function ground(){
  vec3 soil=mix(base,dirt,edge);
  soil*=mix(vec3(.79,.85,.85),vec3(.43,.48,.51),waterline);
  soil*=1.+.17*(cloud.w-.5)+.23*(clod.r-.5)+.28*(grit.g-.5)+.32*(sand.w-.5)-.12*stone;
- float cliff=1.-smoothstep(.42,.93,dot(normalize(vNormal),viewMatrix[1].xyz));
- soil=mix(soil,vec3(.182,.128,.09)*(.64+.82*grit.y),cliff*.57);
+ // A vertical pair of projections keeps beds of shale aligned across
+ // switchbacks and at the sea cliffs, where a top projection stretches.
+ vec3 slopeN=abs(inverseTransformDirection(normalize(vNormal),viewMatrix));
+ float cliff=(1.-smoothstep(.50,.87,slopeN.y+.085*(cloud.r-.5)))*smoothstep(3.,5.4,dist);
+ float shelf=0.;
+ if(cliff>.001){
+  float side=slopeN.x*slopeN.x/max(.001,dot(slopeN.xz,slopeN.xz));
+  float layer=soilPos.y+.12*p.x-.079*p.y+1.6*cloud.r+.39*clod.b;
+  vec3 plane=vec3(p.x,layer,p.y)*vec3(.0036,.013,.0036);
+  vec3 rock=mix(texture2D(noiseMap,plane.xy).rgb,texture2D(noiseMap,plane.zy).rgb,side);
+  float fracture=mix(texture2D(noiseMap,plane.xy*4.34).r,texture2D(noiseMap,plane.zy*4.34).r,side);
+  float seam=(1.-smoothstep(.04,.17,abs(fract(layer*.48+.37*rock.g+.18*fracture)-.5)))*smoothstep(.24,.81,rock.r);
+  shelf=cliff*(.59*(rock.g-.5)+.22*(fracture-.5)-.17*seam);
+  vec3 shale=mix(vec3(.066,.065,.060),vec3(.267,.223,.182),rock.b);
+  shale*=.95+shelf*1.14+.27*(rock.r-.5);
+  soil=mix(soil,shale,cliff);
+ }
  // Two scrolling interference fields concentrate sunlight on the shallow bed.
  float ca=sin(9.*p.x+sin(7.*p.y+time)+time*.71)+sin(11.*p.y+sin(4.4*p.x-time*.71));
  soil*=1.+(1.-smoothstep(-.68,-.46,soilPos.y))*(1.-moonlight)*1.12*(1.-smoothstep(.01,.27,abs(ca)));
  diffuseColor.rgb=soil;
- float bump=(.33*clod.x+.19*grit.z+.16*sand.r-.21*rut*lane.z+.28*stone+.64*gritFade*grainCap*lane.z+.49*peb*lane.z);
+ float bump=shelf+(.33*clod.x+.19*grit.z+.16*sand.r-.21*rut*lane.z+.28*stone+.64*gritFade*grainCap*lane.z+.49*peb*lane.z);
  `).replace('#include <roughnessmap_fragment>',`
  #include <roughnessmap_fragment>
  roughnessFactor=mix(.89-.1*stone,.112+.065*cloud.r,wet);
@@ -112,10 +127,10 @@ export function ground(){
  if(geo){let land=mesh(scene,geo,bed);land.castShadow=detailed;if(detailed)groundTile(land)}
  if(!surface)continue
  if(detailed)wetTile(surface)
- let water=mesh(scene,surface,sea);water.castShadow=false;water.renderOrder=1
+ let water=mesh(scene,surface,sea);water.matrixAutoUpdate=false;water.castShadow=false;water.renderOrder=1
  }
  for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++)if(x||z){
- let g=new T.PlaneGeometry(1400,1050,128,96);g.rotateX(-PI/2);g.translate(90+x*1400,WATER,140+z*1050);g.setAttribute('depthToBed',new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(5),1))
+ let g=new T.PlaneGeometry(1400,1050,32,24);g.rotateX(-PI/2);g.translate(90+x*1400,WATER,140+z*1050);g.setAttribute('depthToBed',new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(5),1))
  let m=mesh(scene,g,sea);m.castShadow=false;m.renderOrder=1
  }
 }
@@ -165,7 +180,7 @@ export function leaves(){
 export function leafMaterial(){
  let mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
  mat.onBeforeCompile=s=>{
- Object.assign(s.uniforms,air,{time,canopy:foliage.leaves})
+ Object.assign(s.uniforms,air,{time,leafFocus:focus,canopy:foliage.leaves})
  s.fragmentShader='varying vec2 petal; uniform sampler2D canopy; uniform vec3 solar; uniform float moonlight;\n'+s.fragmentShader.replace('#include <color_fragment>',`
  #include <color_fragment>
  vec4 spray=texture2D(canopy,.5+petal*.5);
@@ -179,7 +194,7 @@ export function leafMaterial(){
  outgoingLight+=diffuseColor.rgb*vec3(1.,.87,.62)*transmission;
  #include <opaque_fragment>
  `)
- s.vertexShader='varying vec2 petal;uniform float time;attribute vec2 offset;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+ s.vertexShader='uniform vec3 leafFocus;varying vec2 petal;uniform float time;attribute vec2 offset;\n'+s.vertexShader.replace('#include <begin_vertex>',`
  vec3 transformed=position;
  petal=vec2((gl_VertexID%4==0||gl_VertexID%4==3)?-1.:1.,gl_VertexID%4<2?-1.:1.);
  vec3 centre=position;
@@ -188,9 +203,16 @@ export function leafMaterial(){
  #endif
  transformed.x+=.069*sin(time*1.56+centre.z*.69+centre.x*.57);
  float spread=inversesqrt(1.-.67*smoothstep(30.,78.,length(centre-cameraPosition)));
+ #ifdef USE_INSTANCING
+ spread=1.;
+ #endif
  vec3 shift=spread*(vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])*offset.x+vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1])*offset.y);
  #ifdef USE_INSTANCING
- shift=transpose(mat3(instanceMatrix))*shift/length(instanceMatrix[0].xyz);
+ // One in four quads keeps the full silhouette beyond the detailed ring.
+ float farLeaf=smoothstep(29.,53.,length(centre.xz-leafFocus.xz));
+ spread=mix(1.,1.93,farLeaf);
+ if((gl_VertexID/4)%4!=0)spread*=1.-farLeaf;
+ shift=transpose(mat3(instanceMatrix))*shift/length(instanceMatrix[0].xyz)*spread;
  #endif
  transformed+=shift;` )
  }
@@ -292,12 +314,31 @@ export function blossomWind(){
  m.count=n;m.visible=n>0;if(n)m.instanceMatrix.needsUpdate=true
  })
 }
+// Grass fills the visible circle immediately at spawn or after fast travel.
+// During a drive, build the next row while it is still outside the fade.
+const grassEnd=38,preload=grassEnd+9,side=7,sz=33,count=sz*sz
+const grassKey=(x,z)=>x*1024+z
 export class Meadow{
  constructor(){
  this.chunks=new Map();this.pressed=new Set()
  this.mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+ // One reusable staging buffer per attribute. The WebGL path stores colour
+ // and normals as normalized bytes. Software reads raw floating-point data.
+ this.points=new Float32Array(count*18)
+ this.colors=detailed?new Uint8Array(count*18):new Float32Array(count*18)
+ this.normals=detailed?new Int8Array(count*18):new Float32Array(count*18)
+ this.data=new Float32Array(count*12)
+ this.colorScale=detailed?255:1
+ for(let k=0;k<count*2;k++){
+  this.normals.set(detailed?[0,118,44,0,118,44,0,127,6]:[0,.93,.35,0,.93,.35,0,1,.05],k*9)
+  this.data.set([0,1,0,1,0,1],k*6)
+ }
  this.rings=[]
- for(let a=-5;a<=5;a++)for(let b=-5;b<=5;b++)if(a*a+b*b<=31)this.rings.push([a,b,a*a+b*b])
+ for(let a=-7;a<=7;a++)for(let b=-7;b<=7;b++){
+  // Minimum separation of the two squares, including diagonal travel.
+  const gap=side*Math.hypot(max(0,abs(a)-1),max(0,abs(b)-1))
+  if(gap<=preload)this.rings.push([a,b,gap])
+ }
  this.rings.sort((a,b)=>a[2]-b[2])
  this.mat.onBeforeCompile=s=>{
  Object.assign(s.uniforms,{time,focus,night,shelter,solar:air.solar,tuft:foliage.grass})
@@ -319,70 +360,115 @@ export class Meadow{
  vColor.rgb*=mix(.38,1.,texture2D(shelter,(position.xz+vec2(610.,385.))*2.4/vec2(3360.,2520.)).r);
  float gust=sin(position.x*.55+position.z*.41-time*1.91+.67*sin(time*.89+position.z*.31))*.5+.5;
  float breeze=gust*gust+.19*sin(position.x*3.1-time*3.2+position.z);
- float f=1.-smoothstep(25.,34.,length(position.xz-focus.xz));
+ float f=1.-smoothstep(26.,${grassEnd}.,length(position.xz-focus.xz));
+ transformed.y-=.12*(1.-f);
  transformed.y+=blade.x*f*blade.y;
  transformed.x+=blade.x*f*blade.y*(.026+breeze*.49);
  transformed.z+=blade.x*f*blade.y*(.097+breeze*.22);
  vColor.rgb*=.83+blade.x*gust*.44+.22*sin(position.x*.83+position.z*.53);
- transformed.x+=.22*blade.x*blade.y*sin(position.x*16.49+position.z*17.14);
- transformed.z+=.24*blade.x*blade.y*cos(position.z*14.19-position.x*6.37);`)
+ transformed.x+=.22*f*blade.x*blade.y*sin(position.x*16.49+position.z*17.14);
+ transformed.z+=.24*f*blade.x*blade.y*cos(position.z*14.19-position.x*6.37);`)
  }
  }
- add(i,j){
- // Stable stratified placement and direct buffer writes avoid tile-boundary
- // garbage collection and prevent grass from changing after a return visit.
- const blades=[],x0=i*7,z0=j*7,sz=33,count=sz*sz
+ add(i,j,key=grassKey(i,j)){
+ const x0=i*side,z0=j*side,{points,colors,normals,data,colorScale}=this
  let seed=(i*73856093^j*19349663^21327)>>>0
  const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
- let points=new Float32Array(count*18),colors=new Float32Array(count*18),data=new Float32Array(count*12),normals=new Float32Array(count*18)
  const tip=new T.Color(),root=new T.Color(),gold=new T.Color(0xc8b154),lime=new T.Color(0x88af50),rust=new T.Color(0x48351b),olive=new T.Color(0x253d1a)
+ let size=0
  for(let k=0;k<count;k++){
- const x=x0+(k%sz+rng())*7/sz,z=z0+(Math.floor(k/sz)+rng())*7/sz,g=green(x,z)
+ const x=x0+(k%sz+rng())*side/sz,z=z0+(Math.floor(k/sz)+rng())*side/sz,g=sampleLand(x,z,1)
  if(g<.16||abs(x+49)<10&&abs(z-61)<4)continue
- let h=height(x,z)-.018,b=g*(.19+rng()**1.3*.62)*(.89+.21*sin(.7*x+.37*z)+.115*cos(1.71*x-z)),w=.095+rng()*.106,r=rng()*1.57-.785
+ const h=sampleLand(x,z)
+ let b=g*(.19+rng()**1.3*.62)*(.89+.21*sin(.7*x+.37*z)+.115*cos(1.71*x-z)),w=.095+rng()*.106,r=rng()*1.57-.785
  if(abs(x)<7.3&&z> -3.4&&z<.4)b*=.29
- let index=blades.length*6
- blades.push({x,z,index})
- tip.copy(gold).lerp(lime,.68+.3*cos(.55*x+.26*z+.62*sin(z))).multiplyScalar(.78+rng()*.47)
- root.copy(rust).lerp(olive,rng())
- for(let n=0;n<2;n++){
- const dx=cos(r)*w,dz=sin(r)*w,l=(index+n*3)*3
- const down=x>129||z>170?height(x-dx,z-dz)-.02:h,up=x>129||z>170?height(x+dx,z+dz)-.02:h
- points.set([x-dx,down,z-dz,x+dx,up,z+dz,x,h,z],l)
- root.toArray(colors,l);root.toArray(colors,l+3);tip.toArray(colors,l+6)
- normals.set([0,.93,.35,0,.93,.35,0,1,.05],l)
- data.set([0,1,0,1,b,1],(index+n*3)*2)
- r+=1.571
+ // Both crossed roots already need these four samples. Their perpendicular
+ // height differences give the actual slope, even on a switchback cut.
+ const dx=cos(r)*w,dz=sin(r)*w
+ const left=sampleLand(x-dx,z-dz),right=sampleLand(x+dx,z+dz)
+ const rear=sampleLand(x+dz,z-dx),front=sampleLand(x-dz,z+dx)
+ const slope=((right-left)**2+(front-rear)**2)/(.000001+4*w*w)
+ const tint=rng(),soil=rng()
+ if(slope>=.96||max(left,right,rear,front)-min(left,right,rear,front)>2*w)continue
+ b*=1-smooth(slope,.32,.96)
+ const l=size*18
+ points[l]=x-dx;points[l+1]=left-.02;points[l+2]=z-dz
+ points[l+3]=x+dx;points[l+4]=right-.02;points[l+5]=z+dz
+ points[l+9]=x+dz;points[l+10]=rear-.02;points[l+11]=z-dx
+ points[l+12]=x-dz;points[l+13]=front-.02;points[l+14]=z+dx
+ points[l+6]=points[l+15]=x;points[l+7]=points[l+16]=h-.018;points[l+8]=points[l+17]=z
+ tip.copy(gold).lerp(lime,.68+.3*cos(.55*x+.26*z+.62*sin(z))).multiplyScalar((.78+tint*.47)*colorScale)
+ root.copy(rust).lerp(olive,soil).multiplyScalar(colorScale)
+ for(let n=l;n<l+18;n+=9){root.toArray(colors,n);root.toArray(colors,n+3);tip.toArray(colors,n+6)}
+ data[size*12+4]=data[size*12+10]=b
+ size++
+ }
+ const q={i,j,size,key,cuts:new Map()}
+ this.chunks.set(key,q)
+ if(!size)return q
+ const geo=new T.BufferGeometry()
+ for(const [name,v,stride] of [['position',points,3],['normal',normals,3],['color',colors,3],['blade',data,2]]){
+  geo.setAttribute(name,new T.BufferAttribute(v.slice(0,size*6*stride),stride,v.BYTES_PER_ELEMENT===1))
+ }
+ q.m=mesh(scene,geo,this.mat);q.m.castShadow=false;q.m.matrixAutoUpdate=false
+ geo.computeBoundingSphere();geo.boundingSphere.radius+=1
+ q.attr=geo.attributes.blade
+ q.attr.setUsage(T.DynamicDrawUsage)
+ return q
+ }
+ set(b,v){const a=b.chunk.attr;a.setY(b.index+2,v);a.setY(b.index+5,v);a.needsUpdate=true}
+ restore(){for(const b of this.pressed){this.set(b,1);b.chunk.cuts.clear()}this.pressed.clear()}
+ load(i,j){
+ if(i!==this.i||j!==this.j){
+  this.i=i;this.j=j;this.pending=[]
+  for(const [key,q] of this.chunks){
+   const dx=max(0,abs(q.i-i)-1),dz=max(0,abs(q.j-j)-1)
+   const gap2=(dx*dx+dz*dz)*side*side
+   if(q.m)q.m.visible=gap2<=grassEnd*grassEnd
+   if(gap2<=(preload+side)**2)continue
+   for(const blade of q.cuts.values())this.pressed.delete(blade)
+   if(q.m){q.m.removeFromParent();q.m.geometry.dispose()}
+   this.chunks.delete(key)
+  }
+  for(const [a,b,gap] of this.rings){
+   const x=i+a,z=j+b,key=grassKey(x,z)
+   if(this.chunks.has(key))continue
+   if(gap<=grassEnd)this.add(x,z,key)
+   else this.pending.push([x,z,key])
+  }
+ }
+ for(let n=0;n<3&&this.pending.length;n++){
+  const q=this.add(...this.pending.shift())
+  if(q.m)q.m.visible=false
  }
  }
- let geo=new T.BufferGeometry()
- for(let [n,v,s] of [['position',points,3],['normal',normals,3],['color',colors,3],['blade',data,2]])geo.setAttribute(n,new T.BufferAttribute(v.slice(0,blades.length*6*s),s))
-  let m=mesh(scene,geo,this.mat);m.castShadow=false;m.visible=!!blades.length;geo.computeBoundingSphere();geo.boundingSphere.radius+=1
- let q={i,j,m,blades,attr:geo.attributes.blade}
- this.chunks.set(i+','+j,q);return q
- }
- set(b,v){let a=b.chunk.attr;a.setY(b.index+2,v);a.setY(b.index+5,v);a.needsUpdate=true}
- restore(){for(let b of this.pressed)this.set(b,1);this.pressed.clear()}
  tick(car,ground,t){
- let p=car.position,f=V(1,0,0).applyQuaternion(car.quaternion),i=Math.floor(p.x/7),j=Math.floor(p.z/7),hits=0
- let budget=2
- for(let [di,dj,r] of this.rings){
- let a=i+di,b=j+dj,key=a+','+b,q=this.chunks.get(key)
- if(!q){
- if(r>9&&budget--<=0)continue
- q=this.add(a,b)
+ const p=car.position,f=V(1,0,0).applyQuaternion(car.quaternion),i=Math.floor(p.x/side),j=Math.floor(p.z/side)
+ let hits=0
+ this.load(i,j)
+ // Contacts are sparse. Allocate bookkeeping only for bent tufts, rather
+ // than one JS object per blade in the entire streaming window.
+ if(ground)for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
+  if(abs((a+.5)*side-p.x)>5.89||abs((b+.5)*side-p.z)>5.89)continue
+  const q=this.chunks.get(grassKey(a,b))
+  if(!q.size)continue
+  const pts=q.m.geometry.attributes.position.array
+  for(let k=0;k<q.size;k++){
+   const x=pts[k*18+6],z=pts[k*18+8],dx=x-p.x,dz=z-p.z
+   if(abs(dx*f.x+dz*f.z)>axle+.3||abs(abs(dx*f.z-dz*f.x)-.94)>.415)continue
+   let blade=q.cuts.get(k)
+   if(!blade){
+    blade={x,z,index:k*6,chunk:q,down:-Infinity}
+    hits++;q.cuts.set(k,blade);this.pressed.add(blade)
+   }
+   if(t-blade.down>13)this.set(blade,.018)
+   blade.down=t
+  }
  }
- if(!ground||abs((a+.5)*7-p.x)>5.89||abs((b+.5)*7-p.z)>5.89)continue
- for(let blade of q.blades){
- let dx=blade.x-p.x,dz=blade.z-p.z
- if(abs(dx*f.x+dz*f.z)>axle+.3||abs(abs(dx*f.z-dz*f.x)-.94)>.415)continue
- if(!this.pressed.has(blade))hits++
- if(!this.pressed.has(blade)||t-blade.down>13)this.set({...blade,chunk:q},.018)
- blade.chunk=q;blade.down=t;this.pressed.add(blade)
+ for(const b of this.pressed)if(t-b.down>13){
+  this.set(b,min(1,.018+(t-b.down-13)*.178))
+  if(t-b.down>19){this.pressed.delete(b);b.chunk.cuts.delete(b.index/6)}
  }
- }
- for(let b of this.pressed){if(t-b.down>13){this.set(b,min(1,.018+(t-b.down-13)*.178));if(t-b.down>19)this.pressed.delete(b)}}
- if(this.chunks.size>182)for(let [key,q] of this.chunks)if((abs(q.i-i)>6||abs(q.j-j)>6)&&!q.blades.some(b=>this.pressed.has(b))){q.m.removeFromParent();q.m.geometry.dispose();this.chunks.delete(key)}
  return hits
  }
 }

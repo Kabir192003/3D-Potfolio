@@ -4,7 +4,15 @@
 
 Drive a 4×4 across the original valley and eight connected districts. Open the map with **M** to set a waypoint, travel to one of 52 stops or enter a rally. Climb High Tor from Granite Gate, take the north face downhill or race from coast to crest.
 
-Rear chase is the default camera. Press **Esc** to select Orbit or Overview, switch the lighting or choose Ultra, Adaptive or Low graphics. Use **P** to save an in-game photo. Visit the Paint shop to change the truck finish.
+The SUV reaches 120 km/h on a dry road, or 150 km/h with Shift. Try the practice yard to knock over cones, split crates and scatter tyre stacks. Hard impacts also break the timber rails and striped markers beside country roads. Use **Esc → Restore world** to put them back.
+
+**Rear chase** is the default view. Drag to rotate and use the wheel to zoom. Your angle stays relative to the truck through corners and is saved in this browser. Press **C** or the right stick to centre it. Press **Esc** for Orbit, Overview, time of day and graphics. Adaptive adjusts resolution to maintain smooth motion. Press **F** to see frame rate and render scale. Use **P** to save an in-game photo.
+
+## Racing and progression
+
+Open **Map → Rallies & speed traps** for eight district rallies, a hill climb, a descent, Coast to crest, five country sprints and eight speed traps. Try Skylark hairpins for the tightest turns or South Light for a longer run. The local map turns with the truck. Follow the blue arrows to the numbered amber gate and the checkered flag. Click the minimap to cycle through three scales.
+
+Select the **LV** badge to view your distance, discoveries, race records and paint shop. New stops earn 50 XP, speed targets earn 100 XP and finishes earn 200 XP or 250 XP for a rally personal best. Clean jumps, power slides, sprints and practice-yard smash hits also earn XP. Copper pearl, Glacier and Midnight unlock at levels 2, 4 and 7. Progress is saved in this browser.
 
 ## Copper Ridge
 
@@ -43,7 +51,10 @@ Open **Controls and settings** for the driving guide. To use an Xbox or PlayStat
 | Toggle music | N | Press left stick |
 | Auxiliary roof lights (on, full beam, off) | L | |
 | Horn | H | LB / L1 |
-| Orbit camera | Drag, scroll or pinch | Right stick, press to centre |
+| Adjust chase or orbit | Drag, scroll or pinch | Right stick |
+| Centre chase camera | C | Press right stick |
+| Show frame rate | F | |
+| Change minimap scale | Click the minimap | |
 
 On a phone, hold it in landscape and tilt it like a steering wheel. Use the right pedal to accelerate (press higher for more throttle) and the left pedal to brake, then reverse. The Tilt button switches the gyroscope off and brings back an on-screen stick. iPhones ask for motion permission the first time you press a pedal.
 
@@ -56,6 +67,8 @@ Use the D-pad to move through menus and B or Circle to go back. Press P on a key
 The simulation uses a fixed 90 Hz time step, a Rapier rigid body, four independent wheel rays and a triangle mesh shared with the terrain renderer. Three.js renders the scene on WebGL 2. A lower frame rate CPU path supports browsers without WebGL. The time trial saves the best time in browser storage.
 
 - Edit `src/mainland.js` for highland roads, `src/backcountry.js` for scenery, `src/content.js` for the driving guide, `src/land.js` for terrain and stops, `src/world.js` and `src/exhibits.js` for landmarks, and `src/motor.js` for handling.
+- Run `node drive-test.js` to check camera persistence, driver rewards, collision streaming, acceleration, brake response and breakable props.
+- Run `node opentest.js` to check road access, tyre surfaces and computer-driven passes through all five country sprints.
 - Run `node sim.js` to test suspension, steering, coasting, parking positions and grass recovery.
 - Run `node water-test.js` to cross three bridges in both directions and traverse the lagoon with and without boost.
 - Run `node laptest.js` for a complete computer-controlled lap. Use `node check.js` for extra driving diagnostics.

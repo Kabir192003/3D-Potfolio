@@ -1,9 +1,11 @@
+import {Guidance} from './guidance.js'
+import {Career,threshold} from './career.js'
 import {RearCamera,lens,preferences,clearView} from './chase.js'
 import {Expedition,finishes} from './expedition.js'
-import {eventsMenu,cameras,SpeedTraps,km} from './events.js'
+import {eventsMenu,eventCount,cameras,SpeedTraps,km} from './events.js'
 import {districts} from './mainland.js'
 import {surroundings} from './backcountry.js'
-import {roadHeight} from './land.js'
+import {visibleHeight,sampleLand} from './land.js'
 import {prepareSky} from './sky.js'
 import {CoastalRenderer} from './render.js'
 import {FrameBudget} from './detail.js'
@@ -50,8 +52,8 @@ const X0=-610,X1=790,Z0=-385,Z1=665,curvePoints=t=>t.line||new T.CatmullRomCurve
 function makeBacking(){
  let b=backing=document.createElement('canvas');b.width=X1-X0;b.height=Z1-Z0;let q=b.getContext('2d')
  for(let y=0;y<(Z1-Z0)/2;y++)for(let x=0;x<(X1-X0)/2;x++){
- let a=X0+2*x,z=Z0+2*y,s=shore(a,z),h=height(a,z),d=distance(a,z)
- q.fillStyle=h<-.5?(h<-2?'#165878':'#34afaf'):d<3.6?'#ffcd87':s<1.6?'#eeb270':h>64?'#927e61':h>49?'#90885e':h>36?'#797c50':h>24?'#577044':h>15?'#476643':h>6?'#6a8e44':green(a,z)>.48?'#95b447':'#eec37a'
+ let a=X0+2*x,z=Z0+2*y,h=sampleLand(a,z),d=sampleLand(a,z,2)
+ q.fillStyle=h<-.5?(h<-2?'#165878':'#34afaf'):d<3.6?'#ffcd87':h<.06?'#eeb270':h>64?'#927e61':h>49?'#90885e':h>36?'#797c50':h>24?'#577044':h>15?'#476643':h>6?'#6a8e44':sampleLand(a,z,1)>.48?'#95b447':'#eec37a'
  q.fillRect(2*x,2*y,2,2)
  }
  for(let [path,clr,w] of [[track,'#fff2d6',12],[track,'#493945',10],[mountain,'#ffcb8f',5],[route,'#562d21',8],[route,'#ffad38',4],...openWorld.trails.map(t=>[curvePoints(t),'#c98a52',3])]){
@@ -104,8 +106,8 @@ function chart(car){
  if(height(wx,wz)>-.2)onPick?.('Pinned spot',wx,wz)}
 }
 async function start(){
- const renderer=!cnv.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})?new Software(cnv):new T.WebGLRenderer({canvas:cnv,antialias:true,alpha:false,powerPreference:'high-performance'})
- const prefs=preferences(),rear=new RearCamera(),trip=new Expedition(),traps=new SpeedTraps()
+ const renderer=!cnv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'})?new Software(cnv):new T.WebGLRenderer({canvas:cnv,antialias:false,alpha:false,powerPreference:'high-performance'})
+ const prefs=preferences(),rear=new RearCamera(),career=new Career(),trip=new Expedition(career),traps=new SpeedTraps()
  let view=prefs.view
  const handheld=matchMedia('(pointer:coarse) and (hover:none)').matches&&!matchMedia('(any-pointer:fine)').matches
  document.body.classList.toggle('handheld',handheld)
@@ -124,17 +126,20 @@ async function start(){
  const graphics=renderer.isWebGLRenderer?new CoastalRenderer(renderer,scene,camera):null
  const draw=()=>graphics?graphics.draw():renderer.render(scene,camera)
  const budget=new FrameBudget()
- let ultra=new URLSearchParams(location.search).get('quality')!=='adaptive'&&!handheld
- const cycle=new URLSearchParams(location.search).get('light')
+ const options=new URLSearchParams(location.search)
+ let mode=options.get('quality')
+ try{mode??=localStorage.getItem('coastal.graphics.v1')}catch{}
+ let ultra=mode==='ultra',quality=mode!=='low'
+ const cycle=options.get('light')
  if(['day','dusk','night'].includes(cycle))light.mode=cycle
- let zoom=1,angle=0,elevation=.583,dist=38,wide=38,drive=31,quality=true
+ let zoom=1,angle=0,elevation=.583,dist=38,wide=38,drive=31
  let baseFov=camera.fov,placeNear=-1
  function resize(){
  const scale=graphics&&!ultra?[1,.8,.625][budget.tier]:1
  let a=camera.aspect=innerWidth/innerHeight
  baseFov=camera.fov=view===1?lens(a):29+30*clamp((1.01-a)/.62,0,1)
  wide=clamp(54/a,32.5,43);drive=clamp(38/a,29.3,38)
- camera.updateProjectionMatrix();renderer.setPixelRatio(quality?min(ultra?2:1.5,devicePixelRatio,Math.sqrt((ultra?8300000:3000000)/(innerWidth*innerHeight)))*scale:.82);renderer.setSize(innerWidth,innerHeight,false)
+ camera.updateProjectionMatrix();renderer.setPixelRatio(quality?min(ultra?2:1.45,devicePixelRatio,Math.sqrt((ultra?7200000:2850000)/(innerWidth*innerHeight)))*scale:.82);renderer.setSize(innerWidth,innerHeight,false)
  renderer.shadowMap.enabled=quality
  graphics?.resize(quality,ultra?0:budget.tier)
  }
@@ -147,7 +152,7 @@ async function start(){
  function clear(){keys.clear();control.gas=control.turn=control.pedal=0;pressed=false;pointers.clear();for(const p of document.querySelectorAll('.pedal'))p.classList.remove('on');$('#stick i').style.transform='none'}
  function jump(i,timed=false){
  endRally();lastPlace=null
- clear();practice=null;acc=0;lap.stop();run.stop();motor.reset(i);near=i;prompt.innerHTML='';meadow.prev=null;fx.clear();snap=true;moved=i!==0;angle=i===5?-.53:i===18?.44:0;elevation=.583;zoom=i===trailStop?1.12:1;kick=0
+ clear();practice=null;acc=0;lap.stop();run.stop();motor.reset(i);career.reset();near=i;prompt.innerHTML='';meadow.prev=null;fx.clear();snap=true;moved=i!==0;angle=i===5?-.53:i===18?.44:0;elevation=.583;zoom=i===trailStop?1.12:1;kick=0
  if(timed){if(i===trailStop)run.start();else{motor.restoreProps();lap.start()}$('#notice').hidden=true}
  panel.close();cnv.focus({preventScroll:true});if(!timed)note(stops[i].place)
  }
@@ -159,7 +164,7 @@ async function start(){
  elevation=practice.firmSide?.83:.68;zoom=practice.firmSide?.95:.88;note(practice.name)
  }
  function garage(){
-  return '<article><h2>Truck paint</h2><p>Finish rallies on different districts to unlock colours. Collect all 52 stamps for Sea glass.</p><div class="switches">'+finishes.map(([name,color,level,stamps],id)=>'<button data-paint="'+id+'" aria-pressed="'+(id===trip.finish)+'" '+(trip.unlocked(id)?'':'disabled')+'><i class="swatch" style="background:#'+color.toString(16).padStart(6,'0')+'"></i>'+name+(trip.unlocked(id)?'':' · '+(stamps?stamps+' stamps':level+(level===1?' rally':' rallies')))+'</button>').join('')+'</div></article>'
+  return '<article><h2>Truck paint</h2><p>Earn new paint at levels 2, 4 and 7 or finish different rallies. Collect all 52 stamps for Sea glass.</p><div class="switches">'+finishes.map(([name,color,level,stamps,rank],id)=>'<button data-paint="'+id+'" aria-pressed="'+(id===trip.finish)+'" '+(trip.unlocked(id)?'':'disabled')+'><i class="swatch" style="background:#'+color.toString(16).padStart(6,'0')+'"></i>'+name+(trip.unlocked(id)?'':' · '+(rank?'Level '+rank:stamps?stamps+' stamps':level+(level===1?' rally':' rallies')))+'</button>').join('')+'</div></article>'
  }
  function read(i){
  if(i>=stops.length)return readPlace(i-stops.length)
@@ -176,7 +181,7 @@ async function start(){
  function map(){clear();show('Coastal Drive','<div class="mapgrid"><div><button data-events>Rallies &amp; speed traps  →</button><button id="trial" data-read="19">Copper Ridge · Off-road trail →</button><canvas id="chart" width="1400" height="1050" aria-label="World map"></canvas><p>Choose a stop to read about it. Tap a green dot or any spot on the map to set a destination, or use Go to take the car there.</p>'+(dest?'<button data-clear-dest class="plain">Clear destination</button>':'')+'</div><div>'+list()+placeList()+'</div></div>',true,'Highland Rally  /  World map');chart(rig.car)}
  function help(){
  clear()
- const rows=[['Drive and steer','WASD / arrows'],['Brake and slide','B'],['Boost','Shift'],['Jump','Space'],['Read nearby stop','Enter'],['Map','M'],['Reset or recover','R'],['Settings','Esc'],['Play or pause music','N'],['Auxiliary roof lights','L · on / full beam / off'],['Horn','H'],['Orbit view only','Drag · Scroll'],['Save photo','P']]
+ const rows=[['Drive and steer','WASD / arrows'],['Brake and slide','B'],['Boost','Shift'],['Jump','Space'],['Read nearby stop','Enter'],['Map','M'],['Reset or recover','R'],['Settings','Esc'],['Play or pause music','N'],['Auxiliary roof lights','L · on / full beam / off'],['Horn','H'],['Chase and orbit','Drag · Scroll'],['Centre chase camera','C · R3'],['Save photo','P'],['Frame rate','F']]
  show('Settings','<h2>Camera</h2><div class="switches">'+['Orbit','Rear chase','Overview'].map((v,i)=>'<button data-view="'+i+'" aria-pressed="'+(view===i)+'">'+v+'</button>').join('')+'</div><h2>Graphics</h2><div class="switches">'+['ultra','adaptive','low'].map(q=>'<button data-quality="'+q+'" aria-pressed="'+(quality?(ultra?q==='ultra':q==='adaptive'):q==='low')+'">'+q.toUpperCase()+'</button>').join('')+'</div><h2>Light</h2><div class="switches">'+['auto','day','dusk','night'].map(v=>'<button data-mode="'+v+'" aria-pressed="'+(v===light.mode)+'">'+v[0].toUpperCase()+v.slice(1)+'</button>').join('')+'</div><p>Auto cycles through a full day in just over three minutes.</p>'+rows.map(a=>'<div class="row">'+a[0]+'<b>'+a[1]+'</b></div>').join('')+'<article><h2>Xbox &amp; PlayStation</h2><p>Connect a controller, then press any button. '+(pad.current?(pad.ps?'PlayStation':'Xbox-style')+' controller connected.':'Use a browser with standard gamepad support.')+'</p>'+
  [['Steer · Look','Left · Right stick'],['Accelerate','RT / R2'],['Brake then reverse','LT / L2'],['Handbrake · Back','B / ○'],['Select · Open stop','A / ×'],['Jump','X / □'],['Boost','RB / R1'],['Horn','LB / L1'],['Reset or recover','Y / △'],['Map','View / Share'],['Settings','Menu / Options'],['Music · Centre view','L3 · R3'],['Navigate menu','D-pad']].map(([a,b])=>'<div class="row padkey">'+a+'<b>'+b+'</b></div>').join('')+'</article><div class="switches"><button data-camera>Reset view</button><button data-home>Return home</button><button data-reset>Reset car</button><button data-restore>Restore world</button><button data-shot>Save photo</button></div><small>Coastal Drive · Highland Rally</small>')
  }
@@ -193,18 +198,43 @@ async function start(){
  const mini=$('#mini'),mctx=mini.getContext('2d'),destEl=$('#dest')
  const beacon=new T.Mesh(new T.CylinderGeometry(.8,.8,80,12,1,true),new T.MeshBasicMaterial({color:0xffc94a,transparent:true,opacity:.42,fog:false,depthWrite:false,side:T.DoubleSide}))
  beacon.visible=false;beacon.frustumCulled=false;scene.add(beacon)
- let planT=-9,miniZoom=0,miniFrame=0,destText=''
- const VIEW=[180,400,1000]
+ let planT=-9,miniZoom=0,destText=''
+ const guide=new Guidance()
+ let lastMap=-2,info=null,awardTimer
+ function progress(){
+  const {level,xp}=career
+  $('#rank').textContent='LV '+level
+  $('#xp').textContent=xp.toLocaleString()+' XP'
+  $('#rankBar').style.transform='scaleX('+((xp-threshold(level))/(threshold(level+1)-threshold(level)))+')'
+ }
+ function driver(){
+  clear()
+  const records=Object.keys(trip.records).length
+  const best=cameras.filter((c,i)=>traps.best[i]>=c.goal).length
+  show('Driver level '+career.level,'<p>'+career.xp+' XP · '+(threshold(career.level+1)-career.xp)+' XP to level '+(career.level+1)+'</p><div class="row">Distance<b>'+(career.metres/1000).toFixed(2)+' km</b></div><div class="row">Discoveries<b>'+trip.visited.size+' / 52</b></div><div class="row">Rallies completed<b>'+records+' / '+eventCount+'</b></div><div class="row">Speed targets<b>'+best+' / 8</b></div><h2>Driving skills</h2><p>Earn 50 XP for a new stop, 100 XP for each speed target and 200 XP for a finish or 250 XP for a rally personal best. Link clean jumps, power slides and 110 m sprints over 86 km/h for bonus XP.</p><button data-events>Race calendar →</button>'+garage())
+ }
+ $('#career').onclick=driver
+ career.onAward=(name,points,levelUp)=>{
+  progress()
+  const reward=levelUp&&finishes.find(f=>f[4]===career.level)
+  const badge=$('#award')
+  badge.textContent=(levelUp?'LEVEL '+career.level+'  ·  ':'')+name+'  +'+points+' XP'+(reward?' · '+reward[0]+' unlocked':'')
+  badge.hidden=false;clearTimeout(awardTimer);awardTimer=setTimeout(()=>badge.hidden=true,2300)
+ }
+ progress()
+ addEventListener('pagehide',()=>{career.save();rear.save()})
+ trip.onStamp=()=>career.award('New discovery',50)
+ traps.onTarget=i=>career.award('Speed target',100,'speed'+i)
+
  let lastPlace=null
  function endRally(){trip.stop();clearDest();markers.show(null)}
  function routeGate(){
-  if(!trip.target)return
-  const p=trip.target
-  setDest(p.name,p.x,p.z)
-  beacon.visible=false
+  const {target:p,rally}=trip
+  if(!p||!rally)return
+  setDest(p.name,p.x,p.z,rally)
   markers.show(p)
  }
- trip.onFinish=(id,t,best)=>{endRally();note((best?'Personal best · ':'Finished · ')+clock(t));pad.pulse(.55,210)}
+ trip.onFinish=(id,t,best)=>{career.award(best?'Personal best':'Rally finish',best?250:200);endRally();note((best?'Personal best · ':'Finished · ')+clock(t));pad.pulse(.55,210)}
  trip.onGate=()=>{routeGate();pad.pulse(.35,92)}
  function showEvents(){
   const stages=districts.map((d,i)=>'<button data-rally="'+i+'">'+d.name+'<small>'+km(d.line).toFixed(2)+' km · '+(trip.records[i]?clock(trip.records[i]):'Start rally')+'</small></button>').join('')
@@ -219,12 +249,22 @@ async function start(){
  function recoverRally(){
   relocate(trip.recover());routeGate();note('Last checkpoint · +5 s')
  }
- function setDest(name,x,z){dest={name,x,z};plan=null;planT=-9;destEl.hidden=false;beacon.position.set(x,height(x,z)+38,z);beacon.visible=true;note('Destination: '+name);panel.close()}
- function clearDest(){dest=null;plan=null;beacon.visible=false;destEl.hidden=true;destText=''}
+ function setDest(name,x,z,rally=null){
+  const gate=rally&&rally.next+1<rally.checkpoints.length?rally.next+1:0
+  dest={name,x,z,gate}
+  plan=rally?.line?guide.stagePlan(rally):null
+  info=null;lastMap=-2;planT=-9;destEl.hidden=false
+  beacon.visible=!rally
+  if(!rally){
+   beacon.position.set(x,height(x,z)+38,z)
+   note('Destination: '+name);panel.close()
+  }
+ }
+ function clearDest(){dest=null;plan=null;info=null;lastMap=-2;beacon.visible=false;destEl.hidden=true;destText=''}
  onPick=(...args)=>{endRally();setDest(...args)}
  onPlace=readPlace
  destEl.onclick=endRally
- mini.onclick=()=>{miniZoom=(miniZoom+1)%VIEW.length}
+ mini.onclick=()=>{miniZoom=(miniZoom+1)%3;lastMap=-2}
  function readPlace(i){
  const p=places[i];if(!p)return
  clear()
@@ -233,50 +273,28 @@ async function start(){
  function placeYaw(p){const r=planRoute(p.x,p.z,0,2).points,n=r[1]||[p.x+1,p.z];return Math.atan2(-(n[1]-p.z),n[0]-p.x)}
  function jumpTo(p){endRally();lastPlace=p;relocate(p)}
  function relocate(p){
+ career.reset()
  clear();practice=null;acc=0;lap.stop();run.stop();motor.reset(motor.last,{x:p.x,z:p.z,yaw:p.yaw??placeYaw(p)})
  meadow.prev=null;fx.clear();snap=true;moved=true;angle=0;elevation=.583;zoom=1;kick=0
  panel.close();cnv.focus({preventScroll:true});note(p.name)
  }
  function updateNav(pos,time){
- mini.hidden=!backing||run.active||panel.open
- if(!dest)return
- const d=hypot(dest.x-pos.x,dest.z-pos.z)
- if(!trip.rally&&d<10){note('Arrived at '+dest.name);clearDest();return}
- if(!plan||time-planT>3.5){plan=planRoute(pos.x,pos.z,dest.x,dest.z);planT=time}
- const m=Math.round((plan.connected?plan.length:d)/10)*10
- const text=dest.name+' · '+(m>=1000?(m/1000).toFixed(1)+' km':m+' m')+(plan.connected?'':' · off-road')
- if(text!==destText){destText=text;destEl.textContent=text+'  ✕'}
+  mini.hidden=!backing||run.active||panel.open
+  if(mini.hidden||time-lastMap<.048)return
+  lastMap=time
+  if(dest){
+   if(!trip.rally&&hypot(dest.x-pos.x,dest.z-pos.z)<8){note('Arrived at '+dest.name);clearDest()}
+   else if(!plan||(!trip.rally?.line&&time-planT>.66&&(!plan.connected||info?.offset>10))){
+    plan=planRoute(pos.x,pos.z,dest.x,dest.z);planT=time
+   }
+  }
+  info=guide.draw(mctx,pos,rig.car,backing,plan,dest,miniZoom,abs(motor.speed))
+  if(!dest)return
+  const metres=Math.round(info.remaining)
+  const text=dest.name+' · '+(metres>=1000?(metres/1000).toFixed(1)+' km':metres+' m')+(plan.connected?'':' · off-road')
+  if(text!==destText){destText=text;destEl.textContent=text+'  ×'}
  }
- function drawMini(pos){
- if(mini.hidden)return
- const W=mini.width,H=mini.height,view=VIEW[miniZoom],s=W/view,cy=H*.64
- const f=V(1,0,0).applyQuaternion(rig.car.quaternion),a=-PI/2-Math.atan2(f.z,f.x)
- mctx.save();mctx.fillStyle='#1c4a5e';mctx.fillRect(0,0,W,H)
- mctx.translate(W/2,cy);mctx.rotate(a);mctx.scale(s,s);mctx.translate(-(pos.x-X0),-(pos.z-Z0))
- mctx.imageSmoothingEnabled=true;mctx.drawImage(backing,0,0)
- mctx.fillStyle='#2f7d6b';mctx.strokeStyle='#fff';mctx.lineWidth=1.6/s
- for(const p of places){if(abs(p.x-pos.x)>view||abs(p.z-pos.z)>view)continue;mctx.beginPath();mctx.arc(p.x-X0,p.z-Z0,4.2/s,0,TAU);mctx.fill();mctx.stroke()}
- if(plan){
- mctx.lineJoin='round';mctx.lineCap='round';mctx.beginPath()
- plan.points.forEach(([x,z])=>mctx.lineTo(x-X0,z-Z0))
- mctx.strokeStyle='#fff';mctx.lineWidth=7/s;mctx.stroke();mctx.strokeStyle='#1e88e5';mctx.lineWidth=4.2/s;mctx.stroke()
- }
- if(dest){mctx.fillStyle='#e53935';mctx.strokeStyle='#fff';mctx.lineWidth=2/s;mctx.beginPath();mctx.arc(dest.x-X0,dest.z-Z0,6/s,0,TAU);mctx.fill();mctx.stroke()}
- mctx.restore()
- // The destination as an edge arrow when it is off the map.
- if(dest){
- const dx=dest.x-pos.x,dz=dest.z-pos.z,sx=(dx*Math.cos(a)-dz*Math.sin(a))*s,sy=(dx*Math.sin(a)+dz*Math.cos(a))*s
- if(abs(sx)>W/2-14||sy<-cy+14||sy>H-cy-14){
- const k=Math.min((W/2-16)/Math.max(abs(sx),1),(sy<0?cy-16:H-cy-16)/Math.max(abs(sy),1)),ex=W/2+sx*k,ey=cy+sy*k
- mctx.save();mctx.translate(ex,ey);mctx.rotate(Math.atan2(sy,sx)+PI/2);mctx.fillStyle='#e53935';mctx.strokeStyle='#fff';mctx.lineWidth=3
- mctx.beginPath();mctx.moveTo(0,-11);mctx.lineTo(9,8);mctx.lineTo(-9,8);mctx.closePath();mctx.stroke();mctx.fill();mctx.restore()
- }
- }
- mctx.save();mctx.translate(W/2,cy);mctx.fillStyle='#fff';mctx.strokeStyle='#ff572c';mctx.lineWidth=4
- mctx.beginPath();mctx.moveTo(0,-15);mctx.lineTo(11,11);mctx.lineTo(0,5);mctx.lineTo(-11,11);mctx.closePath();mctx.stroke();mctx.fill();mctx.restore()
- mctx.fillStyle='#fff';mctx.font='800 20px Coast, Arial';mctx.textAlign='left';mctx.fillText(view>=1000?'1 km':view+' m',14,H-14)
- }
- setTimeout(()=>{if(!backing)makeBacking()},1200)
+ makeBacking()
  const AUX=['Auxiliary lights: on','Auxiliary lights: full beam','Auxiliary lights: off']
  function cycleAux(){const n=((light.auxState||0)+1)%3;light.setAux(n);note(AUX[n]);$('#aux').dataset.state=n}
  $('#aux').onclick=cycleAux
@@ -304,8 +322,8 @@ async function start(){
  if('home'in d)jump(0)
  if('reset'in d){panel.close();resetCar()}
  if('restore'in d){motor.restoreProps();meadow.restore();jump(motor.last)}
- if('camera'in d){snap=true;angle=0;elevation=.583;zoom=1;panel.close()}
- if('quality'in d){quality=d.quality!=='low';ultra=d.quality==='ultra';resize();panel.close()}
+ if('camera'in d){rear.reset();rear.save();snap=true;angle=0;elevation=.583;zoom=1;panel.close()}
+ if('quality'in d){quality=d.quality!=='low';ultra=d.quality==='ultra';try{localStorage.setItem('coastal.graphics.v1',d.quality)}catch{}resize();panel.close()}
  if('paint'in d&&trip.unlocked(+d.paint)){trip.repaint(+d.paint);rig.extras.paint.color.set(finishes[trip.finish][1]);panel.close();note(finishes[trip.finish][0])}
  if('shot'in d)photo()
  }
@@ -316,6 +334,7 @@ async function start(){
  }
  const recovery=$('#recovery'),sink=$('#sink')
  function resetCar(){
+ career.reset()
  if(trip.rally)return recoverRally()
  if(lastPlace&&!run.active&&!lap.active)return jumpTo(lastPlace)
  if(run.active)return recover()
@@ -327,14 +346,22 @@ async function start(){
  else jump(lap.active?5:motor.last,lap.active)
  }
  recovery.onclick=resetCar
+ let nextCrash=0
+ motor.impacts.onBreak=type=>{
+  if(motor.clock>=nextCrash){
+   nextCrash=motor.clock+.38
+   pad.pulse(.28,65)
+   if(['crate','tyres','cone'].includes(type))career.award('Smash',10)
+  }
+ }
  motor.onStuck=()=>{pad.pulse(.8,285);kick=.048}
  race.onclick=()=>{if(trip.rally){endRally();note('Rally ended');return}note(run.active?'Trail run ended':'Lap ended');lap.stop();run.stop()}
  run.onGate=()=>{kick=.019;pad.pulse(.22,88)}
- run.onFinish=()=>{pad.pulse(.6,260);read(trailStop)}
+ run.onFinish=()=>{career.award('Copper Ridge',200);pad.pulse(.6,260);read(trailStop)}
  motor.onRough=v=>{if(v>.033)pad.pulse(min(.48,v*2.35),55)}
  lap.onGate=()=>{kick=.019}
- lap.onFinish=v=>{read(5)}
- motor.onRescue=()=>{if(trip.rally)return recoverRally();if(lastPlace)return jumpTo(lastPlace);if(run.active){recover();return}if(practice&&motor.last===trailStop){trySection(practice.i);return}lap.stop();snap=true;fx.clear();note('Back on the road')}
+ lap.onFinish=v=>{career.award('West Head',200);read(5)}
+ motor.onRescue=()=>{career.reset();if(trip.rally)return recoverRally();if(lastPlace)return jumpTo(lastPlace);if(run.active){recover();return}if(practice&&motor.last===trailStop){trySection(practice.i);return}lap.stop();snap=true;fx.clear();note('Back on the road')}
  motor.onSplash=(p,v)=>{fx.splash(p,v);pad.pulse(.25,135)}
  motor.onJump=()=>{kick=.045}
  motor.impact=v=>{pad.pulse(min(.78,v*.066),82);kick=max(kick,min(.18,v*.015))}
@@ -365,11 +392,13 @@ async function start(){
  keys.add(k);if(e.repeat)return
  if(k==='Space')pressed=true
  if(k==='KeyR')resetCar()
+ if(k==='KeyC'&&view===1){rear.reset();rear.save();snap=true}
  if(k==='KeyM')map()
  if(k==='KeyN')toggle()
  if(k==='KeyL')cycleAux()
  if(k==='KeyH')sound.horn()
  if(k==='KeyP')photo()
+ if(k==='KeyF'){stats.hidden=!stats.hidden;frameCount=0;elapsed=0}
  if(k==='Escape'||k==='Slash'){e.preventDefault();help()}
  },true)
   addEventListener('keyup',e=>keys.delete(e.code))
@@ -442,13 +471,23 @@ async function start(){
  if(!p){cnv.style.cursor=hit(e.clientX,e.clientY)<0?'grab':'pointer';return}
  let dx=e.clientX-p.x,dy=e.clientY-p.y,old=pointers.size>1?span():0
  p.move+=abs(dx)+abs(dy);p.x=e.clientX;p.y=e.clientY
+ if(view===1){
+  if(old){for(const q of pointers.values())q.move=20;rear.adjust(0,0,old/max(1,span()))}
+  else rear.adjust(-dx*.007,dy*.004)
+  return
+ }
  if(view!==0)return
  if(old){for(let q of pointers.values())q.move=20;zoom=clamp(zoom*old/span(),.47,1.63)}
  else {angle-=dx*.007;elevation=clamp(elevation+dy*.004,.31,1.24)}
  }
- cnv.onpointerup=e=>{let p=pointers.get(e.pointerId);pointers.delete(e.pointerId);if(p&&p.move<5)read(hit(p.x,p.y))}
+ cnv.onpointerup=e=>{let p=pointers.get(e.pointerId);pointers.delete(e.pointerId);if(view===1&&p?.move>=5)rear.save();if(p&&p.move<5)read(hit(p.x,p.y))}
  cnv.onpointercancel=e=>pointers.delete(e.pointerId)
- cnv.onwheel=e=>{e.preventDefault();if(view!==0)return;zoom=clamp(zoom*Math.exp(e.deltaY*.001),.47,1.63)}
+ let wheelTimer
+ cnv.onwheel=e=>{e.preventDefault();if(view===1){
+  rear.adjust(0,0,Math.exp(e.deltaY*.001))
+  clearTimeout(wheelTimer);wheelTimer=setTimeout(()=>rear.save(),250);return
+ }
+ if(view!==0)return;zoom=clamp(zoom*Math.exp(e.deltaY*.001),.47,1.63)}
  $('#ticks').innerHTML=Array.from({length:37},(_,i)=>'<path d="M60 7V'+(i%4?12:17)+'" stroke="'+(i>28?'#ff643c':'#fff8df')+'" stroke-width="'+(i%4?1.35:2.4)+'" transform="rotate('+(i*7.5-135)+' 60 60)"/>').join('')
  function padAction(action){
  if(action==='connected'){note('Controller connected');document.body.classList.add('pad');return}
@@ -468,6 +507,7 @@ async function start(){
  if(action==='horn')sound.horn()
  if(action==='music')toggle()
  if(action==='reset')resetCar()
+ if(view===1&&action==='centre'){rear.reset();rear.save();snap=true}
  if(view===0&&action==='centre'){elevation=.583;angle=0;zoom=1}
  }
  for(const evt of ['keydown','pointerdown'])addEventListener(evt,()=>document.body.classList.remove('pad'))
@@ -503,11 +543,27 @@ async function start(){
 
  // ?at=x,z[,yaw] starts the drive at a world position, handy for sharing a spot.
  const at=new URLSearchParams(location.search).get('at')
- if(at){const [x,z,yaw=0]=at.split(',').map(Number);if(isFinite(x)&&isFinite(z)){motor.reset(0,{x,z,yaw});snap=true;moved=true;angle=0}}
+ if(at){const [x,z,yaw=0]=at.split(',').map(Number);if(isFinite(x)&&isFinite(z)&&isFinite(yaw)&&x>X0&&x<X1&&z>Z0&&z<Z1){motor.reset(0,{x,z,yaw});snap=true;moved=true;angle=0}}
+ const stats=$('#fps')
+ stats.hidden=!options.has('fps')
+ let frameCount=0,elapsed=0
  function frame(now){
+ if(!stats.hidden&&!panel.open&&!document.hidden&&now>stamp){
+  elapsed+=now-stamp
+  frameCount++
+  if(elapsed>=1000){
+   const value=Math.round(1000*frameCount/elapsed)
+   stats.textContent=value+' FPS · '+(graphics?(quality?(ultra?'Ultra':'Adaptive '+[100,80,63][budget.tier]+'%'):'Low'):'Software')
+   frameCount=0;elapsed=0
+  }
+ }
  let delta=min(renderer instanceof Software?.27:.1,max(0,(now-stamp)*.001));stamp=now
  padState=document.hidden||!document.hasFocus()?{gas:0,turn:0,look:0,tilt:0}:pad.poll(now)
  for(const event of padState.events||[])padAction(event)
+ if(view===1&&!panel.open&&!document.hidden&&(padState.look||padState.tilt)){
+  rear.adjust(-padState.look*delta*2.6,padState.tilt*delta*1.41)
+  clearTimeout(wheelTimer);wheelTimer=setTimeout(()=>rear.save(),350)
+ }
  if(view===0&&!panel.open&&!document.hidden){
  angle-=padState.look*delta*2.6
  elevation=clamp(elevation+padState.tilt*delta*1.41,.31,1.24)
@@ -516,7 +572,7 @@ async function start(){
  if(panel.open||document.hidden){requestAnimationFrame(frame);return}
  if(quality&&!ultra&&graphics&&budget.observe(delta*1000))resize()
  acc+=delta
- while(acc>=dt){motor.step(state);pressed=false;acc-=dt;lap.update(motor.body.translation(),motor.body.linvel(),dt);run.update(motor.body.translation(),motor.body.linvel(),dt);trip.update(motor.body.translation(),motor.body.linvel(),dt,motor.ground&&!motor.water)
+ while(acc>=dt){motor.step(state);career.step(motor,dt);pressed=false;acc-=dt;lap.update(motor.body.translation(),motor.body.linvel(),dt);run.update(motor.body.translation(),motor.body.linvel(),dt);trip.update(motor.body.translation(),motor.body.linvel(),dt,motor.ground&&!motor.water)
  const trap=traps.sample(motor.body.translation(),abs(motor.speed)*3.6,motor.ground&&!motor.water)
  if(trap)note(trap)
  if(panel.open)break}
@@ -526,15 +582,15 @@ async function start(){
  motor.draw(rig,braking,snap?1:acc/dt)
  contactShadows(rig,motor.road)
  let pos=rig.car.position,v=motor.body.linvel()
- updateNav(pos,t);if((miniFrame++&3)===0)drawMini(pos)
- const speed=hypot(v.x,v.z),h=max(0,height(pos.x,pos.z))
+ updateNav(pos,t)
+ const speed=hypot(v.x,v.z),h=max(0,visibleHeight(pos.x,pos.z))
 
  const digits=$('#digits'),kph=String(Math.round(speed*3.6))
  if(digits.textContent!==kph)digits.textContent=kph
- $('#needle').setAttribute('transform','rotate('+(min(270,speed*6.2)-135)+' 60 60)')
+ $('#needle').setAttribute('transform','rotate('+(min(270,speed*6.48)-135)+' 60 60)')
 
  if(view===1){
-  angle=rear.update(camera,follow,rig.car,roadHeight,delta,snap)
+  angle=rear.update(camera,follow,rig.car,visibleHeight,delta,snap)
   kick=0;snap=false
  }else if(view===2){
   follow.copy(pos);camera.position.copy(pos).add(V(0,43,23));angle=0;camera.lookAt(follow);snap=false
@@ -552,7 +608,7 @@ async function start(){
  for(let i=1;i<=12;i++){
   const u=i/12
   const x=follow.x+(camera.position.x-follow.x)*u,z=follow.z+(camera.position.z-follow.z)*u
-  camera.position.y=max(camera.position.y,follow.y+(roadHeight(x,z)+.46-follow.y)/u)
+  camera.position.y=max(camera.position.y,follow.y+(visibleHeight(x,z)+.46-follow.y)/u)
  }
  const fov=baseFov+min(speed,40)*.1+(state.boost&&state.gas>0?1.4:0)
  camera.fov+=(fov-camera.fov)*(1-Math.exp(-4*delta));camera.updateProjectionMatrix()

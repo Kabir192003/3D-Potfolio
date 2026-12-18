@@ -149,8 +149,8 @@ const probe={value:null},hasProbe={value:false}
 export function vehicleFinish(color,kind){
  const window=kind==='glass',paint=kind==='paint'
  const mat=new T.MeshPhysicalMaterial({
-  color,metalness:window?.18:paint?.38:.77,roughness:window?.095:paint?.24:.33,
-  clearcoat:window?.86:paint?1:.22,clearcoatRoughness:window?.055:.14
+  color,metalness:window?.18:paint?.48:.77,roughness:window?.095:paint?.21:.31,
+  clearcoat:window?.86:paint?1:.22,clearcoatRoughness:window?.055:.098
  })
  mat.customProgramCacheKey=()=>kind
  mat.onBeforeCompile=s=>{
@@ -163,7 +163,13 @@ export function vehicleFinish(color,kind){
    if(hasProbe)env=textureCube(probe,R,${window?'0.0':paint?'1.25':'2.2'}).rgb;
    float grazing=pow(1.-clamp(dot(eye,normal),0.,1.),4.);
    vec3 shine=${window?'vec3(.088,.115,.132)':paint?'vec3(.083,.068,.066)':'diffuseColor.rgb*.61'};
-   outgoingLight+=env*mix(shine,vec3(.69),grazing);
+   outgoingLight+=env*mix(shine,vec3(.73),grazing);
+   ${paint?`// Thin metallic base coat under the clear lacquer.
+   vec3 N=inverseTransformDirection(normal,viewMatrix);
+   float rim=pow(1.-clamp(dot(eye,normal),0.,1.),2.);
+   float glint=pow(max(0.,dot(R,solar)),44.);
+   outgoingLight+=radiance*(glint*.34+rim*.018)*(1.-moonlight);
+   outgoingLight+=diffuseColor.rgb*(.12+.09*N.y)*(1.-moonlight*.78);`:''}
    ${window?`// Shade the glass at low viewing angles, keeping the probe reflection.
    float upper=dot(inverseTransformDirection(eye,viewMatrix),vec3(0.,1.,0.));
    outgoingLight*=mix(.67,1.,smoothstep(-.21,.38,upper));`:''}
@@ -192,7 +198,7 @@ export class VehicleProbe {
   const night=air.moonlight.value,warm=air.dusk.value
   const reset=!hasProbe.value||this.last.distanceToSquared(car.position)>64||
    Math.abs(this.night-night)>.17||Math.abs(this.warm-warm)>.21
-  if(!reset&&t-this.time<(this.last.distanceToSquared(car.position)>.025?.048:.2))return
+  if(!reset&&t-this.time<(this.last.distanceToSquared(car.position)>.025?.078:.35))return
   this.last.copy(car.position)
   this.time=t;this.night=night;this.warm=warm
   eye.position.copy(car.position);eye.position.y+=1.24
