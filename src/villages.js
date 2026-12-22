@@ -1,0 +1,255 @@
+import * as T from 'three'
+import {sampleLand,distance,solid} from './land.js'
+import {districts,outposts} from './mainland.js'
+import {scene} from './art.js'
+import {detailLayer} from './detail.js'
+import {Masonry,townhouse,villageMaterial} from './village-models.js'
+import {recordPlot} from './plots.js'
+export {urban} from './plots.js'
+
+const {hypot,abs,min,max,sin,cos,floor,PI}=Math
+const paint=[
+ [0xe3d7bb,0xacc0be,0xb7b49c,0xddd4c6,0xc1916c,0x788f93],
+ [0xb78865,0x866754,0xdfc9a1,0x8c5141,0xa2957c,0xdfdabf],
+ [0xcbbeac,0xe9e0cd,0x9ca99e,0x859d9d,0xcdb08e,0xab9e96],
+ [0xe8c5a1,0xad8064,0x8fa49b,0xe6d6ac,0xeaecd8,0xc0877a]
+]
+const iron=0x323834,cement=0xb6aea1,wood=0x634939
+const batches=[]
+export const villageStats={buildings:0,shops:0,towns:[],sites:[]}
+
+// Around each stop, sample the actual approach and departure tangents in
+// order along the loop, including the seam between the last and first points.
+function street(p){
+ const line=districts[p.region].line
+ const start=line.reduce((k,a,i)=>hypot(a.x-p.x,a.z-p.z)<hypot(line[k].x-p.x,line[k].z-p.z)?i:k,0)
+ const n=line.length-1,reach=p.region<8?38:51
+ const at=i=>line[(i+start+n)%n]
+ const list=[]
+ for(let i=-reach;i<=reach;i++){
+  const a=at(i-1),b=at(i+1),q=at(i)
+  list.push({x:q.x,z:q.z,i,yaw:Math.atan2(a.z-b.z,b.x-a.x)})
+ }
+ return list
+}
+// Separating-axis test including roof eaves. Lots on the inside of a bend
+// have less frontage than lots on the outside.
+function overlaps(a,b){
+ const dx=a.x-b.x,dz=a.z-b.z
+ if(dx*dx+dz*dz>169)return false
+ const t=abs(a.c*b.c+a.s*b.s),u=abs(a.s*b.c-a.c*b.s)
+ return abs(dx*a.c-dz*a.s)<a.w+t*b.w+u*b.d&&abs(dx*a.s+dz*a.c)<a.d+t*b.d+u*b.w&&
+  abs(dx*b.c-dz*b.s)<b.w+t*a.w+u*a.d&&abs(dx*b.s+dz*b.c)<b.d+t*a.d+u*a.w
+}
+function survey(p,side,m,lots,clear,setback){
+ const r=side===1?p.yaw:p.yaw+PI,c=cos(r),s=sin(r),offset=setback+m.d/2
+ const x=p.x-offset*s,z=p.z-offset*c
+ if(!clear(x,z))return
+ const lot={x,z,r,c,s,w:m.w/2+.34,d:m.d/2+.36}
+ if(lots.some(q=>overlaps(lot,q)))return
+ let low=Infinity,high=-Infinity,lintel=-Infinity,door=-Infinity
+ for(const a of [-1,-.5,0,.5,1])for(const b of [-1,0,1]){
+  const u=x+c*a*lot.w+s*b*lot.d,v=z-s*a*lot.w+c*b*lot.d
+  const y=sampleLand(u,v)
+  if(!clear(u,v)||distance(u,v)<5.57||y<.075)return
+  low=min(low,y);high=max(high,y)
+  if(b===1){
+   lintel=max(lintel,y)
+   if(!a)door=y
+  }
+ }
+ if(high-low>1.65||lintel-door>.39||high-door>.86)return
+ const y=max(lintel+.19,high-.18)
+ if(y-low>1.65)return
+ return {...lot,y,door}
+}
+function furniture(kind){
+ const g=new Masonry(),box=g.box.bind(g)
+ if(kind==='pole'){
+  box(wood,0,3.55,0,.174,7.54,.174,6)
+  box(wood,0,6.95,0,.183,.16,1.52,6)
+  for(const z of [-.61,0,.61]){
+   box(iron,0,7.078,z,.109,.29,.098)
+   box(0xc9c5b1,0,7.187,z,.141,.102,.127)
+  }
+  box(0x5e6360,.165,5.188,.02,.213,.435,.291)
+  for(const i of [1.01,1.309,5.44])box(iron,0,i,0,.186,.078,.186)
+ }else if(kind==='lamp'){
+  box(iron,0,1.798,0,.101,3.76,.101)
+  box(iron,0,.277,0,.255,.564,.255)
+  box(iron,0,3.65,0,.435,.121,.437)
+  box(0xffe6aa,0,3.967,0,.327,.556,.327,5)
+  for(const x of [-.155,.155])for(const z of [-.155,.155])box(iron,x,3.975,z,.03,.562,.03)
+  box(iron,0,4.264,0,.535,.104,.535)
+  box(iron,0,4.372,0,.312,.126,.31)
+  box(iron,0,4.505,0,.095,.173,.095)
+ }else if(kind==='planter'){
+  box(wood,0,.214,0,1.27,.451,.56,6)
+  for(const s of [-1,1])box(iron,.515*s,.202,0,.076,.476,.58)
+  box(0x465b29,0,.54,0,1.29,.251,.63,10)
+  for(let i=0;i<13;i++)box(i%2?0xa82f42:0xffe6be,.566*sin(i*31),.682+.065*cos(i*27),.213*cos(i*41),.157,.112,.129,0,i*1.52,i*.71)
+ }else{
+  for(const x of [-.587,.587]){
+   box(iron,x,.221,0,.122,.508,.466)
+   box(iron,x,.68,-.227,.129,.591,.096)
+  }
+  for(let j=0;j<3;j++){
+   box(wood,0,.62+.136*j,-.179,1.57,.108,.073,6)
+   box(wood,0,.468,.164-.131*j,1.57,.079,.119,6)
+  }
+ }
+ return {id:kind,geometry:g.geometry()}
+}
+function local(p,side,d){
+ const x=p.x-side*d*sin(p.yaw),z=p.z-side*d*cos(p.yaw)
+ return [x,sampleLand(x,z)+.137,z]
+}
+function walk(g,path,side,start,end,register){
+ let prev,length=0
+ for(let i=start;i<=end;i++){
+  const p=path[i],a=local(p,side,4.26),b=local(p,side,4.47),c=local(p,side,7.18)
+  if(distance(a[0],a[2])<4.04||distance(c[0],c[2])<6.12||
+   min(a[1],b[1],c[1])<.17||abs(a[1]-c[1])>.48){prev=null;continue}
+  const low=[a[0],a[1]-.5,a[2]]
+  if(prev){
+   const u=prev.a,v=prev.b,w=prev.c
+   const d=hypot(a[0]-u[0],a[2]-u[2])
+   if(d>.32&&d<3.7){
+    const first=side>0?prev:{a,b,c,low},next=side>0?{a,b,c,low}:prev
+    g.quad(cement,7,first.low,next.low,next.a,first.a,d,.5,length)
+    g.quad(cement,7,first.a,next.a,next.b,first.b,d,.21,length)
+    g.quad(0x998e7e,7,first.b,next.b,next.c,first.c,d,2.71,length)
+    length+=d
+    register((a[0]+u[0]+c[0]+w[0])/4,(a[2]+u[2]+c[2]+w[2])/4,p.yaw,d/2+.43,1.75)
+   }
+  }
+  prev={a,b,c,low}
+ }
+}
+
+function cables(g,a,b){
+ const len=hypot(a.x-b.x,a.z-b.z)
+ if(len>36||len<14)return
+ for(const dz of [-.61,.61]){
+  let last
+  for(let i=0;i<=6;i++){
+   const t=i/6
+   const wirePoint=p=>[p.x+sin(p.r)*dz,p.y+7.219,p.z+cos(p.r)*dz]
+   const u=wirePoint(a),v=wirePoint(b)
+   const q=u.map((value,k)=>value+(v[k]-value)*t)
+   q[1]-=.129*len*t*(1-t)
+   if(last)g.wire(iron,last,q,.017)
+   last=q
+  }
+ }
+}
+
+export function villages(reserve,clear){
+ const models=Array.from({length:12},(_,i)=>townhouse(i))
+ const extras=Object.fromEntries(['pole','lamp','planter','bench'].map(k=>[k,furniture(k)]))
+ const mat=villageMaterial(),color=new T.Color(),mx=new T.Matrix4()
+ for(const town of outposts){
+  if(!town.village)continue
+  let seed=81214+town.region*1117
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const info={name:town.name,x:town.x,z:town.z,buildings:0,shops:0}
+  const palette=paint[town.region%paint.length]
+  const streetKit=new Masonry(),groups=new Map(),lots=[],walks=[]
+  function install(m,x,y,z,r,c=0xffffff){
+   if(!groups.has(m))groups.set(m,[])
+   groups.get(m).push({x,y,z,r,c})
+  }
+  const path=street(town)
+  let shopNo=floor(rand()*6)
+  for(const side of [-1,1]){
+   let start=Infinity,end=-Infinity,house=-1
+   for(let j=1;j<path.length-1;j++){
+    const p=path[j]
+    const shop=abs(p.i)<29&&rand()<.52
+    let id=shop?6+shopNo%6:floor(rand()*6)
+    if(id===house)id=(id+1)%6
+    const model=models[id]
+    const lot=survey(p,side,model,lots,clear,6.87+(shop?.12:.29)*rand())
+    if(!lot)continue
+    house=id
+    const {x,y,z,r,c,s,w,d,door}=lot
+    lots.push(lot);start=min(start,j);end=max(end,j)
+    const paintColor=palette[floor(rand()*palette.length)]
+    install(model,x,y,z,r,paintColor)
+    const deep=model.d*.5
+    solid(x,y-1.91,z,model.w,model.h+2.35,model.d+.26,r)
+    recordPlot(x,z,r,w+.3,d+.4)
+    if(shop){shopNo++;info.shops++}
+    info.buildings++
+    villageStats.sites.push({x,y,z,r,w:model.w,d:model.d,type:id,town:town.name})
+    if(y-door>.27){
+     const n=Math.ceil((y-door-.13)/.18)
+     for(let k=0;k<n;k++){
+      const depth=.30*(n-k)
+      const u=x+s*(deep+depth*.5),v=z+c*(deep+depth*.5)
+      const stair=new T.Matrix4().makeRotationY(r).setPosition(u,door+.135+(k+.5)*.177,v)
+      const begin=streetKit.pos.length
+      streetKit.box(cement,0,0,0,1.68,.177,depth,3)
+      for(let f=begin;f<streetKit.pos.length;f+=3){
+       new T.Vector3().fromArray(streetKit.pos,f).applyMatrix4(stair).toArray(streetKit.pos,f)
+       new T.Vector3().fromArray(streetKit.norm,f).transformDirection(stair).toArray(streetKit.norm,f)
+      }
+     }
+    }
+    if(rand()<.67){
+     const u=x+s*(deep+.69)+c*2,v=z+c*(deep+.69)-s*2
+     if(distance(u,v)>5.68)install(rand()<.25?extras.bench:extras.planter,u,sampleLand(u,v)+.14,v,r)
+    }
+    j+=3
+   }
+   if(!Number.isFinite(start))continue
+   start=max(0,start-2);end=min(path.length-1,end+2)
+   walk(streetKit,path,side,start,end,(x,z,r,w,d)=>{
+    recordPlot(x,z,r,w,d);walks.push({x,z})
+   })
+   let last=null
+   for(let i=start+2;i<end;i+=side===1?14:11){
+    const p=path[i],r=p.yaw+(side===1?0:PI)
+    const [x,y,z]=local(p,side,4.89)
+    if(!clear(x,z)||distance(x,z)<4.61||y<.2)continue
+    const pole=side===1
+    install(pole?extras.pole:extras.lamp,x,y-.09,z,r)
+    solid(x,y-.22,z,.185,pole?7.46:4.39,.185,r)
+    if(pole&&last)cables(streetKit,last,{x,y,z,r})
+    last={x,y,z,r}
+   }
+  }
+  for(const p of lots)reserve(p.x,p.z,hypot(p.w,p.d)+.58)
+  for(let j=0;j<walks.length;j+=2)reserve(walks[j].x,walks[j].z,2.76)
+  const group=new T.Group()
+  group.matrixAutoUpdate=false
+  for(const [m,items] of groups){
+   const mesh=new T.InstancedMesh(m.geometry,mat,items.length)
+   for(const [i,t] of items.entries()){
+    mesh.setMatrixAt(i,mx.makeRotationY(t.r).setPosition(t.x,t.y,t.z))
+    mesh.setColorAt(i,color.set(t.c))
+   }
+   mesh.computeBoundingSphere()
+   group.add(mesh)
+  }
+  if(streetKit.ix.length)group.add(new T.Mesh(streetKit.geometry(),mat))
+  for(const m of group.children){m.matrixAutoUpdate=false;m.receiveShadow=true;m.castShadow=true}
+  batches.push({group,x:town.x,z:town.z})
+  villageStats.buildings+=info.buildings;villageStats.shops+=info.shops;villageStats.towns.push(info)
+ }
+}
+export function villageView(pos){
+ for(const {group,x,z} of batches){
+  const d=(x-pos.x)**2+(z-pos.z)**2
+  if(d>290*290){
+   if(group.parent)group.removeFromParent()
+  }else{
+   if(!group.parent)scene.add(group)
+   const far=d>167*167
+   for(const m of group.children){
+    m.layers.set(far?detailLayer:0)
+    m.castShadow=!far
+   }
+  }
+ }
+}

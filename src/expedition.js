@@ -3,8 +3,9 @@ const stops=[...valley,...places]
 import {eventRoute,eventCount} from './events.js'
 export const finishes=[
  ['Vermilion',0xe43415,0],['Atlantic blue',0x127dad,0],['Alpine',0x16695b,1],
- ['Saffron',0xf3a221,2],['Orchid',0x8e4787,4],['Moonstone',0xd6e0d9,6],['Champagne',0xd7b56c,8],['Sea glass',0x1bbca3,0,stops.length],
- ['Copper pearl',0xc0562e,0,0,2],['Glacier',0x85cad7,0,0,4],['Midnight',0x303149,0,0,7]
+ ['Saffron',0xf3a221,2],['Orchid',0x8e4787,4],['Moonstone',0xd6e0d9,6],['Champagne',0xd7b56c,8],['Sea glass',0x1bbca3,0,52],
+ ['Copper pearl',0xc0562e,0,0,2],['Glacier',0x85cad7,0,0,4],['Midnight',0x303149,0,0,7],
+ ['Peregrine silver',0x9ca8b8,0,stops.length],['Racing green',0x15493e,eventCount]
 ]
 const key='coastal.expedition.v2'
 const gap=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z)

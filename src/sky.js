@@ -1,5 +1,5 @@
 import optics from './optics.js'
-import {cloudBank} from './clouds.js'
+import {cloudBank,mountainAtlas} from './clouds.js'
 import * as T from 'three'
 import {V,TAU,sin,cos,smooth,clamp} from './land.js'
 
@@ -33,7 +33,7 @@ function palette(out,day,sunset,night,w,n){
 }
 
 export function skyState(t,mode){
- const phase=mode==='auto'?(t/205+.66)%1:{day:.49,dusk:.731,night:.927}[mode]
+ const phase=mode==='auto'?(t/205+.66)%1:{day:.49,dusk:.727,night:.927}[mode]
  const altitude=sin((phase-.25)*TAU)
  const night=1-smooth(altitude,-.28,.07)
  const warm=1-smooth(Math.abs(altitude),.035,.64)
@@ -41,9 +41,9 @@ export function skyState(t,mode){
  // At twilight hand off the shadow map to a cool, elevated night key.
  const y=clamp(altitude*.97,.095,1)+night*.37
  const dir=air.solar.value.set(sin(a),y,-cos(a)).normalize()
- palette(air.horizon.value,0xadd7ec,0xffad74,0x283957,warm,night)
- palette(air.zenith.value,0x1266a4,0x354c83,0x080f28,warm,night)
- palette(air.radiance.value,0xfff1d9,0xff9a52,0xaacbff,warm,night)
+ palette(air.horizon.value,0xbad6ea,0xe6b58c,0x243552,warm,night)
+ palette(air.zenith.value,0x2064a8,0x385887,0x080f28,warm,night)
+ palette(air.radiance.value,0xfff3e3,0xffad69,0xaacbff,warm,night)
  air.clockTime.value=t
  air.dusk.value=warm
  air.moonlight.value=night
@@ -67,9 +67,12 @@ export const skyGLSL=`
  vec3 atmosphere(vec3 v){
   float mu=max(0.,dot(v,solar));
   float y=max(0.,v.y);
-  vec3 base=mix(horizon,zenith,1.-exp(-y*mix(6.7,3.8,dusk)));
-  float haze=.085*pow(mu,5.)+.16*pow(mu,32.)+.52*pow(mu,310.);
-  return base+radiance*haze*(1.+dusk*1.6)*(1.-.86*moonlight);
+  vec3 base=mix(zenith,horizon,exp(-y*mix(4.5,5.7,dusk)));
+  // Forward scattering at grazing angles, with a warmer, longer path at
+  // sunset. The same gradient supplies rough reflections on wet surfaces.
+  float phase=.085*pow(mu,4.)+.18*pow(mu,32.)+.47*pow(mu,265.);
+  float amber=dusk*exp(-5.4*y)*(.16+.65*mu*mu);
+  return base+radiance*(phase*(1.+dusk*1.43)+amber)*(1.-.95*moonlight);
  }
 `
 
@@ -88,7 +91,7 @@ export async function prepareSky(){
 }
 export function makeSky(){
  const mat=new T.ShaderMaterial({
-  defines:transfer?{CLOUD_VOLUME:1}:{},uniforms:{...air,bank:{value:transfer||cloudBank()}},side:T.BackSide,depthWrite:false,
+  defines:transfer?{CLOUD_VOLUME:1}:{},uniforms:{...air,bank:uniform(transfer||cloudBank()),ranges:uniform(mountainAtlas())},side:T.BackSide,depthWrite:false,
   vertexShader:`
    varying vec3 ray;
    void main(){
@@ -98,7 +101,7 @@ export function makeSky(){
    }`,
   fragmentShader:skyGLSL+`
    varying vec3 ray;
-   uniform sampler2D bank;
+   uniform sampler2D bank,ranges;
    float clouds(vec2 p){
     mat2 warp=mat2(1.63,1.27,-1.27,1.63);
     float n=.5*noiseAt(p);
@@ -109,27 +112,62 @@ export function makeSky(){
    }
    // Integral frequencies keep the cloud detail continuous across north.
    vec2 billow(vec2 q){
-    return vec2(noiseAt(q),noiseAt(q+71.2));
+    vec2 i=floor(q),f=fract(q);
+    return texture2D(noiseMap,(i+f*f*(3.-2.*f)+.5)/256.).rg;
+   }
+   vec4 panorama(sampler2D tex,vec2 uv){
+    vec2 dx=dFdx(uv),dy=dFdy(uv);
+    dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
+    return textureGrad(tex,uv,dx*.85,dy*.85);
+   }
+   // Intersect the actual camera ray with the distant ranges, in metres.
+   // A climb reveals the sheltered slopes, and the same projection works
+   // from the inverted eye in the sea reflection and all six probe faces.
+   vec3 rangeLight(vec3 col,vec3 v,vec3 mist,float radius,float span,float layer){
+    float width=max(.001,length(v.xz));
+    vec2 forward=v.xz/width;
+    vec2 eye=(cameraPosition.xz-vec2(90.,140.))/radius;
+    float axis=dot(eye,forward);
+    float run=sqrt(max(.01,1.+axis*axis-dot(eye,eye)))-axis;
+    vec2 point=eye+run*forward;
+    float h=(cameraPosition.y/radius+run*v.y/width)/span;
+    vec2 uv=vec2(atan(point.x,-point.y)*.15915494+.5,(layer+clamp(h,.016,.98))/3.);
+    vec4 bed=panorama(ranges,uv);
+    vec2 slope=bed.rg*2.-1.;
+    vec2 grade=point*slope.y+vec2(-point.y,point.x)*slope.x;
+    vec3 n=vec3(grade.x,sqrt(max(.001,1.-dot(slope,slope))),grade.y);
+    float incidence=max(0.,dot(n,solar));
+    vec3 rock=mix(vec3(.071,.109,.154),vec3(.026,.075,.043),layer*.48);
+    vec3 face=rock*(.23+1.23*bed.b)+radiance*(.005+.253*incidence)*(.25+1.23*bed.b);
+    face*=1.-.93*moonlight;
+    float airlight=clamp(.348+layer*.2+.15*(1.-run)+dusk*.127,.12,.87);
+    vec3 tint=mix(mist,face,airlight*(.72+.28*smoothstep(.04,.77,h)));
+    float opacity=bed.a*(1.-smoothstep(.95,.986,h));
+    return mix(col,tint,opacity);
    }
    void main(){
     vec3 v=normalize(ray);
     float r=length(v-solar),y=max(.0,v.y);
     vec3 col=atmosphere(v);
     if(v.y>0.){
-     float disc=1.-smoothstep(.011,.0135,r);
-     float corona=.019/(.00052+r*r);
-     float moon=1.-smoothstep(.021,.023,r);
-     float crater=clouds(v.xy*420.+v.z*71.);
-     col+=radiance*(disc*11.+corona*.36)*(1.-moonlight);
-     col+=vec3(.69,.86,1.)*moonlight*(moon*(.7+1.6*crater)+.0023/(.0038+r*r));
+     float disc=1.-smoothstep(.008,.0105,r);
+     float corona=.0032/(.00036+r*r);
+     col+=radiance*(disc*18.+corona)*(1.-moonlight);
+     if(moonlight>.001){
+      float moon=1.-smoothstep(.017,.019,r);
+      float crater=moon>0.?clouds(v.xy*420.+v.z*71.):0.;
+      col+=vec3(.69,.86,1.)*moonlight*(moon*(.7+1.6*crater)+.0023/(.0038+r*r));
+      vec2 stars=v.xz/(y+1.)*550.;
+      float star=texture2D(noiseMap,(floor(stars)+.5)/256.).g;
+      col+=smoothstep(.994,1.,star)*(1.-smoothstep(.0,.42,length(fract(stars)-.5)))*moonlight*smoothstep(.03,.25,y);
+     }
      vec2 skyUV=v.xz/(y+.07);
-     vec2 stars=v.xz/(y+1.)*550.;
-     float star=texture2D(noiseMap,(floor(stars)+.5)/256.).g;
-     col+=smoothstep(.994,1.,star)*(1.-smoothstep(.0,.42,length(fract(stars)-.5)))*moonlight*smoothstep(.03,.25,y);
      vec2 wind=clockTime*vec2(.014,.003);
-     float n=clouds(skyUV*vec2(.8,1.42)+wind);
-     float wisp=smoothstep(.54,.79,n)*smoothstep(.055,.41,y);
-     col=mix(col,horizon*(1.8-1.42*moonlight),wisp*.49);
+     vec2 curl=billow(skyUV*.68+wind*.53)-.5;
+     float n=clouds(skyUV*vec2(.59,2.4)+wind+curl*1.3);
+     float wisp=smoothstep(.52,.8,n)*smoothstep(.055,.38,y);
+     vec3 highIce=mix(vec3(1.47,1.57,1.68),vec3(1.23,.735,.558),dusk);
+     col=mix(col,highIce,wisp*(.36-.355*moonlight));
      // A second layer of lit cumulus below the high wisps. Sample the
      // periodic map with explicit gradients across the longitude seam.
      vec2 uv=vec2(atan(v.x,-v.z)*.15915494+.5+clockTime*.00034,y*1.29);
@@ -142,20 +180,21 @@ export function makeSky(){
      #else
      uv+=vec2(.008*f+.002*g,.057*g+.021*f);
      #endif
-     vec2 dx=dFdx(uv),dy=dFdy(uv);
-     dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
-     vec4 shape=textureGrad(bank,uv,dx*.74,dy*.74);
+     vec4 shape=panorama(bank,uv);
      #ifdef CLOUD_VOLUME
      float mu=max(0.,dot(v,solar));
      float direct=mix(shape.g,shape.b,dusk);
-     vec3 shadow=mix(vec3(.118,.20,.318),vec3(.124,.077,.102),dusk);
-     vec3 ambient=mix(vec3(.57,.674,.841),vec3(.364,.16,.173),dusk)*shape.r*.61;
-     float rim=pow(mu,14.)*(1.-shape.a*.81)*1.69;
-     vec3 light=shadow+ambient+radiance*(.073+direct*(1.71+.49*shape.r)+rim)*(1.-dusk*.29);
-     light*=1.+.21*f+.17*g;
+     vec3 shadow=mix(vec3(.168,.235,.337),vec3(.091,.109,.148),dusk);
+     vec3 ambient=mix(vec3(.65,.764,.89),vec3(.31,.30,.34),dusk)*shape.r*.59;
+     // Keep the undersides cool. A bright rim follows optical thickness
+     // rather than cutting a clear hole in the cloud around the sun.
+     float rim=pow(mu,17.)*(1.-shape.a*.925)*2.42;
+     vec3 scattered=mix(radiance,vec3(1.,.559,.181),.65*dusk);
+     vec3 light=shadow+ambient+scattered*(.049+direct*(1.92+.48*shape.r)+rim)*(1.-dusk*.32);
+     light*=1.+.15*f+.30*g;
      light=mix(light,vec3(.031,.057,.12)*(.24+.43*shape.r+.45*direct+rim),moonlight);
-     float body=shape.a*smoothstep(.04,.159,y)*(1.-smoothstep(.74,.97,y))*(1.-.8*pow(mu,112.));
-     col=mix(col,light,body*(.98-.19*dusk));
+     float body=shape.a*smoothstep(.03,.171,y)*(1.-smoothstep(.74,.97,y));
+     col=mix(col,light,body*.978);
      #else
      vec2 slope=shape.rg*2.-1.;
      vec3 tangent=normalize(vec3(-v.z,0.,v.x)+vec3(.00001));
@@ -166,17 +205,19 @@ export function makeSky(){
      vec3 shadow=mix(vec3(.32,.44,.63),vec3(.409,.216,.2),dusk);
      vec3 light=mix(shadow,radiance*2.72,lighting*lighting)+rim*radiance;
      light=mix(light,vec3(.031,.057,.12)*(.29+.78*lighting),moonlight);
-     float body=shape.a*smoothstep(.038,.145,y)*(1.-.63*pow(mu,95.));
-     col=mix(col,light,body*(.98-.48*dusk));
+     float body=shape.a*smoothstep(.038,.145,y);
+     col=mix(col,light,body*.98);
      #endif
     }
-    // Successive promontories dissolve into sea haze at the horizon.
-    for(int i=0;i<3;i++){
-     float layer=float(i);
-     vec2 p=v.xz*(6.+layer*2.7)+layer*15.;
-     float shape=.098*noiseAt(p)+.045*noiseAt(p*2.6)+.016*noiseAt(p*8.)+.006*noiseAt(p*28.)-.019-layer*.022;
-     float ridge=(1.-smoothstep(shape-.001,shape+.001,v.y))*smoothstep(-.008,.047,v.y);
-     col=mix(col,horizon*vec3(.44,.55,.71),ridge*(.19+layer*.066));
+    vec3 fog=horizon*(.69+.16*moonlight+.19*dusk);
+    if(v.y<=-.016)col=fog;
+    else if(v.y<.37){
+     float sunward=pow(max(0.,dot(v,solar)),8.)*(1.-moonlight);
+     vec3 mist=fog*mix(vec3(1.),vec3(.65,.76,.98),dusk)+radiance*sunward*(.080+.22*dusk);
+     col=rangeLight(col,v,mist,11600.,.265,0.);
+     col=rangeLight(col,v,mist,7300.,.164,1.);
+     col=rangeLight(col,v,mist,4450.,.099,2.);
+     col=mix(fog,col,smoothstep(-.016,.053,v.y));
     }
     gl_FragColor=vec4(col,1.);
     #include <tonemapping_fragment>

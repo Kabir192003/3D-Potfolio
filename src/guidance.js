@@ -10,11 +10,11 @@ const markers=[...places,...stops]
 // submitting the entire road network on every frame.
 function roadChunks(){
  const chunks=[]
- for(const {a} of roadLines)for(let start=0;start<a.length-1;start+=48){
+ for(const {a,paved} of roadLines)for(let start=0;start<a.length-1;start+=48){
   const pts=a.slice(start,start+49)
   let r=0
   for(const p of pts)r=max(r,hypot(p.x-pts[0].x,p.z-pts[0].z))
-  chunks.push({pts,r})
+  chunks.push({pts,r,paved})
  }
  return chunks
 }
@@ -162,18 +162,21 @@ export class Guidance{
   c.save();c.translate(cx,cy);c.rotate(angle);c.scale(scale,scale);c.translate(-pos.x,-pos.z)
   c.imageSmoothingEnabled=true;c.drawImage(backing,bounds.minX,bounds.minZ)
   c.fillStyle='#092f38a8';c.fillRect(bounds.minX,bounds.minZ,backing.width,backing.height)
+  for(const sealed of [false,true]){
   c.beginPath()
-  for(const {pts,r} of this.roads){
+  for(const {pts,r,paved} of this.roads){
+   if(paved!==sealed)continue
    if(hypot(pts[0].x-pos.x,pts[0].z-pos.z)>r+185/scale)continue
    c.moveTo(pts[0].x,pts[0].z)
    for(let j=1;j<pts.length;j++)c.lineTo(pts[j].x,pts[j].z)
   }
   const w=[5.7,3.6,1.85][zoom]
-  stroke(c,'#1c373b',(w+1.6)/scale);stroke(c,'#fff1c8',w/scale)
+  stroke(c,'#1c373b',(w+1.6)/scale);stroke(c,sealed?'#fff7e2':'#ebb677',(sealed?w:w*.81)/scale)
+  }
   for(const p of markers){
    if(hypot(p.x-pos.x,p.z-pos.z)>185/scale)continue
    if(zoom===2&&p.region==null)continue
-   circle(c,p.x,p.z,(zoom===2?2.4:3.3)/scale,ink);stroke(c,paper,1.3/scale)
+   circle(c,p.x,p.z,(p.village?4.4:zoom===2?2.4:3.3)/scale,p.village?'#d67921':ink);stroke(c,paper,1.3/scale)
   }
   if(routed){
    Object.assign(info,project(this.path,pos,plan.gateIndex))

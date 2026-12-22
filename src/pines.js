@@ -23,12 +23,12 @@ function spray(){
   }
  }
  line(128,0,128,247,2,68)
- for(let s of [-1,1])for(let i=0;i<32;i++){
-  const y=4+i*7.4,x=128+s*(116-y*.44)*(.61+.42*rnd()),top=y+18+(.27+rnd()*.36)*Math.abs(x-128)
+ for(let s of [-1,1])for(let i=0;i<12;i++){
+  const y=7+i*19+rnd()*10,x=128+s*(97-y*.29)*(.41+.58*rnd()),top=y+11+(.21+rnd()*.34)*Math.abs(x-128)
   line(128,y,x,top,1,108)
-  for(let j=0;j<20;j++){
-   const k=j/20,u=128+(x-128)*k,v=y+(top-y)*k
-   line(u,v,u+s*(rnd()-.55)*26,v+8+15*rnd(),rnd()>.64?1:0,100+155*rnd())
+  for(let j=0;j<31;j++){
+   const k=j/31,u=128+(x-128)*k,v=y+(top-y)*k
+   line(u,v,u+s*(rnd()-.32)*27,v+(j%2?1:-1)*(2+10*rnd()),rnd()>.67?1:0,72+82*rnd()+96*k)
   }
  }
  const tex=new T.DataTexture(pixels,size,size)
@@ -39,19 +39,31 @@ function spray(){
 }
 
 const trees=[]
+const needles=spray()
 export function pine(x,y,z,s){trees.push({x,y,z,s})}
 export function growPines(sample,sparse=false){
  const bins=new Map()
- const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,alphaTest:.225,map:spray()})
+ const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,alphaTest:.34,map:needles})
  mat.onBeforeCompile=s=>{
   s.uniforms.clockTime=air.clockTime
+  s.uniforms.solar=air.solar;s.uniforms.moonlight=air.moonlight
   s.vertexShader='uniform float clockTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
-   transformed.x+=.052*uv.y*sin(clockTime*1.48+position.x*.83+position.z);
+   vec3 anchor=position;
+   #ifdef USE_INSTANCING
+    anchor=(instanceMatrix*vec4(position,1.)).xyz;
+   #endif
+   transformed.x+=.059*uv.y*sin(clockTime*1.48+anchor.x*.83+anchor.z);
+   transformed.y+=.038*uv.y*sin(clockTime*1.73+anchor.x*.47-anchor.z*.37);
   `)
-  s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',`
+  s.fragmentShader='uniform vec3 solar;uniform float moonlight;\n'+s.fragmentShader.replace('#include <normal_fragment_begin>',`
    #include <normal_fragment_begin>
    if(!gl_FrontFacing)normal=-normal;
+   diffuseColor.rgb/=max(.52,diffuseColor.a);
+  `).replace('#include <opaque_fragment>',`
+   float transmission=pow(max(0.,dot(normalize(vViewPosition),-mat3(viewMatrix)*solar)),4.);
+   outgoingLight+=diffuseColor.rgb*vec3(.87,.86,.46)*(.11+.28*transmission)*(1.-moonlight);
+   #include <opaque_fragment>
   `)
  }
  for(const tree of sample?[sample]:trees){
@@ -62,22 +74,25 @@ export function growPines(sample,sparse=false){
  for(const bin of bins.values()){
   const points=[],colors=[],normals=[],coords=[],indices=[]
   for(const {x,y,z,s} of bin){
-   const h=s*(5.3+.64*sin(x*5+z*13))
-   const count=sparse?36:81
+   const h=s*(sample?7.53:6.16+.84*sin(x*5+z*13))
+   const count=sparse?36:85
+   const baseTone=new T.Color(0x28503d),tipTone=new T.Color(0x95ab6b),col=new T.Color()
    for(let i=0;i<count;i++){
     const t=i/count,a=i*2.39996+x*8+z*14
-    const length=s*(1.63-1.42*t)*(.95+.22*sin(a*8.6))
-    const dx=cos(a),dz=sin(a),width=length*(sparse?.994:.81)
-    const base=points.length/3,level=y+h*(.246+.739*t)
-    const col=new T.Color(0x214837).lerp(new T.Color(0x88aa64),t*.72+.11*sin(a))
+    const length=s*(1.93-1.66*t*t)*(.92+.23*sin(a*8.6))
+    const dx=cos(a),dz=sin(a),width=length*(sparse?.86:.68)
+    const base=points.length/3,level=y+h*(.285+.702*t+.012*sin(a*4.21))
+    const roll=.82*sin(1.034*a+1.4),cant=.44*t-.39+.207*cos(a*3.46)
+    col.copy(baseTone).lerp(tipTone,t*.68+.105*sin(a))
     for(let j=0;j<6;j++){
      const side=j%2?1:-1,k=Math.floor(j/2)*.5
-     const u=k*length,v=side*width*(1.1-.42*k)
-     const py=level+(.36*t-.39+.22*cos(a*3.46))*u+.095*s*k*k*k-Math.abs(v)*(.34+.23*sin(a))+.19*s*side*k*sin(a*7.)
-     points.push(x+dx*u-dz*v,py,z+dz*u+dx*v)
-     normals.push(dx*.58,.815,dz*.58)
+     const u=k*length,v=side*width*(k===0?.51:k===.5?1:.86)
+     const py=level+cant*u+.12*s*k*k*k+v*sin(roll)
+     points.push(x+dx*u-dz*v*cos(roll),py,z+dz*u+dx*v*cos(roll))
+     normals.push(dx*.59-dz*side*.17,.76+.14*side*roll,dz*.59+dx*side*.17)
      coords.push((side+1)*.5,k)
-     colors.push(...col.clone().multiplyScalar(.52+k*.92))
+     const brightness=.54+k*1.18
+     colors.push(col.r*brightness,col.g*brightness,col.b*brightness)
     }
     for(let j=0;j<4;j+=2){
      const n=base+j
@@ -92,6 +107,6 @@ export function growPines(sample,sparse=false){
   if(sample)return {geometry:geo,material:mat}
   const m=mesh(scene,geo,mat)
   pineDetail(m)
-  m.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:mat.map,alphaTest:.225,side:T.DoubleSide})
+  m.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:mat.map,alphaTest:mat.alphaTest,side:T.DoubleSide})
  }
 }

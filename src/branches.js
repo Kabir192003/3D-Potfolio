@@ -7,15 +7,15 @@ import {batch,mesh} from './art.js'
 // trunk centre, scale and branch endpoints still come from the world builder.
 // Derive curvature from position so these details consume no world randomness.
 export class Branches {
- constructor(x,y,z,s){
+ constructor(x,y,z,s,phase=0){
   this.points=[]
   this.indices=[]
   this.origin=V(x,y,z)
   this.scale=s
-  this.phase=x*17.84+z*5.61
+  this.phase=x*17.84+z*5.61+phase
   const p=this.phase
   this.split=V(.093*sin(p),1.43,.094*cos(p)).multiplyScalar(s)
-  this.stem([V(0,-.17*s,0),V(.014*s,.26*s,0),this.split,V(.09*s,2.52*s,.08*s)],[.265,.167,.128,.082],9)
+  this.stem([V(0,-.29*s,0),V(.014*s,.26*s,0),this.split,V(.05*s,2.12*s,.06*s)],[.286,.177,.146,.093],9)
   for(let i=0;i<5;i++){
    const a=p+i*2.39996,u=cos(a),v=sin(a)
    const tip=.59+.19*sin(p*3.+i)
@@ -42,13 +42,16 @@ export class Branches {
  }
  fork(end,i){
   const p=end.clone().sub(this.origin),a=this.phase+2.4*i,s=this.scale
-  const elbow=this.split.clone().lerp(p,.48).addScaledVector(V(sin(a),-.56,cos(a)),.19*s)
-  this.stem([this.split,elbow,p],[.091,.066,.023],6)
+  // Stagger the forks vertically, with a second crook for the taller leaders.
+  const start=this.split.clone().lerp(V(.05*s,2.12*s,.06*s),i*.155)
+  const elbow=start.clone().lerp(p,.51).addScaledVector(V(sin(a),-.56,cos(a)),.25*s)
+  const crook=start.clone().lerp(elbow,.51).addScaledVector(V(cos(a),.21,-sin(a)),.13*s)
+  this.stem([start,crook,elbow,p],[.099,.088,.061,.018],5)
   for(let k=0;k<3;k++){
    const t=a+k*2.4
    const v=p.clone().addScaledVector(V(cos(t),sin(t*3.)*.45+.19,sin(t)),s*.78)
    const base=elbow.clone().lerp(p,.33*k)
-   this.stem([base,v.clone().lerp(base,.56).addScaledVector(V(0,-1,0),s*.13),v],[.042,.024,.004],4)
+   this.stem([base,v.clone().lerp(base,.56).addScaledVector(V(0,-1,0),s*.13),v],[.042,.024,.004],3)
   }
  }
  bake(parent=batch){
@@ -56,6 +59,6 @@ export class Branches {
   g.setAttribute('position',new T.Float32BufferAttribute(this.points,3))
   g.setIndex(this.indices)
   g.computeVertexNormals()
-  finish(mesh(parent,g,0x714836,...this.origin),4)
+  finish(mesh(parent,g,0x614d3c,...this.origin),4)
  }
 }

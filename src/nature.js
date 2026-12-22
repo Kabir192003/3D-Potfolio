@@ -1,3 +1,5 @@
+import {pavement,lanePrelude,laneSurface} from './pavement.js'
+import {bounds as extent} from './land.js'
 import {Branches} from './branches.js'
 import {crownDetail,groundTile,wetTile} from './detail.js'
 import {growFlowers,plant,localFlowers} from './wildflowers.js'
@@ -18,10 +20,10 @@ export function ground(){
  // A mipmapped noise field sampled at four scales keeps the fine grit stable
  // when the camera moves. The wheel bands follow the actual road network.
  bed.onBeforeCompile=s=>{
- Object.assign(s.uniforms,air,{time,focus,shelter})
+ Object.assign(s.uniforms,air,pavement,{time,focus,shelter})
  s.vertexShader='attribute vec4 surface; varying vec3 soilPos; varying vec4 lane;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
  soilPos=position;lane=surface;`)
- s.fragmentShader=skyGLSL+'uniform sampler2D shelter;uniform float time;uniform vec3 focus;varying vec3 soilPos;varying vec4 lane;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ s.fragmentShader=skyGLSL+lanePrelude+'uniform sampler2D shelter;uniform float time;uniform vec3 focus;varying vec3 soilPos;varying vec4 lane;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
  vec2 p=soilPos.xz;
  vec4 cloud=texture2D(noiseMap,p*.00163);
  vec4 clod=texture2D(noiseMap,p*.0069);
@@ -78,7 +80,7 @@ export function ground(){
  float waterline=1.-smoothstep(-.54,-.055,soilPos.y+.067*(clod.x-.5)+.042*(grit.w-.5));
  float wet=max(waterline,max(puddle,basin)*lane.z);
  float stone=clamp(bits*.76+specks*.47,0.,1.);
- float shelterA=texture2D(shelter,(p+vec2(610.,385.))*2.4/vec2(3360.,2520.)).r;
+ float shelterA=texture2D(shelter,(p-roadSize.xy)/(roadSize.zw*10.)).r;
  vec3 base=diffuseColor.rgb*(.94+tint*.85);
  base*=mix(vec3(1.),vec3(.65,1.04,.89),smoothstep(-.06,.08,soilPos.y));
  float edge=clamp(lane.z+(grit.r+clod.z-1.)*lane.z*(1.-lane.z)*1.37,0.,1.);
@@ -102,6 +104,7 @@ export function ground(){
   shale*=.95+shelf*1.14+.27*(rock.r-.5);
   soil=mix(soil,shale,cliff);
  }
+ ${laneSurface}
  // Two scrolling interference fields concentrate sunlight on the shallow bed.
  float ca=sin(9.*p.x+sin(7.*p.y+time)+time*.71)+sin(11.*p.y+sin(4.4*p.x-time*.71));
  soil*=1.+(1.-smoothstep(-.68,-.46,soilPos.y))*(1.-moonlight)*1.12*(1.-smoothstep(.01,.27,abs(ca)));
@@ -109,10 +112,11 @@ export function ground(){
  float bump=shelf+(.33*clod.x+.19*grit.z+.16*sand.r-.21*rut*lane.z+.28*stone+.64*gritFade*grainCap*lane.z+.49*peb*lane.z);
  `).replace('#include <roughnessmap_fragment>',`
  #include <roughnessmap_fragment>
- roughnessFactor=mix(.89-.1*stone,.112+.065*cloud.r,wet);
+ roughnessFactor=mix(mix(.89-.1*stone,.112+.065*cloud.r,wet),tarRoughness,tar);
  `).replace('#include <normal_fragment_maps>',`
  #include <normal_fragment_maps>
- normal=normalize(normal-vec3(dFdx(bump),dFdy(bump),0.)*mix(.61,.062,wet));
+ vec3 facets=mat3(viewMatrix)*vec3(aggregateNormal.x,0.,-aggregateNormal.y);
+ normal=normalize(normal+facets*(1.-wet)-vec3(dFdx(bump),dFdy(bump),0.)*mix(.61,.062,wet)*(1.-tar));
  `).replace('#include <opaque_fragment>',`
  vec3 nWorld=inverseTransformDirection(normal,viewMatrix);
  vec3 ray=reflect(normalize(soilPos-cameraPosition),nWorld);
@@ -129,12 +133,15 @@ export function ground(){
  if(detailed)wetTile(surface)
  let water=mesh(scene,surface,sea);water.matrixAutoUpdate=false;water.castShadow=false;water.renderOrder=1
  }
+ const width=extent.maxX-extent.minX,depth=extent.maxZ-extent.minZ
  for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++)if(x||z){
- let g=new T.PlaneGeometry(1400,1050,32,24);g.rotateX(-PI/2);g.translate(90+x*1400,WATER,140+z*1050);g.setAttribute('depthToBed',new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(5),1))
+ let g=new T.PlaneGeometry(width,depth,32,24);g.rotateX(-PI/2);g.translate(extent.minX+(.5+x)*width,WATER,extent.minZ+(.5+z)*depth);g.setAttribute('depthToBed',new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(5),1))
  let m=mesh(scene,g,sea);m.castShadow=false;m.renderOrder=1
  }
 }
 export let detailed=true
+import {urban} from './plots.js'
+import {bounds as grassBounds} from './land.js'
 export function setDetail(enabled){detailed=enabled}
 const crowns=[],occupied=[],cherries=[]
 export function tree(x,z,size=1,kind=1,base=height(x,z)){
@@ -148,13 +155,14 @@ export function tree(x,z,size=1,kind=1,base=height(x,z)){
  if(!kind){
  if(detailed){
  pine(x,y,z,s)
- cyl(batch,0x4d3827,x,y+3.68*s,z,.105*s,2.6*s,6,.02*s)
+ const leader=(6.1+.84*sin(x*5+z*13))*s
+ finish(cyl(batch,0x544235,x,y+(leader+2.42*s)*.5,z,.105*s,leader-2.42*s,6,.02*s),4)
  }else for(let j=0;j<3;j++)cyl(batch,[0x105042,0x207452,0x4c943e][j],x,y+s*(2.08+j*1.11),z,s*(1.56-.25*j),s*(2.76-.12*j),9,.022)
  return
  }
  for(let i=0;i<5;i++){
  let a=i*2.4,r=i===4?0:rand(.58,1.09)*s*(sakura?1.38:1)
- let p=V(x+cos(a)*r,y+s*(i===4?4.1:rand(2.4,3.44)),z+sin(a)*r)
+ let p=V(x+cos(a)*r,y+s*(i===4?4.1:rand(2.4,3.44))*(sakura?1.03:1.26),z+sin(a)*r)
  if(limbs)limbs.fork(p,i)
  else beam(batch,0x8e472d,V(x,y+1.37*s,z),p,.084*s)
  crown(...p,s*(i===4?1.26:rand(.89,1.29))*(sakura?1.14:1),kind)
@@ -162,8 +170,9 @@ export function tree(x,z,size=1,kind=1,base=height(x,z)){
  limbs?.bake()
 }
 function crown(x,y,z,r,kind){
- const c=[0x79932c,0xce5922,0xe18fa7,0xd79428,0xaf4741,0x829c42,0xc485ac,0xe9a9b5][kind%8]
- finish(rock(batch,c,x,y,z,r*.582,r*.587,r*.582),3)
+ const c=[0x688c4a,0x54753b,0xc69390,0x889347,0x5c773d,0x7d9643,0xba8d95,0xe0b8b2][kind%8]
+ const radius=r*(detailed?.32:.66)
+ finish(rock(batch,c,x,y,z,radius,radius*.92,radius),3)
  crowns.push([x,y,z,r,c,kind===2||kind>5])
 }
 export function leaves(){
@@ -183,25 +192,34 @@ export function leafMaterial(){
  Object.assign(s.uniforms,air,{time,leafFocus:focus,canopy:foliage.leaves})
  s.fragmentShader='varying vec2 petal; uniform sampler2D canopy; uniform vec3 solar; uniform float moonlight;\n'+s.fragmentShader.replace('#include <color_fragment>',`
  #include <color_fragment>
- vec4 spray=texture2D(canopy,.5+petal*.5);
- if(spray.a<.30)discard;
+ vec4 spray=texture2D(canopy,petal);
+ if(spray.a<.33)discard;
+ // RGB mip texels are weighted by coverage. Compensate to keep distant
+ // crowns the same colour as close leaf sprays at grazing angles.
+ spray.rgb/=max(.57,spray.a);
  float midrib=smoothstep(.88,.99,spray.g);
- diffuseColor.rgb*=.119+1.17*spray.r+.13*midrib+.164*spray.b;
+ diffuseColor.rgb*=.21+1.23*spray.r+.14*midrib+.19*spray.b;
  if(diffuseColor.r>diffuseColor.g*1.1)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.076,.092,.032),.56*(1.-smoothstep(.15,.43,spray.r)));
  `).replace('#include <opaque_fragment>',`
  float back=pow(max(0.,dot(normalize(vViewPosition),-(mat3(viewMatrix)*solar))),3.);
- float transmission=(.23+.62*spray.b)*(.10+.78*back)*(1.-moonlight);
- outgoingLight+=diffuseColor.rgb*vec3(1.,.87,.62)*transmission;
+ float transmission=(.29+.65*spray.b)*(.11+.87*back)*(1.-moonlight);
+ outgoingLight+=diffuseColor.rgb*vec3(.99,1.,.65)*transmission;
  #include <opaque_fragment>
  `)
  s.vertexShader='uniform vec3 leafFocus;varying vec2 petal;uniform float time;attribute vec2 offset;\n'+s.vertexShader.replace('#include <begin_vertex>',`
  vec3 transformed=position;
- petal=vec2((gl_VertexID%4==0||gl_VertexID%4==3)?-1.:1.,gl_VertexID%4<2?-1.:1.);
+ int card=gl_VertexID/4;
+ int variant=(card+card/4)%4;
+ vec2 quad=vec2((gl_VertexID%4==0||gl_VertexID%4==3)?0.:1.,gl_VertexID%4<2?0.:1.);
+ petal=.5*(vec2(float(variant%2),float(variant/2))+quad);
  vec3 centre=position;
  #ifdef USE_INSTANCING
  centre=(instanceMatrix*vec4(position,1.)).xyz;
  #endif
- transformed.x+=.069*sin(time*1.56+centre.z*.69+centre.x*.57);
+ float gust=sin(time*1.56+centre.z*.69+centre.x*.57);
+ float flutter=sin(time*3.1+centre.z*3.7-centre.x*2.9);
+ transformed.x+=.069*gust+.021*flutter;
+ transformed.y+=.018*flutter;
  float spread=inversesqrt(1.-.67*smoothstep(30.,78.,length(centre-cameraPosition)));
  #ifdef USE_INSTANCING
  spread=1.;
@@ -211,7 +229,7 @@ export function leafMaterial(){
  // One in four quads keeps the full silhouette beyond the detailed ring.
  float farLeaf=smoothstep(29.,53.,length(centre.xz-leafFocus.xz));
  spread=mix(1.,1.93,farLeaf);
- if((gl_VertexID/4)%4!=0)spread*=1.-farLeaf;
+ if(card%4!=0)spread*=1.-farLeaf;
  shift=transpose(mat3(instanceMatrix))*shift/length(instanceMatrix[0].xyz)*spread;
  #endif
  transformed+=shift;` )
@@ -219,20 +237,57 @@ export function leafMaterial(){
  return mat
 }
 export function leafCloud(items,count){
- let p=[],u=[],col=[],nor=[],ix=[]
+ const sprays=([x,,z,,,blossom,bush])=>count||(bush?24:blossom?158:x<70&&z<56?128:92)
+ const cards=items.reduce((sum,item)=>sum+sprays(item),0)
+ // Batches of roadside trees and hedge leaves share this layout. Normal
+ // and colour bytes keep the complete set of canopy templates resident.
+ const p=new Float32Array(cards*12),u=new Float32Array(cards*8)
+ const col=detailed?new Uint8ClampedArray(cards*12):new Float32Array(cards*12)
+ const nor=detailed?new Int8Array(cards*12):new Float32Array(cards*12)
+ const ix=cards*4>65535?new Uint32Array(cards*6):new Uint16Array(cards*6)
+ const tone=new T.Color(),evergreen=new T.Color(0x243825),sakuraShade=new T.Color(0x754d4d),petal=new T.Color(0xffe6da)
+ const channel=detailed?255:1
+ let base=0
  for(let [x,y,z,r,c,sakura,bush] of items){
- let n=count|| (bush?24:sakura?245:x<70&&z<56?161:94)
+ const n=sprays([x,y,z,r,c,sakura,bush])
+ const phase=rand(0,TAU)
+ let branchAngle=0,branchHeight=0,reach=1
  for(let j=0;j<n;j++){
- let a=rand(0,TAU),v=rand(-1,1),k=Math.sqrt(1-v*v),dx=cos(a)*k,dz=sin(a)*k
- let l=r*rand(.625,1.17)*(1+.18*sin(a*5+v*5+x)+.104*cos(a*3+v*11+z)),size=rand(.207,.365)*Math.sqrt(r)*(n<100?1.38:1),b=rand(0,PI),base=p.length/3
- let color=new T.Color(c).multiplyScalar(rand(.73,1.35)*(.83+.44*v))
- color.lerp(new T.Color(sakura?0x921466:0x70123e),max(0,-v)*.54)
- if(sakura)color.lerp(new T.Color(0xffddd8),rand(.02,.45)*max(.23,.66+v*.54))
- for(let i=0;i<4;i++){p.push(x+l*dx,y+l*v*.86-.17*r*k*k,z+l*dz);nor.push(dx,v+.18,dz);col.push(...color);u.push(size*cos(b+i*PI/2),size*sin(b+i*PI/2))}
- ix.push(base,base+1,base+2,base+2,base+3,base)
+ // The first spray remains at long range. Cluster the other three along
+ // its twig rather than suspending isolated cards outside the crown.
+ const level=(base/4)%4
+ if(!level||!j){
+  branchAngle=phase+Math.floor(j/4)*2.39996+rand(-.14,.14)
+  branchHeight=clamp(-1+2*(j+1.6)/n,-1,1)
+  reach=.79+.118*sin(branchAngle*5+branchHeight*5+x)+.095*cos(branchAngle*3+branchHeight*11+z)
+ }
+ const a=branchAngle+(level===2?1.26:level?rand(-.32,.32):0),v=clamp(branchHeight+(level?rand(-.21,.21):0),-1,1)
+ const k=Math.sqrt(1-v*v),dx=cos(a)*k,dz=sin(a)*k
+ const l=r*(reach+(level===1?.201:level===2?-.25:0))
+ const size=rand(.284,.491)*Math.sqrt(r)*(bush?1.28:n<100?1.1:1),b=rand(0,PI)
+ const color=tone.set(c).multiplyScalar(rand(.69,1.39)*(.94+.47*v))
+ color.lerp(sakura?sakuraShade:evergreen,max(0,-v)*.51)
+ if(sakura)color.lerp(petal,rand(.09,.54)*max(.23,.66+v*.54))
+ const normalScale=detailed?127/Math.sqrt(1.0324+.36*v):1
+ const ax=size*cos(b),az=size*sin(b)
+ for(let i=base;i<base+4;i++){
+  const q=3*i
+  p[q]=x+l*dx;p[q+1]=y+l*v*.82-.163*r*k*k;p[q+2]=z+l*dz
+  nor[q]=normalScale*dx;nor[q+1]=normalScale*(v+.18);nor[q+2]=normalScale*dz
+  col[q]=color.r*channel;col[q+1]=color.g*channel;col[q+2]=color.b*channel
+ }
+ const off=base*2
+ u[off]=ax;u[off+1]=az;u[off+2]=-az;u[off+3]=ax
+ u[off+4]=-ax;u[off+5]=-az;u[off+6]=az;u[off+7]=-ax
+ const index=base*1.5
+ ix[index]=base;ix[index+1]=base+1;ix[index+2]=base+2
+ ix[index+3]=base+2;ix[index+4]=base+3;ix[index+5]=base
+ base+=4
  }
  }
- let geo=new T.BufferGeometry();for(let [n,a,s] of [['position',p,3],['normal',nor,3],['offset',u,2],['color',col,3]])geo.setAttribute(n,new T.Float32BufferAttribute(a,s));geo.setIndex(ix)
+ const geo=new T.BufferGeometry()
+ for(const [name,data,size] of [['position',p,3],['normal',nor,3],['offset',u,2],['color',detailed?new Uint8Array(col.buffer):col,3]])geo.setAttribute(name,new T.BufferAttribute(data,size,data.BYTES_PER_ELEMENT===1))
+ geo.setIndex(new T.BufferAttribute(ix,1))
  return geo
 }
 export function flora(){
@@ -242,17 +297,17 @@ export function flora(){
  let x=rand(-93,279),z=rand(-4,165)
  if((x>10&&x<31&&z>33&&z<54)||approach(x,z)||shore(x,z)<1.9||distance(x,z)<5.98||green(x,z)<.8||stops.some(q=>Math.hypot(x-q.x,z-q.z)<10)||abs(x)<17&&z<16||occupied.some(([a,b])=>(a-x)**2+(b-z)**2<12))continue
  if(rand()<.18){let y=height(x,z);rock(batch,pick([0x826b63,0x615262,0x8d716a]),x,y,z,1.54,rand(.7,1.89),1.49);solid(x,y,z,1.94,1.3,1.83)}
- else tree(x,z,rand(.64,1.38),rand()<(x>130?.63:.36)?0:pick([1,2,3,4,5,6,7]))
+ else tree(x,z,rand(.64,1.38),rand()<(x>130?.63:.36)?0:pick([1,1,3,4,5,6,5]))
  }
  for(let j=0;j<1200;j++){
  let x=rand(-60,154),z=rand(-5,160)
  if((x>10&&x<31&&z>33&&z<54)||approach(x,z)||shore(x,z)<.3||green(x,z)<.66||abs(x+49)<10&&abs(z-61)<4||abs(x)<7&&z<0)continue
  let y=height(x,z)
  for(let k=0;k<3;k++){
-  const bush=rock(batch,pick([0x839437,0x47702e,0x77832b,0x92a442]),x+rand(-.61,.61),y+.21,z+rand(-.43,.43),rand(.27,.69))
+  const bush=rock(batch,pick([0x728a47,0x427036,0x67763e,0x789550]),x+rand(-.61,.61),y+.21,z+rand(-.43,.43),rand(.27,.69))
   if(detailed){
    const radius=bush.scale.x
-   bush.scale.multiplyScalar(.71)
+   bush.scale.multiplyScalar(.53)
    finish(bush,3)
    crowns.push([...bush.position,radius,bush.material.color.getHex(),false,true])
   }
@@ -316,8 +371,10 @@ export function blossomWind(){
 }
 // Grass fills the visible circle immediately at spawn or after fast travel.
 // During a drive, build the next row while it is still outside the fade.
-const grassEnd=38,preload=grassEnd+9,side=7,sz=33,count=sz*sz
+const grassEnd=39,preload=grassEnd+9,side=7,sz=33,count=sz*sz
 const grassKey=(x,z)=>x*1024+z
+const grassFrame={value:new T.Vector4(grassBounds.minX,grassBounds.minZ,
+ 1/(grassBounds.maxX-grassBounds.minX),1/(grassBounds.maxZ-grassBounds.minZ))}
 export class Meadow{
  constructor(){
  this.chunks=new Map();this.pressed=new Set()
@@ -341,46 +398,58 @@ export class Meadow{
  }
  this.rings.sort((a,b)=>a[2]-b[2])
  this.mat.onBeforeCompile=s=>{
- Object.assign(s.uniforms,{time,focus,night,shelter,solar:air.solar,tuft:foliage.grass})
+ Object.assign(s.uniforms,{time,focus,night,shelter,grassFrame,solar:air.solar,tuft:foliage.grass})
  s.fragmentShader='uniform float night;uniform vec3 solar;uniform sampler2D tuft;varying vec2 strand;\n'+s.fragmentShader.replace('#include <normal_fragment_begin>',`
  vec4 bladeTex=texture2D(tuft,strand);
- if(bladeTex.a<.29)discard;
- diffuseColor.rgb*=.32+.91*bladeTex.r+.12*bladeTex.g;
+ if(bladeTex.a<.35)discard;
+ bladeTex.rgb/=max(.59,bladeTex.a);
+ diffuseColor.rgb*=.27+1.01*bladeTex.r;
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.56,.46,.206),.8*smoothstep(.57,.84,bladeTex.g));
  #include <normal_fragment_begin>
  if(!gl_FrontFacing)normal=-normal;
  `).replace('#include <opaque_fragment>',`
  float backLight=pow(max(0.,dot(normalize(vViewPosition),-mat3(viewMatrix)*solar)),4.);
- outgoingLight+=diffuseColor.rgb*vec3(.97,.82,.43)*(.062+.39*backLight*bladeTex.b)*(1.-night*.9);
+ outgoingLight+=diffuseColor.rgb*vec3(1.,.96,.61)*(.073+.53*backLight*bladeTex.b)*(1.-night*.9);
  #include <opaque_fragment>`)
- s.vertexShader='uniform sampler2D shelter;uniform float time;uniform vec3 focus;attribute vec2 blade;varying vec2 strand;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+ s.vertexShader='uniform sampler2D shelter;uniform vec4 grassFrame;uniform float time;uniform vec3 focus;attribute vec2 blade;varying vec2 strand;\n'+s.vertexShader.replace('#include <begin_vertex>',`
  vec3 transformed=position;
  int edge=gl_VertexID%3;
  strand=edge==2?vec2(.5,1.):vec2(float(edge),0.);
- if((gl_VertexID/3)%2==1)strand.x=1.-strand.x;
- vColor.rgb*=mix(.38,1.,texture2D(shelter,(position.xz+vec2(610.,385.))*2.4/vec2(3360.,2520.)).r);
+ int tuftID=gl_VertexID/3;
+ int variant=(tuftID+tuftID/5)%4;
+ if(tuftID%2==1)strand.x=1.-strand.x;
+ strand=.5*(vec2(float(variant%2),float(variant/2))+strand);
+ vColor.rgb*=mix(.36,1.,texture2D(shelter,(position.xz-grassFrame.xy)*grassFrame.zw).r);
  float gust=sin(position.x*.55+position.z*.41-time*1.91+.67*sin(time*.89+position.z*.31))*.5+.5;
  float breeze=gust*gust+.19*sin(position.x*3.1-time*3.2+position.z);
- float f=1.-smoothstep(26.,${grassEnd}.,length(position.xz-focus.xz));
- transformed.y-=.12*(1.-f);
+ float f=1.-smoothstep(24.,${grassEnd}.,length(position.xz-focus.xz));
+ transformed.y-=.057*(1.-f);
  transformed.y+=blade.x*f*blade.y;
- transformed.x+=blade.x*f*blade.y*(.026+breeze*.49);
- transformed.z+=blade.x*f*blade.y*(.097+breeze*.22);
- vColor.rgb*=.83+blade.x*gust*.44+.22*sin(position.x*.83+position.z*.53);
- transformed.x+=.22*f*blade.x*blade.y*sin(position.x*16.49+position.z*17.14);
- transformed.z+=.24*f*blade.x*blade.y*cos(position.z*14.19-position.x*6.37);`)
+ transformed.x+=blade.x*f*blade.y*(.026+breeze*.32);
+ transformed.z+=blade.x*f*blade.y*(.047+breeze*.17);
+ vColor.rgb*=.91+blade.x*gust*.22+.108*sin(position.x*.83+position.z*.53);
+ transformed.x+=.18*f*blade.x*blade.y*sin(position.x*16.49+position.z*17.14);
+ transformed.z+=.16*f*blade.x*blade.y*cos(position.z*14.19-position.x*6.37);`)
  }
  }
  add(i,j,key=grassKey(i,j)){
  const x0=i*side,z0=j*side,{points,colors,normals,data,colorScale}=this
  let seed=(i*73856093^j*19349663^21327)>>>0
  const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
- const tip=new T.Color(),root=new T.Color(),gold=new T.Color(0xc8b154),lime=new T.Color(0x88af50),rust=new T.Color(0x48351b),olive=new T.Color(0x253d1a)
+ const tip=new T.Color(),root=new T.Color(),gold=new T.Color(0xb9a959),lime=new T.Color(0x72954f),rust=new T.Color(0x424027),olive=new T.Color(0x253d22)
  let size=0
  for(let k=0;k<count;k++){
  const x=x0+(k%sz+rng())*side/sz,z=z0+(Math.floor(k/sz)+rng())*side/sz,g=sampleLand(x,z,1)
  if(g<.16||abs(x+49)<10&&abs(z-61)<4)continue
+ const verge=sampleLand(x,z,2)
+ if(verge<4.3||urban(x,z))continue
  const h=sampleLand(x,z)
- let b=g*(.19+rng()**1.3*.62)*(.89+.21*sin(.7*x+.37*z)+.115*cos(1.71*x-z)),w=.095+rng()*.106,r=rng()*1.57-.785
+ // Mown verges blend into tussocks and taller, open meadow. Keep the
+ // transport shoulder clear even when the wind blows towards the road.
+ const rise=smooth(verge,4.3,5.94)
+ const drift=.5+.3*sin(.37*x+.19*z+.52*sin(.65*z))+.2*cos(.78*x-z)
+ let b=g*(.17+rng()**1.34*.49)*(.58+.92*drift)*(.29+.71*rise)
+ const w=(.113+rng()*.124)*(.62+.38*rise),r=rng()*1.57-.785
  if(abs(x)<7.3&&z> -3.4&&z<.4)b*=.29
  // Both crossed roots already need these four samples. Their perpendicular
  // height differences give the actual slope, even on a switchback cut.
@@ -397,8 +466,8 @@ export class Meadow{
  points[l+9]=x+dz;points[l+10]=rear-.02;points[l+11]=z-dx
  points[l+12]=x-dz;points[l+13]=front-.02;points[l+14]=z+dx
  points[l+6]=points[l+15]=x;points[l+7]=points[l+16]=h-.018;points[l+8]=points[l+17]=z
- tip.copy(gold).lerp(lime,.68+.3*cos(.55*x+.26*z+.62*sin(z))).multiplyScalar((.78+tint*.47)*colorScale)
- root.copy(rust).lerp(olive,soil).multiplyScalar(colorScale)
+ tip.copy(gold).lerp(lime,.58+.21*drift+.204*cos(.55*x+.26*z+.62*sin(z))).multiplyScalar((.71+tint*.57)*colorScale)
+ root.copy(rust).lerp(olive,.43+.57*soil).multiplyScalar(colorScale)
  for(let n=l;n<l+18;n+=9){root.toArray(colors,n);root.toArray(colors,n+3);tip.toArray(colors,n+6)}
  data[size*12+4]=data[size*12+10]=b
  size++

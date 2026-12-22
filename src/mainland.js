@@ -1,7 +1,8 @@
+import {uplands} from './uplands.js'
 import {CatmullRomCurve3,Vector3,MathUtils} from 'three'
 const {cos,sin,abs,min,max,hypot,floor,exp}=Math
 const {smoothstep:smooth,clamp}=MathUtils
-export const bounds={west:-610,east:790,north:-385,south:665}
+export const bounds={west:-1240,east:1420,north:-840,south:1120}
 export const outside=(x,z)=>x< -120||x>300||z< -35||z>315
 export const roads=[],districts=[],outposts=[]
 function road(points,loop=false){
@@ -126,6 +127,8 @@ road([[44,4],[45,-26],[51,-62],j(1,2)])
 road([[266,75],[298,75],[323,89],[349,67]])
 road([[104,296],[104,322],[96,345],j(6,0)])
 
+uplands(course,road)
+
 export function region(x,z){
  if(!outside(x,z))return null
  let best=Infinity,area
@@ -165,21 +168,51 @@ function hollow(x,z,a,b,w,h){
  const u=(x-a)/w,v=(z-b)/h
  return (Math.sqrt(u*u+v*v)-1)*min(w,h)
 }
+// Small spatial buckets keep the number of distance tests independent of
+// the number of towns and lakes, including during terrain construction.
+const localKey=(x,z)=>floor(x/80)*1000+floor(z/80)
+function nearby(entries){
+ const cells=new Map()
+ for(const e of entries){
+  for(let u=-e.range;u<=e.range;u+=80)for(let v=-e.range;v<=e.range;v+=80){
+   const key=localKey(e.x+u,e.z+v)
+   if(!cells.has(key))cells.set(key,[])
+   cells.get(key).push(e)
+  }
+ }
+ return cells
+}
+const basins=nearby([
+ [-595,25,102,83,1],[365,-375,104,72,1],[710,620,113,97,1],[-126,656,96,66,.72],
+ [-372,-213,79,36],[-163,68,31,76],[65,443,77,32],[102,484,24,64],
+ [279,246,60,99],[633,177,42,65],[388,487,47,36],[-228,531,44,57],
+ [-772,-609,39,33],[-422,-575,116,43],[-403,-577,70,69],
+ [139,-635,58,39],[1145,-588,57,51],[-932,-72,102,63],
+ [-879,-110,49,71],[-959,375,67,92],[1100,307,64,65],
+ [1091,309,83,31],[-898,838,26,28],[35,936,84,38],
+ [615,898,65,21],[591,913,27,19],[1120,830,31,42],
+ // Sea inlets break up the outer shore and frame the headlands.
+ [-1212,-353,94,105],[-1208,108,66,103],[-1197,775,102,121],
+ [-706,1110,174,90],[-121,1110,101,132],[343,1083,75,92],
+ [787,1092,118,82],[1351,631,80,107],[1408,-23,108,106],
+ [1317,-721,113,88],[807,-841,149,92],[177,-817,74,81],
+ [-587,-824,156,56],[-1087,-847,96,123]
+].map(([x,z,w,h,strength=.51])=>({x,z,w,h,strength,range:80*Math.ceil((max(w,h)*(1+56/min(w,h)))/80)})))
 export function coast(x,z,d){
  const tide=.5*sin(x*.38+z*.44)+1.04*sin(x*.21-.093*z)
  const surf=13*sin(.038*x+.021*z)+8*cos(.057*z-.014*x)+4*sin(.091*x-.135*z)+tide
- const u=abs(x-90)/658,v=abs(z-140)/482
- const edge=min(762-x,x+581,z+359,637-z,(1-u**6-v**6)*85+surf,
-   hollow(x,z,-595,25,102,83)+surf,hollow(x,z,365,-375,104,72)+surf,
-   hollow(x,z,710,620,113,97)+surf,hollow(x,z,-97,665,131,91)+surf)
- const basin=min(hollow(x,z,-372,-213,79,36),hollow(x,z,-163,68,31,76),
-   hollow(x,z,65,443,77,32),hollow(x,z,102,484,24,64),
-   hollow(x,z,279,246,60,99),hollow(x,z,633,177,42,65),
-   hollow(x,z,388,487,47,36),hollow(x,z,-228,531,44,57))
- const water=min(edge,basin+.51*surf)
- const inset=max(-93-x+sin(z*.055)*8,x-269+sin(z*.065)*9,
-  -z-34+cos(x*.043)*9,z-297+sin(x*.043)*6)
- return max(min(water,inset),9.3+.68*tide-d*1.21-12*smooth(d,8,12))
+ const u=(x-90)/1302,v=(z-140)/927
+ const uu=u*u*u*u,vv=v*v*v*v
+ let water=min(1392-x,x+1212,z+812,1092-z,(1-uu*uu-vv*vv)*139+surf)
+ const lakes=basins.get(localKey(x,z))
+ if(lakes)for(const l of lakes)water=min(water,hollow(x,z,l.x,l.z,l.w,l.h)+l.strength*surf)
+ if(x>-160&&x<340&&z>-100&&z<355){
+  const inset=max(-93-x+sin(z*.055)*8,x-269+sin(z*.065)*9,
+    -z-34+cos(x*.043)*9,z-297+sin(x*.043)*6)
+  water=min(water,inset)
+ }
+ if(water<30&&z>955)water=max(water,42*villageFootprint(x,z)-12)
+ return max(water,9.3+.68*tide-d*1.21-12*smooth(d,8,12))
 }
 function passHeight(x,z,base){
  const set=passCells.get(cell(x,z))
@@ -196,7 +229,50 @@ function passHeight(x,z,base){
  return base+(total/(weight||1)-base)*smooth(Math.sqrt(weight),.005,.59)
 }
 function mound(x,z,a,b,w,h){return exp(-(((x-a)/w)**2+((z-b)/h)**2))}
+// The outer districts have longer wavelengths than the original technical
+// circuits. Hills are broad enough to take at road speed with short, steep
+// faces on the unpaved side of the ridge.
+function plateau(x,z){
+ const folds=7+2.7*sin(x*.013+z*.007)+2*cos(x*.011-z*.016)+1.3*sin(x*.02-z*.013)
+ let h=folds
+ if(x>640){
+  const k=smooth(x,640,860)
+  h+=k*(11*mound(x,z,933,545,176,190)+14*mound(x,z,1043,973,142,189))
+ }
+ if(x< -520){
+  const k=smooth(-x,520,760)
+  const north=23*mound(x,z,-1054,-577,184,158)+17*mound(x,z,-817,-272,185,158)
+  const west=20*mound(x,z,-1146,354,141,174)+18*mound(x,z,-772,324,180,158)
+  h+=k*(north+west+18*mound(x,z,-1005,919,164,159))
+ }
+ if(abs(x)<880){
+  const k=1-smooth(abs(x),580,880)
+  if(z<0){
+   h+=k*(26*mound(x,z,-72,-699,181,160)+19*mound(x,z,323,-564,166,151)
+    +14*mound(x,z,525,-527,149,137))
+  }else{
+   h+=k*(24*mound(x,z,-417,788,161,171)+16*mound(x,z,255,931,122,109)
+    +15*mound(x,z,571,750,149,124))
+  }
+ }
+ return h
+}
 function grade(x,z){
+ const k=max(smooth(-x,514,780),smooth(x,727,956),smooth(max(-324-z,z-628),0,200))
+ let elevation
+ if(k===1)elevation=plateau(x,z)
+ else{
+  const base=oldGrade(x,z)
+  elevation=k?base+(plateau(x,z)-base)*k:base
+ }
+ if(x>740){
+  const fold=(z+64)/280,flank=smooth(x,740,1114)*(1-smooth(x,1114,1520))
+  const crest=flank*exp(-fold*fold)
+  elevation+=53*crest+(7-elevation)*smooth(crest,0,.62)
+ }
+ return elevation
+}
+function oldGrade(x,z){
  const valley=4.2+1.6*sin(.026*x+.014*z)+1.2*cos(z*.031-x*.016)+1.1*cos(x*.029-z*.036)
  const west=16*mound(x,z,-346,414,108,155)+11*mound(x,z,-203,-116,122,98)
  const downs=13*mound(x,z,52,-216,172,111)+9*mound(x,z,499,469,119,125)
@@ -230,15 +306,33 @@ export function transition(x,z,d,s,base){
  }
  return base+(y-base)*k*(1-smooth(d,4,10))*smooth(s,0,3)
 }
+// Survey elongated building sites in road coordinates. Flatten the street
+// and immediate frontage, with a gradual transition back to pasture.
+const townNames=['Rowan Farm','Honey Fields','Pinecrest','Dawn Orchard','Reed Village']
+const sites=nearby(outposts.map((a,i)=>{
+ a.village=i>=32?i%4===0:townNames.includes(a.name)
+ return {x:a.x,z:a.z,level:grade(a.x,a.z),range:a.village?240:80,
+  tx:cos(a.yaw),tz:-sin(a.yaw),length:a.village?(i>=32?80:49):0,region:a.region,name:a.name}
+}).filter(a=>a.region!==4&&a.name!=='Skylark Gate'))
+function frontage(a,u,v){
+ if(a.region<8)return 1-smooth(Math.sqrt(u*u+v*v),39,102)
+ const along=abs(u*a.tx+v*a.tz),across=abs(v*a.tx-u*a.tz)
+ return (1-smooth(along,a.length,a.length+93))*(1-smooth(across,29,133))
+}
+export function villageFootprint(x,z){
+ const list=sites.get(localKey(x,z))
+ let k=0
+ if(list)for(const a of list)if(a.length)k=max(k,frontage(a,x-a.x,z-a.z))
+ return k
+}
 export function relief(x,z,d,s){
  if(s<=0)return max(-5,s*.31)
  let line=grade(x,z),blend=smooth(d,5.3,12)
- for(const a of outposts){
-  if(abs(x-a.x)>27||abs(z-a.z)>27||a.region===4||a.name==="Skylark Gate")continue
-  const r2=(x-a.x)**2+(z-a.z)**2
-  if(r2>729)continue
-  const k=1-smooth(Math.sqrt(r2),4,27)
-  line+=(grade(a.x,a.z)-line)*k
+ const list=sites.get(localKey(x,z))
+ if(list)for(const a of list){
+  const u=x-a.x,v=z-a.z
+  const k=a.length?frontage(a,u,v):(1-smooth(Math.sqrt(u*u+v*v),4,27))*(a.region<8?1:.22)
+  line+=(a.level-line)*k
   blend*=1-k
  }
  const ridge=1.42*sin(x*.121+.05*z)+.92*cos(z*.16-x*.065)+.24*sin(z*.49+x*.27)

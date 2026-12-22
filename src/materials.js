@@ -1,13 +1,13 @@
 import * as T from 'three'
 import {air,skyGLSL} from './sky.js'
-import {V,solids,clamp,sin,cos} from './land.js'
+import {bounds,V,solids,clamp,sin,cos} from './land.js'
 
 // Ground-level sky visibility from the footprints of the actual colliders.
 // Bake once after world assembly. The contact skirt is independent of sun
 // azimuth, so the ground stays anchored as shadows slide around and at night.
 export const shelter={value:null}
 export function bakeShelter(){
- const w=3360,h=2520,scale=2.4
+ const scale=1.5,w=(bounds.maxX-bounds.minX)*scale,h=(bounds.maxZ-bounds.minZ)*scale
  const data=new Uint8Array(w*h).fill(255)
  for(const shape of solids){
   const {x,z,r}=shape
@@ -15,7 +15,7 @@ export function bakeShelter(){
   const trunk=shape.w<.65&&shape.d<.65&&shape.h>2
   const spread=trunk?1.85:clamp(shape.h*.6,.46,2.4)
   const rx=shape.w*.5,rz=shape.d*.5,range=(rx+rz+spread)*scale
-  const cx=(x+610)*scale,cz=(z+385)*scale,c=cos(r),s=sin(r)
+  const cx=(x-bounds.minX)*scale,cz=(z-bounds.minZ)*scale,c=cos(r),s=sin(r)
   for(let j=Math.max(0,Math.floor(cz-range));j<Math.min(h,cz+range);j++){
    for(let i=Math.max(0,Math.floor(cx-range));i<Math.min(w,cx+range);i++){
     const dx=(i+.5-cx)/scale,dz=(j+.5-cz)/scale

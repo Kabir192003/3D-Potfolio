@@ -84,7 +84,7 @@ export class Daylight {
  this.fill.intensity=.41-.24*night
  this.fill.position.set(6,4,9)
  scene.fog.color.copy(air.horizon.value).multiplyScalar(.69+.16*night+.19*warm)
- scene.fog.near=20;scene.fog.far=151-48*night
+ scene.fog.near=26;scene.fog.far=194-69*night
  scene.background.copy(scene.fog.color);setFocus(car)
  const high=this.auxState===1
  const power=high?Math.max(.67,on):on

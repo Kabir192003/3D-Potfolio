@@ -1,5 +1,5 @@
 import valley from './valley.json' with {type:'json'}
-import {roads,outposts,outside,transition,approachDistance} from './mainland.js'
+import {roads,outposts,outside,transition,approachDistance,coast,relief,villageFootprint} from './mainland.js'
 import {nearest,route,sector,terrainY,softness,siltDepth} from './trail.js'
 import * as T from 'three'
 import {valleyEdge,valleyLandHeight,landEdge,landHeight,patchColor,patchBump,patchWeight,setPatches,generatePatches,bounds} from './open.js'
@@ -45,15 +45,28 @@ export const mountain=line([[126,75],[157,43],[198,25],[224,42],[249,40],[266,75
 const walks=[line([[-44,2],[0,2],[32,2],[60,8],[64,28],[92,54],[126,75]],166),line([[-5,1],[-8,16],[-23,30],[-43,45],[-49,70]],94),line([[-34,30],[25,30],[63,28]],98),line([[24,2],[25,30],[18,56],[47,77]],110),line([[26,30],[18,56],[3,80],[-11,91]],80),line([[-22,17],[16,17],[26,12]],48),line([[-30,149],[4,143],[39,137],[85,115],[127,101]],180),line([[110,64],[88,88],[85,115],[105,150],[153,122]],157),line([[51,77],[86,88]],38),line([[1,83],[4,143]],60)]
 const index=new Map(),key=(x,z)=>Math.floor(x/10)*1000+Math.floor(z/10)
 export const roadLines=[]
+// Core streets, through-roads and the switchbacks are paved. Preserve
+// the farm runs and backcountry sprints as unsealed alternatives.
+for(const [i,line] of roads.entries())line.paved??=(i<33&&![5,6,9,12,17,21,25,27,32].includes(i))||i>=54&&i<58
 function addToIndex(n,a){
- roadLines.push({n,a})
+ const paved=a.paved??[0,1,2,3,4,5,6,8,9].includes(n)
+ roadLines.push({n,a,paved})
  for(let j=1;j<a.length;j++){
  let p=a[j-1],dx=a[j].x-p.x,dz=a[j].z-p.z,d=dx*dx+dz*dz
- let s={x:p.x,z:p.z,dx,dz,d,n}
+ let s={x:p.x,z:p.z,dx,dz,d,n,paved}
  for(let k=-1;k<=1;k++)for(let l=-1;l<=1;l++){let i=key(p.x+k*10,p.z+l*10);if(!index.has(i))index.set(i,[]);index.get(i).push(s)}
  }
 }
 for(let [n,a] of [track,mountain,...walks,line([[105,150],[108,165],[108,195]],46),route].entries())addToIndex(n,a)
+export function onAsphalt(x,z){
+ const list=index.get(key(x,z))
+ if(list)for(const q of list){
+  if(!q.paved)continue
+  const dx=x-q.x,dz=z-q.z,f=clamp((dx*q.dx+dz*q.dz)/q.d,0,1)
+  if((dx-f*q.dx)**2+(dz-f*q.dz)**2<(q.n===0?26.83:14.44))return true
+ }
+ return false
+}
 export function distance(x,z,kind=-1){
  let list=index.get(key(x,z)),best=144
  if(list)for(let q of list){
@@ -197,7 +210,7 @@ export function solid(x,y,z,w,h,d,r=0,tilt=0){solids.push({x,y,z,w,h,d,r,tilt})}
 // These are visual queries. Wheel contacts continue to use Rapier.
 const tiles=new Map()
 function tileId(x,z){
- return Math.floor((x-bounds.minX)/35)+64*Math.floor((z-bounds.minZ)/35)
+ return Math.floor((x-bounds.minX)/35)+1024*Math.floor((z-bounds.minZ)/35)
 }
 export function sampleLand(x,z,channel=0){
  const tile=tiles.get(tileId(x,z))
@@ -224,16 +237,29 @@ export function groundGeometry(){
  sea.setAttribute('depthToBed',new T.Float32BufferAttribute(new Float32Array(16).fill(5),1))
  cells.push({geo:null,sea});continue
  }
- const n=far?28:b>=175&&(a< -50||a>260)?12:56
+ const n=far?(a< -610||a>=790||b< -385||b>=665?20:28):b>=175&&(a< -50||a>260)?12:56
  let geo=new T.PlaneGeometry(35,35,n,n);geo.rotateX(-PI/2);geo.translate(a+17.5,0,b+17.5)
  let p=geo.attributes.position,colors=[],depth=[],paths=[]
  const field=new Float32Array(p.count*3)
  tiles.set(tileId(a,b),{n,a,b,field})
  let sand=new T.Color(0xffbb71),earth=new T.Color(0x946035),turf=new T.Color(0x868c31),gold=new T.Color(0xb3a83b),color=new T.Color()
  for(let j=0;j<p.count;j++){
- let x=p.getX(j),z=p.getZ(j),y=height(x,z),s=shore(x,z),d=distance(x,z),g=green(x,z,d,s),q=nearest(x,z),wet=softness(q),silt=siltDepth(q)
+ const x=p.getX(j),z=p.getZ(j),d=distance(x,z),pw=patchWeight(x,z)
+ let s,y,g,q=null
+ if(outside(x,z)){
+  // Evaluate the extended terrain once per sample. Collision meshes, the
+  // road map, grass roots and tyre heights all use these same vertices.
+  const approach=approachDistance(x,z)
+  s=coast(x,z,approach)
+  const base=relief(x,z,approach,s)
+  y=base+(pw.w?patchBump(x,z)*smooth(base,.15,.9):0)
+  g=smooth(d+.34*sin(x*1.4+z*.16)+.28*sin(z*1.57),3.25,4.52)*smooth(s,.25,2.4)*(1-pw.w)
+ }else{
+  s=shore(x,z);y=height(x,z);g=green(x,z,d,s);q=nearest(x,z)
+ }
+ const wet=softness(q),silt=siltDepth(q)
  field[3*j]=y;field[3*j+1]=g;field[3*j+2]=d
- p.setY(j,y);depth.push(WATER-y);const pw=patchWeight(x,z);paths.push(d,wet,(1-g)*smooth(s,.1,2.1),q&&sector(q.m).type==='slush'?.25+.75*silt:pw.kind==='slush'?.25+.75*pw.w:0)
+ p.setY(j,y);depth.push(WATER-y);paths.push(d,wet,(1-g)*smooth(s,.1,2.1),q&&sector(q.m).type==='slush'?.25+.75*silt:pw.kind==='slush'?.25+.75*pw.w:0)
  color.copy(sand).lerp(earth,.31*smooth(-s,0,3)).lerp(x>139?turf:gold,g).multiplyScalar(.98+rand(-.045,.045)+.04*sin(x*.7+z*.82))
  if(z>174&&islandShore(x,z)>-30&&landEdge(x,z)<0){
  const type=q&&sector(q.m).type
@@ -274,5 +300,5 @@ const buildings=['hut','camp','lookout','farm','stones','picnic','lookout','camp
 export const places=outposts.map((p,i)=>({...p,land:p.region,type:buildings[i%8]}))
 export const obstacles=valley.obstacles.filter(p=>!outside(p.x,p.z)&&approachDistance(p.x,p.z)>6)
 export const obstaclePatches=valley.patches.filter(p=>p.kind==='slush')
-setPatches([...valley.patches,...generatePatches((x,z)=>outside(x,z)&&distance(x,z)>9&&shore(x,z)>12&&height(x,z)>1,540)])
+setPatches([...valley.patches,...generatePatches((x,z)=>outside(x,z)&&distance(x,z)>10&&shore(x,z)>12&&height(x,z)>1&&!villageFootprint(x,z),1550)])
 export {bounds}

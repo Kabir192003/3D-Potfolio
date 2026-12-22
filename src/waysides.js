@@ -172,7 +172,7 @@ export function waysides(clear,reserve,stats,full){
     if(full)for(let f=0;f<126;f++){
      const x0=x+rand(-9,9),z0=z+rand(-8,8)
      if(distance(x0,z0)<4.4||shore(x0,z0)<1.17||!clear(x0,z0))continue
-     const c=[0xff943e,0xffcb24,0xb496fc,0xffb6c3,0xe9f0ff,0xfb5e31,0xecdfba,0xffcf53][id]
+     const c=[0xff943e,0xffcb24,0xb496fc,0xffb6c3,0xe9f0ff,0xfb5e31,0xecdfba,0xffcf53][id%8]
      plant(x0,height(x0,z0),z0,rand(.57,1.04),f%4?c:cream)
      stats.flowers++
     }
