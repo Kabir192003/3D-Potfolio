@@ -38,4 +38,6 @@ export function townGround(x,z){
  const [u,v]=cityLocal(x,z),d=hypot(max(0,abs(u)-city.halfU-9),max(0,abs(v)-city.halfV-9)),t=min(1,d/42)
  return 1-t*t*(3-2*t)
 }
+// Position, turn and half extents, for the ground shader.
+export const cityFrame=[city.x,city.z,c,s],cityHalf=[city.halfU+3.5,city.halfV+3.5]
 export const townLevel=(x,z)=>10.5-.052*cityLocal(x,z)[1]

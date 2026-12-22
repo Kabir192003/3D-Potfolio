@@ -7,7 +7,7 @@ import {finish} from './materials.js'
 import {plant} from './wildflowers.js'
 
 const boatMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.7,side:T.DoubleSide})
-const red=0xb33629,oak=0x875132,ochre=0xffac2d
+const red=0xb33629,oak=0x6f5038,ochre=0xffac2d
 function plank(...args){return finish(box(...args),1)}
 function provisions(g){
  for(let side of [-1,1]){

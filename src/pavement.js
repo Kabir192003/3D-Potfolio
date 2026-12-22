@@ -2,6 +2,7 @@
 // through the ground (or a second collision surface at a junction).
 import * as T from 'three'
 import {roadLines,bounds} from './land.js'
+import {cityFrame,cityHalf} from './citymap.js'
 
 const {floor,ceil,min,max,sqrt,cos}=Math
 const pitch=10,steps=24,side=steps+1,range=5.8
@@ -105,7 +106,7 @@ export async function preparePavement(){
   t.needsUpdate=true
   pavement[keys[i]]=uniform(t)
  })
- Object.assign(pavement,bakeLanes())
+ Object.assign(pavement,bakeLanes(),{cityFrame:uniform(new T.Vector4(...cityFrame)),cityHalf:uniform(new T.Vector2(...cityHalf))})
  await Promise.all(images)
 }
 
@@ -113,7 +114,7 @@ export async function preparePavement(){
 // variations, repairs and marking wear are independent of the tile repeat.
 export const lanePrelude=`
  uniform sampler2D pageMap,roadField,tarMap,tarNormal,tarRough,trailMap,trailNormal,grassMap;
- uniform vec4 roadSize;
+ uniform vec4 roadSize,cityFrame;uniform vec2 cityHalf;
  uniform vec3 roadPage;
  vec4 laneAt(vec2 pos){
    vec2 gridPos=(pos-roadSize.xy)*.1;
@@ -155,7 +156,7 @@ export const laneSurface=`
  grassBase*=mix(1.12,.60,thatch);
  // Turf takes the tone of the local country. Where grass is thin, open sand,
  // red earth or leaf litter shows, with wind ripples across the dunes.
- vec3 turfTone=grassBase*bioSoil.rgb/vec3(.128,.166,.050);
+ vec3 turfTone=grassBase*turfAtPlace(p);
  float loose=.61+.42*cloud.x+.31*clod.y+.30*(grit.x-.5)+.24*(sand.w-.5);
  vec3 scan=texture2D(trailMap,p*.171+(clod.xy-.5)*.11).rgb,scanB=texture2D(trailMap,mat2(.71,.70,-.70,.71)*p*.063).rgb;
  float earthy=mix(dot(scan,vec3(.3,.6,.1)),dot(scanB,vec3(.3,.6,.1)),.4);
@@ -187,7 +188,7 @@ export const laneSurface=`
  soil=mix(soil,snowTone,drift*mix(1.,.80-.62*rut,dryBank));
  wet=mix(wet,.0,drift*.7);
  // Gravel transitions into a crumbling, irregular bitumen shoulder.
- soil=mix(soil,mix(roadDust.bgr,vec3(.177,.159,.133),.54)*(.44+.86*grit.z),berm*.82);
+ soil=mix(soil,mix(roadDust,vec3(.150,.145,.136),.62)*(.44+.86*grit.z),berm*.82);
 
  vec2 tarUV=p*.229+vec2(.021,-.013)*cloud.g;
  vec2 secondary=mat2(.81,.586,-.586,.81)*p*.141;
@@ -212,6 +213,23 @@ export const laneSurface=`
  float mask=laneData.a*fleck*mix(.65,.95,grit.g)*(.8+.2*clod.y);
  float paint=max(edges,centre*dash)*mask;
  paving=mix(paving,mix(vec3(.84,.80,.69),vec3(.98,.61,.112),centre*dash),paint);
+ // Setts in the old town, polished in the wheel tracks and dusty at the kerb.
+ vec2 cityP=vec2(dot(p-cityFrame.xy,cityFrame.zw),dot(p-cityFrame.xy,vec2(-cityFrame.w,cityFrame.z)));
+ float town=1.-smoothstep(0.,7.,length(max(abs(cityP)-cityHalf,0.)));
+ if(town>.001){
+  vec2 sett=cityP*vec2(4.6,6.4)+.35*(clod.xy-.5);sett.x+=.5*mod(floor(sett.y),2.);
+  vec2 sf=abs(fract(sett)-.5),sw=max(fwidth(sett),vec2(.001));
+  vec2 sj=smoothstep(.36-.5*sw,.49+.5*sw,sf);
+  float gap=max(sj.x,sj.y),far_=smoothstep(.3,1.1,max(sw.x,sw.y));
+  float each=texture2D(noiseMap,(floor(sett)+.5)/256.).r;
+  vec3 stoneTone=mix(vec3(.205,.180,.150),vec3(.135,.128,.122),each)*(.78+.52*texture2D(noiseMap,(floor(sett)+.5)/256.).b);
+  stoneTone*=mix(1.-.62*gap,.74,far_);
+  stoneTone=mix(stoneTone,vec3(.30,.245,.185),.42*smoothstep(2.6,3.9,lateral+1.2*(cloud.x-.5)))*(1.+.12*tyres);
+  paving=mix(paving,stoneTone,town);
+  tarN=mix(tarN,(sf-.25)*vec2(1.,1.)*gap*1.5*(1.-far_)*sign(fract(sett)-.5),town);
+  tarR=mix(tarR,.62,town);paint*=1.-town;tyres*=1.-town;binder*=1.-town;
+  soil=mix(soil,vec3(.31,.255,.19)*(.72+.5*earthy)*(.85+.3*cloud.x),town*(1.-tar));
+ }
  // Ploughed snow and blown sand gather outside the wheel tracks.
  float gutter=smoothstep(2.55,3.75,lateral+1.9*(cloud.x-.5)+1.1*(clod.y-.5));
  paving=mix(paving,snowTone*.93,snow*gutter*.92);

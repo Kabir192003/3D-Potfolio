@@ -21,7 +21,7 @@ export function plant(x,y,z,h,c){
  if(w[SNOW]+w[DUNES]>.35||w[CANYON]>.5&&(x*7.3+z*3.1)%1<.7)return
  y=sampleLand(x,z)
  if(y<-.5)return
- h*=1-smooth(slope,.31,.88)
+ h*=.60*(1-smooth(slope,.31,.88))
  if(Math.abs(x)<7.3&&z> -3.4&&z<.4)h*=.22
  const id=key(cell(x),cell(z))
  if(!patches.has(id))patches.set(id,[])

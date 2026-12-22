@@ -230,9 +230,9 @@ export function flora(kind,far,full,merged){
   {n:15,centre:3.8,height:1.35,radius:1.95,size:.84,color:0xc79592,blossom:true},{n:16,centre:4.4,height:2.05,radius:1.5,size:.82,color:0x5f6e39},
   {n:21,centre:4.55,height:1.9,radius:2.2,size:.93,color:0x3f5a33,trunk:1.2}][kind]},far,full,merged,far?16:kind===2?60:50)
  if(kind===ACACIA)return broadleaf(g,{n:26,centre:4.75,height:.42,radius:2.75,size:.60,color:0x6b7434,seed:4,flat:.35,skirt:-.55,forks:13,trunk:1.12},far,full,merged,far?16:44)
- if(kind===MAPLE)return broadleaf(g,{n:17,centre:4.15,height:2.05,radius:1.75,size:.86,color:0xb5501d,seed:7},far,full,merged,far?16:52)
+ if(kind===MAPLE)return broadleaf(g,{n:17,centre:4.15,height:2.05,radius:1.75,size:.86,color:0x9c4f28,seed:7},far,full,merged,far?16:52)
  if(kind===BIRCH){
-  const parts=broadleaf(g,{n:15,centre:4.5,height:2.35,radius:1.12,size:.72,color:0xc79a2b,seed:11,trunk:.8},far,full,merged,far?16:46)
+  const parts=broadleaf(g,{n:15,centre:4.5,height:2.35,radius:1.12,size:.72,color:0xab8a3a,seed:11,trunk:.8},far,full,merged,far?16:46)
   return parts
  }
  if(kind===GIANT){

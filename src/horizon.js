@@ -75,7 +75,7 @@ function landscape(){
     vec4 cloud=texture2D(noiseMap,p*.00163),clod=texture2D(noiseMap,p*.0069),grit=texture2D(noiseMap,p*.038);
     vec3 n=normalize(tilt+vec3(clod.x-.5,0.,clod.y-.5)*.22+vec3(cloud.z-.5,0.,cloud.w-.5)*.12);
     float loose=.60+.40*cloud.x+.30*clod.y+.22*(grit.x-.5);
-    vec3 turf=meadowTone(cloud,clod)*1.12*soil.rgb/vec3(.128,.166,.050);
+    vec3 turf=meadowTone(cloud,clod)*1.12*turfAtPlace(p);
     float share=smoothstep(0.,.55,soil.a*1.15-.42*(clod.z+.6*grit.y-.62));
     vec3 col=mix(soil.rgb*loose,turf*(.78+.5*clod.w),share);
     vec4 way=texture2D(roads,(p-climateFrame.xy)*climateFrame.zw);
@@ -252,17 +252,20 @@ function towns(){
  const m=new T.Mesh(geo,mat);m.frustumCulled=false
  return m
 }
-// A sleeping volcano off the northern coast closes the view across the sea.
+// A sleeping volcano on its own island closes the view across the northern sea.
 function volcano(){
- const geo=new T.PlaneGeometry(2600,2600,150,150);geo.rotateX(-Math.PI/2)
- const p=geo.attributes.position
+ const R=1500,geo=new T.PlaneGeometry(2*R,2*R,170,170);geo.rotateX(-Math.PI/2)
+ const p=geo.attributes.position,{sin,cos,exp,min,max,hypot,atan2}=Math
  for(let i=0;i<p.count;i++){
-  const x=p.getX(i),z=p.getZ(i),r=Math.hypot(x,z),a=Math.atan2(z,x)
-  const gully=.5+.5*Math.sin(a*13+2.3*Math.sin(a*5+r*.004))*Math.cos(a*7-r*.003),fold=Math.sin(a*29+r*.012)*.5+.5
-  let y=640*Math.exp(-r/330)+130*Math.exp(-r*r/640000)
-  y=Math.min(y,548+26*Math.sin(a*3+1)+9*Math.sin(a*8))-Math.max(0,1-r/92)**.7*92
-  y-=(34*gully+11*fold)*Math.min(1,Math.max(0,r-95)/160)*Math.exp(-r/900)
-  p.setY(i,y-46*Math.min(1,Math.max(0,(r-850)/420))**1.5-8)
+  const x=p.getX(i),z=p.getZ(i),r=hypot(x,z),a=atan2(z,x)
+  const gully=.5+.5*sin(a*13+2.3*sin(a*5+r*.004))*cos(a*7-r*.003),fold=sin(a*29+r*.012)*.5+.5,shoulder=sin(a*3+.7)*.5+.5
+  let y=470*exp(-r/300)+105*exp(-r*r/520000)+46*shoulder*exp(-((r-430)**2)/26000)
+  y=min(y,398+20*sin(a*3+1)+7*sin(a*8))-max(0,1-r/84)**.7*70
+  y-=(30*gully+10*fold)*min(1,max(0,r-90)/160)*exp(-r/800)
+  // Foothills run out into an uneven coastline.
+  const shore=1010+130*sin(a*3.1)+70*sin(a*7.3+1)+38*sin(a*17)
+  y=y*(1-min(1,max(0,(r-shore*.45)/(shore*.55)))**2.2)+26*max(0,sin(x*.011)*cos(z*.013))*min(1,max(0,(shore-r)/200))
+  p.setY(i,r>shore?-9:y-1.5)
  }
  geo.computeVertexNormals()
  const mat=new T.ShaderMaterial({uniforms:{...air},
@@ -271,14 +274,15 @@ function volcano(){
    void main(){
     vec4 a=texture2D(noiseMap,at.xz*.0007+at.y*.0003),b=texture2D(noiseMap,at.xz*.0034),c=texture2D(noiseMap,at.xz*.016);
     vec3 m=normalize(n+vec3(b.x-.5,0.,b.y-.5)*.5);
-    float h=at.y+70.*(a.x-.5)+46.*(b.z-.5);
-    vec3 forest=vec3(.032,.068,.026)*(.6+.8*c.x),ash=vec3(.115,.092,.082)*(.6+.8*b.w);
-    vec3 col=mix(forest,ash,smoothstep(150.,265.,h));
-    float snow=smoothstep(330.,400.,h+34.*(m.y-.75))*smoothstep(.42,.62,m.y+.12*(c.y-.5));
+    float h=at.y+60.*(a.x-.5)+38.*(b.z-.5);
+    vec3 forest=mix(vec3(.030,.060,.022),vec3(.082,.100,.036),smoothstep(.3,.7,b.x))*(.6+.8*c.x),ash=vec3(.105,.082,.070)*(.6+.8*b.w);
+    vec3 col=mix(forest,ash,smoothstep(105.,205.,h));
+    float snow=smoothstep(238.,300.,h+34.*(m.y-.75))*smoothstep(.42,.62,m.y+.12*(c.y-.5));
     col=mix(col,vec3(.76,.82,.90),snow);
+    col=mix(vec3(.52,.44,.31),col,smoothstep(.5,5.,at.y));
     gl_FragColor=vec4(daylight(col,m),1.);
    }`})
- const m=new T.Mesh(geo,mat);m.position.set(330,WATER-2,-2430);m.frustumCulled=false
+ const m=new T.Mesh(geo,mat);m.position.set(250,WATER,-2750);m.frustumCulled=false
  return m
 }
 export function buildHorizon(renderer,focus){

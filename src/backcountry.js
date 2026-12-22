@@ -13,10 +13,11 @@ import {plant} from './wildflowers.js'
 import {detailLayer} from './detail.js'
 import {plantFar,models} from './forest.js'
 import {townGround} from './citymap.js'
+import {buildCity,cityView,cityStats} from './city.js'
 import {biomeKind,openness,fieldAt,COAST,CANYON,DUNES,SNOW,JUNGLE,TROPIC,BLOOM,AUTUMN,SAVANNA} from './biomes.js'
 import {flora,isTree,lastKind,PALM,FANPALM,SAGUARO,AGAVE,ACACIA,MAPLE,BIRCH,SNOWPINE,GIANT,BANANA,FERN,REDROCK,DRYBUSH,CYPRESS,SNOWBUSH,SNOWROCK,LAVENDER,MARIGOLD,ROSE,SCREE} from './flora.js'
 
-const brick=0xb3432a,slate=0x30414d,brass=0xe49d37,oak=0x7d442f
+const brick=0xb3432a,slate=0x30414d,brass=0xe49d37,oak=0x6b4e38
 const timber=(...args)=>finish(box(...args),1)
 const tiles=new Map(),reserves=new Map()
 export const census={trees:0,boulders:0,hedges:0,posts:0,buildings:0,flowers:0}
@@ -71,6 +72,7 @@ function vegetate(x,z,land,stand){
  if(chance()>share){
   if(chance()<.078&&road<11&&biome!==JUNGLE&&biome!==SNOW){
    const hay=(biome===COAST||biome===BLOOM||biome===SAVANNA)&&(id===1||id===3||id===7)
+   if(road<6.7)return
    place(hay?9:6,x,z,1.18,between(0,TAU));solid(x,height(x,z),z,1.53,1.39,1.48);census.boulders++
   }else if(chance()<.6){const k=draw(home.under);place(k,x,z,between(.7,1.35),between(0,TAU),between(.78,1.16));census.hedges++}
   return
@@ -80,7 +82,9 @@ function vegetate(x,z,land,stand){
   [[0,1,1,3,3],[0,4,4,2,0],[0,3,3,4,1],[0,4,2,3,4],[1,1,3,4,3],[0,1,1,3,4],[0,3,4,4,2],[0,3,1,2,4]][id][Math.floor(chance()*5)]
  // Trees cannot take root on a sheer cut.
  if(steep>7.84)kind=biome===JUNGLE&&steep<14?FERN:6
- const s=between(.80,1.62)*(1+.152*stand)*(small.has(kind)?.92:1.12)
+ let s=between(.80,1.62)*(1+.152*stand)*(small.has(kind)?.92:1.12)
+ // Rocks keep a full car width of verge between them and the lane.
+ if(kind===6){s=Math.min(s,(road-5.1)/.86);if(s<.55){place(draw(home.under),x,z,1,between(0,TAU));return}}
  place(kind,x,z,s,between(0,TAU),between(.80,1.18))
  if(kind===6){solid(x,base-.12,z,1.6*s,1.1*s,1.45*s);census.boulders++}
  else if(!small.has(kind)){solid(x,base-.1,z,(kind===GIANT||kind===SAGUARO?.6:.35)*s,3.55*s,(kind===GIANT||kind===SAGUARO?.6:.35)*s);census.trees++}
@@ -141,9 +145,10 @@ function treeModel(full){
 function prop(kind){
  const g=new T.Group()
  if(kind===8){
-  timber(g,oak,0,.48,0,.16,1.44,.17)
-  box(g,cream,0,1.01,0,.184,.236,.19)
-  box(g,brick,0,1.05,0,.19,.108,.2)
+  // Slim roadside marker with a dark band and a reflector on both faces.
+  box(g,0xd9dad6,0,.44,0,.12,1.06,.13)
+  box(g,0x23272a,0,.79,0,.124,.20,.134)
+  for(const s of [-1,1])box(g,0xe2752c,s*.064,.79,0,.006,.13,.06)
  }else if(kind===9){
   for(let i=0;i<3;i++){
    const y=i===2?1.41:.48,z=i===2?0:i-.5
@@ -151,8 +156,9 @@ function prop(kind){
    for(const a of [-.35,.35])cyl(g,0x714836,a,y,z,.541,.058,16).rotation.z=PI/2
   }
  }else{
-  timber(g,oak,0,.48,0,.15,1.46,.14)
-  for(const y of [.35,.83])timber(g,wood,0,y,0,2.14,.135,.089)
+  // Split-rail fence in silvered chestnut.
+  timber(g,0x6f6052,0,.46,0,.13,1.42,.12)
+  for(const [y,r] of [[.30,.012],[.63,-.016],[.95,.009]])timber(g,0x7d6e5e,0,y,.05,2.16,.10,.055).rotation.z=r
  }
  return [merged(g)]
 }
@@ -213,7 +219,7 @@ function bakeCountry(){
 export function surroundings(pos){
  if((pos.x-center.x)**2+(pos.z-center.z)**2<9)return
  center.copy(pos)
- villageView(pos)
+ villageView(pos);cityView(pos)
  const radius=detailed?219:118
  for(const tile of tiles.values()){
   const {center:p,group}=tile
@@ -360,6 +366,10 @@ function lodge(g,color){
 function settlements(links){
  for(const [i,p] of outposts.entries()){
   const {name,yaw}=p
+  if(p.city){
+   // The town itself is the landmark. Its card opens from the plaza corner.
+   p.scenic=yaw;p.tall=30;links.push({i:i+20,p:V(p.x+6,height(p.x,p.z)+1.6,p.z-7),r:2,h:.72});continue
+  }
   // Put the buildings on the dry side and leave both road arms open.
   let score=-Infinity,cx,cz,a
   for(let j=0;j<16;j++){
@@ -423,7 +433,11 @@ export function country(links,full){
  detailed=full
  settlements(links)
  villages(reserve,clear)
- census.buildings+=villageStats.buildings
+ if(full)buildCity(reserve,(kind,x,z,size)=>{
+  place(kind,x,z,size,x*1.7+z,1)
+  if(kind!==AGAVE)solid(x,height(x,z)-.1,z,.35*size,3.5*size,.35*size)
+ },clear)
+ census.buildings+=villageStats.buildings+cityStats.buildings
  waysides(clear,reserve,census,full)
  for(const [k,path] of roads.entries()){
   const side=k%2?-1:1

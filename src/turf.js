@@ -2,6 +2,7 @@ import * as T from 'three'
 import {sampleLand,bounds,V} from './land.js'
 import {urban} from './plots.js'
 import {biomeAt} from './biomes.js'
+import {townGround} from './citymap.js'
 import {climate,climateGLSL} from './climate.js'
 import {air} from './sky.js'
 import {shelter} from './materials.js'
@@ -104,11 +105,11 @@ const vertexBody=`
  vec3 objectNormal=normalize(mix(landN,rounded,mix(.46,.16,smoothstep(12.,46.,away))));
  if(grows<.004)bladePoint=vec3(ground.x,-500.,ground.y);
  vec4 soilTone,rockTone;climateAt(ground,soilTone,rockTone);
- vec3 tone=meadowTone(cloud,clod)*mix(vec3(1.),soilTone.rgb/vec3(.128,.166,.050),.86);
+ vec3 tone=meadowTone(cloud,clod)*turfAtPlace(ground);
  float dry=smoothstep(.80,.97,trait.w+.20*(fine.x-.5)+.16*(cloud.w-.5));
  tone=mix(tone,vec3(.285,.225,.105)*mix(1.,1.45,1.-soilTone.a),dry*(1.-rockTone.a)*.85);
  tone*=(.72+.62*trait.y)*(.80+.42*tuft.z)*mix(1.,.78,flat_);
- tone=mix(tone,vec3(.52,.57,.62),rockTone.a*.45*t);
+ tone=mix(tone,vec3(.52,.57,.62),rockTone.a*.35*t);
  // Young shoots are cooler. The tips yellow in the sun.
  tone*=mix(vec3(.86,1.,.80),vec3(1.16,1.03,.80),smoothstep(.1,1.,t)*.8);
  bladeTone=tone;bladeAt=bladePoint;bladeUV=vec2(edge.x,t);bladeDry=dry;
@@ -169,7 +170,7 @@ export class Turf{
   const x=i*cell,z=j*cell,k=4*(wrap(j,N)*N+wrap(i,N)),d=this.data
   d[k]=sampleLand(x,z)
   const g=sampleLand(x,z,1),verge=sampleLand(x,z,2)
-  if(g<.12||verge<4.05||d[k]<-.32||urban(x,z)){d[k+1]=0;d[k+2]=.4;return}
+  if(g<.12||verge<4.05||d[k]<-.32||urban(x,z)||townGround(x,z)>.86){d[k+1]=0;d[k+2]=.4;return}
   const w=biomeAt(x,z);let c=0,t=0
   for(let n=0;n<w.length;n++)if(w[n]>.004){c+=w[n]*cover[n];t+=w[n]*tall[n]}
   // Mown verges, then rough grass, then open meadow.

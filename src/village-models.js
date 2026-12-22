@@ -3,7 +3,8 @@ import {air,skyGLSL} from './sky.js'
 
 // One atlas for the whole region. These are shop signs in world space,
 // shaded by the same sun and street lights as the rest of the shopfront.
-const names=['BREAD & BUTTER','THE ANCHOR','CYCLE WORKS','FISH MARKET','THE BOOK NOOK','GROCER','BAY COFFEE','FLOWERS','THE FERRY INN','POTTERY','CAFÉ ROSE','OUTFITTERS']
+const names=['BREAD & BUTTER','THE ANCHOR','CYCLE WORKS','FISH MARKET','THE BOOK NOOK','GROCER','BAY COFFEE','FLOWERS','THE FERRY INN','POTTERY','CAFÉ ROSE','OUTFITTERS','PANADERÍA','CANTINA SOL','LIBRERÍA','FARMACIA','HOTEL VALDORO','CAFÉ LUNA','EL MERCADO','JOYERÍA']
+export const signOf=k=>32+12+k%8
 function lettering(){
  const canvas=document.createElement('canvas')
  canvas.width=1024
@@ -70,6 +71,34 @@ export function villageMaterial(){
      grain+=noiseAt(p*vec2(1.09,33.))*.28-.15-joint*.48;
     }else if(kind==10.){
      grain+=(noiseAt(townPoint.xz*13.+townPoint.y*9.)-.52)*.91;
+    }else if(kind==11.){
+     // Sun-bleached lime wash: blotches, rain streaks and damp near the street.
+     vec2 q=vec2(townPoint.x+townPoint.z,townPoint.y);
+     float patchy=noiseAt(q*.63)*.6+noiseAt(q*2.1)*.4,streak=noiseAt(vec2(q.x*3.4,q.y*.23));
+     grain+=.20*(patchy-.5)-.17*smoothstep(.56,.9,streak)*(.4+.6*patchy);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.33)))*1.25,.20*smoothstep(.45,.8,patchy));
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.31,.22),.55*smoothstep(.77,.84,noiseAt(q*.9+7.)*.7+noiseAt(q*5.)*.3));
+     grain-=.24*(1.-smoothstep(-.2,1.3,p.y-1.4));
+    }else if(kind==12.||kind==13.){
+     vec2 b=p*(kind==12.?vec2(1.62,1.62):vec2(1.28,2.35));
+     b.x+=.5*mod(floor(b.y),2.);
+     vec2 fw=max(fwidth(b),vec2(.001)),seam=abs(fract(b)-.5);
+     vec2 line=smoothstep(.462-.4*fw,.50+.4*fw,seam);
+     float far_=smoothstep(.25,.9,max(fw.x,fw.y));
+     grain+=mix((noiseAt(floor(b)*5.82)-.5)*.34-max(line.x,line.y)*.38,-.04,far_);
+     grain+=.16*(noiseAt(p*4.7)-.5);
+     if(kind==13.)grain-=.20*smoothstep(.55,.9,noiseAt(vec2((townPoint.x+townPoint.z)*2.3,townPoint.y*.2)));
+    }else if(kind==14.){
+     vec2 r=vec2(abs(fract(p.x*8.5)-.5),p.y);
+     float bars=step(r.x,.14)+step(abs(r.y-.09),.03)+step(abs(r.y-.80),.022)+step(abs(length(vec2(fract(p.x*4.25)-.5,(p.y-.87)*2.6))-.27),.09);
+     if(bars<.5)discard;
+    }else if(kind==15.){
+     float wave=abs(fract(p.x*4.4)-.5)*2.,lap=fract(p.y*2.6);
+     grain+=.34*(1.-wave*wave)-.24-.20*smoothstep(.82,1.,lap)+.40*(noiseAt(floor(vec2(p.x*4.4,p.y*2.6))*3.7)-.5);
+    }else if(kind==16.){
+     vec2 b=vec2(p.x*2.2,p.y*2.4);float zig=mod(floor(b.x)+floor(b.y),2.);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.16,.30),zig*.82);
+     grain+=.14*(noiseAt(floor(b)*4.1)-.5);
     }else if(kind>=32.){
      float text=texture2D(signs,vec2(p.x,1.-(kind-31.-p.y)/${names.length}.0)).a;
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.98,.85,.58),text);
@@ -105,7 +134,7 @@ export function villageMaterial(){
 }
 
 const unit=new T.BoxGeometry()
-const iron=0x303636,chalk=0xe6dfc9,gold=0xd4a263,dark=0x362b26,oak=0x794731,slate=0x49535a
+const iron=0x303636,chalk=0xddd6c4,gold=0xd4a263,dark=0x362b26,oak=0x794731,slate=0x49535a
 const rendered=-1
 const tint=new T.Color(),up=new T.Vector3(0,1,0),point=new T.Vector3(),vector=new T.Vector3()
 const spin=new T.Quaternion(),scale=new T.Vector3(),matrix=new T.Matrix4(),angles=new T.Euler()
@@ -161,7 +190,7 @@ export class Masonry{
  }
 }
 
-function windowBay(g,x,y,z,w,h,c,shutters=false,display=false){
+export function windowBay(g,x,y,z,w,h,c,shutters=false,display=false){
  const box=g.box.bind(g)
  box(iron,x,y,z+.03,w+.13,h+.13,.09)
  g.quad(0x19262b,display?9:4,[x-w/2,y-h/2,z+.081],[x+w/2,y-h/2,z+.081],
@@ -187,7 +216,7 @@ function roof(g,w,d,h,lift,c,t){
  }
  g.box(iron,0,h+lift+.083,0,w+.57,.18,.211)
 }
-function awning(g,x,y,z,w,c){
+export function awning(g,x,y,z,w,c){
  const pitch=.345
  g.box(c,x,y,z+.59,w,.113,1.26,0,pitch)
  g.box(c,x,y-.285,z+1.16,w,.18,.09)
@@ -202,7 +231,7 @@ function flowerBox(g,x,y,z){
  g.box(0x32552c,x,y+.183,z,1.43,.176,.43,10)
  for(let j=-3;j<=3;j++)g.box(j%2?0xed9772:0xecdfc4,x+j*.202,y+.25+.06*Math.sin(j*34),z+.171,.129,.143,.11,0,j*.57,j*.48)
 }
-function door(g,x,y,z,c){
+export function door(g,x,y,z,c){
  g.box(dark,x,y+1.14,z+.036,1.21,2.29,.107)
  g.box(c,x,y+1.072,z+.1,1.02,2.13,.124,6)
  g.box(0x243337,x,y+1.747,z+.167,.823,.532,.09,4)

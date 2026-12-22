@@ -21,6 +21,8 @@ export const ground=[
  {soil:[.215,.115,.040],grass:.75,rock:[.220,.200,.180],canopy:[.340,.105,.022],blade:[0xc08a3e,0x8f8a3c]},
  {soil:[.400,.270,.095],grass:.78,rock:[.420,.260,.150],canopy:[.165,.175,.055],blade:[0xdcb450,0xb89a42]}
 ]
+// Colour of the living grass, relative to the turf of the green coast.
+export const turf=[[1,1,1],[2.5,1.7,1.45],[2.9,2.05,1.9],[3.1,2.9,5.4],[.60,.96,.52],[1.10,1.13,.74],[1.04,1.12,.84],[1.5,1.04,.76],[2.75,1.68,1.1]]
 const step=10
 let W=0,H=0,x0=0,z0=0,field,open,openStep=5,OW=0,OH=0
 export const wave=(x,z)=>sin(x*.021+1.7*sin(z*.013))*.5+.32*sin(z*.034-x*.017+1.1)+.18*sin(x*.067+z*.059)
