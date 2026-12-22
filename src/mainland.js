@@ -1,10 +1,13 @@
 import {prepareBiomes,landform,openness} from './biomes.js'
 import {city,ring,streets,cityPoint,townGround,townLevel} from './citymap.js'
+import {metro,metroShore,metroPoint,grid as cityGrid,expressway,ramps,addDeck,deckAt,DECKHALF,RAMPHALF} from './metromap.js'
 import {uplands} from './uplands.js'
 import {CatmullRomCurve3,Vector3,MathUtils} from 'three'
 const {cos,sin,abs,min,max,hypot,floor,exp}=Math
 const {smoothstep:smooth,clamp}=MathUtils
-export const bounds={west:-1240,east:1420,north:-840,south:1120}
+export const bounds={west:-1240,east:1420,north:-840,south:1680}
+// The seeded scenery of the main island was laid out on this frame.
+export const mainlandSouth=1120
 export const outside=(x,z)=>x< -120||x>300||z< -35||z>315
 export const roads=[],districts=[],outposts=[]
 function road(points,loop=false){
@@ -134,6 +137,20 @@ uplands(course,road)
 road(ring,true).paved=true
 for(const line of streets)road(line).paved=true
 {const [x,z]=cityPoint(-19,0);outposts.push({x,z,yaw:-city.turn,name:city.name,place:'Windrush',region:11,city:true})}
+// Road heights where the two bridges leave the coast road.
+const BRIDGE=[11.1,11.1]
+// Hoshimi City: ground streets first, then the expressway with its two ramps.
+for(const {points,half,loop} of cityGrid){
+ const line=road(points.map(([u,v])=>[...metroPoint(u,v),0]),!!loop)
+ line.paved=true;line.metro=true;line.half=half
+ for(const p of line)p.y=0
+}
+{
+ const n=roads.length
+ road(expressway(BRIDGE[0],BRIDGE[1]));for(const r of ramps)road(r)
+ for(const line of roads.slice(n)){line.paved=line.metro=line.deck=true;line.half=line===roads[n]?DECKHALF:RAMPHALF;addDeck(line,line.half)}
+}
+{const [x,z]=metroPoint(0,-30);outposts.push({x,z,yaw:Math.PI/2,name:metro.name,place:'the southern bay',region:19,metro:true})}
 prepareBiomes(bounds,districts,roads)
 
 export function region(x,z){
@@ -155,7 +172,7 @@ function register(map,seg,r){
   map.get(key).push(seg)
  }
 }
-for(const line of roads)for(let i=1;i<line.length;i++){
+for(const line of roads)if(!line.metro)for(let i=1;i<line.length;i++){
  const a=line[i-1],b=line[i],dx=b.x-a.x,dz=b.z-a.z
  const seg={x:a.x,z:a.z,y:a.y,dy:b.y-a.y,dx,dz,inv:1/(dx*dx+dz*dz)}
  register(grid,seg,1)
@@ -219,7 +236,8 @@ export function coast(x,z,d){
   water=min(water,inset)
  }
  if(water<30&&z>955)water=max(water,42*villageFootprint(x,z)-12)
- return max(water,9.3+.68*tide-d*1.21-12*smooth(d,8,12))
+ water=max(water,9.3+.68*tide-d*1.21-12*smooth(d,8,12))
+ return z>1130?max(water,metroShore(x,z)):water
 }
 function passHeight(x,z,base){
  const set=passCells.get(cell(x,z))
@@ -317,10 +335,10 @@ export function transition(x,z,d,s,base){
 // and immediate frontage, with a gradual transition back to pasture.
 const townNames=['Rowan Farm','Honey Fields','Pinecrest','Dawn Orchard','Reed Village']
 const sites=nearby(outposts.map((a,i)=>{
- a.village=!a.city&&(i>=32?i%4===0:townNames.includes(a.name))
+ a.village=!a.city&&!a.metro&&(i>=32?i%4===0:townNames.includes(a.name))
  return {x:a.x,z:a.z,level:grade(a.x,a.z),range:a.village?240:80,
   tx:cos(a.yaw),tz:-sin(a.yaw),length:a.village?(i>=32?80:49):0,region:a.region,name:a.name}
-}).filter(a=>a.region!==4&&a.name!=='Skylark Gate'&&a.name!==city.name))
+}).filter(a=>a.region!==4&&a.name!=='Skylark Gate'&&a.name!==city.name&&!a.metro))
 function frontage(a,u,v){
  if(a.region<8)return 1-smooth(Math.sqrt(u*u+v*v),39,102)
  const along=abs(u*a.tx+v*a.tz),across=abs(v*a.tx-u*a.tz)
@@ -334,6 +352,7 @@ export function villageFootprint(x,z){
 }
 export function relief(x,z,d,s){
  if(s<=0)return max(-5,s*.31)
+ if(z>1180&&metroShore(x,z)>0)return metro.level
  let line=grade(x,z),blend=smooth(d,5.3,12)
  const list=sites.get(localKey(x,z))
  if(list)for(const a of list){
@@ -356,5 +375,8 @@ export function relief(x,z,d,s){
  const form=blend>.2?landform(x,z,s)*blend:0
  const hills=max(0,form+line+rough*(.7+min(line/24,1.35))*smooth(max(-120-x,x-300,-35-z,z-315),0,28))
  const shoreFade=smooth(s,0,27)
- return transition(x,z,d,s,hills*(shoreFade+(1-shoreFade)*(1-smooth(d,5,12))))
+ const top=transition(x,z,d,s,hills*(shoreFade+(1-shoreFade)*(1-smooth(d,5,12))))
+ // Keep the ground below the approach of the expressway bridges.
+ if(z>1020&&z<1130){const k=deckAt(x,z);if(k.gap<9&&d>4.5)return min(top,k.y-.22-.6*smooth(d,4.5,12)+5*smooth(k.gap,1.5,9))}
+ return top
 }

@@ -5,7 +5,7 @@ import {patches} from './open.js'
 import {waysides} from './waysides.js'
 import * as T from 'three'
 import {settle,V,height,sampleLand,shore,distance,solid,sin,cos,TAU,PI,rand,pick,abs,smooth} from './land.js'
-import {districts,roads,outposts,region,outside} from './mainland.js'
+import {districts,roads,outposts,region,outside,mainlandSouth} from './mainland.js'
 import {scene,batch,box,cyl,mesh,group,rock,beam,lamp,glow,basic,bake,label,animations,ink,cream,wood,teal,windows,beacons} from './art.js'
 import {finish,cottageGlass} from './materials.js'
 import {growPines} from './pines.js'
@@ -366,6 +366,7 @@ function lodge(g,color){
 function settlements(links){
  for(const [i,p] of outposts.entries()){
   const {name,yaw}=p
+  if(p.metro){p.scenic=yaw;p.tall=60;links.push({i:i+20,p:V(p.x+13,height(p.x,p.z)+1.6,p.z-4),r:2,h:.72});continue}
   if(p.city){
    // The town itself is the landmark. Its card opens from the plaza corner.
    p.scenic=yaw;p.tall=30;links.push({i:i+20,p:V(p.x+6,height(p.x,p.z)+1.6,p.z-7),r:2,h:.72});continue
@@ -440,6 +441,7 @@ export function country(links,full){
  census.buildings+=villageStats.buildings+cityStats.buildings
  waysides(clear,reserve,census,full)
  for(const [k,path] of roads.entries()){
+  if(path.metro)continue
   const side=k%2?-1:1
   for(let j=2;j<path.length-1;j++){
    const p=path[j],next=path[j+1],a=Math.atan2(p.z-next.z,next.x-p.x)
@@ -477,7 +479,7 @@ export function country(links,full){
  }
  // Stratified sampling keeps the trees separated, with clumps, sheltered
  // orchards and gaps in the canopy. All transforms persist across travel.
- for(let x0=bounds.minX;x0<bounds.maxX-4;x0+=5.8)for(let z0=bounds.minZ;z0<bounds.maxZ-4;z0+=5.8){
+ for(let x0=bounds.minX;x0<bounds.maxX-4;x0+=5.8)for(let z0=bounds.minZ;z0<mainlandSouth-4;z0+=5.8){
   const x=x0+rand(1.48,4.32),z=z0+rand(1.48,4.32)
   if(!outside(x,z))continue
   const land=region(x,z)

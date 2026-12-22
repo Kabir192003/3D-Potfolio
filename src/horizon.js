@@ -6,6 +6,7 @@ import {height,roadLines,WATER} from './land.js'
 import {bounds,villageFootprint} from './mainland.js'
 import {biomeAt,ground} from './biomes.js'
 import {townGround} from './citymap.js'
+import {metroShore} from './metromap.js'
 import {seaMaterial} from './water.js'
 import {scene} from './art.js'
 import {tileMask} from './detail.js'
@@ -25,7 +26,7 @@ function roadPlan(){
  for(const paved of [false,true]){
   q.strokeStyle=paved?'#f00':'#0f0';q.lineWidth=(paved?8.6:6)*k
   for(const line of roadLines){
-   if(line.paved!==paved)continue
+   if(line.paved!==paved||line.metro)continue
    q.beginPath();line.a.forEach((p,i)=>q[i?'lineTo':'moveTo']((p.x-bounds.west)*k,(p.z-bounds.north)*k));q.stroke()
   }
  }
@@ -48,7 +49,7 @@ function landscape(){
  const p=geo.attributes.position,town=new Float32Array(p.count),wet=new Float32Array(p.count)
  for(let i=0;i<p.count;i++){
   const x=p.getX(i),z=p.getZ(i),y=height(x,z)
-  p.setY(i,y);wet[i]=WATER-y;town[i]=Math.max(villageFootprint(x,z)*.6,townGround(x,z))
+  p.setY(i,metroShore(x,z)>0?y-1-6*Math.max(0,1-metroShore(x,z)/12):y);wet[i]=WATER-y;town[i]=Math.max(villageFootprint(x,z)*.6,townGround(x,z))
  }
  geo.setAttribute('town',new T.BufferAttribute(town,1))
  geo.computeVertexNormals()

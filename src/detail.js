@@ -31,7 +31,7 @@ export function terrainIndex(n,step){
 
 export const detailLayer=2
 // One texel per terrain tile: 1 where the detailed ground is on screen.
-const cols=76,lines=56,mask=new Uint8Array(cols*lines)
+const cols=Math.ceil((bounds.east-bounds.west)/35),lines=Math.ceil((bounds.south-bounds.north)/35),mask=new Uint8Array(cols*lines)
 export const tileMask={value:new T.DataTexture(mask,cols,lines,T.RedFormat),size:[cols,lines]}
 tileMask.value.needsUpdate=true
 const drawn=203,waters=[]

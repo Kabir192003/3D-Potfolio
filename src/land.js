@@ -1,6 +1,7 @@
 import valley from './valley.json' with {type:'json'}
 import {roads,outposts,outside,transition,approachDistance,coast,relief,villageFootprint} from './mainland.js'
 import {nearest,route,sector,terrainY,softness,siltDepth} from './trail.js'
+import {metroShore,metro,deckAt} from './metromap.js'
 import * as T from 'three'
 import {valleyEdge,valleyLandHeight,landEdge,landHeight,patchColor,patchBump,patchWeight,setPatches,generatePatches,bounds} from './open.js'
 export const {sin,cos,hypot,abs,min,max,PI,sqrt}=Math,TAU=PI*2
@@ -50,20 +51,21 @@ export const roadLines=[]
 for(const [i,line] of roads.entries())line.paved??=(i<33&&![5,6,9,12,17,21,25,27,32].includes(i))||i>=54&&i<58
 function addToIndex(n,a){
  const paved=a.paved??[0,1,2,3,4,5,6,8,9].includes(n)
- roadLines.push({n,a,paved})
+ roadLines.push({n,a,paved,half:a.half,deck:a.deck,metro:a.metro})
  for(let j=1;j<a.length;j++){
  let p=a[j-1],dx=a[j].x-p.x,dz=a[j].z-p.z,d=dx*dx+dz*dz
- let s={x:p.x,z:p.z,dx,dz,d,n,paved}
+ let s={x:p.x,z:p.z,dx,dz,d,n,paved,half:a.half,deck:a.deck&&(a[j-1].z>1050)}
  for(let k=-1;k<=1;k++)for(let l=-1;l<=1;l++){let i=key(p.x+k*10,p.z+l*10);if(!index.has(i))index.set(i,[]);index.get(i).push(s)}
  }
 }
 for(let [n,a] of [track,mountain,...walks,line([[105,150],[108,165],[108,195]],46),route].entries())addToIndex(n,a)
 export function onAsphalt(x,z){
+ if(z>1180&&metroShore(x,z)>0)return true
  const list=index.get(key(x,z))
  if(list)for(const q of list){
   if(!q.paved)continue
   const dx=x-q.x,dz=z-q.z,f=clamp((dx*q.dx+dz*q.dz)/q.d,0,1)
-  if((dx-f*q.dx)**2+(dz-f*q.dz)**2<(q.n===0?26.83:14.44))return true
+  if((dx-f*q.dx)**2+(dz-f*q.dz)**2<(q.half?q.half*q.half:q.n===0?26.83:14.44))return true
  }
  return false
 }
@@ -85,8 +87,9 @@ export const laneHalf=(n,paved)=>n===0?5.86:paved?3.95:2.95
 export function room(x,z){
  const list=index.get(key(x,z));let best=9
  if(list)for(const q of list){
+ if(q.deck)continue
  const a=x-q.x,b=z-q.z,f=clamp((a*q.dx+b*q.dz)/q.d,0,1)
- best=min(best,hypot(a-q.dx*f,b-q.dz*f)-laneHalf(q.n,q.paved))
+ best=min(best,hypot(a-q.dx*f,b-q.dz*f)-(q.half||laneHalf(q.n,q.paved)))
  }
  return best
 }
@@ -152,7 +155,12 @@ export function approach(x,z){
  return onBridge(x,z,.85)||x>90&&x<126&&abs(z-86)<4.4||x>91&&x<135&&abs(z-118)<4.8||abs(x-94)<4.4&&z>41&&z<75
 }
 export const pads=[[221,39,6.1,10.36],[180,115,8.5,4.2],[155,40,6.8,1.58],[211,146,7.3,12.7],[266,75,5.1,6.1],[251,134,5.6,4.5]]
-export function roadHeight(x,z){return onBridge(x,z)?.106:max(FORD,height(x,z))}
+export function roadHeight(x,z){
+ if(onBridge(x,z))return .106
+ // Over the bay the bridge deck is the ground.
+ if(z>1030&&metroShore(x,z)<0){const k=deckAt(x,z);if(k.gap<0)return k.y}
+ return max(FORD,height(x,z))
+}
 
 export const tide=(x,z,t)=>WATER+.045*sin(x*.93+z*.37+t*1.6)+.018*sin(z*1.4-t*1.81)
 function oval(x,z,a,b,w,h){return (hypot((x-a)/w,(z-b)/h)-1)*min(w,h)}
@@ -273,7 +281,8 @@ export function groundGeometry(){
  sea.setAttribute('depthToBed',new T.Float32BufferAttribute(new Float32Array(16).fill(5),1))
  cells.push({geo:null,sea,a,b});continue
  }
- const n=far?(a< -610||a>=790||b< -385||b>=665?20:28):b>=175&&(a< -50||a>260)?12:56
+ const deep=metroShore(a+17.5,b+17.5)>28
+ const n=deep?4:far?(a< -610||a>=790||b< -385||b>=665?20:28):b>=175&&(a< -50||a>260)?12:56
  let geo=new T.PlaneGeometry(35,35,n,n);geo.rotateX(-PI/2);geo.translate(a+17.5,0,b+17.5)
  let p=geo.attributes.position,colors=[],depth=[],paths=[]
  const field=new Float32Array(p.count*3)
@@ -306,7 +315,10 @@ export function groundGeometry(){
  colors.push(...color)
  }
  geo.setAttribute('surface',new T.Float32BufferAttribute(paths,4));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals()
- terrain.push([p.array,new Uint32Array(geo.index.array)])
+ const tyres=metroShore(a+17.5,b+17.5)>-40?p.array.slice():p.array
+ // The paved city slab covers the soil, which drops away behind the quay wall.
+ if(tyres!==p.array)for(let j=0;j<p.count;j++){const s=metroShore(p.getX(j),p.getZ(j));if(s>0)p.setY(j,metro.level-.5-7*(1-smooth(s,.5,6)))}
+ terrain.push([tyres,new Uint32Array(geo.index.array)])
  let sea=null
  if(depth.some(d=>d>-.073)){
  sea=new T.PlaneGeometry(35,35,n,n);sea.rotateX(-PI/2);sea.translate(a+17.5,WATER,b+17.5)

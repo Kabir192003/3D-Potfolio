@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {outside,approachDistance,coast,relief,districts,bounds as frame} from './mainland.js'
+import {outside,approachDistance,coast,relief,districts,bounds as frame,mainlandSouth} from './mainland.js'
 const {sin,cos,hypot,abs,min,max,PI,floor,atan2}=Math
 const sm=(x,a,b)=>{const t=min(1,max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
 export const lands=districts.map(d=>({cx:d.x,cz:d.z,rx:182,rz:175,id:d.name}))
@@ -103,7 +103,7 @@ export function generatePatches(ok,count=130){
  const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
  const list=[]
  for(let tries=0;tries<count*60&&list.length<count;tries++){
- const x=bounds.minX+rnd()*(bounds.maxX-bounds.minX),z=bounds.minZ+rnd()*(bounds.maxZ-bounds.minZ)
+ const x=bounds.minX+rnd()*(bounds.maxX-bounds.minX),z=bounds.minZ+rnd()*(mainlandSouth-bounds.minZ)
  if(!ok(x,z))continue
  const rx=5+rnd()*9,rz=rx*(.55+rnd()*.6)
  if(list.some(p=>hypot(p.x-x,p.z-z)<(p.rx+rx)*.9))continue

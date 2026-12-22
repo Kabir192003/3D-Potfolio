@@ -26,8 +26,8 @@ function texture(data,w,h,format=T.RGBAFormat,linear=true){
 // right up to the edge, including where two roads meet on a slope.
 export function bakeLanes(){
  const pages=new Map(),dx=pitch/steps
- for(const {a,paved,n} of roadLines){
-  if(n===0)continue
+ for(const {a,paved,n,metro} of roadLines){
+  if(n===0||metro)continue
   let station=0
   for(let j=1;j<a.length;j++){
    const p=a[j-1],q=a[j],u=q.x-p.x,v=q.z-p.z,len=Math.hypot(u,v)

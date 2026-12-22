@@ -7,13 +7,13 @@ let nodes=null,adj=null
 function build(){
  nodes=[];adj=[]
  const lines=[]
- for(const {n,a} of roadLines){
+ for(const {n,a,deck} of roadLines){
  const ids=[];let last=null,acc=0
  for(let i=0;i<a.length;i++){
  const p=a[i]
  if(last){acc+=hypot(p.x-last.x,p.z-last.z)}
  if(!last||acc>=STEP||i===a.length-1){
- nodes.push([p.x,p.z]);adj.push([]);ids.push(nodes.length-1);acc=0
+ nodes.push([p.x,p.z,deck?p.y:p.z>1000?height(p.x,p.z):0]);adj.push([]);ids.push(nodes.length-1);acc=0
  }
  last=p
  }
@@ -28,7 +28,8 @@ function build(){
  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
  for(const o of cells.get(key(x+dx*JOIN,z+dz*JOIN))||[]){
  if(o.li===li&&Math.abs(o.pos-pos)<4)continue
- if(hypot(nodes[o.id][0]-x,nodes[o.id][1]-z)<JOIN)link(id,o.id,1.2)
+ // The expressway passes above the streets and only joins them where the levels meet.
+ if(hypot(nodes[o.id][0]-x,nodes[o.id][1]-z)<JOIN&&Math.abs(nodes[o.id][2]-nodes[id][2])<(z>1000?2.5:99))link(id,o.id,1.2)
  }
  }
  const k=key(x,z);if(!cells.has(k))cells.set(k,[]);cells.get(k).push({li,pos,id})

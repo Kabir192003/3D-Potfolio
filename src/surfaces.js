@@ -4,6 +4,7 @@ import {landEdge,patchWeight} from './open.js'
 // How deep the silt is under a wheel on a slush patch (0 to .85), feeding the same bogging rules as the trail.
 export function patchSilt(x,z){const p=patchWeight(x,z);return p.kind==='slush'?p.w*.85:0}
 import {distance,onAsphalt} from './land.js'
+import {deckAt} from './metromap.js'
 export const extraHandling={
  sand:[.8,5.4,2.4,.05],snow:[.72,3.9,2.6,.05],ice:[.9,1.9,.5,.012],ash:[.86,6.2,1.8,.03],
  asphalt:[1,11.8,.47,.005],dirt:[1,11,.5,.006],grass:[.97,8.6,.7,.01],clay:[.88,7.2,1.4,.022]
@@ -19,5 +20,5 @@ export function wildKind(x,z){
 }
 // The island rectangle plus anything within reach of the new land. Beyond it the sea pushes the car back.
 export function inPlay(x,z,m=0){
- return x>-107-m&&x<290+m&&z>-19-m&&z<308+m||landEdge(x,z)>-18-m
+ return x>-107-m&&x<290+m&&z>-19-m&&z<308+m||landEdge(x,z)>-18-m||z>1030&&deckAt(x,z).gap<6+m
 }

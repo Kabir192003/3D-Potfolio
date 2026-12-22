@@ -170,7 +170,7 @@ export class Turf{
   const x=i*cell,z=j*cell,k=4*(wrap(j,N)*N+wrap(i,N)),d=this.data
   d[k]=sampleLand(x,z)
   const g=sampleLand(x,z,1),verge=sampleLand(x,z,2)
-  if(g<.12||verge<4.05||d[k]<-.32||urban(x,z)||townGround(x,z)>.86){d[k+1]=0;d[k+2]=.4;return}
+  if(g<.12||verge<4.05||d[k]<-.32||urban(x,z)||townGround(x,z)>.86||z>1180){d[k+1]=0;d[k+2]=.4;return}
   const w=biomeAt(x,z);let c=0,t=0
   for(let n=0;n<w.length;n++)if(w[n]>.004){c+=w[n]*cover[n];t+=w[n]*tall[n]}
   // Mown verges, then rough grass, then open meadow.
