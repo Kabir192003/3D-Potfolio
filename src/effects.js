@@ -75,16 +75,16 @@ export class Daylight {
   anchor.addScaledVector(axis,Math.round(v/size)*size-v)
  }
  sun.position.copy(anchor).addScaledVector(dir,72)
- sun.intensity=4.35*smooth(altitude,-.04,.29)+night*.68
+ sun.intensity=5.35*smooth(altitude,-.04,.29)+night*.68
  sun.color.copy(air.radiance.value)
- this.sky.color.set(0xc5deff).lerp(color(0xffddbe),warm*.42).lerp(color(0x739bd8),night)
+ this.sky.color.set(0xb4d3ff).lerp(color(0xffddbe),warm*.42).lerp(color(0x739bd8),night)
  this.sky.groundColor.set(0xc79b77).lerp(color(0x464568),night)
- this.sky.intensity=1.52-.24*warm-.71*night
+ this.sky.intensity=1.40-.18*warm-.60*night
+ air.sunPower.value=sun.intensity;air.skyPower.value=this.sky.intensity
  this.fill.color.set(0xffe6c6).lerp(color(0xffc798),warm).lerp(color(0x99aaff),night)
- this.fill.intensity=.41-.24*night
+ this.fill.intensity=.26-.10*night
  this.fill.position.set(6,4,9)
- scene.fog.color.copy(air.horizon.value).multiplyScalar(.69+.16*night+.19*warm)
- scene.fog.near=26;scene.fog.far=194-69*night
+ scene.fog.color.copy(air.mist.value)
  scene.background.copy(scene.fog.color);setFocus(car)
  const high=this.auxState===1
  const power=high?Math.max(.67,on):on

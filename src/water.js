@@ -45,6 +45,7 @@ export class SeaMirror {
   scene.traverse(m=>{
    if(!m.geometry?.attributes.depthToBed)return
    m.layers.set(waterLayer)
+   if(m.userData.horizon)return
    const {position,depthToBed}=m.geometry.attributes
    // Tile bounds clipped to the actual wet area avoid an inland reflection pass.
    const box=new T.Box3(),point=V()
@@ -86,11 +87,12 @@ export class SeaMirror {
  }
 }
 
-export function seaMaterial(focus){
+export function seaMaterial(focus,far=null){
  const slope={value:windRipples()},trail={value:wake.points}
  const mat=new T.MeshLambertMaterial({transparent:true,depthWrite:true})
  mat.onBeforeCompile=s=>{
   Object.assign(s.uniforms,air,{slope,trail,focus,reflection,mirrorVP,reflecting})
+  if(far)Object.assign(s.uniforms,{tileMask:far.mask,maskFrame:{value:far.frame}})
   s.vertexShader=`
    uniform float clockTime;
    attribute float depthToBed;
@@ -109,6 +111,7 @@ export function seaMaterial(focus){
    uniform vec4 trail[12];
    uniform mat4 mirrorVP;
    uniform bool reflecting;
+   ${far?'uniform sampler2D tileMask;uniform vec4 maskFrame;':''}
    varying vec3 seaPosition;
    varying float wet;
   `+s.fragmentShader.replace('void main() {',`
@@ -116,6 +119,7 @@ export function seaMaterial(focus){
    void main() {
   `).replace('#include <color_fragment>',`
    vec2 p=seaPosition.xz;
+   ${far?'if(texture2D(tileMask,(p-maskFrame.xy)*maskFrame.zw).r>.5)discard;':''}
    vec3 viewDir=normalize(cameraPosition-seaPosition);
    float range=length(cameraPosition-seaPosition);
    vec2 wind=vec2(.34,.18)*clockTime;
@@ -212,5 +216,6 @@ export function seaMaterial(focus){
    #include <opaque_fragment>
   `)
  }
+ if(far)mat.customProgramCacheKey=()=>'far sea'
  return mat
 }

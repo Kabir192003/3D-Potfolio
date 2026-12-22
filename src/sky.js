@@ -25,7 +25,7 @@ const uniform=value=>({value})
 export const air={
  clockTime:uniform(0),solar:uniform(V()),radiance:uniform(new T.Color()),
  horizon:uniform(new T.Color()),zenith:uniform(new T.Color()),
- dusk:uniform(0),moonlight:uniform(0),noiseMap:uniform(noiseField())
+ dusk:uniform(0),moonlight:uniform(0),mist:uniform(new T.Color()),sunPower:uniform(4),skyPower:uniform(1.5),noiseMap:uniform(noiseField())
 }
 const temp=new T.Color()
 function palette(out,day,sunset,night,w,n){
@@ -41,9 +41,11 @@ export function skyState(t,mode){
  // At twilight hand off the shadow map to a cool, elevated night key.
  const y=clamp(altitude*.97,.095,1)+night*.37
  const dir=air.solar.value.set(sin(a),y,-cos(a)).normalize()
- palette(air.horizon.value,0xbad6ea,0xe6b58c,0x243552,warm,night)
- palette(air.zenith.value,0x2064a8,0x385887,0x080f28,warm,night)
+ palette(air.horizon.value,0xb4d4ee,0xe8b184,0x243552,warm,night)
+ palette(air.zenith.value,0x1459a6,0x31548c,0x080f28,warm,night)
  palette(air.radiance.value,0xfff3e3,0xffad69,0xaacbff,warm,night)
+ // One haze colour for the sky line, the distant sea and the far mountains.
+ air.mist.value.copy(air.horizon.value).multiplyScalar(.80+.10*night+.12*warm)
  air.clockTime.value=t
  air.dusk.value=warm
  air.moonlight.value=night
@@ -52,7 +54,7 @@ export function skyState(t,mode){
 
 export const skyGLSL=`
  uniform sampler2D noiseMap;
- uniform vec3 solar, radiance, horizon, zenith;
+ uniform vec3 solar, radiance, horizon, zenith, mist;
  uniform float clockTime, dusk, moonlight;
  float noiseAt(vec2 p){
   vec2 i=floor(p),f=fract(p);
@@ -193,8 +195,9 @@ export function makeSky(){
      vec3 light=shadow+ambient+scattered*(.049+direct*(1.92+.48*shape.r)+rim)*(1.-dusk*.32);
      light*=1.+.15*f+.30*g;
      light=mix(light,vec3(.031,.057,.12)*(.24+.43*shape.r+.45*direct+rim),moonlight);
-     float body=shape.a*smoothstep(.03,.171,y)*(1.-smoothstep(.74,.97,y));
-     col=mix(col,light,body*.978);
+     // Fair-weather cloud: keep the bright towers, open up the thin deck.
+     float body=smoothstep(.34,.86,shape.a)*smoothstep(.03,.171,y)*(1.-smoothstep(.62,.93,y));
+     col=mix(col,light*(1.+.16*(1.-dusk)*(1.-moonlight)),body*.965);
      #else
      vec2 slope=shape.rg*2.-1.;
      vec3 tangent=normalize(vec3(-v.z,0.,v.x)+vec3(.00001));
@@ -209,14 +212,14 @@ export function makeSky(){
      col=mix(col,light,body*.98);
      #endif
     }
-    vec3 fog=horizon*(.69+.16*moonlight+.19*dusk);
+    vec3 fog=mist;
     if(v.y<=-.016)col=fog;
     else if(v.y<.37){
      float sunward=pow(max(0.,dot(v,solar)),8.)*(1.-moonlight);
-     vec3 mist=fog*mix(vec3(1.),vec3(.65,.76,.98),dusk)+radiance*sunward*(.080+.22*dusk);
-     col=rangeLight(col,v,mist,11600.,.265,0.);
-     col=rangeLight(col,v,mist,7300.,.164,1.);
-     col=rangeLight(col,v,mist,4450.,.099,2.);
+     vec3 veil=fog*mix(vec3(1.),vec3(.65,.76,.98),dusk)+radiance*sunward*(.080+.22*dusk);
+     col=rangeLight(col,v,veil,11600.,.265,0.);
+     col=rangeLight(col,v,veil,7300.,.164,1.);
+     col=rangeLight(col,v,veil,4450.,.099,2.);
      col=mix(fog,col,smoothstep(-.016,.053,v.y));
     }
     gl_FragColor=vec4(col,1.);

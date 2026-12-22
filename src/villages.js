@@ -5,6 +5,7 @@ import {scene} from './art.js'
 import {detailLayer} from './detail.js'
 import {Masonry,townhouse,villageMaterial} from './village-models.js'
 import {recordPlot} from './plots.js'
+import {skyline} from './proxies.js'
 export {urban} from './plots.js'
 
 const {hypot,abs,min,max,sin,cos,floor,PI}=Math
@@ -179,6 +180,7 @@ export function villages(reserve,clear){
     const deep=model.d*.5
     solid(x,y-1.91,z,model.w,model.h+2.35,model.d+.26,r)
     recordPlot(x,z,r,w+.3,d+.4)
+    skyline(x,y-.4,z,r,model.w,model.h*.74,model.d,paintColor)
     if(shop){shopNo++;info.shops++}
     info.buildings++
     villageStats.sites.push({x,y,z,r,w:model.w,d:model.d,type:id,town:town.name})

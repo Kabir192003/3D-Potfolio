@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {bounds} from './mainland.js'
 
 // Shared index buffers for the visual terrain. Every tile retains the full
 // outer row, even against a higher-resolution neighbour. The Rapier meshes
@@ -29,6 +30,16 @@ export function terrainIndex(n,step){
 }
 
 export const detailLayer=2
+// One texel per terrain tile: 1 where the detailed ground is on screen.
+const cols=76,lines=56,mask=new Uint8Array(cols*lines)
+export const tileMask={value:new T.DataTexture(mask,cols,lines,T.RedFormat),size:[cols,lines]}
+tileMask.value.needsUpdate=true
+const drawn=203,waters=[]
+export function seaTile(m,x,z){
+ lockTransform(m)
+ m.geometry.computeBoundingBox()
+ waters.push({m,box:m.geometry.boundingBox,cell:Math.round((z-bounds.north)/35)*cols+Math.round((x-bounds.west)/35)})
+}
 const terrain=[],shoreline=[],groves=[],crowns=[],statics=[]
 // All vertices of these batches are baked in world coordinates. Their
 // transforms never change as the camera moves or the wind shader runs.
@@ -44,7 +55,8 @@ export function groundTile(m){
  // A flat field doesn't cast a shadow on itself. Cliffs still cast on
  // beaches, the lower road and water.
  m.castShadow=max.y>.18
- terrain.push({m,box:geo.boundingBox,n,full:geo.index,empty:max.y<-.65})
+ const cell=Math.round((geo.boundingBox.min.z-bounds.north)/35)*cols+Math.round((geo.boundingBox.min.x-bounds.west)/35)
+ terrain.push({m,cell,box:geo.boundingBox,n,full:geo.index,empty:max.y<-.65})
 }
 export function wetTile(geo){
  const depth=geo.attributes.depthToBed
@@ -87,9 +99,16 @@ export function crownDetail(m){
 
 export function updateDetail(camera,focus,tier){
  const pos=camera.position
- for(const {m,box,n,full,empty} of terrain){
+ let changed=false
+ const show=(cell,on)=>{const v=on?255:0;if(mask[cell]!==v){mask[cell]=v;changed=true}}
+ for(const {m,box,cell} of waters){
+  m.visible=box.distanceToPoint(pos)<drawn
+  show(cell,m.visible)
+ }
+ for(const {m,box,n,full,empty,cell} of terrain){
   const dist=box.distanceToPoint(pos)
-  m.visible=dist<203&&(!empty||dist<47)
+  m.visible=dist<drawn&&(!empty||dist<47)
+  show(cell,dist<drawn)
   if(!m.visible)continue
   const mesh=m.geometry
   const near=dist<(tier?32:44)||box.distanceToPoint(focus)<19
@@ -119,6 +138,7 @@ export function updateDetail(camera,focus,tier){
   const fraction=1-.67*T.MathUtils.smoothstep(Math.sqrt(d),30,78)
   m.geometry.setDrawRange(0,6*Math.ceil(faces*fraction))
  }
+ if(changed)tileMask.value.needsUpdate=true
 }
 
 // Prefer reducing GPU load to slowing the fixed-step simulation. Wait for

@@ -271,7 +271,7 @@ export function groundGeometry(){
  if(!island&&!far){
  const sea=new T.PlaneGeometry(35,35,3,3);sea.rotateX(-PI/2);sea.translate(a+17.5,WATER,b+17.5)
  sea.setAttribute('depthToBed',new T.Float32BufferAttribute(new Float32Array(16).fill(5),1))
- cells.push({geo:null,sea});continue
+ cells.push({geo:null,sea,a,b});continue
  }
  const n=far?(a< -610||a>=790||b< -385||b>=665?20:28):b>=175&&(a< -50||a>260)?12:56
  let geo=new T.PlaneGeometry(35,35,n,n);geo.rotateX(-PI/2);geo.translate(a+17.5,0,b+17.5)
@@ -312,7 +312,7 @@ export function groundGeometry(){
  sea=new T.PlaneGeometry(35,35,n,n);sea.rotateX(-PI/2);sea.translate(a+17.5,WATER,b+17.5)
  sea.setAttribute('depthToBed',new T.Float32BufferAttribute(depth,1))
  }
- cells.push({geo,sea})
+ cells.push({geo,sea,a,b})
  }
  // Keep scenery placement independent of the number of new terrain tiles.
  seed=464371380

@@ -13,16 +13,18 @@ import {leafCloud,leafMaterial} from './nature.js'
 import {growPines} from './pines.js'
 import {plant} from './wildflowers.js'
 import {detailLayer} from './detail.js'
+import {plantFar,models} from './forest.js'
 
 const brick=0xb3432a,slate=0x30414d,brass=0xe49d37,oak=0x7d442f
 const timber=(...args)=>finish(box(...args),1)
-const hues=[0x7e943f,0x56753d,0xc79592,0x758749,0x467043]
+const hues=[0x64763a,0x475f33,0xc79592,0x606f3d,0x3b5936]
 const tiles=new Map(),reserves=new Map()
 export const census={trees:0,boulders:0,hedges:0,posts:0,buildings:0,flowers:0}
 const key=(x,z)=>Math.floor(x/35)*1000+Math.floor(z/35)
 function place(kind,x,z,size,angle=0,shade=1){
  const id=key(x,z),y=sampleLand(x,z)-.068
  if(!tiles.has(id))tiles.set(id,{center:V(Math.floor(x/35)*35+17.5,0,Math.floor(z/35)*35+17.5),lists:new Map()})
+ if(kind<6)plantFar(kind,x,y,z,size,shade)
  const {lists}=tiles.get(id)
  if(!lists.has(kind))lists.set(kind,[])
  const item={shade,matrix:new T.Matrix4().makeRotationY(angle).scale(V(size,size,size)).setPosition(x,y,z)}
@@ -91,7 +93,7 @@ function prop(kind,far,full){
  }else if(kind===7){
   const cloud=[]
   for(let i=0;i<3;i++){
-   const p=[i*.47-.47,.31+.19*sin(i*2),.16*cos(i*2)],c=[0x688732,0x9ca743,0x4a772e][i]
+   const p=[i*.47-.47,.31+.19*sin(i*2),.16*cos(i*2)],c=[0x4d602c,0x66722f,0x3a5628][i]
    finish(rock(g,c,...p,.315),3);cloud.push([...p,.63,c,false,true])
   }
   if(full&&!far)return [merged(g),{geometry:leafCloud(cloud,29),material:leafMaterial(),leaves:true}]
@@ -118,7 +120,6 @@ const center=V(Infinity,0,Infinity),tint=new T.Color()
 const hidden=new T.Matrix4().makeTranslation(0,-800,0)
 let detailed=true
 function bakeCountry(){
- const models=[]
  for(let kind=0;kind<=10;kind++){
   const parts=kind<6?treeModel(kind,false,detailed):prop(kind,false,detailed)
   if(detailed&&kind<5)parts[0].distant=treeModel(kind,true,false)[0].geometry
@@ -131,6 +132,7 @@ function bakeCountry(){
    coarse.setIndex(ix)
    part.distant=coarse
   }
+  parts.tree=kind<6
   models.push(parts)
  }
  for(const tile of tiles.values()){

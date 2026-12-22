@@ -3,6 +3,7 @@ import {VehicleProbe} from './materials.js'
 import * as T from 'three'
 import {makeSky,air} from './sky.js'
 import {SeaMirror} from './water.js'
+import {near} from './horizon.js'
 
 // HDR until the final fullscreen triangle. UI and navigational aids remain
 // native elements, and a saved photo uses this identical rendering path.
@@ -38,8 +39,24 @@ const composite=`
  uniform sampler2D frame,depthTex,glowTex;
  uniform vec2 pixel,frustum,planes;
  uniform vec3 lightUV,radiance;
- uniform float moonlight;
+ uniform float moonlight,dusk;
+ uniform mat4 view;
+ uniform vec3 eye,mist,solar;
 
+ // Aerial perspective. Blue light scatters out of the view first, so distant
+ // ridges turn blue before they fade, with a warm glow around the sun. The
+ // haze thins with altitude: summits stand clear above it.
+ vec3 aerial(vec3 col,vec2 uv,float z){
+  vec3 v=mat3(view)*vec3((uv*2.-1.)*frustum,-1.);
+  float len=length(v)*z,rise=v.y*z;
+  float low=max(0.,eye.y),high=max(0.,eye.y+rise);
+  float layer=abs(high-low)<.5?exp(-low/115.):115.*(exp(-low/115.)-exp(-high/115.))/(high-low);
+  float path=len*(.00033*layer+.000085)*(1.+.55*dusk+.5*moonlight)+4.*smoothstep(2700.,4800.,len);
+  vec3 through=exp(-path*vec3(.62,.93,1.34));
+  float mu=max(0.,dot(normalize(v),solar));
+  vec3 glow=mist*vec3(.94,1.,1.07)+radiance*(.05+.30*dusk)*pow(mu,7.)*(1.-.9*moonlight);
+  return col*through+glow*(1.-through);
+ }
  float linearDepth(vec2 uv){
   float z=texture2D(depthTex,uv).r;
   return planes.x*planes.y/(planes.y-z*(planes.y-planes.x));
@@ -85,6 +102,8 @@ const composite=`
  }
  void main(){
   vec3 col=filterEdge(uv0)*contact(uv0);
+  float sceneZ=texture2D(depthTex,uv0).r;
+  if(sceneZ<.9999999)col=aerial(col,uv0,linearDepth(uv0));
   col+=texture2D(glowTex,uv0).rgb*(.128+.11*moonlight);
   vec2 toSun=lightUV.xy-uv0;
   float fade=lightUV.z*(1.-smoothstep(.12,.79,length(toSun)));
@@ -92,7 +111,7 @@ const composite=`
    float lit=0.;
    for(int i=1;i<=12;i++){
     vec2 sampleUV=uv0+toSun*(float(i)*.08);
-    lit+=step(.99998,texture2D(depthTex,sampleUV).r);
+    lit+=step(.9999999,texture2D(depthTex,sampleUV).r);
    }
    // Sky visibility along the ray makes shafts fan past leaves and roofs.
    col+=radiance*lit*fade*.013;
@@ -103,7 +122,7 @@ const composite=`
     float openSky=0.;
     for(int i=0;i<4;i++){
      vec2 q=vec2((i%2==0)?1.:-1.,i<2?1.:-1.);
-     openSky+=.25*step(.99998,texture2D(depthTex,lightUV.xy+q*spread).r);
+     openSky+=.25*step(.9999999,texture2D(depthTex,lightUV.xy+q*spread).r);
     }
     float a=atan(offset.y,offset.x+.00001);
     float aperture=pow(abs(cos(a*5.+.14)),55.)*.84+pow(abs(cos(a*3.)),94.)*.56;
@@ -116,7 +135,7 @@ const composite=`
   // Retain warm highlights and cool ambient fill in the shadows.
   float shade=1.-smoothstep(.03,.44,luma(col));
   col*=mix(vec3(1.),vec3(.93,1.004,1.069),shade*(1.-.56*moonlight));
-  col=mix(vec3(luma(col)),col,.956);
+  col=mix(vec3(luma(col)),col,1.09);
   gl_FragColor=vec4(max(col,vec3(0.)),1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -139,7 +158,7 @@ export class CoastalRenderer {
   const type=this.hdr?T.HalfFloatType:T.UnsignedByteType
   this.probe=new VehicleProbe(type,renderer.car)
   this.mirror=new SeaMirror(type,scene,camera)
-  this.frame=new T.WebGLRenderTarget(1,1,{type,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
+  this.frame=new T.WebGLRenderTarget(1,1,{type,samples:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
   this.horizontal=new T.WebGLRenderTarget(1,1,{type,depthBuffer:false})
   this.vertical=this.horizontal.clone()
   this.lightUV=new T.Vector3()
@@ -149,7 +168,8 @@ export class CoastalRenderer {
    uniforms:{frame:uniform(this.frame.texture),glowTex:uniform(this.vertical.texture),
     depthTex:uniform(this.frame.depthTexture),pixel:uniform(new T.Vector2()),frustum:uniform(new T.Vector2()),
     planes:uniform(new T.Vector2(camera.near,camera.far)),moonlight:air.moonlight,
-    lightUV:uniform(this.lightUV),radiance:air.radiance}})
+    lightUV:uniform(this.lightUV),radiance:air.radiance,dusk:air.dusk,mist:air.mist,solar:air.solar,
+    view:uniform(camera.matrixWorld),eye:uniform(camera.position)}})
   const triangle=new T.BufferGeometry()
   triangle.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
   this.screen=new T.Mesh(triangle,this.combine)
@@ -173,7 +193,13 @@ export class CoastalRenderer {
   const night=air.moonlight.value
   renderer.toneMappingExposure=.92+.38*night
   updateDetail(camera,renderer.car.position,this.tier)
+  near.value.copy(renderer.car.position)
+  // The composite adds the haze. Reflections and the plain path use a simple fog.
+  const fog=scene.fog
+  fog.near=60;fog.far=2600
   scene.updateMatrixWorld()
+  camera.updateMatrixWorld()
+  this.turf?.update(camera,this.full?this.tier:2)
   const t=air.clockTime.value,light=night+air.dusk.value*.5
   const moved=this.shadowCar.distanceToSquared(renderer.car.position)
   const shadowDue=t-this.shadowTime>=(moved>.001?.032:.081)||moved>.42||Math.abs(this.shadowLight-light)>.026
@@ -186,6 +212,7 @@ export class CoastalRenderer {
   const reflected=this.mirror.capture(renderer,scene,camera,this.full)
   // The key's projection is independent of the view. Render its map once.
   if(reflected)renderer.shadowMap.autoUpdate=false
+  if(this.full){fog.near=1e6;fog.far=2e6}
   renderer.setRenderTarget(this.full?this.frame:null)
   renderer.render(scene,camera)
   renderer.shadowMap.autoUpdate=auto

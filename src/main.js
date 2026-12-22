@@ -8,6 +8,8 @@ import {districts} from './mainland.js'
 import {surroundings} from './backcountry.js'
 import {visibleHeight,sampleLand} from './land.js'
 import {prepareSky} from './sky.js'
+import {prepareClimate} from './climate.js'
+import {buildHorizon} from './horizon.js'
 import {CoastalRenderer} from './render.js'
 import {FrameBudget} from './detail.js'
 import {raceMarkers} from './markers.js'
@@ -24,6 +26,7 @@ import {stops,V,track,mountain,bridges,clamp,sin,cos,PI,TAU,height,shore,distanc
 import {buildWorld,gates,links,floatBuoys} from './world.js'
 import {ready,Motor,dt} from './motor.js'
 import {Meadow,setDetail} from './nature.js'
+import {Turf} from './turf.js'
 import {Music} from './music.js'
 import {Daylight,effects,contactShadows} from './effects.js'
 import {stories} from './content.js'
@@ -133,19 +136,22 @@ async function start(){
  let view=prefs.view
  const handheld=matchMedia('(pointer:coarse) and (hover:none)').matches&&!matchMedia('(any-pointer:fine)').matches
  document.body.classList.toggle('handheld',handheld)
- const camera=new T.PerspectiveCamera(36,1,.21,390)
+ const camera=new T.PerspectiveCamera(36,1,.24,5200)
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
  await Promise.all([ready,renderer.isWebGLRenderer?prepareSky():null,renderer.isWebGLRenderer?preparePavement():null,document.fonts.load('800 32px Coast')])
  setDetail(!!renderer.isWebGLRenderer)
+ if(renderer.isWebGLRenderer)prepareClimate()
  buildWorld()
  const pad=new Pad(),run=new StageRun()
  let padState={},lastFlag=-2,practice=null
- let rig=buildCar(),motor=new Motor(),meadow=new Meadow(),light=new Daylight(rig),fx=effects(rig.car,!!renderer.isWebGLRenderer),sound=new Music(),lap=new Lap()
+ let rig=buildCar(),motor=new Motor(),meadow=renderer.isWebGLRenderer?new Turf():new Meadow(),light=new Daylight(rig),fx=effects(rig.car,!!renderer.isWebGLRenderer),sound=new Music(),lap=new Lap()
  rig.extras.paint.color.set(finishes[trip.finish][1])
  const markers=raceMarkers(scene)
  const cut=clearView(scene,camera,rig.car)
  renderer.car=rig.car;renderer.light=light
+ if(renderer.isWebGLRenderer)buildHorizon(renderer,{value:rig.car.position})
  const graphics=renderer.isWebGLRenderer?new CoastalRenderer(renderer,scene,camera):null
+ if(graphics)graphics.turf=meadow
  const draw=()=>graphics?graphics.draw():renderer.render(scene,camera)
  const budget=new FrameBudget()
  const options=new URLSearchParams(location.search)
@@ -569,6 +575,8 @@ async function start(){
  // ?at=x,z[,yaw] starts the drive at a world position, handy for sharing a spot.
  const at=new URLSearchParams(location.search).get('at')
  if(at){const [x,z,yaw=0]=at.split(',').map(Number);if(isFinite(x)&&isFinite(z)&&isFinite(yaw)&&x>X0&&x<X1&&z>Z0&&z<Z1){motor.reset(0,{x,z,yaw});snap=true;moved=true;angle=0}}
+ // ?view=x,y,z,tx,ty,tz[,fov] holds the camera at a viewpoint, for photographs.
+ const vista=options.get('view')?.split(',').map(Number)
  const stats=$('#fps')
  stats.hidden=!options.has('fps')
  let frameCount=0,elapsed=0
@@ -639,7 +647,8 @@ async function start(){
  camera.fov+=(fov-camera.fov)*(1-Math.exp(-4*delta));camera.updateProjectionMatrix()
  camera.lookAt(follow)
  }
- cut(view===1);surroundings(pos)
+ if(vista){camera.position.set(vista[0],vista[1],vista[2]);camera.fov=vista[6]||48;camera.updateProjectionMatrix();camera.lookAt(vista[3],vista[4],vista[5])}
+ cut(view===1);surroundings(vista?V(vista[0],0,vista[2]):pos)
  let hits=0,previous=meadow.prev,len=previous?previous.distanceTo(pos):0
  if(len>1.3&&len<10&&motor.ground&&!motor.water){
  for(let q=1.3;q<len;q+=1.3)hits+=meadow.tick({position:previous.clone().lerp(pos,q/len),quaternion:rig.car.quaternion},true,t)

@@ -2,7 +2,7 @@ import {Vector3,MathUtils} from 'three'
 const {cos,sin,atan2,exp}=Math
 const {clamp,smoothstep}=MathUtils
 const forward=new Vector3()
-export const lens=aspect=>36+24*(1-smoothstep(aspect,.44,1.05))
+export const lens=aspect=>50+16*(1-smoothstep(aspect,.44,1.05))
 export const alpha=(hz,dt)=>1-exp(-hz*Math.max(0,dt))
 
 // Roll-free reference frame. Only the horizontal projection of the nose
@@ -10,7 +10,7 @@ export const alpha=(hz,dt)=>1-exp(-hz*Math.max(0,dt))
 // suspension travel. There are no speed-dependent FOV or boom changes.
 export class RearCamera {
  constructor(){
-  this.angle=0;this.y=0;this.pitch=.204
+  this.angle=0;this.y=0;this.pitch=.150
   this.reset()
   try{
    const p=JSON.parse(localStorage.getItem('coastal.chase.v1'))
@@ -36,12 +36,12 @@ export class RearCamera {
   const yaw=this.angle+this.yaw,x=sin(yaw),z=cos(yaw)
   const behind=ground(pos.x+12*x,pos.z+12*z)
   const road=ground(pos.x,pos.z)
-  const tilt=.204+clamp(atan2(behind-road,12),-.096,.203)
+  const tilt=.150+clamp(atan2(behind-road,12),-.07,.203)
   this.pitch=snap?tilt:this.pitch+(tilt-this.pitch)*alpha(3.9,dt)
   this.y=snap?pos.y:this.y+(pos.y-this.y)*alpha(13,dt)
-  const h=this.y+1.31
-  const arm=15.8*this.zoom
-  let pitch=clamp(this.pitch+this.tilt,.115,1.31)
+  const h=this.y+1.52
+  const arm=10.6*this.zoom
+  let pitch=clamp(this.pitch+this.tilt,.07,1.31)
   // A low user-set angle can look through a cut bank on the mountain.
   // Lift only enough to clear the terrain and retain the saved angle.
   for(let i=1;i<=7;i++){

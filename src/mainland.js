@@ -1,3 +1,5 @@
+import {prepareBiomes,landform,openness} from './biomes.js'
+import {city,ring,streets,cityPoint,townGround,townLevel} from './citymap.js'
 import {uplands} from './uplands.js'
 import {CatmullRomCurve3,Vector3,MathUtils} from 'three'
 const {cos,sin,abs,min,max,hypot,floor,exp}=Math
@@ -128,6 +130,11 @@ road([[266,75],[298,75],[323,89],[349,67]])
 road([[104,296],[104,322],[96,345],j(6,0)])
 
 uplands(course,road)
+// The town streets come last, so the numbering of the older roads is stable.
+road(ring,true).paved=true
+for(const line of streets)road(line).paved=true
+{const [x,z]=cityPoint(-19,0);outposts.push({x,z,yaw:-city.turn,name:city.name,place:'Windrush',region:11,city:true})}
+prepareBiomes(bounds,districts,roads)
 
 export function region(x,z){
  if(!outside(x,z))return null
@@ -310,10 +317,10 @@ export function transition(x,z,d,s,base){
 // and immediate frontage, with a gradual transition back to pasture.
 const townNames=['Rowan Farm','Honey Fields','Pinecrest','Dawn Orchard','Reed Village']
 const sites=nearby(outposts.map((a,i)=>{
- a.village=i>=32?i%4===0:townNames.includes(a.name)
+ a.village=!a.city&&(i>=32?i%4===0:townNames.includes(a.name))
  return {x:a.x,z:a.z,level:grade(a.x,a.z),range:a.village?240:80,
   tx:cos(a.yaw),tz:-sin(a.yaw),length:a.village?(i>=32?80:49):0,region:a.region,name:a.name}
-}).filter(a=>a.region!==4&&a.name!=='Skylark Gate'))
+}).filter(a=>a.region!==4&&a.name!=='Skylark Gate'&&a.name!==city.name))
 function frontage(a,u,v){
  if(a.region<8)return 1-smooth(Math.sqrt(u*u+v*v),39,102)
  const along=abs(u*a.tx+v*a.tz),across=abs(v*a.tx-u*a.tz)
@@ -335,9 +342,19 @@ export function relief(x,z,d,s){
   line+=(a.level-line)*k
   blend*=1-k
  }
+ // Valdoro stands on levelled ground that climbs gently towards the cathedral.
+ // Its suburbs scale the steep slopes just outside the ring road.
+ const town=townGround(x,z)
+ if(town>0){line+=(townLevel(x,z)-line)*town;blend*=1-town}
+ if(abs(x-city.x)<200&&abs(z-city.z)<220){
+  const slope=smooth(openness(x,z),9,33)*(1-smooth(town,.55,1))
+  line+=slope*(z<city.z+40?25:13)*smooth(town,0,.12)
+ }
  const ridge=1.42*sin(x*.121+.05*z)+.92*cos(z*.16-x*.065)+.24*sin(z*.49+x*.27)
  const rough=(ridge+2.56*sin(x*.059-z*.043)+1.32*cos(x*.032+z*.1))*blend
- const hills=max(0,line+rough*(.7+min(line/24,1.35))*smooth(max(-120-x,x-300,-35-z,z-315),0,28))
+ // Whole mountains, mesas and dunes rise between the roads, clear of towns.
+ const form=blend>.2?landform(x,z,s)*blend:0
+ const hills=max(0,form+line+rough*(.7+min(line/24,1.35))*smooth(max(-120-x,x-300,-35-z,z-315),0,28))
  const shoreFade=smooth(s,0,27)
  return transition(x,z,d,s,hills*(shoreFade+(1-shoreFade)*(1-smooth(d,5,12))))
 }

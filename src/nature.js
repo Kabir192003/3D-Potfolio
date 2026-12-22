@@ -1,12 +1,15 @@
 import {pavement,lanePrelude,laneSurface} from './pavement.js'
 import {bounds as extent} from './land.js'
 import {Branches} from './branches.js'
-import {crownDetail,groundTile,wetTile} from './detail.js'
+import {crownDetail,groundTile,wetTile,seaTile} from './detail.js'
+import {plantFar,VALLEY} from './forest.js'
 import {growFlowers,plant,localFlowers} from './wildflowers.js'
 import {foliage} from './foliage.js'
 import {dressShore} from './coast.js'
 import {pine,growPines} from './pines.js'
 import {finish,shelter} from './materials.js'
+import {climate,climateGLSL} from './climate.js'
+import {ground as country,biomeAt} from './biomes.js'
 import {air,skyGLSL} from './sky.js'
 import {seaMaterial} from './water.js'
 import {axle} from './motor.js'
@@ -20,10 +23,10 @@ export function ground(){
  // A mipmapped noise field sampled at four scales keeps the fine grit stable
  // when the camera moves. The wheel bands follow the actual road network.
  bed.onBeforeCompile=s=>{
- Object.assign(s.uniforms,air,pavement,{time,focus,shelter})
+ Object.assign(s.uniforms,air,pavement,climate,{time,focus,shelter})
  s.vertexShader='attribute vec4 surface; varying vec3 soilPos; varying vec4 lane;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
  soilPos=position;lane=surface;`)
- s.fragmentShader=skyGLSL+lanePrelude+'uniform sampler2D shelter;uniform float time;uniform vec3 focus;varying vec3 soilPos;varying vec4 lane;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ s.fragmentShader=skyGLSL+lanePrelude+climateGLSL+'uniform sampler2D shelter;uniform float time;uniform vec3 focus;varying vec3 soilPos;varying vec4 lane;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
  vec2 p=soilPos.xz;
  vec4 cloud=texture2D(noiseMap,p*.00163);
  vec4 clod=texture2D(noiseMap,p*.0069);
@@ -91,6 +94,9 @@ export function ground(){
  // switchbacks and at the sea cliffs, where a top projection stretches.
  vec3 slopeN=abs(inverseTransformDirection(normalize(vNormal),viewMatrix));
  float cliff=(1.-smoothstep(.50,.87,slopeN.y+.085*(cloud.r-.5)))*smoothstep(3.,5.4,dist);
+ vec4 bioSoil,bioRock;climateAt(p,bioSoil,bioRock);
+ // The snow line follows altitude on the high summit, away from the desert.
+ float snow=clamp(max(bioRock.a*1.12-.06*clod.x,smoothstep(47.,58.,soilPos.y+9.*(cloud.x-.5)+4.*(clod.y-.5))*step(.7,bioSoil.a)),0.,1.);
  float shelf=0.;
  if(cliff>.001){
   float side=slopeN.x*slopeN.x/max(.001,dot(slopeN.xz,slopeN.xz));
@@ -100,7 +106,13 @@ export function ground(){
   float fracture=mix(texture2D(noiseMap,plane.xy*4.34).r,texture2D(noiseMap,plane.zy*4.34).r,side);
   float seam=(1.-smoothstep(.04,.17,abs(fract(layer*.48+.37*rock.g+.18*fracture)-.5)))*smoothstep(.24,.81,rock.r);
   shelf=cliff*(.59*(rock.g-.5)+.22*(fracture-.5)-.17*seam);
-  vec3 shale=mix(vec3(.066,.065,.060),vec3(.267,.223,.182),rock.b);
+  vec3 shale=mix(bioRock.rgb*.27,bioRock.rgb,rock.b);
+  // Sedimentary beds in alternating tones, strongest in the red canyon.
+  float beds=texture2D(noiseMap,vec2(.37,layer*.0061+.009*cloud.g)).r;
+  float fine=texture2D(noiseMap,vec2(.71,layer*.031)).g;
+  float red=smoothstep(.02,.32,bioRock.r-bioRock.g);
+  shale*=mix(1.,.52+.72*beds+.34*fine,.35+.6*red);
+  shale=mix(shale,shale.rrr*vec3(1.1,.72,.52),red*smoothstep(.62,.8,beds)*.6);
   shale*=.95+shelf*1.14+.27*(rock.r-.5);
   soil=mix(soil,shale,cliff);
  }
@@ -127,16 +139,17 @@ export function ground(){
  `)
  }
  const sea=seaMaterial(focus)
- for(let {geo,sea:surface} of groundGeometry()){
+ for(let {geo,sea:surface,a,b} of groundGeometry()){
  if(geo){let land=mesh(scene,geo,bed);land.castShadow=detailed;if(detailed)groundTile(land)}
  if(!surface)continue
  if(detailed)wetTile(surface)
  let water=mesh(scene,surface,sea);water.matrixAutoUpdate=false;water.castShadow=false;water.renderOrder=1
+ if(detailed)seaTile(water,a,b)
  }
  const width=extent.maxX-extent.minX,depth=extent.maxZ-extent.minZ
  for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++)if(x||z){
  let g=new T.PlaneGeometry(width,depth,32,24);g.rotateX(-PI/2);g.translate(extent.minX+(.5+x)*width,WATER,extent.minZ+(.5+z)*depth);g.setAttribute('depthToBed',new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(5),1))
- let m=mesh(scene,g,sea);m.castShadow=false;m.renderOrder=1
+ let m=mesh(scene,g,sea);m.castShadow=false;m.renderOrder=1;m.userData.horizon=true
  }
 }
 export let detailed=true
@@ -153,6 +166,7 @@ export function tree(x,z,size=1,kind=1,base){
  const sakura=kind===2||kind===6||kind===7
  if(sakura)cherries.push({x,y,z,s})
  occupied.push([x,z])
+ plantFar(kind?[0,0,2,3,4,0,2,2][kind]:5,x,y,z,s*(kind?1:.86),1,VALLEY)
  const limbs=detailed&&kind?new Branches(x,y,z,s):null
  if(!limbs)finish(cyl(batch,0x73523c,x,y+1.34*s,z,.17*s,2.83*s,9,.087*s),4)
  solid(x,y,z,.35*s,3.55*s,.35*s)
@@ -174,7 +188,7 @@ export function tree(x,z,size=1,kind=1,base){
  limbs?.bake()
 }
 function crown(x,y,z,r,kind){
- const c=[0x688c4a,0x54753b,0xc69390,0x889347,0x5c773d,0x7d9643,0xba8d95,0xe0b8b2][kind%8]
+ const c=[0x56733e,0x466132,0xc69390,0x6c763b,0x4c6334,0x647837,0xba8d95,0xe0b8b2][kind%8]
  const radius=r*(detailed?.32:.66)
  finish(rock(batch,c,x,y,z,radius,radius*.92,radius),3)
  crowns.push([x,y,z,r,c,kind===2||kind>5])
