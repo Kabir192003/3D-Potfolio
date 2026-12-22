@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {length,point,stages,sector,nearest,altitude} from './trail.js'
-import {V,PI,TAU,rand,sin,cos,pick,height,distance,solid,trailBodies,shore,abs} from './land.js'
+import {room,settle,V,PI,TAU,rand,sin,cos,pick,height,distance,solid,trailBodies,shore,abs} from './land.js'
 import {scene,batch,box,cyl,mesh,rock,beam,group,ink,cream,red,teal,animations,label,glow,lamp,basic} from './art.js'
 import {tree} from './nature.js'
 const amber=0xffac20,bark=0x663428,sap=0xf6b06c,stone=[0x664741,0x956048,0xc38059,0x84645c,0x5c525a]
@@ -41,6 +41,7 @@ function trunk(m,side,long,rad,angle=0,broken=false){
  beam(g,bark,V(0,rad*.62,.52),V(.42,rad*2.7,.93),rad*.25)
  beam(g,sap,V(.42,rad*2.7,.93),V(.44,rad*2.73,.95),rad*.19)
  }
+ return g
 }
 function marker(gate){
  const {x,z,yaw,i}=gate,marks=[]
@@ -87,7 +88,7 @@ function trailhead(links){
  solid(x,y+3.34,z,8.12,1.97,.4)
  links.push({i:19,p:V(x,y+4.3,z),r:4.22,h:1.55})
  for(let i=0;i<3;i++){
- const a=113.5+i*.84
+ const a=115.6+i*.84
  cyl(batch,ink,a,y+.24,z+1,.49,.48,16)
  cyl(batch,0x393136,a,y+.47,z+1,.5,.08,16)
  cyl(batch,bark,a,y+.523,z+1,.29,.028,16)
@@ -248,6 +249,7 @@ export function ridge(links){
  for(let j=m+7;j<end-4;j+=8.7){
  const p=point(j),b=point(j+6),turn=p.dx*b.dz-p.dz*b.dx
  const edge=point(j,4.22*(turn>0?-1:1)),y=height(edge.x,edge.z)
+ if(room(edge.x,edge.z)<.5)continue
  const g=group(batch,edge.x,y,edge.z);g.rotation.y=p.yaw
  box(g,bark,0,.46,0,.144,1.23,.144)
  box(g,cream,0,.91,0,.168,.17,.168)
@@ -264,10 +266,15 @@ export function ridge(links){
  if(type==='rocks'||type==='gravel'&&rand()<.52){
  const r=rand(1,2.12)
  const hue=pick([0x874838,0xb8613c,0xa75536,0xb27352])
+ ;[x,z]=settle(x,z,2.4*r,2.4*r,0,.1);y=height(x,z)
  for(let i=0;i<3;i++)rock(batch,i===2?0xd59361:hue,x+.12*i,y+r*(i*.55-.25),z,r*(1.16-i*.184),r*.652,r*(1.12-i*.161))
  solid(x,y-.39,z,1.52*r,1.56*r,1.52*r)
  }else if(type==='logs'||rand()<.23){
- if(rand()<.55)trunk(j,side*5.87,2.61,.451,1.41,true)
+ if(rand()<.55){
+ const log=trunk(j,side*5.87,2.61,.451,1.41,true),{x,z}=log.position
+ // A valley exit runs past the end of the course.
+ if(room(x,z)<1.5){log.removeFromParent();trailBodies.pop()}
+ }
  else stump(x,z,y)
  }else if(rand()<.26)cairn(x,z,y)
  else {

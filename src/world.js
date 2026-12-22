@@ -1,7 +1,7 @@
 import {ridge} from './ridge.js'
 import {exhibits} from './exhibits.js'
 import * as T from 'three'
-import {surveyValley,scenerySeed,V,PI,TAU,clamp,rand,cos,sin,pick,abs,max,min,height,solid,stops,track,mountain,shore,WATER,bridges,distance,clear} from './land.js'
+import {surveyValley,scenerySeed,V,PI,TAU,clamp,rand,cos,sin,pick,abs,max,min,height,solid,stops,track,mountain,shore,WATER,bridges,distance,settle,roomFor} from './land.js'
 import {scene,batch,box,cyl,mesh,rock,beam,group,wood,ink,cream,red,teal,animations,mat,blob,sign,label,glow,lamp,windows,crate,basic,bake} from './art.js'
 import {ground,flora,leaves,blossomWind,detailed} from './nature.js'
 import {country} from './backcountry.js'
@@ -9,7 +9,7 @@ import {finish} from './materials.js'
 import {valleyObstacles} from './openworld.js'
 export const gates=[],links=[]
 function fence(x,z,n){
- [x,z]=clear(x+n*.675,z,3.2);x-=n*.675
+ [x,z]=settle(x+n*.675,z,n*1.35,.2);x-=n*.675
  for(let j=0;j<=n;j++){
  let a=x+j*1.35
  box(batch,wood,a,.45,z,.144,.99,.144);box(batch,0xeea65f,a,.948,z,.163,.084,.173)
@@ -18,6 +18,7 @@ function fence(x,z,n){
  solid(x+n*.675,0,z,n*1.35,.8,.143)
 }
 function board(x,z,rows){
+ [x,z]=settle(x,z,4.1,.4)
  box(batch,wood,x,1.54,z,.164,3.102,.196)
  rows.forEach(([txt,i,c],j)=>{
  let y=2.57-j*.764,r=j%2?.054:-.048
@@ -31,6 +32,7 @@ function board(x,z,rows){
  solid(x,0,z,.215,2.83,.215)
 }
 function cabin(x,z,i=-1,s=1){
+ [x,z]=settle(x,z,6*s,5.2*s)
  let g=group(batch,x,height(x,z),z),c=i===7?0x3c4773:i===4?0xdd4f28:teal
  g.scale.setScalar(s)
  box(g,cream,0,1.46,0,5.3,2.92,3.63)
@@ -61,7 +63,7 @@ function cabin(x,z,i=-1,s=1){
 }
 function harbour(){
  sign()
- links.push({i:0,p:V(0,2,-2.6),r:7.18,h:1.75})
+ links.push({i:0,p:V(0,2,-4.2),r:7.18,h:1.75})
  let x=-11.15,z=-4.249
  for(let j=0;j<4;j++)cyl(batch,j%2?red:cream,x,j*1.073+.535,z,1.197-j*.116,1.08,14,1.081-j*.116)
  cyl(batch,ink,x,4.31,z,1.108,.169,16)
@@ -77,12 +79,13 @@ function harbour(){
  solid(x,0,z,2.13,5.56,2.13)
  cabin(13.45,-4.58,-1,1.18)
  lamp(7.83,-.76);lamp(-8.14,-.22)
- fence(-15,-1.25,4);fence(7.5,-1.16,6);fence(9.8,7.79,3)
- board(8.37,6.5,[['Workshop',1,teal],['Station',2,0xbc4a23]])
- crate(13.13,8.48)
+ fence(-15,-1.25,4);fence(7.5,-1.16,6)
+ board(18.2,7.4,[['Workshop',1,teal],['Station',2,0xbc4a23]])
+ crate(17.6,9.4)
  for(let j=0;j<17;j++){
  let a=rand(-15,15);if(abs(a)<7||abs(a-11)<1)continue
- rock(batch,pick([0x8c9934,0x688b29,0x9cad34,0x828075]),a,.25,rand(-2.14,-.96),rand(.36,.86))
+ const stone=rock(batch,pick([0x8c9934,0x688b29,0x9cad34,0x828075]),a,.25,rand(-2.14,-.96)-1.95,rand(.36,.86)),r=2*stone.scale.x
+ ;[stone.position.x,stone.position.z]=settle(a,stone.position.z,r,r,0,.2)
  }
  for(let i=0;i<55;i++){
  let a=rand(-80,120),b=rand(-35,-12)
@@ -121,58 +124,60 @@ function circuit(){
  for(let j=0;j<9;j++){
  let i=Math.floor(310*j/9),p=track[i],n=track[i+1].clone().sub(p).normalize(),g=group(batch,p.x,0,p.z);g.rotation.y=Math.atan2(-n.z,n.x)
  for(let s of [-1,1]){
- let z=s*5.758
+ let z=s*6.42
+ // Where a street joins the circuit the gantry hangs from one side only.
+ if(roomFor(p.x-n.z*z,p.z+n.x*z,.7,.7)<.1)continue
  box(g,ink,0,2,z,.421,4,.465)
  for(let k=0;k<4;k++)box(g,k%2?cream:red,0,.22+.432*k,z,.654,.432,.698)
  solid(p.x-n.z*z,0,p.z+n.x*z,.63,4.18,.63)
  }
- let accent=box(scene,basic(0xffdd46),p.x,4.176,p.z,.639,.216,11.948,g.rotation.y);accent.visible=false;gates.push({pos:p,n,light:accent})
+ let accent=box(scene,basic(0xffdd46),p.x,4.176,p.z,.639,.216,13.27,g.rotation.y);accent.visible=false;gates.push({pos:p,n,light:accent})
  if(!j){
- box(g,red,0,4.325,0,.595,1.046,12.129)
+ box(g,red,0,4.325,0,.595,1.046,13.45)
  for(let s of [-1,1])label(g,'W E S T   H E A D',s*.306,4.28,0,8.5,.87).rotation.y=s*PI/2
  for(let k=0;k<3;k++)for(let l=0;l<22;l++)box(g,(l+k)%2?cream:ink,(k-1)*.471,.049,(l-10.5)*.471,.472,.018,.473)
  }else{
- box(g,teal,0,3.87,0,.424,.435,11.642)
+ box(g,teal,0,3.87,0,.424,.435,12.97)
  for(let s of [-1,1])label(g,'0'+j,s*.238,3.888,0,1,.527).rotation.y=s*PI/2
  }
  }
  for(let j=0;j<4;j++){
  let z=62.525-j*.881
- box(batch,0x96807d,-49,.277+j*.253,z,18,.552+j*.511,.92)
- for(let k=0;k<23;k++)box(batch,pick([red,red,cream,cream]),-57.63+k*.779,.614+j*.508,z,.711,.162,.597)
+ box(batch,0x96807d,-32.6,.277+j*.253,z,18,.552+j*.511,.92)
+ for(let k=0;k<23;k++)box(batch,pick([red,red,cream,cream]),-41.23+k*.779,.614+j*.508,z,.711,.162,.597)
  }
- box(batch,red,-49,4.99,60.89,19,.28,4.764).rotation.x=.101
- for(let x of [-57,-49,-41])cyl(batch,ink,x,2.43,59,.13,4.974)
- solid(-49,0,61,18,2,4.21)
+ box(batch,red,-32.6,4.99,60.89,19,.28,4.764).rotation.x=.101
+ for(let x of [-40.6,-32.6,-24.6])cyl(batch,ink,x,2.43,59,.13,4.974)
+ solid(-32.6,0,60.9,18,2,4.2)
  for(let x of [-57,-40]){box(batch,ink,x,2.17,77.224,.1,4.34,.1);box(batch,teal,x+.545,2.964,77.204,.995,2.69,.097);label(batch,'PIT LANE',x+.545,2.964,77.266,2.43,.689).rotation.z=PI/2}
  cabin(-52,81.79,-1)
  for(let i=0;i<9;i++)crate(-59+i*2.68,74.55,1,true)
 }
 function districts(){
  for(let i of [1,2,3,4,7,8]){
- let {x,z}=stops[i];cabin(...clear(x,z-6.42,4.4),i)
+ let {x,z}=stops[i];cabin(x,z-6.42,i)
  lamp(x-4.1,z-2.65);lamp(x+4.1,z-2.65)
  if(i!==8)fence(x+4.59,z-3.49,4);crate(x-3.42,z-4.94,2);crate(x-4.6,z-4.94)
- const [bx,bz]=clear(x+3.89,z-4.6,3.4),g=group(batch,bx,0,bz-.3)
+ const [bx,bz]=settle(x+3.89,z-4.6,2.1,1.3),g=group(batch,bx,0,bz-.3)
  for(let j=0;j<4;j++)box(g,wood,0,.582,j*.201,1.961,.088,.177)
  for(let s of [-1,1]){box(g,ink,s*.719,.579,0,.117,1.148,.111);box(g,ink,s*.719,.27,.546,.116,.531,.106)}
  for(let j=0;j<2;j++)box(g,wood,0,.884+j*.24,0,1.995,.207,.089)
  solid(bx,0,bz,2,.92,.72)
  }
  for(let [x,z,i] of [[-14,9,10],[4,138,4],[46,72,6],[82,110,9],[106,144,13],[219,37,11],[175,112,12]]){
- [x,z]=clear(x,z,4.7)
+ [x,z]=settle(x,z,4.7,.4)
  let y=height(x,z)
  box(batch,wood,x,y+1,z,.16,2,.19);box(batch,teal,x,y+1.87,z,4.56,.956,.194);label(batch,stops[i].place,x,y+1.87,z+.107,4.356,.836)
  solid(x,y,z,.22,2.32,.22);lamp(x-2.83,z)
  links.push({i,p:V(x,y+1.87,z),r:2.31,h:.53})
  }
- for(let z of [14.2,19.8])for(let x=-15;x<13;x+=3.5)crate(x,z,1,true)
- for(let j=-1;j<=1;j++)crate(-6,17+j*1.11,2-abs(j))
- let a=.38
- box(batch,wood,1,1.01,17,5.812,.194,5.5).rotation.z=a
- solid(1,.913,17,5.812,.194,5.48,0,a)
- for(let i=0;i<15;i++)box(batch,i%2?0xd77a32:0xf29848,1+(i-7)*.36,1.118+(i-7)*.36*Math.tan(a),17,.368,.06,5.447).rotation.z=a
- for(let j=0;j<9;j++)crate(9.57,14.57+.612*j,1,true)
+ // The jump stands on the green between the lanes. Cones edge the practice
+ // lane and the landing, never the line a car takes.
+ for(let x=-19;x<13;x+=4)for(let z of [12.9,20.9])if(roomFor(x,z,.6,.6)>.3)crate(x,z,1,true)
+ let a=.38,jx=4.2,jz=9.75
+ box(batch,wood,jx,1.01,jz,5.812,.194,5.1).rotation.z=a
+ solid(jx,.913,jz,5.812,.194,5.08,0,a)
+ for(let i=0;i<15;i++)box(batch,i%2?0xd77a32:0xf29848,jx+(i-7)*.36,1.118+(i-7)*.36*Math.tan(a),jz,.368,.06,5.047).rotation.z=a
  for(let [x,z,a] of bridges){
  let g=group(batch,x,0,z);g.rotation.y=a
  solid(x,-1.62,z,18.225,1.725,7.42,a)
@@ -209,10 +214,11 @@ function districts(){
  cyl(batch,0xf79837,a,h+1.36,b,2.411,2.964,6,.057)
  box(batch,ink,a,h+.664,b+1.388,.882,1.361,.421);solid(a,h,b,3.58,2,3.62)
  }
- for(let a of [95,108,124])for(let j=0;j<9;j++){
- let u=j*PI/8,x=a+cos(u)*4.98,z=165+sin(a)
- rock(batch,pick([0x9e6449,0xc97942,0x8c4f44]),x,.75+sin(u)*5,z,1.659,2.1,1.916)
- if(j===0||j===8)solid(x,0,z,2.72,4,2.8)
+ // The middle arch spans the trail to Copper Ridge, so it is wider.
+ for(let a of [95,108,124])for(let j=0,n=a===108?12:8;j<=n;j++){
+ let u=j*PI/n,x=a+cos(u)*(n>8?7.35:4.98),z=165+sin(a)
+ rock(batch,pick([0x9e6449,0xc97942,0x8c4f44]),x,(n>8?1.6+max(0,height(a,z))+sin(u)*6.4:.75+sin(u)*5),z,1.659,2.1,1.916)
+ if(j===0||j===n)solid(x,0,z,2.72,4,2.8)
  }
 }
 export function buildWorld(){ground();surveyValley(true);harbour();districts();details();circuit();exhibits(links);scenerySeed(1521132895);flora();surveyValley(false);scenerySeed(2210085708);ridge(links);valleyObstacles();country(links,detailed);leaves();blossomWind();bake()}
@@ -232,6 +238,7 @@ function details(){
  }
  cyl(cam,ink,1.356,.62,0,.185,.739,8,.682).rotation.z=-PI/2
  for(let [x,z] of [[23.45,135.8],[30.5,135.8]]){
+ [x,z]=settle(x,z,.8,.8)
  cyl(batch,red,x,.94,z,.381,1.867,12)
  cyl(batch,ink,x,.097,z,.465,.194);cyl(batch,ink,x,1.615,z,.397,.26)
  cyl(batch,red,x,1.876,z,.51,.189,12,.442)
@@ -243,7 +250,7 @@ function details(){
  let tube=group(lens,0,1.194,0);tube.rotation.z=-1.071
  for(let [y,r,h,c] of [[0,.37,2.733,cream],[1.28,.451,.402,ink],[-1.28,.396,.367,ink],[-1.64,.204,.5,wood]])cyl(tube,c,0,y,0,r,h,12)
  for(let j=0;j<3;j++){
- let a=23.79+j*5.28,b=-1.697
+ const [a,b]=settle(23.79+j*5.28,-1.697,3.2,.4)
  let g=group(batch,a,0,b)
  for(let s of [-1,1])box(g,wood,s*1.584,1.36,0,.157,2.84,.182)
  box(g,ink,0,1.663,0,3.126,1.718,.24)
@@ -254,6 +261,7 @@ function details(){
  solid(a,0,b,3.18,2.419,.242);links.push({i:14+j,p:V(a,1.66,b),r:1.55,h:.9})
  }
  for(let [x,z] of [[221,35.6],[105,143.84]]){
+ [x,z]=settle(x,z,8.9,3.5)
  let y=height(x,z)
  for(let j=0;j<18;j++)box(batch,j%2?wood:0xd98644,x+(j-8.5)*.49,y+.122,z,.462,.197,3.24)
  solid(x,y-.8,z,8.81,1.02,3.24)

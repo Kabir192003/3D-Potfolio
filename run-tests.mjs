@@ -1,8 +1,8 @@
-// Runs the driving and world test scripts in parallel (two at a time) so CI stays well inside its time limit.
+// Runs the driving and world test scripts in parallel: two at a time on small CI machines, more where there are cores to spare.
 import {spawn} from 'node:child_process'
 import {availableParallelism} from 'node:os'
-const scripts=['opentest.js','trailtest.js','sim.js','laptest.js','water-test.js','padtest.js','drive-test.js']
-const limit=Math.min(2,availableParallelism())
+const scripts=['opentest.js','trailtest.js','sim.js','laptest.js','water-test.js','padtest.js','roadtest.js','drive-test.js']
+const limit=Math.max(1,Math.min(scripts.length,Math.max(2,Math.floor(availableParallelism()/2))))
 let next=0,failed=0,running=0
 function launch(){
  while(running<limit&&next<scripts.length){

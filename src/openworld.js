@@ -1,6 +1,6 @@
 // Rocks, timber and slush markers on the original valley trails.
 import {batch,box,cyl,rock,group} from './art.js'
-import {height,solid,obstacles,obstaclePatches,trailBodies,PI,TAU,sin,cos,pick} from './land.js'
+import {room,settle,height,solid,obstacles,obstaclePatches,trailBodies,PI,TAU,sin,cos,pick} from './land.js'
 import {addGlowStake,buildGlowStakes} from './glowstakes.js'
 // Deterministic and separate from the generator used by the rest of the world.
 let seed=88123
@@ -29,10 +29,13 @@ function trunk(x,z,yaw,long,rad){
 function stakes(x,z,yaw,rx,rz){
  for(let i=-3;i<=3;i++)for(const s of [-1,1]){
  const px=x+cos(yaw)*i*rx*.3-sin(yaw)*s*(rz+1.4),pz=z+sin(yaw)*i*rx*.3+cos(yaw)*s*(rz+1.4),y=height(px,pz)
+ // The patch can reach across a side road. Leave its lanes open.
+ if(room(px,pz)<.35)continue
  box(batch,bark,px,y+.55,pz,.13,1.1,.13);addGlowStake(px,y+1.15,pz)
  }
 }
 function boulder(x,z,s,color=0x8a7b72){
+ [x,z]=settle(x,z,3.6*s,3.2*s)
  const y=height(x,z)
  rock(batch,color,x,y+.45*s,z,2*s,1.5*s,1.8*s)
  solid(x,y,z,1.7*s,1.4*s,1.5*s)

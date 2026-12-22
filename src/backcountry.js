@@ -4,7 +4,7 @@ import {verge} from './impacts.js'
 import {patches} from './open.js'
 import {waysides} from './waysides.js'
 import * as T from 'three'
-import {V,height,sampleLand,shore,distance,solid,sin,cos,TAU,PI,rand,pick,abs} from './land.js'
+import {settle,V,height,sampleLand,shore,distance,solid,sin,cos,TAU,PI,rand,pick,abs} from './land.js'
 import {districts,roads,outposts,region,outside} from './mainland.js'
 import {scene,batch,box,cyl,mesh,group,rock,beam,lamp,glow,basic,bake,label,animations,ink,cream,wood,teal,windows,beacons} from './art.js'
 import {Branches} from './branches.js'
@@ -328,6 +328,7 @@ function settlements(links){
    if(q>score){cx=x;cz=z;a=r;score=q}
   }
   p.scenic=a+((i%2)?.48:-.54)
+  ;[cx,cz]=settle(cx,cz,5.8,5.8,a,1.2)
   const y=height(cx,cz),g=group(batch,cx,y,cz)
   g.rotation.y=a
   reserve(cx,cz,7);reserve(p.x,p.z,10)
@@ -344,7 +345,7 @@ function settlements(links){
   solid(cx,y-1,cz,h===4?5.5:4,h+1,4,a)
   if(platform&&!tower&&!wind)solid(cx,y+7.86,cz,4.8,1.66,4.8,a)
   if(h===4)solid(cx+2.64*sin(a),y-.33,cz+2.64*cos(a),1.85,1.57,1.3,a)
-  const x=p.x-6.48*sin(a),z=p.z-6.48*cos(a),base=height(x,z)
+  const [x,z]=settle(p.x-6.48*sin(a),p.z-6.48*cos(a),3.9,.5,a,.9),base=height(x,z)
   const sign=group(batch,x,base,z);sign.rotation.y=a
   for(const s of [-1,1]){
    timber(sign,oak,s*1.59,.98,0,.17,2.53,.174)

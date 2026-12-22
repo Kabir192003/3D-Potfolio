@@ -11,7 +11,7 @@ import {air,skyGLSL} from './sky.js'
 import {seaMaterial} from './water.js'
 import {axle} from './motor.js'
 import * as T from 'three'
-import {sampleLand,V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,solid,groundGeometry,approach,stops,green,shore,clamp,distance,WATER,smooth} from './land.js'
+import {sampleLand,V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,solid,groundGeometry,approach,stops,green,shore,clamp,distance,WATER,smooth,room,settle} from './land.js'
 import {scene,batch,box,cyl,mesh,rock,beam,group,wood,ink,cream,red,animations,mat,blob} from './art.js'
 const time=air.clockTime,night=air.moonlight,focus={value:V()}
 export function setFocus(car){focus.value.copy(car);localFlowers(car)}
@@ -144,8 +144,12 @@ import {urban} from './plots.js'
 import {bounds as grassBounds} from './land.js'
 export function setDetail(enabled){detailed=enabled}
 const crowns=[],occupied=[],cherries=[]
-export function tree(x,z,size=1,kind=1,base=height(x,z)){
- let y=base,s=size
+const terrace=(x,z)=>abs(x+32.6)<11.5&&abs(z-61)<5.4
+export function tree(x,z,size=1,kind=1,base){
+ // Keep the grandstand and its view of the start line open.
+ if(terrace(x,z))z-=9;
+ [x,z]=settle(x,z,.35*size,.35*size,0,.95+1.3*size)
+ const y=base??height(x,z),s=size
  const sakura=kind===2||kind===6||kind===7
  if(sakura)cherries.push({x,y,z,s})
  occupied.push([x,z])
@@ -296,7 +300,7 @@ export function flora(){
  for(let j=0;j<1600;j++){
  let x=rand(-93,279),z=rand(-4,165)
  if((x>10&&x<31&&z>33&&z<54)||approach(x,z)||shore(x,z)<1.9||distance(x,z)<5.98||green(x,z)<.8||stops.some(q=>Math.hypot(x-q.x,z-q.z)<10)||abs(x)<17&&z<16||occupied.some(([a,b])=>(a-x)**2+(b-z)**2<12))continue
- if(rand()<.18){let y=height(x,z);rock(batch,pick([0x826b63,0x615262,0x8d716a]),x,y,z,1.54,rand(.7,1.89),1.49);solid(x,y,z,1.94,1.3,1.83)}
+ if(rand()<.18){[x,z]=settle(x,z,3.2,3.2);let y=height(x,z);rock(batch,pick([0x826b63,0x615262,0x8d716a]),x,y,z,1.54,rand(.7,1.89),1.49);solid(x,y,z,1.94,1.3,1.83)}
  else tree(x,z,rand(.64,1.38),rand()<(x>130?.63:.36)?0:pick([1,1,3,4,5,6,5]))
  }
  for(let j=0;j<1200;j++){
@@ -305,6 +309,7 @@ export function flora(){
  let y=height(x,z)
  for(let k=0;k<3;k++){
   const bush=rock(batch,pick([0x728a47,0x427036,0x67763e,0x789550]),x+rand(-.61,.61),y+.21,z+rand(-.43,.43),rand(.27,.69))
+  if(terrace(x,z)||room(bush.position.x,bush.position.z)<bush.scale.x+.45){bush.removeFromParent();continue}
   if(detailed){
    const radius=bush.scale.x
    bush.scale.multiplyScalar(.53)
@@ -321,6 +326,7 @@ export function flora(){
  if(green(x,z)>.41){
  let c=pick([cream,0xffdf32,0xfb7b60,0xb78bff,cream])
  for(let i=0;i<3;i++){let a=x+rand(-.38,.38),b=z+rand(-.37,.37),h=rand(.46,.79)
+ if(room(a,b)<.45)continue
  if(detailed){plant(a,height(a,b),b,h,c);continue}
  cyl(batch,0x618425,a,y+h*.5,b,.019,h,4)
  cyl(batch,c,a,y+h,b,.057,.105,6,.108)
@@ -440,7 +446,7 @@ export class Meadow{
  let size=0
  for(let k=0;k<count;k++){
  const x=x0+(k%sz+rng())*side/sz,z=z0+(Math.floor(k/sz)+rng())*side/sz,g=sampleLand(x,z,1)
- if(g<.16||abs(x+49)<10&&abs(z-61)<4)continue
+ if(g<.16||abs(x+32.6)<10&&abs(z-61)<4)continue
  const verge=sampleLand(x,z,2)
  if(verge<4.3||urban(x,z))continue
  const h=sampleLand(x,z)

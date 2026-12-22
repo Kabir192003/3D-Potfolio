@@ -76,6 +76,42 @@ export function distance(x,z,kind=-1){
  best=min(best,(a-q.dx*f)**2+(b-q.dz*f)**2)
  }return sqrt(best)
 }
+// Half of the driven width of a road: the racing track with its kerbs, two paved
+// lanes with their edge lines, or an unsealed trail.
+export const laneHalf=(n,paved)=>n===0?5.86:paved?3.95:2.95
+// Metres of free ground between a point and the edge of the nearest driving lane.
+// Negative inside a lane. Always uses every road, also while the original valley
+// scenery is being surveyed, so nothing can be left standing in a newer road.
+export function room(x,z){
+ const list=index.get(key(x,z));let best=9
+ if(list)for(const q of list){
+ const a=x-q.x,b=z-q.z,f=clamp((a*q.dx+b*q.dz)/q.d,0,1)
+ best=min(best,hypot(a-q.dx*f,b-q.dz*f)-laneHalf(q.n,q.paved))
+ }
+ return best
+}
+// Smallest clearance around a rotated rectangular footprint.
+export function roomFor(x,z,w=0,d=0,r=0){
+ if(w<.8&&d<.8)return room(x,z)-max(w,d)/2
+ const c=cos(r),s=sin(r),nx=Math.ceil(w/.8)||1,nz=Math.ceil(d/.8)||1
+ let best=9
+ for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){
+ const u=(i/nx-.5)*w,v=(j/nz-.5)*d
+ best=min(best,room(x+c*u+s*v,z-s*u+c*v))
+ }
+ return best
+}
+// Slide an object to the closest spot where its whole footprint stays off every
+// driving lane with a shoulder to spare. Uses no random numbers, so the seeded
+// scenery that follows keeps its place.
+export function settle(x,z,w=.5,d=.5,r=0,pad=.7){
+ if(roomFor(x,z,w,d,r)>=pad)return [x,z]
+ for(let q=.4;q<22;q+=.4)for(let k=0;k<32;k++){
+ const px=x+q*cos(k*PI/16),pz=z+q*sin(k*PI/16)
+ if(roomFor(px,pz,w,d,r)>=pad&&shore(px,pz)>1.2)return [px,pz]
+ }
+ return [x,z]
+}
 // Push a point sideways until it is at least `gap` metres from the centre line of every
 // road, so scenery never stands in the drive path or crowds its edge.
 export function clear(x,z,gap){

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {V,PI,TAU,rand,sin,cos,pick,height,distance,stops,solid,props,track,mountain,shore,abs,approach,clear} from './land.js'
+import {V,PI,TAU,rand,sin,cos,pick,height,distance,stops,solid,props,track,mountain,shore,abs,approach,settle,roomFor} from './land.js'
 import {scene,batch,box,cyl,mesh,rock,beam,group,wood,ink,cream,red,teal,animations,label,glow,lamp,windows,crate,basic,compact} from './art.js'
 const brass=0xffac38,navy=0x243244,cedar=0xd67f46
 function buoyRing(g,x,y,z,s=1){
@@ -10,7 +10,8 @@ function buoyRing(g,x,y,z,s=1){
  }
 }
 function harbourProps(){
- for(const [x,z] of [[-8.22,5.67],[9.83,6.51],[-16.3,-1.62]]){
+ for(let [x,z] of [[-8.22,5.67],[17.4,11.4],[-16.3,-1.62]]){
+ [x,z]=settle(x+.34,z,1.4,.8);x-=.34
  const g=group(batch,x,0,z)
  for(let i=0;i<2;i++){
  let k=i*.75
@@ -22,7 +23,7 @@ function harbourProps(){
  solid(x+.34,0,z,1.24,1.19,.67)
  }
  // Mooring rope, coloured floats and a rowboat in a cradle.
- const g=group(batch,-16,0,6.3);g.rotation.y=-.19
+ const [bx,bz]=settle(-16,6.3,4.6,1.8,-.19),g=group(batch,bx,0,bz);g.rotation.y=-.19
  for(let s of [-1,1])box(g,wood,s*1.14,.28,0,.22,.52,1.58)
  for(let [y,r,c] of [[.49,1.91,teal],[.732,2.13,0x1b8387],[.896,2.214,cream]]){
  const h=cyl(g,c,0,y,0,r,.212,10,r+.1);h.scale.z=.392
@@ -33,7 +34,7 @@ function harbourProps(){
  beam(g,cream,V(-1.59,1.091,s*.22),V(1.43,1.19,s*.38),.048)
  box(g,brass,1.53,1.213,s*.386,.56,.05,.164)
  }
- solid(-16,0,6.3,4.2,1.12,1.55,-.19)
+ solid(bx,0,bz,4.2,1.12,1.55,-.19)
 }
 function miniDublin(g){
  // A Georgian terrace with a moving double-decker and a miniature spire.
@@ -113,7 +114,9 @@ function hive(g){
  }
 }
 function project(id,c,make,links){
- let {x,z,name}=stops[id],y=height(x,z-5)
+ let {x,z,name}=stops[id]
+ ;[x,z]=settle(x,z-5,11.6,4.4);z+=5
+ const y=height(x,z-5)
  let g=group(batch,x,y,z-5)
  box(g,navy,0,.211,0,9.44,.469,3.98)
  box(g,cedar,0,.464,0,9.63,.118,4.112)
@@ -144,7 +147,7 @@ function roadside(){
  lamp(16,43.9,true)
  // Timber stalls and striped folding awnings at junctions.
  for(let [x,z] of [[26.6,46.6],[-29,36.3],[6.68,25.9],[40,11.4],[67,80],[80,120],[162,127],[130,70],[36,129]]){
- [x,z]=clear(x,z,4.4)
+ [x,z]=settle(x,z,3.5,2.4)
  let y=height(x,z)
  if(y<-.1)continue
  let t=group(batch,x,y,z)
@@ -169,7 +172,7 @@ function roadside(){
  }
 }
 export function turbine(x,z,size){
- [x,z]=clear(x,z,7.5)
+ [x,z]=settle(x,z,3.2*size,4.6*size)
  const y=height(x,z),g=group(batch,x,y,z)
  g.scale.setScalar(size)
  cyl(g,0xffe6bc,0,2.781,0,1.58,5.595,12,1.16)
@@ -201,7 +204,7 @@ function highlands(){
  for(let j=5;j<mountain.length-2;j+=13){
  let a=mountain[j],d=mountain[j+1].clone().sub(a).normalize(),k=(j%2?1:-1)*5.56
  let x=a.x-d.z*k,z=a.z+d.x*k,y=height(x,z)
- if(stops.some(q=>Math.hypot(x-q.x,z-q.z)<10)||y<0||approach(x,z)||distance(x,z)<4.03)continue
+ if(stops.some(q=>Math.hypot(x-q.x,z-q.z)<10)||y<0||approach(x,z)||distance(x,z)<4.03||roomFor(x,z,2.6,1.4)<.3)continue
  if(j%3===0){
  for(let i=0;i<5;i++)rock(batch,i===4?brass:pick([0x856151,0x76575b,0x624e5a,0x8e8179]),x+.09*sin(i*3),y+.21+i*.442,z,.99-.162*i,.344,.759-i*.097)
  solid(x,y,z,1.05,1.42,.97)
@@ -224,7 +227,7 @@ function highlands(){
  for(let [x,z] of [[145,57],[168,36],[195,50],[238,58],[255,82],[237,125],[226,146],[195,125],[171,113],[131,101],[80,100],[21,109],[39,61],[7,38]]){
  for(let i=0;i<3;i++){
  const a=x+i*1.92,b=z+sin(i*4+x)*2.12,h=height(a,b)
- if(distance(a,b)<4.49||shore(a,b)<2||approach(a,b))continue
+ if(distance(a,b)<4.49||roomFor(a,b,1.3,1.3)<.6||shore(a,b)<2||approach(a,b))continue
  const g=group(batch,a,h,b);g.rotation.y=sin(i*7+x)
  for(let s of [-1,1])for(let q of [-1,1])cyl(g,navy,s*.337,.149,q*.21,.086,.649,6)
  rock(g,cream,0,.711,0,.771,.49,.539)
@@ -242,7 +245,8 @@ function slalom(){
  for(let [j,side] of [[17,1],[25,-1],[51,1],[62,-1],[86,1],[113,-1],[132,1],[159,-1],[181,1],[210,-1],[239,1],[270,-1],[291,1]]){
  let p=track[j],dir=track[j+1].clone().sub(p).normalize()
  for(let n=0;n<3;n++){
- let k=side*(2.08+n*1.134),x=p.x-k*dir.z,z=p.z+k*dir.x
+ // Corner markers stand behind the kerb and leave the whole racing line free.
+ let k=side*(6.62+n*1.134),x=p.x-k*dir.z,z=p.z+k*dir.x
  if(!n||j%3===0){crate(x,z,1,true);continue}
  const g=group(scene,x,.575,z)
  for(let h of [-.35,0,.35]){

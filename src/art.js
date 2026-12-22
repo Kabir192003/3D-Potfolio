@@ -6,7 +6,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {FontLoader} from 'three/addons/loaders/FontLoader.js'
 import {TextGeometry} from 'three/addons/geometries/TextGeometry.js'
 import letters from 'three/examples/fonts/helvetiker_bold.typeface.json' with {type:'json'}
-import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,solid,props} from './land.js'
+import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,solid,props,settle} from './land.js'
 import {wheelPositions,axle,extension} from './motor.js'
 export const scene=new T.Scene(),batch=new T.Group(),animations=[],lights=[],windows=[],beacons=[V(-11.15,4.92,-4.249)],ink=0x20343c,red=0xff4121,cream=0xfff3cf,wood=0xb65a31,teal=0x12514e
 scene.background=new T.Color(0xffdfaa);scene.fog=new T.Fog(0xffdfaa,51,108)
@@ -88,17 +88,18 @@ export function bake(root=batch,dest=scene){
  if(base){let keep=[];root.traverse(m=>{if(m.isMesh&&!m.material.isMeshLambertMaterial)keep.push(m)});for(let m of keep)scene.attach(m);root.clear()}
 }
 export function sign(){
- let g=group(batch,0,0,-3.04)
+ const front=-4.62,g=group(batch,0,0,front)
  box(g,teal,0,.62,0,14.4,1.1,.84)
  box(g,wood,0,1.18,0,14.75,.12,1.04)
  for(let s of [-1,1])for(let i=0;i<3;i++)box(g,0xffb52b,s*(5.68+i*.35),.63,.43,.167,.45,.06).rotation.z=-.42
  label(g,'H I G H L A N D   E X P E D I T I O N',0,.64,.44,10.6,.89)
  let geo=new TextGeometry('COASTAL DRIVE',{font,size:2,depth:.48,curveSegments:6,bevelEnabled:true,bevelSize:.026,bevelThickness:.03,bevelSegments:2})
  geo.computeBoundingBox();let size=geo.boundingBox.getSize(V())
- let title=mesh(scene,geo,[new T.MeshStandardMaterial({color:0xfff3d9,roughness:.48,emissive:0x493d2d}),mat(0xe46535)],-7.17,1.255,-3.26);title.scale.set(14.34/size.x,2.34/size.y,1)
- solid(0,0,-3.04,14.5,3.54,.9)
+ let title=mesh(scene,geo,[new T.MeshStandardMaterial({color:0xfff3d9,roughness:.48,emissive:0x493d2d}),mat(0xe46535)],-7.17,1.255,front-.22);title.scale.set(14.34/size.x,2.34/size.y,1)
+ solid(0,0,front,14.5,3.54,.9)
 }
 export function lamp(x,z,small=false){
+ [x,z]=settle(x,z,.32,.32,0,.62)
  let y=height(x,z),g=group(batch,x,y,z),h=small?1.12:3.1
  cyl(g,ink,0,.24,0,.26,.48,8,.17);cyl(g,ink,0,h*.48,0,.096,h*.95,8,.065)
  box(g,ink,0,h-.3,0,.55,.09,.55);box(g,ink,0,h+.3,0,.62,.09,.62)
@@ -109,7 +110,9 @@ export function lamp(x,z,small=false){
  solid(x,y,z,.32,h+.4,.32)
 }
 export function crate(x,z,n=1,cone=false){
- let y=height(x,z),w=cone?.58:1.04,h=cone?.92:1.04
+ const w=cone?.58:1.04,h=cone?.92:1.04
+ ;[x,z]=settle(x,z,w,w,0,.5)
+ const y=height(x,z)
  for(let i=0;i<n;i++){
  let g=group(scene,x,y+h*(i+.5)+.02,z)
  if(cone){
