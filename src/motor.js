@@ -5,7 +5,7 @@ import {inWild,wildKind,extraHandling,inPlay,patchSilt} from './surfaces.js'
 Object.assign(handling,extraHandling)
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
-import {V,solids,props,terrain,trailBodies,stops,clamp,tide,distance,height,roadHeight,visibleHeight,FORD,WATER,abs,hypot,min,max} from './land.js'
+import {bounds,V,solids,props,terrain,trailBodies,stops,clamp,tide,distance,height,roadHeight,visibleHeight,FORD,WATER,abs,hypot,min,max} from './land.js'
 const sinusoid=t=>Math.sin(12*t),tint=new T.Color()
 export const ready=R.init(),dt=1/90,radius=.621,extension=.5,axle=1.34+extension
 export const wheelPositions=[[-axle,-1.092],[axle,-1.092],[-axle,1.092],[axle,1.092]]
@@ -13,7 +13,7 @@ export class Motor{
  constructor(){
  let w=this.world=new R.World(V(0,-20,0));w.timestep=dt
  // A continuous submerged shelf keeps all four tyre rays supported in the ocean.
- w.createCollider(R.ColliderDesc.cuboid(720,.6,545).setTranslation(90,FORD-.6,140))
+ w.createCollider(R.ColliderDesc.cuboid((bounds.maxX-bounds.minX)/2+20,.6,(bounds.maxZ-bounds.minZ)/2+20).setTranslation((bounds.maxX+bounds.minX)/2,FORD-.6,(bounds.minZ+bounds.maxZ)/2))
  const grid=this.grid=new CollisionGrid(w)
  for(const [vertices,indices] of terrain){
   const end=vertices.length
@@ -204,7 +204,7 @@ export class Motor{
  // Build pressure quickly without sending the truck into reverse on
  // the same tick. The handbrake still frees the rear tyres for slides.
  const dry=!this.water&&this.silt===0&&!mud&&!rocks
- const road=dry&&(this.road||this.surface==='dirt'&&distance(p.x,p.z)<4.2)
+ const road=dry&&(this.road||this.surface==='asphalt'||this.surface==='dirt'&&distance(p.x,p.z)<4.2)
  if(brake){resist=(dry?91:60)*clamp(this.brakeAmt*1.52,0,1);force=0}
  let drag=Math.sign(v)*min(s/dt,resist+s*s*(boost&&gas>0?.026:.042))
  if(!brake&&gas*v<-.6&&dry){

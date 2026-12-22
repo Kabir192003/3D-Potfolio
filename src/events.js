@@ -30,10 +30,34 @@ export const sprints=[
  const indices=Array.from({length:count+1},(_,i)=>Math.round(i*(line.length-1)/count))
  return stage(name,region,line,indices)
 })
-export const eventCount=11+sprints.length
-export const cameras=[0,1,2,3,4,5,6,7].map((id)=>{
- const line=districts[id].line,k=Math.floor(line.length*[.36,.32,.44,.69,.86,.27,.39,.61][id])
- return {...tangent(line,k),name:districts[id].name,goal:[60,66,65,56,60,67,62,69][id]}
+// Record slots 0–7 are the original rallies and 8–15 are reserved for
+// hill stages and sprints. Expansion records are always appended.
+const firstNewRace=16
+export const districtRace=i=>i<8?i:firstNewRace+i-8
+export const eventCount=districtRace(districts.length)
+const grandTours=districts.slice(8).map(({line,name,id})=>{
+ // Use the entire loop on the navigator. Additional gates prevent a
+ // side road across the middle becoming the preferred race line.
+ const count=Math.ceil(km(line)/.123)
+ const indices=Array.from({length:count+1},(_,i)=>Math.round(i*(line.length-1)/count))
+ return stage(name+' rally',id,line,indices)
+})
+export const cameras=districts.map(({line,name,id})=>{
+ let k,goal
+ if(id<8){
+  k=Math.floor(line.length*[.36,.32,.44,.69,.86,.27,.39,.61][id])
+  goal=[60,66,65,56,60,67,62,69][id]
+ }else{
+  // Locate the straightest 80 m run outside the village, leaving enough
+  // room to brake for the next turn after clearing the timing posts.
+  let score=-Infinity
+  for(let i=72;i<line.length-72;i+=3){
+   const span=length(line[i-32],line[i+12])
+   if(span>score){score=span;k=i}
+  }
+  goal=[86,91,95,101,108,94,98][(id-8)%7]
+ }
+ return {...tangent(line,k),name,goal}
 })
 const key='coastal.highland.speed.v1'
 export class SpeedTraps {
@@ -55,6 +79,7 @@ export class SpeedTraps {
  }
 }
 export function eventRoute(id,stops){
+ if(id>=firstNewRace)return grandTours[id-firstNewRace]
  if(id>=11)return sprints[id-11]
  if(id<8){
   const i=20+4*id
@@ -67,5 +92,5 @@ export function km(line){let v=0;for(let i=1;i<line.length;i++)v+=length(line[i-
 export function eventsMenu(records,traps){
  const names=[...specials.map(s=>s.name),'Coast to crest']
  const stages=sprints.map(({name,line},i)=>'<button data-rally="'+(11+i)+'">'+name+'<small>'+Math.round(km(line)*1000)+' m · '+(records[i+11]?records[i+11].toFixed(2)+' s':'Start sprint')+'</small></button>').join('')
- return '<div class="specials">'+names.map((n,i)=>'<button data-rally="'+(8+i)+'">'+n+(records[8+i]?' · '+records[8+i].toFixed(2)+'s':'')+'</button>').join('')+'</div><p>Drive through the amber gates in order. Speed traps cleared '+cameras.filter((c,i)=>traps.best[i]>=c.goal).length+' / 8.</p><h2>Country sprints</h2><div class="events">'+stages+'</div><h2>District rallies</h2>'
+ return '<div class="specials">'+names.map((n,i)=>'<button data-rally="'+(8+i)+'">'+n+(records[8+i]?' · '+records[8+i].toFixed(2)+'s':'')+'</button>').join('')+'</div><p>Drive through the amber gates in order. Speed traps cleared '+cameras.filter((c,i)=>traps.best[i]>=c.goal).length+' / '+cameras.length+'.</p><h2>Country sprints</h2><div class="events">'+stages+'</div><h2>District rallies</h2>'
 }

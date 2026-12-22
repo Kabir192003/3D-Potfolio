@@ -89,7 +89,7 @@ export function updateDetail(camera,focus,tier){
  const pos=camera.position
  for(const {m,box,n,full,empty} of terrain){
   const dist=box.distanceToPoint(pos)
-  m.visible=dist<164&&(!empty||dist<47)
+  m.visible=dist<203&&(!empty||dist<47)
   if(!m.visible)continue
   const mesh=m.geometry
   const near=dist<(tier?32:44)||box.distanceToPoint(focus)<19
@@ -104,17 +104,17 @@ export function updateDetail(camera,focus,tier){
  }
  for(const {m,center} of groves){
   const d=pos.distanceToSquared(center)
-  m.visible=d<150*150
+  m.visible=d<199*199
   m.layers.set(d>85*85?detailLayer:0)
  }
  for(const {m,center} of statics){
   const d=pos.distanceToSquared(center)
-  m.visible=d<175*175
+  m.visible=d<211*211
   m.layers.set(d>99*99?detailLayer:0)
  }
  for(const {m,center,faces} of crowns){
   const d=pos.distanceToSquared(center)
-  m.visible=d<148*148
+  m.visible=d<195*195
   m.layers.set(d>76*76?detailLayer:0)
   const fraction=1-.67*T.MathUtils.smoothstep(Math.sqrt(d),30,78)
   m.geometry.setDrawRange(0,6*Math.ceil(faces*fraction))

@@ -1,3 +1,5 @@
+import {villages,villageView,villageStats} from './villages.js'
+import {bounds} from './land.js'
 import {verge} from './impacts.js'
 import {patches} from './open.js'
 import {waysides} from './waysides.js'
@@ -14,12 +16,12 @@ import {detailLayer} from './detail.js'
 
 const brick=0xb3432a,slate=0x30414d,brass=0xe49d37,oak=0x7d442f
 const timber=(...args)=>finish(box(...args),1)
-const hues=[0x87a547,0xe29d3a,0xe7a6bf,0x53813a,0xa9a544]
-const tiles=new Map(),reserves=[]
+const hues=[0x7e943f,0x56753d,0xc79592,0x758749,0x467043]
+const tiles=new Map(),reserves=new Map()
 export const census={trees:0,boulders:0,hedges:0,posts:0,buildings:0,flowers:0}
 const key=(x,z)=>Math.floor(x/35)*1000+Math.floor(z/35)
 function place(kind,x,z,size,angle=0,shade=1){
- const id=key(x,z),y=height(x,z)-.068
+ const id=key(x,z),y=sampleLand(x,z)-.068
  if(!tiles.has(id))tiles.set(id,{center:V(Math.floor(x/35)*35+17.5,0,Math.floor(z/35)*35+17.5),lists:new Map()})
  const {lists}=tiles.get(id)
  if(!lists.has(kind))lists.set(kind,[])
@@ -27,8 +29,20 @@ function place(kind,x,z,size,angle=0,shade=1){
  lists.get(kind).push(item)
  if(kind===8||kind===10)verge(item,kind,x,y,z,angle)
 }
-function reserve(x,z,r){reserves.push({x,z,r})}
-const clear=(x,z)=>!reserves.some(p=>abs(x-p.x)<p.r&&(x-p.x)**2+(z-p.z)**2<p.r*p.r)
+function reserve(x,z,r){
+ const p={x,z,r}
+ for(let i=Math.floor((x-r)/35);i<=Math.floor((x+r)/35);i++)
+  for(let j=Math.floor((z-r)/35);j<=Math.floor((z+r)/35);j++){
+   const k=i*1000+j
+   if(!reserves.has(k))reserves.set(k,[])
+   reserves.get(k).push(p)
+  }
+}
+function clear(x,z){
+ const list=reserves.get(key(x,z))
+ if(list)for(const p of list)if((x-p.x)**2+(z-p.z)**2<p.r*p.r)return false
+ return true
+}
 function merged(g){
  const dest=new T.Group()
  bake(g,dest)
@@ -39,29 +53,35 @@ function merged(g){
 function treeModel(kind,far,full){
  const trunk=new T.Group(),c=kind<5?hues[kind]:0x234d32
  if(kind===5){
-  finish(cyl(trunk,oak,0,2.38,0,.159,5.08,8,.029),4)
+  finish(cyl(trunk,0x665144,0,full?3.54:2.38,0,.177,full?7.53:5.08,8,.029),4)
   if(!full)for(let i=0;i<4;i++)cyl(trunk,[0x1d4834,0x275838,0x3e6b3b,0x597c42][i],0,1.94+i*.92,0,(1.67-.29*i)*(full?.81:1),2.46,10,.023)
   if(!full)return [merged(trunk)]
   const tree=growPines({x:0,y:0,z:0,s:1},far)
-  tree.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:tree.material.map,alphaTest:.225,side:T.DoubleSide})
+  tree.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:tree.material.map,alphaTest:tree.material.alphaTest,side:T.DoubleSide})
   return [merged(trunk),tree]
  }
- const limbs=!far&&full?new Branches(0,0,0,1):null
- if(!limbs)finish(cyl(trunk,oak,0,1.37,0,.17,3.01,8,.081),4)
+ // Narrow upright alders, spreading oaks and shorter flowering fruit trees.
+ // Match the far trunk and branch tips so the silhouette survives each LOD.
+ const rise=[1.23,1.53,1.06,1.36,1.49][kind]
+ const span=[1.24,.97,1.22,1.05,1.36][kind]
+ const limbs=!far&&full?new Branches(0,0,0,1,kind*7.14):null
+ if(!limbs)finish(cyl(trunk,0x624b38,0,1.38,0,.17,3.04,8,.081),4)
  const leaves=[]
- for(let i=0;i<5;i++){
-  const a=i*2.39+kind,r=i===4?0:.93,b=i===4?4.11:2.79+.41*cos(a*1.12)
-  const p=V(cos(a)*r,b,sin(a)*r),size=1.13+.14*sin(i*3.1+kind)
+ for(let i=0;i<6;i++){
+  const a=i*2.39+kind,r=span*(i===5?.21:1.04+.22*sin(a*.86))
+  const b=1.01+rise*(1.55+i*.253+.28*cos(a*1.12)+(i===5?.71:0))
+  const p=V(cos(a)*r,b,sin(a)*r),size=1.19+.23*sin(i*2.31+kind)+.13*(span-1)
   if(limbs)limbs.fork(p,i)
-  else if(i!==4)beam(trunk,oak,V(0,1.3,0),p,.081)
+  else beam(trunk,0x614d3c,V(0,1.43,0),p,.062)
   const core=mesh(trunk,new T.IcosahedronGeometry(1,0),c,...p)
-  core.scale.setScalar(size*(full||far?.55:.99))
+  core.scale.setScalar(size*(full||far?.32:.99))
+  core.scale.y*=.87
   finish(core,3)
   leaves.push([...p,size,c,kind===2])
  }
  limbs?.bake(trunk)
  const models=[merged(trunk)]
- if(full)models.push({geometry:leafCloud(leaves,far?32:kind===2?184:135),material:leafMaterial(),leaves:true})
+ if(full)models.push({geometry:leafCloud(leaves,far?32:kind===2?133:103),material:leafMaterial(),leaves:true})
  return models
 }
 function prop(kind,far,full){
@@ -72,9 +92,9 @@ function prop(kind,far,full){
   const cloud=[]
   for(let i=0;i<3;i++){
    const p=[i*.47-.47,.31+.19*sin(i*2),.16*cos(i*2)],c=[0x688732,0x9ca743,0x4a772e][i]
-   finish(rock(g,c,...p,.43),3);cloud.push([...p,.54,c,false,true])
+   finish(rock(g,c,...p,.315),3);cloud.push([...p,.63,c,false,true])
   }
-  if(full&&!far)return [merged(g),{geometry:leafCloud(cloud,21),material:leafMaterial(),leaves:true}]
+  if(full&&!far)return [merged(g),{geometry:leafCloud(cloud,29),material:leafMaterial(),leaves:true}]
  }else if(kind===8){
   timber(g,oak,0,.48,0,.16,1.44,.17)
   box(g,cream,0,1.01,0,.184,.236,.19)
@@ -147,7 +167,8 @@ function bakeCountry(){
 export function surroundings(pos){
  if((pos.x-center.x)**2+(pos.z-center.z)**2<9)return
  center.copy(pos)
- const radius=detailed?184:80
+ villageView(pos)
+ const radius=detailed?219:118
  for(const tile of tiles.values()){
   const {center:p,group}=tile
   const range=(p.x-pos.x)**2+(p.z-pos.z)**2
@@ -354,6 +375,8 @@ function settlements(links){
 export function country(links,full){
  detailed=full
  settlements(links)
+ villages(reserve,clear)
+ census.buildings+=villageStats.buildings
  waysides(clear,reserve,census,full)
  for(const [k,path] of roads.entries()){
   const side=k%2?-1:1
@@ -368,8 +391,8 @@ export function country(links,full){
      place(8,x,z,1,a);census.posts++
     }
     if(j%57===0&&sign===side&&shore(x,z)>1.8)lamp(x,z,true)
-    if(full){
-     for(let l=0;l<9;l++){
+    if(full&&.58*sin(x*.52+z*.13)+.42*cos(x*.37-z*.76)>-.21){
+     for(let l=0;l<8;l++){
       const u=x+rand(-1,1),v=z+rand(-1,1)
       if(distance(u,v)<4.11||shore(u,v)<1)continue
       plant(u,height(u,v),v,rand(.37,.91),pick([cream,0xffce34,0xffedc4,0xfa7e41,0xb994e9]))
@@ -393,7 +416,7 @@ export function country(links,full){
  }
  // Stratified sampling keeps the trees separated, with clumps, sheltered
  // orchards and gaps in the canopy. All transforms persist across travel.
- for(let x0=-600;x0<782;x0+=5.8)for(let z0=-379;z0<651;z0+=5.8){
+ for(let x0=bounds.minX;x0<bounds.maxX-4;x0+=5.8)for(let z0=bounds.minZ;z0<bounds.maxZ-4;z0+=5.8){
   const x=x0+rand(1.48,4.32),z=z0+rand(1.48,4.32)
   if(!outside(x,z))continue
   const land=region(x,z)
@@ -409,7 +432,7 @@ export function country(links,full){
    return along>0&&along<32&&abs(dx*cos(p.scenic)-dz*sin(p.scenic))<4.2
   }))continue
   const stand=.45*sin(x*.084+z*.149)+.34*sin(x*.168-.039*z)+.21*cos(z*.292)
-  const id=land.id
+  const id=land.id%8
   if(rand()>.56+.36*stand+(id===2?.18:0)){
    if(rand()<.078&&distance(x,z)<11){
     const type=id===1||id===3||id===7?9:6
@@ -424,7 +447,7 @@ export function country(links,full){
   // so the layout on adjacent pasture and the driving line stay stable.
   const dx=sampleLand(x+1,z)-sampleLand(x-1,z),dz=sampleLand(x,z+1)-sampleLand(x,z-1)
   if(dx*dx+dz*dz>7.84)kind=6
-  const base=height(x,z)
+  const base=sampleLand(x,z)
   place(kind,x,z,s,rand(0,TAU),rand(.74,1.23))
   if(kind===6){solid(x,base-.12,z,1.6*s,1.26*s,1.45*s);census.boulders++}
   else{
@@ -432,7 +455,7 @@ export function country(links,full){
   }
   for(let j=0;j<3;j++){
    const u=x+rand(-2.87,2.87),v=z+rand(-2.87,2.87)
-   if(distance(u,v)<4.29||shore(u,v)<.86)continue
+   if(!clear(u,v)||distance(u,v)<4.58||shore(u,v)<.86)continue
    place(7,u,v,rand(.63,1.39),rand(0,TAU),rand(.75,1.14));census.hedges++
   }
  }

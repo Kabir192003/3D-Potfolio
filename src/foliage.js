@@ -1,67 +1,22 @@
 import * as T from 'three'
 
-// Precompute coverage and light variation once. Mipmaps gradually fuse small
-// features into a single silhouette instead of sparkling at driving speed.
-function canopy(){
- // Each card is a spray of little overlapping leaves. Shade each face,
- // fold and midrib separately so a clump reads clearly at close range.
- const n=192,data=new Uint8ClampedArray(n*n*4)
+// Four variants per atlas. Allocate once, with a stream independent of the
+// course generator. Keep all silhouettes clear of neighbouring atlas cells.
+function atlas(draw){
+ const n=256,side=n*2,data=new Uint8ClampedArray(side*side*4)
  let seed=82255
  const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
- function leaf(x,y,a,l,w,tint){
-  const c=Math.cos(a),s=Math.sin(a)
-  for(let j=Math.max(0,Math.floor(y-l));j<Math.min(n,y+l);j++)
-   for(let k=Math.max(0,Math.floor(x-l));k<Math.min(n,x+l);k++){
-    const dx=k-x,dy=j-y
-    const u=(dx*c+dy*s)/l,v=(dy*c-dx*s)/w+.18*u*u
-    const edge=1-u*u-Math.abs(v)**1.37+.05*Math.sin(u*19)
-    if(edge<0)continue
-    const b=(k+j*n)*4
-    data[b]=tint+23*u+34*edge-(v<0?-14:26)-27*Math.abs(v)
-    data[b+1]=255*(1-Math.abs(v))
-    data[b+2]=255*edge
-    data[b+3]=255
-   }
- }
- for(let b=0;b<11;b++){
-  const a=b*2.39996,c=Math.cos(a),s=Math.sin(a),l=50+rng()*32
-  leaf(96+c*l*.5,96+s*l*.5,a,l*.52,1.42,61)
-  const count=9+Math.floor(rng()*6)
-  for(let i=0;i<count;i++){
-   const d=(i+1)/count,t=a+(i%2?1:-1)*(.35+rng()*1.08)
-   const x=96+c*l*d+Math.cos(t)*6,y=96+s*l*d+Math.sin(t)*6
-   leaf(x,y,t+rng()*.52,7+rng()*10,3+rng()*5,88+72*rng()+25*d)
+ for(let variant=0;variant<4;variant++){
+  const start=(variant%2+(variant>>1)*side)*n
+  function dab(x,y,r,g,b){
+   x=Math.round(x);y=Math.round(y)
+   if(x<4||y<4||x>=n-4||y>=n-4)return
+   const j=4*(start+y*side+x)
+   data[j]=r;data[j+1]=g;data[j+2]=b;data[j+3]=255
   }
+  draw(dab,rng,variant)
  }
- return filtered(new Uint8Array(data.buffer),n)
-}
-
-function meadow(){
- // One cluster occupies each of the original crossed triangles. Strands
- // curve independently, with the tips and bases still sharing tyre motion.
- const n=128,data=new Uint8Array(n*n*4)
- for(let i=-3;i<=3;i++){
-  const h=1-Math.abs(i)*.142-.076*Math.sin(i*7.4)
-  for(let j=0;j<n*h;j++){
-   const y=j/n,t=y/h
-   const x=.5+.143*i*(1-y)+.097*Math.sin(i*3.7+1.3)*4*t*(1-t)
-   const w=(.045-.022*t)*(1-t*t)+.003
-   for(let k=0;k<n;k++){
-    const d=(k/n-x)/w
-    if(Math.abs(d)>1)continue
-    const b=(j*n+k)*4
-    data[b]=148+27*d+54*t+26*Math.cos(i*7.1)
-    data[b+1]=255*(1-Math.abs(d))
-    data[b+2]=t*255
-    data[b+3]=255
-   }
-  }
- }
- return filtered(data,n)
-}
-
-function filtered(data,size){
- const t=new T.DataTexture(data,size,size)
+ const t=new T.DataTexture(new Uint8Array(data.buffer),side,side)
  t.generateMipmaps=true
  t.minFilter=T.LinearMipmapLinearFilter
  t.magFilter=T.LinearFilter
@@ -69,4 +24,86 @@ function filtered(data,size){
  return t
 }
 
-export const foliage={leaves:{value:canopy()},grass:{value:meadow()}}
+// A spray follows a leader, then divides into smaller pinnate branches.
+// R records relief across each leaf, G the veins, B its transmitted light.
+function canopy(dab,rng,kind){
+ const {sin,cos,abs}=Math
+ function blade(x,y,a,length,width,tint){
+  const c=cos(a),s=sin(a),curve=rng()-.5
+  const w=Math.ceil(length+width)
+  for(let j=-w;j<=w;j++)for(let k=-w;k<=w;k++){
+   const u=(k*c+j*s)/length
+   if(abs(u)>1)continue
+   const v=(j*c-k*s)/width+curve*u*u
+   const edge=1-u*u-abs(v)**1.39+.061*sin(u*16+abs(v)*2)
+   if(edge<=0)continue
+   const rib=Math.max(0,1-abs(v)*7)
+   const veins=sin((u-abs(v)*.46)*22)*7
+   const shade=tint+28*u+28*edge+(v<0?14:-21)+veins
+   dab(x+k,y+j,shade,rib*255,edge*202+29)
+  }
+ }
+ function stem(x,y,a,l,w){
+  const c=cos(a),s=sin(a)
+  for(let i=0;i<l;i++)for(let j=-w;j<=w;j++)dab(x+i*c-j*s,y+i*s+j*c,49,0,0)
+ }
+ const count=[7,9,6,8][kind]
+ for(let i=0;i<count;i++){
+  const a=i*2.39996+.58*rng(),c=cos(a),s=sin(a)
+  const l=69+38*rng()
+  stem(128,128,a,l,1)
+  for(let j=0;j<5;j++){
+   const d=(j+.75)/5,u=128+c*l*d,v=128+s*l*d
+   const t=a+(j%2?1:-1)*(.46+rng()*.91),r=(1.34-d*.72)*(20+20*rng())
+   stem(u,v,t,r,1)
+   const leaves=kind===1?4:5
+   for(let h=0;h<leaves;h++){
+    const f=(h+.5)/leaves
+    const o=t+(h%2?1:-1)*(.25+.96*rng())*(h===leaves-1?.34:1)
+    const length=(9+8*rng())*(kind===1?.79:1)
+    const w=length*(kind===2?.37:.56)*(.79+.56*rng())
+    blade(u+r*f*cos(t)+cos(o)*length*.75,v+r*f*sin(t)+sin(o)*length*.75,o,length,w,68+76*rng()+36*d)
+   }
+  }
+ }
+}
+
+// The UV footprint is triangular. Short leaves arc out below the longer
+// central blades. G stores dry seed heads, B the local tip transmission.
+function meadow(dab,rng,kind){
+ const {sin,abs}=Math
+ const count=[15,18,14,12][kind]
+ for(let i=0;i<count;i++){
+  const f=2*(i+rng())/count-1
+  const broad=kind===3&&i%3===0
+  const h=(.61+.36*rng())*(1-.63*abs(f))*(broad?.69:1)
+  const bend=(rng()-.5)*.45
+  const width=(broad?.073:.016+rng()*.021)
+  const seed=kind===2&&h>.48&&rng()<.54
+  const tone=106+65*rng(),dry=seed?109:kind===2?54:15
+  const isFolded=i%2?1:-1
+  for(let j=4;j<h*256;j++){
+   const y=j/256,t=y/h
+   const center=.5+(.42*f+bend*t*t+.076*sin(t*4+f*10)*t)*(1-y)
+   const tuft=seed&&t>.8
+   const w=width*(broad?sin(t*Math.PI):1-t*t+.03)*(1-.66*y)
+    +(tuft?.013*(1+.58*sin(t*171)):0)+.002
+   const half=Math.ceil(w*256)
+   for(let k=-half;k<=half;k++){
+    const x=center+k/256
+    if(abs(x-.5)>.49*(1-y))continue
+    const rel=k/half
+    const light=tone+.37*255*t+rel*isFolded*42+(abs(rel)<.13?21:0)
+    dab(x*256,j,light,tuft?248:dry,22+t*228)
+   }
+  }
+ }
+ // Let the central leader taper to a fine irregular point.
+ for(let j=5;j<249;j++){
+  const t=j/249
+  const x=128+56*sin(t*3.1)*(1-t)*(kind%2?1:-1)
+  for(let k=-4*(1-t*t);k<=4*(1-t*t);k++)dab(x+k,j,163+53*t+7*k,19,t*244)
+ }
+}
+
+export const foliage={leaves:{value:atlas(canopy)},grass:{value:atlas(meadow)}}

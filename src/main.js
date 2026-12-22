@@ -2,7 +2,8 @@ import {Guidance} from './guidance.js'
 import {Career,threshold} from './career.js'
 import {RearCamera,lens,preferences,clearView} from './chase.js'
 import {Expedition,finishes} from './expedition.js'
-import {eventsMenu,eventCount,cameras,SpeedTraps,km} from './events.js'
+import {preparePavement} from './pavement.js'
+import {eventsMenu,eventCount,districtRace,cameras,SpeedTraps,km} from './events.js'
 import {districts} from './mainland.js'
 import {surroundings} from './backcountry.js'
 import {visibleHeight,sampleLand} from './land.js'
@@ -16,7 +17,7 @@ import {flags} from './ridge.js'
 import {Software} from './software.js'
 import * as T from 'three'
 import {scene,animations,buildCar} from './art.js'
-import {openWorld,places} from './land.js'
+import {roadLines,bounds,places} from './land.js'
 import {landEdge,landNames,placeInfo} from './open.js'
 import {route as planRoute} from './nav.js'
 import {stops,V,track,mountain,bridges,clamp,sin,cos,PI,TAU,height,shore,distance,green,min,max,abs,hypot} from './land.js'
@@ -48,22 +49,38 @@ function placeList(){
  return '<h3 class="plist">Places in the open world</h3><small>Tap a name for details, then go there or navigate.</small>'+places.map((p,i)=>'<div class="row"><button data-place="'+i+'"><b>•</b>'+p.name+'</button><button data-go-place="'+i+'" aria-label="Drive to '+p.name+'">Go →</button></div>').join('')
 }
 let dest=null,plan=null,backing,onPick=null,onPlace=null
-const X0=-610,X1=790,Z0=-385,Z1=665,curvePoints=t=>t.line||new T.CatmullRomCurve3(t.points.map(([x,z])=>new T.Vector3(x,0,z))).getPoints(t.n)
+const {minX:X0,maxX:X1,minZ:Z0,maxZ:Z1}=bounds
 function makeBacking(){
- let b=backing=document.createElement('canvas');b.width=X1-X0;b.height=Z1-Z0;let q=b.getContext('2d')
- for(let y=0;y<(Z1-Z0)/2;y++)for(let x=0;x<(X1-X0)/2;x++){
- let a=X0+2*x,z=Z0+2*y,h=sampleLand(a,z),d=sampleLand(a,z,2)
- q.fillStyle=h<-.5?(h<-2?'#165878':'#34afaf'):d<3.6?'#ffcd87':h<.06?'#eeb270':h>64?'#927e61':h>49?'#90885e':h>36?'#797c50':h>24?'#577044':h>15?'#476643':h>6?'#6a8e44':sampleLand(a,z,1)>.48?'#95b447':'#eec37a'
- q.fillRect(2*x,2*y,2,2)
+ const b=backing=document.createElement('canvas')
+ b.width=X1-X0;b.height=Z1-Z0
+ const q=b.getContext('2d')
+ const land=document.createElement('canvas')
+ land.width=Math.ceil(b.width/3);land.height=Math.ceil(b.height/3)
+ const ctx=land.getContext('2d'),im=ctx.createImageData(land.width,land.height)
+ let i=0
+ for(let y=0;y<land.height;y++)for(let x=0;x<land.width;x++){
+  const a=X0+3*x,z=Z0+3*y,h=sampleLand(a,z)
+  const c=h<-.5?(h<-2?0x16486a:0x267d8e):h<.06?0xc2b286:h>78?0xab9f87:h>57?0x8a8269:h>39?0x717653:h>22?0x50684b:h>12?0x537755:h>6?0x63865b:0x87a86c
+  const shade=h>0?clamp(1+.075*(sampleLand(a+2,z+2)-h),.68,1.28):1
+  im.data[i++]=(c>>16)*shade;im.data[i++]=(c>>8&255)*shade;im.data[i++]=(c&255)*shade;im.data[i++]=255
  }
- for(let [path,clr,w] of [[track,'#fff2d6',12],[track,'#493945',10],[mountain,'#ffcb8f',5],[route,'#562d21',8],[route,'#ffad38',4],...openWorld.trails.map(t=>[curvePoints(t),'#c98a52',3])]){
- q.strokeStyle=clr;q.lineWidth=w;q.lineJoin='round';q.beginPath()
- path.forEach(p=>q.lineTo(p.x-X0,p.z-Z0));q.stroke()
+ ctx.putImageData(im,0,0);q.drawImage(land,0,0,b.width,b.height)
+ q.lineJoin=q.lineCap='round'
+ for(const paved of [false,true]){
+  q.beginPath()
+  for(const {a,paved:sealed} of roadLines)if(sealed===paved){
+   q.moveTo(a[0].x-X0,a[0].z-Z0)
+   for(let j=1;j<a.length;j++)q.lineTo(a[j].x-X0,a[j].z-Z0)
+  }
+  q.strokeStyle=paved?'#243b42':'#805b43';q.lineWidth=paved?7:5;q.stroke()
+  q.strokeStyle=paved?'#fff9e6':'#ecc083';q.lineWidth=paved?4.6:3.3;q.stroke()
  }
 }
 function chart(car){
 
- let c=$('#chart'),ctx=c.getContext('2d'),scale=c.width/(X1-X0)
+ const c=$('#chart')
+ c.height=Math.round(c.width*(Z1-Z0)/(X1-X0))
+ const ctx=c.getContext('2d'),scale=c.width/(X1-X0)
  if(!backing)makeBacking()
  ctx.drawImage(backing,0,0,c.width,c.height)
  for(let [a,b,r] of bridges){
@@ -78,8 +95,13 @@ function chart(car){
  }
  let pdots=places.map((p,i)=>{
  const x=(p.x-X0)*scale,y=(p.z-Z0)*scale
- ctx.fillStyle='#2f7d6b';ctx.strokeStyle='#fff9e6';ctx.lineWidth=2.5
- ctx.beginPath();ctx.arc(x,y,5.5,0,TAU);ctx.fill();ctx.stroke()
+ ctx.fillStyle=p.village?'#da7818':'#2f7d6b';ctx.strokeStyle='#fff9e6';ctx.lineWidth=2.5
+ ctx.beginPath();ctx.arc(x,y,p.village?8:5.5,0,TAU);ctx.fill();ctx.stroke()
+ if(p.village){
+  ctx.font='800 16px Coast';ctx.lineWidth=4;ctx.textAlign='center'
+  ctx.strokeStyle='#123035';ctx.fillStyle='#fff9dc'
+  ctx.strokeText(p.name,x,y-14);ctx.fillText(p.name,x,y-14)
+ }
  return {x,y,i}
  })
  let dots=stops.map((s,i)=>{
@@ -113,7 +135,7 @@ async function start(){
  document.body.classList.toggle('handheld',handheld)
  const camera=new T.PerspectiveCamera(36,1,.21,390)
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
- await Promise.all([ready,renderer.isWebGLRenderer?prepareSky():null,document.fonts.load('800 32px Coast')])
+ await Promise.all([ready,renderer.isWebGLRenderer?prepareSky():null,renderer.isWebGLRenderer?preparePavement():null,document.fonts.load('800 32px Coast')])
  setDetail(!!renderer.isWebGLRenderer)
  buildWorld()
  const pad=new Pad(),run=new StageRun()
@@ -164,7 +186,7 @@ async function start(){
  elevation=practice.firmSide?.83:.68;zoom=practice.firmSide?.95:.88;note(practice.name)
  }
  function garage(){
-  return '<article><h2>Truck paint</h2><p>Earn new paint at levels 2, 4 and 7 or finish different rallies. Collect all 52 stamps for Sea glass.</p><div class="switches">'+finishes.map(([name,color,level,stamps,rank],id)=>'<button data-paint="'+id+'" aria-pressed="'+(id===trip.finish)+'" '+(trip.unlocked(id)?'':'disabled')+'><i class="swatch" style="background:#'+color.toString(16).padStart(6,'0')+'"></i>'+name+(trip.unlocked(id)?'':' · '+(rank?'Level '+rank:stamps?stamps+' stamps':level+(level===1?' rally':' rallies')))+'</button>').join('')+'</div></article>'
+  return '<article><h2>Truck paint</h2><p>Earn new paint at levels 2, 4 and 7 or finish different rallies. Collect 52 stamps for Sea glass or all '+(places.length+stops.length)+' for Peregrine silver.</p><div class="switches">'+finishes.map(([name,color,level,stamps,rank],id)=>'<button data-paint="'+id+'" aria-pressed="'+(id===trip.finish)+'" '+(trip.unlocked(id)?'':'disabled')+'><i class="swatch" style="background:#'+color.toString(16).padStart(6,'0')+'"></i>'+name+(trip.unlocked(id)?'':' · '+(rank?'Level '+rank:stamps?stamps+' stamps':level+(level===1?' rally':' rallies')))+'</button>').join('')+'</div></article>'
  }
  function read(i){
  if(i>=stops.length)return readPlace(i-stops.length)
@@ -178,7 +200,7 @@ async function start(){
  }
  if(i===5&&isFinite(lap.best))$('#times').textContent='Best lap '+clock(lap.best)+(lap.last?'  ·  Last lap '+clock(lap.last):'')
  }
- function map(){clear();show('Coastal Drive','<div class="mapgrid"><div><button data-events>Rallies &amp; speed traps  →</button><button id="trial" data-read="19">Copper Ridge · Off-road trail →</button><canvas id="chart" width="1400" height="1050" aria-label="World map"></canvas><p>Choose a stop to read about it. Tap a green dot or any spot on the map to set a destination, or use Go to take the car there.</p>'+(dest?'<button data-clear-dest class="plain">Clear destination</button>':'')+'</div><div>'+list()+placeList()+'</div></div>',true,'Highland Rally  /  World map');chart(rig.car)}
+ function map(){clear();show('Coastal Drive','<div class="mapgrid"><div><button data-events>Rallies &amp; speed traps  →</button><button id="trial" data-read="19">Copper Ridge · Off-road trail →</button><canvas id="chart" width="1900" height="1400" aria-label="World map"></canvas><p>White roads are paved. Ochre tracks are unsealed. Gold markers show villages. Select a stop or tap the map to plan a drive.</p>'+(dest?'<button data-clear-dest class="plain">Clear destination</button>':'')+'</div><div>'+list()+placeList()+'</div></div>',true,'Highland Rally  /  World map');chart(rig.car)}
  function help(){
  clear()
  const rows=[['Drive and steer','WASD / arrows'],['Brake and slide','B'],['Boost','Shift'],['Jump','Space'],['Read nearby stop','Enter'],['Map','M'],['Reset or recover','R'],['Settings','Esc'],['Play or pause music','N'],['Auxiliary roof lights','L · on / full beam / off'],['Horn','H'],['Chase and orbit','Drag · Scroll'],['Centre chase camera','C · R3'],['Save photo','P'],['Frame rate','F']]
@@ -211,7 +233,7 @@ async function start(){
   clear()
   const records=Object.keys(trip.records).length
   const best=cameras.filter((c,i)=>traps.best[i]>=c.goal).length
-  show('Driver level '+career.level,'<p>'+career.xp+' XP · '+(threshold(career.level+1)-career.xp)+' XP to level '+(career.level+1)+'</p><div class="row">Distance<b>'+(career.metres/1000).toFixed(2)+' km</b></div><div class="row">Discoveries<b>'+trip.visited.size+' / 52</b></div><div class="row">Rallies completed<b>'+records+' / '+eventCount+'</b></div><div class="row">Speed targets<b>'+best+' / 8</b></div><h2>Driving skills</h2><p>Earn 50 XP for a new stop, 100 XP for each speed target and 200 XP for a finish or 250 XP for a rally personal best. Link clean jumps, power slides and 110 m sprints over 86 km/h for bonus XP.</p><button data-events>Race calendar →</button>'+garage())
+  show('Driver level '+career.level,'<p>'+career.xp+' XP · '+(threshold(career.level+1)-career.xp)+' XP to level '+(career.level+1)+'</p><div class="row">Distance<b>'+(career.metres/1000).toFixed(2)+' km</b></div><div class="row">Discoveries<b>'+trip.visited.size+' / '+(places.length+stops.length)+'</b></div><div class="row">Rallies completed<b>'+records+' / '+eventCount+'</b></div><div class="row">Speed targets<b>'+best+' / '+cameras.length+'</b></div><h2>Driving skills</h2><p>Earn 50 XP for a new stop, 100 XP for each speed target and 200 XP for a finish or 250 XP for a rally personal best. Link clean jumps, power slides and 110 m sprints over 86 km/h for bonus XP.</p><button data-events>Race calendar →</button>'+garage())
  }
  $('#career').onclick=driver
  career.onAward=(name,points,levelUp)=>{
@@ -237,9 +259,12 @@ async function start(){
  trip.onFinish=(id,t,best)=>{career.award(best?'Personal best':'Rally finish',best?250:200);endRally();note((best?'Personal best · ':'Finished · ')+clock(t));pad.pulse(.55,210)}
  trip.onGate=()=>{routeGate();pad.pulse(.35,92)}
  function showEvents(){
-  const stages=districts.map((d,i)=>'<button data-rally="'+i+'">'+d.name+'<small>'+km(d.line).toFixed(2)+' km · '+(trip.records[i]?clock(trip.records[i]):'Start rally')+'</small></button>').join('')
+  const stages=districts.map((d,i)=>{
+   const id=districtRace(i)
+   return '<button data-rally="'+id+'">'+d.name+'<small>'+km(d.line).toFixed(2)+' km · '+(trip.records[id]?clock(trip.records[id]):'Start rally')+'</small></button>'
+  }).join('')
   const speeds=cameras.map((c,i)=>'<button data-trap="'+i+'">'+c.name+'<small>'+c.goal+' km/h · Best '+(traps.best[i]||'—')+'</small></button>').join('')
-  show('Rally calendar',eventsMenu(trip.records,traps)+'<div class="events">'+stages+'</div><h2>Speed traps</h2><p>Select a trap for directions. Cross the blue posts at the target speed.</p><div class="events">'+speeds+'</div>',false,trip.visited.size+' / 52 places discovered')
+  show('Rally calendar',eventsMenu(trip.records,traps)+'<div class="events">'+stages+'</div><h2>Speed traps</h2><p>Select a trap for directions. Cross the blue posts at the target speed.</p><div class="events">'+speeds+'</div>',false,trip.visited.size+' / '+(places.length+stops.length)+' places discovered')
  }
  function rally(id){
   endRally()
@@ -268,7 +293,7 @@ async function start(){
  function readPlace(i){
  const p=places[i];if(!p)return
  clear()
- show(p.name,'<p>'+placeInfo[p.type]+'</p><button class="btn" data-go-place="'+i+'">Go to '+p.name+' →</button><button class="btn" data-nav-place="'+i+'">Navigate there</button>',false,landNames[p.land]||'Open world')
+ show(p.name,'<p>'+(p.village?'Drive the high street through '+p.name+' in '+p.place+'. Follow the white roads to the next village or turn onto a gravel track.':placeInfo[p.type])+'</p><button class="btn" data-go-place="'+i+'">Go to '+p.name+' →</button><button class="btn" data-nav-place="'+i+'">Navigate there</button>',false,landNames[p.land]||'Open world')
  }
  function placeYaw(p){const r=planRoute(p.x,p.z,0,2).points,n=r[1]||[p.x+1,p.z];return Math.atan2(-(n[1]-p.z),n[0]-p.x)}
  function jumpTo(p){endRally();lastPlace=p;relocate(p)}
