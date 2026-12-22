@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // Four variants per atlas. Allocate once, with a stream independent of the
 // course generator. Keep all silhouettes clear of neighbouring atlas cells.
-function atlas(draw){
+export function atlas(draw){
  const n=256,side=n*2,data=new Uint8ClampedArray(side*side*4)
  let seed=82255
  const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)

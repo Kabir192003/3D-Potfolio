@@ -4,33 +4,109 @@ import {verge} from './impacts.js'
 import {patches} from './open.js'
 import {waysides} from './waysides.js'
 import * as T from 'three'
-import {settle,V,height,sampleLand,shore,distance,solid,sin,cos,TAU,PI,rand,pick,abs} from './land.js'
+import {settle,V,height,sampleLand,shore,distance,solid,sin,cos,TAU,PI,rand,pick,abs,smooth} from './land.js'
 import {districts,roads,outposts,region,outside} from './mainland.js'
 import {scene,batch,box,cyl,mesh,group,rock,beam,lamp,glow,basic,bake,label,animations,ink,cream,wood,teal,windows,beacons} from './art.js'
-import {Branches} from './branches.js'
 import {finish,cottageGlass} from './materials.js'
-import {leafCloud,leafMaterial} from './nature.js'
 import {growPines} from './pines.js'
 import {plant} from './wildflowers.js'
 import {detailLayer} from './detail.js'
 import {plantFar,models} from './forest.js'
+import {townGround} from './citymap.js'
+import {biomeKind,openness,fieldAt,COAST,CANYON,DUNES,SNOW,JUNGLE,TROPIC,BLOOM,AUTUMN,SAVANNA} from './biomes.js'
+import {flora,isTree,lastKind,PALM,FANPALM,SAGUARO,AGAVE,ACACIA,MAPLE,BIRCH,SNOWPINE,GIANT,BANANA,FERN,REDROCK,DRYBUSH,CYPRESS,SNOWBUSH,SNOWROCK,LAVENDER,MARIGOLD,ROSE,SCREE} from './flora.js'
 
 const brick=0xb3432a,slate=0x30414d,brass=0xe49d37,oak=0x7d442f
 const timber=(...args)=>finish(box(...args),1)
-const hues=[0x64763a,0x475f33,0xc79592,0x606f3d,0x3b5936]
 const tiles=new Map(),reserves=new Map()
 export const census={trees:0,boulders:0,hedges:0,posts:0,buildings:0,flowers:0}
 const key=(x,z)=>Math.floor(x/35)*1000+Math.floor(z/35)
 function place(kind,x,z,size,angle=0,shade=1){
  const id=key(x,z),y=sampleLand(x,z)-.068
+ kind=native(kind,x,z)
  if(!tiles.has(id))tiles.set(id,{center:V(Math.floor(x/35)*35+17.5,0,Math.floor(z/35)*35+17.5),lists:new Map()})
- if(kind<6)plantFar(kind,x,y,z,size,shade)
+ if(isTree(kind))plantFar(kind,x,y,z,size,shade)
  const {lists}=tiles.get(id)
  if(!lists.has(kind))lists.set(kind,[])
  const item={shade,matrix:new T.Matrix4().makeRotationY(angle).scale(V(size,size,size)).setPosition(x,y,z)}
  lists.get(kind).push(item)
  if(kind===8||kind===10)verge(item,kind,x,y,z,angle)
 }
+// Hedges, stones and stray trees of the shared scenery take the local form.
+function native(kind,x,z){
+ if(kind>7)return kind
+ const land=biomeKind(x,z,1)
+ if(land===COAST||land===BLOOM)return kind
+ if(kind===6)return land===CANYON||land===DUNES?REDROCK:land===SNOW?SNOWROCK:6
+ if(kind===7)return land===SNOW?SNOWBUSH:land===CANYON||land===DUNES||land===SAVANNA?DRYBUSH:land===JUNGLE?FERN:land===TROPIC?((x*5.1+z*2.7)%1>.5?FERN:7):7
+ return {[CANYON]:SAGUARO,[DUNES]:PALM,[SNOW]:SNOWPINE,[JUNGLE]:GIANT,[TROPIC]:PALM,[AUTUMN]:kind%2?MAPLE:BIRCH,[SAVANNA]:ACACIA}[land]
+}
+// What grows where: share of ground with a plant on it, and a weighted mix.
+const habitat={
+ [COAST]:{share:.60,mix:null,under:[[7,3]]},
+ [CANYON]:{share:.44,mix:[[SAGUARO,26],[6,24],[AGAVE,24],[DRYBUSH,26]],under:[[AGAVE,1],[DRYBUSH,2],[SCREE,2]]},
+ [DUNES]:{share:.17,mix:[[SAGUARO,16],[AGAVE,34],[DRYBUSH,34],[6,16]],under:[[DRYBUSH,2],[AGAVE,1]]},
+ [SNOW]:{share:.62,mix:[[SNOWPINE,84],[6,16]],under:[[SNOWBUSH,2],[SNOWROCK,.4]]},
+ [JUNGLE]:{share:.80,mix:[[GIANT,40],[PALM,18],[4,16],[BANANA,20],[6,6]],under:[[FERN,4],[BANANA,2]]},
+ [TROPIC]:{share:.50,mix:[[PALM,62],[FANPALM,10],[4,12],[BANANA,12],[6,4]],under:[[FERN,2],[7,1],[BANANA,.7]]},
+ [BLOOM]:{share:.40,mix:[[2,20],[4,30],[0,22],[CYPRESS,16],[6,6],[3,6]],under:[[7,2]]},
+ [AUTUMN]:{share:.72,mix:[[MAPLE,48],[BIRCH,24],[5,13],[4,8],[6,7]],under:[[7,1],[DRYBUSH,1.3]]},
+ [SAVANNA]:{share:.30,mix:[[ACACIA,56],[DRYBUSH,24],[6,12],[AGAVE,8]],under:[[DRYBUSH,2.4],[SCREE,.6]]}
+}
+const small=new Set([AGAVE,DRYBUSH,BANANA,FERN,7])
+let plantSeed=77003
+const chance=()=>((plantSeed=Math.imul(plantSeed,1664525)+1013904223>>>0)/4294967296)
+const between=(a,b)=>a+(b-a)*chance()
+function draw(mix){let r=chance()*mix.reduce((s,q)=>s+q[1],0);for(const [k,w] of mix)if((r-=w)<0)return k;return mix[0][0]}
+function vegetate(x,z,land,stand){
+ const biome=biomeKind(x,z,between(-1,1)),home=habitat[biome],road=distance(x,z),id=land.id%8
+ const base=sampleLand(x,z),dx=sampleLand(x+1,z)-sampleLand(x-1,z),dz=sampleLand(x,z+1)-sampleLand(x,z-1),steep=dx*dx+dz*dz
+ if(biome===BLOOM&&flowerField(x,z,steep))return
+ let share=home.share+.34*stand
+ // Palms crowd around water in dry country. High peaks and dunes stay bare.
+ const wet=shore(x,z),oasis=(biome===DUNES||biome===CANYON||biome===SAVANNA)&&wet<17
+ if(oasis)share=.62
+ if(biome===SNOW)share*=1-.75*smooth(base,34,62)
+ if(biome===DUNES&&openness(x,z)>26)share*=.45
+ if(chance()>share){
+  if(chance()<.078&&road<11&&biome!==JUNGLE&&biome!==SNOW){
+   const hay=(biome===COAST||biome===BLOOM||biome===SAVANNA)&&(id===1||id===3||id===7)
+   place(hay?9:6,x,z,1.18,between(0,TAU));solid(x,height(x,z),z,1.53,1.39,1.48);census.boulders++
+  }else if(chance()<.6){const k=draw(home.under);place(k,x,z,between(.7,1.35),between(0,TAU),between(.78,1.16));census.hedges++}
+  return
+ }
+ let kind=oasis?draw([[PALM,8],[FERN,2],[BANANA,1]]):home.mix?draw(home.mix):
+  chance()<.14?6:chance()<(id===2||id===4?.70:id===1||id===3?.16:.34)?5:
+  [[0,1,1,3,3],[0,4,4,2,0],[0,3,3,4,1],[0,4,2,3,4],[1,1,3,4,3],[0,1,1,3,4],[0,3,4,4,2],[0,3,1,2,4]][id][Math.floor(chance()*5)]
+ // Trees cannot take root on a sheer cut.
+ if(steep>7.84)kind=biome===JUNGLE&&steep<14?FERN:6
+ const s=between(.80,1.62)*(1+.152*stand)*(small.has(kind)?.92:1.12)
+ place(kind,x,z,s,between(0,TAU),between(.80,1.18))
+ if(kind===6){solid(x,base-.12,z,1.6*s,1.1*s,1.45*s);census.boulders++}
+ else if(!small.has(kind)){solid(x,base-.1,z,(kind===GIANT||kind===SAGUARO?.6:.35)*s,3.55*s,(kind===GIANT||kind===SAGUARO?.6:.35)*s);census.trees++}
+ const n=biome===JUNGLE?5:biome===DUNES?1:3
+ for(let j=0;j<n;j++){
+  const u=x+between(-2.87,2.87),v=z+between(-2.87,2.87)
+  if(!clear(u,v)||distance(u,v)<4.72||shore(u,v)<.86)continue
+  place(draw(home.under),u,v,between(.66,1.42),between(0,TAU),between(.78,1.14));census.hedges++
+ }
+}
+// Cut-flower farms: striped fields of lavender, marigold and roses.
+function flowerField(x,z,steep){
+ const f=fieldAt(x,z)
+ if(!f||steep>1.4||openness(x,z)<9.5)return false
+ if(f.path)return true
+ const c=cos(f.turn),s=sin(f.turn)
+ for(let a=-2.9;a<2.9;a+=1.45)for(let b=-2.9;b<2.9;b+=1.45){
+  // Snap to the planted rows, so neighbouring samples continue each line.
+  const u=Math.round(((x+a)*c+(z+b)*s)/1.62)*1.62,v=Math.round((-(x+a)*s+(z+b)*c)/1.45)*1.45
+  const px=u*c-v*s,pz=u*s+v*c,mark=Math.round(u/1.62)*4096+Math.round(v/1.45)+f.id*7e7
+  if(rows.has(mark)||fieldAt(px,pz)?.id!==f.id||distance(px,pz)<8||!clear(px,pz)||shore(px,pz)<3)continue
+  rows.add(mark);place([LAVENDER,MARIGOLD,ROSE,LAVENDER,MARIGOLD][f.crop],px,pz,between(.92,1.12),-f.turn+PI/2,between(.88,1.1));census.flowers++
+ }
+ return true
+}
+const rows=new Set()
 function reserve(x,z,r){
  const p={x,z,r}
  for(let i=Math.floor((x-r)/35);i<=Math.floor((x+r)/35);i++)
@@ -50,54 +126,21 @@ function merged(g){
  bake(g,dest)
  return dest.children[0]
 }
-// Shared geometry for the full grove, including the same wind, leaf sprays,
-// roots, timber grain and needles used in the original harbour.
-function treeModel(kind,far,full){
- const trunk=new T.Group(),c=kind<5?hues[kind]:0x234d32
- if(kind===5){
-  finish(cyl(trunk,0x665144,0,full?3.54:2.38,0,.177,full?7.53:5.08,8,.029),4)
-  if(!full)for(let i=0;i<4;i++)cyl(trunk,[0x1d4834,0x275838,0x3e6b3b,0x597c42][i],0,1.94+i*.92,0,(1.67-.29*i)*(full?.81:1),2.46,10,.023)
-  if(!full)return [merged(trunk)]
-  const tree=growPines({x:0,y:0,z:0,s:1},far)
-  tree.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:tree.material.map,alphaTest:tree.material.alphaTest,side:T.DoubleSide})
-  return [merged(trunk),tree]
+// The pine keeps the needles of the original harbour.
+function treeModel(full){
+ const trunk=new T.Group()
+ finish(cyl(trunk,0x5b4c3f,0,full?3.54:2.38,0,.177,full?7.53:5.08,8,.029),4)
+ if(!full){
+  for(let i=0;i<4;i++)cyl(trunk,[0x1d4834,0x275838,0x3e6b3b,0x597c42][i],0,1.94+i*.92,0,1.67-.29*i,2.46,10,.023)
+  return [merged(trunk)]
  }
- // Narrow upright alders, spreading oaks and shorter flowering fruit trees.
- // Match the far trunk and branch tips so the silhouette survives each LOD.
- const rise=[1.23,1.53,1.06,1.36,1.49][kind]
- const span=[1.24,.97,1.22,1.05,1.36][kind]
- const limbs=!far&&full?new Branches(0,0,0,1,kind*7.14):null
- if(!limbs)finish(cyl(trunk,0x624b38,0,1.38,0,.17,3.04,8,.081),4)
- const leaves=[]
- for(let i=0;i<6;i++){
-  const a=i*2.39+kind,r=span*(i===5?.21:1.04+.22*sin(a*.86))
-  const b=1.01+rise*(1.55+i*.253+.28*cos(a*1.12)+(i===5?.71:0))
-  const p=V(cos(a)*r,b,sin(a)*r),size=1.19+.23*sin(i*2.31+kind)+.13*(span-1)
-  if(limbs)limbs.fork(p,i)
-  else beam(trunk,0x614d3c,V(0,1.43,0),p,.062)
-  const core=mesh(trunk,new T.IcosahedronGeometry(1,0),c,...p)
-  core.scale.setScalar(size*(full||far?.32:.99))
-  core.scale.y*=.87
-  finish(core,3)
-  leaves.push([...p,size,c,kind===2])
- }
- limbs?.bake(trunk)
- const models=[merged(trunk)]
- if(full)models.push({geometry:leafCloud(leaves,far?32:kind===2?133:103),material:leafMaterial(),leaves:true})
- return models
+ const tree=growPines({x:0,y:0,z:0,s:1},false)
+ tree.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:tree.material.map,alphaTest:tree.material.alphaTest,side:T.DoubleSide})
+ return [merged(trunk),tree]
 }
-function prop(kind,far,full){
+function prop(kind){
  const g=new T.Group()
- if(kind===6){
-  for(let i=0;i<3;i++)rock(g,[0x716864,0x887869,0x625e55][i],.44*i-.39,.12,.17*cos(i*2),1.09-.16*i,1.26-.32*i,.91)
- }else if(kind===7){
-  const cloud=[]
-  for(let i=0;i<3;i++){
-   const p=[i*.47-.47,.31+.19*sin(i*2),.16*cos(i*2)],c=[0x4d602c,0x66722f,0x3a5628][i]
-   finish(rock(g,c,...p,.315),3);cloud.push([...p,.63,c,false,true])
-  }
-  if(full&&!far)return [merged(g),{geometry:leafCloud(cloud,29),material:leafMaterial(),leaves:true}]
- }else if(kind===8){
+ if(kind===8){
   timber(g,oak,0,.48,0,.16,1.44,.17)
   box(g,cream,0,1.01,0,.184,.236,.19)
   box(g,brick,0,1.05,0,.19,.108,.2)
@@ -120,9 +163,10 @@ const center=V(Infinity,0,Infinity),tint=new T.Color()
 const hidden=new T.Matrix4().makeTranslation(0,-800,0)
 let detailed=true
 function bakeCountry(){
- for(let kind=0;kind<=10;kind++){
-  const parts=kind<6?treeModel(kind,false,detailed):prop(kind,false,detailed)
-  if(detailed&&kind<5)parts[0].distant=treeModel(kind,true,false)[0].geometry
+ for(let kind=0;kind<=lastKind;kind++){
+  const grown=kind!==5&&(kind<8||kind>10)
+  const parts=grown?flora(kind,false,detailed,merged):kind===5?treeModel(detailed):prop(kind)
+  if(detailed&&grown){const plain=flora(kind,true,true,merged);parts[0].distant=plain[0].geometry;if(parts[1]&&!parts[1].leaves)parts[1].distant=plain[1].geometry}
   for(const part of parts)if(part.leaves){
    // Share actual leaf vertices between both levels. The extra three
    // sprays have already faded to zero before this index buffer takes over.
@@ -132,7 +176,7 @@ function bakeCountry(){
    coarse.setIndex(ix)
    part.distant=coarse
   }
-  parts.tree=kind<6
+  parts.tree=isTree(kind)
   models.push(parts)
  }
  for(const tile of tiles.values()){
@@ -423,7 +467,7 @@ export function country(links,full){
   const x=x0+rand(1.48,4.32),z=z0+rand(1.48,4.32)
   if(!outside(x,z))continue
   const land=region(x,z)
-  if(!land||shore(x,z)<2.13||distance(x,z)<6.16||!clear(x,z))continue
+  if(!land||shore(x,z)<2.13||distance(x,z)<6.16||!clear(x,z)||townGround(x,z)>.02)continue
   if(lanes.get(key(x,z))?.some(p=>abs((x-p.x)*p.s-(z-p.z)*p.c)<2.95&&abs((x-p.x)*p.c+(z-p.z)*p.s)<p.reach)){
    if(distance(x,z)>6.6)place(7,x,z,.52,.71)
    continue
@@ -435,32 +479,7 @@ export function country(links,full){
    return along>0&&along<32&&abs(dx*cos(p.scenic)-dz*sin(p.scenic))<4.2
   }))continue
   const stand=.45*sin(x*.084+z*.149)+.34*sin(x*.168-.039*z)+.21*cos(z*.292)
-  const id=land.id%8
-  if(rand()>.56+.36*stand+(id===2?.18:0)){
-   if(rand()<.078&&distance(x,z)<11){
-    const type=id===1||id===3||id===7?9:6
-    place(type,x,z,1.18,rand(0,TAU));solid(x,height(x,z),z,1.53,1.39,1.48);census.boulders++
-   }
-   continue
-  }
-  const s=rand(.72,1.52)*(1+.152*stand)
-  let kind=rand()<.154?6:rand()<(id===2||id===4?.76:id===1||id===3?.16:.36)?5:
-   pick([[0,1,1,2,3],[0,4,4,2,0],[0,3,3,4,1],[0,2,2,2,4],[1,1,3,4,3],[0,1,1,3,4],[0,3,4,4,2],[0,3,1,2,4]][id])
-  // Trees cannot take root on a sheer cut. Keep the same random stream
-  // so the layout on adjacent pasture and the driving line stay stable.
-  const dx=sampleLand(x+1,z)-sampleLand(x-1,z),dz=sampleLand(x,z+1)-sampleLand(x,z-1)
-  if(dx*dx+dz*dz>7.84)kind=6
-  const base=sampleLand(x,z)
-  place(kind,x,z,s,rand(0,TAU),rand(.74,1.23))
-  if(kind===6){solid(x,base-.12,z,1.6*s,1.26*s,1.45*s);census.boulders++}
-  else{
-   solid(x,base-.1,z,.35*s,3.55*s,.35*s);census.trees++
-  }
-  for(let j=0;j<3;j++){
-   const u=x+rand(-2.87,2.87),v=z+rand(-2.87,2.87)
-   if(!clear(u,v)||distance(u,v)<4.58||shore(u,v)<.86)continue
-   place(7,u,v,rand(.63,1.39),rand(0,TAU),rand(.75,1.14));census.hedges++
-  }
+  vegetate(x,z,land,stand)
  }
  bakeCountry()
 }

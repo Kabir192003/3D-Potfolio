@@ -3,6 +3,7 @@ import * as T from 'three'
 import {green,sampleLand,distance,shore,smooth} from './land.js'
 import {scene} from './art.js'
 import {air} from './sky.js'
+import {biomeAt,SNOW,DUNES,CANYON} from './biomes.js'
 
 // Keep the world seed (and every obstacle) independent of visual density.
 let seed=1219
@@ -16,6 +17,8 @@ export function plant(x,y,z,h,c){
  const dz=sampleLand(x,z+.24)-sampleLand(x,z-.24)
  const slope=(dx*dx+dz*dz)/(.48*.48)
  if(slope>=.88)return
+ const w=biomeAt(x,z)
+ if(w[SNOW]+w[DUNES]>.35||w[CANYON]>.5&&(x*7.3+z*3.1)%1<.7)return
  y=sampleLand(x,z)
  if(y<-.5)return
  h*=1-smooth(slope,.31,.88)

@@ -87,6 +87,15 @@ export function biomeKind(x,z,dither=0){
  for(let n=0;n<count;n++){const v=w[n]+(w[n]>.02?dither*.34*sin(n*9.1+x*1.73+z*2.31):0);if(v>top){top=v;best=n}}
  return best
 }
+// Farm fields on the flower plains, on a slanted grid with tracks in between.
+export function fieldAt(x,z){
+ if(biomeAt(x,z)[BLOOM]<.62)return null
+ const a=(x*.94+z*.342)/47,b=(z*.94-x*.342)/38,i=floor(a),j=floor(b),u=abs(a-i-.5),v=abs(b-j-.5)
+ const k=((i*7+j*13)%10+10)%10
+ if(k>5)return null
+ return {crop:k%5,turn:.349+(k%2?PI/2:0),path:u>.455||v>.445,id:(i+60)*128+j+60}
+}
+const PI=Math.PI
 function ridged(x,z){
  const a=1-abs(sin(x*.0235+1.3*sin(z*.0171)+.6)),b=1-abs(sin(z*.0312-x*.0189+1.1*sin(x*.021)))
  const c=1-abs(sin(x*.071+z*.049)),d=1-abs(sin(z*.113-x*.087+1.9))

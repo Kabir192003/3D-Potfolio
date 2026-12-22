@@ -205,13 +205,14 @@ export function leaves(){
  }
 }
 export function leafMaterial(){
- let mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+ let mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,alphaToCoverage:true})
  mat.onBeforeCompile=s=>{
  Object.assign(s.uniforms,air,{time,leafFocus:focus,canopy:foliage.leaves})
  s.fragmentShader='varying vec2 petal; uniform sampler2D canopy; uniform vec3 solar; uniform float moonlight;\n'+s.fragmentShader.replace('#include <color_fragment>',`
  #include <color_fragment>
  vec4 spray=texture2D(canopy,petal);
- if(spray.a<.33)discard;
+ if(spray.a<.18)discard;
+ diffuseColor.a=clamp((spray.a-.36)/max(fwidth(spray.a),.0001)+.5,0.,1.);
  // RGB mip texels are weighted by coverage. Compensate to keep distant
  // crowns the same colour as close leaf sprays at grazing angles.
  spray.rgb/=max(.57,spray.a);

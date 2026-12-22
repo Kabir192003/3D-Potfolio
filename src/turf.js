@@ -16,7 +16,7 @@ const {floor,ceil,min,max,abs,hypot,sin,cos}=Math
 const N=320,cell=.5,half=N/2
 const M=256,mark=.25
 const side=4,reach=76
-const levels=[{count:3400,steps:3,near:0,far:13},{count:1150,steps:2,near:13,far:34},{count:360,steps:1,near:34,far:reach}]
+const levels=[{count:4400,steps:3,near:0,far:12},{count:1900,steps:2,near:12,far:32},{count:640,steps:1,near:32,far:reach}]
 const full=levels[0].count
 // How tall and how thick each landscape grows its grass.
 const tall=[1,.8,1.15,.62,1.35,1.05,1.05,.9,1.75]
@@ -33,11 +33,11 @@ function blades({count,steps}){
   // Every prefix of this sequence is evenly spread, so blades can drop out
   // one by one with distance without leaving holes or rows.
   const x=(k*.7548776662+rng()*.02)%1*side,z=(k*.5698402910+rng()*.02)%1*side
-  const a=[rng()*6.2832,rng(),rng(),rng()]
+  const a=[rng()*6.2832,rng(),rng(),rng()],own=rng()
   for(let v=0;v<verts;v++){
    const i=k*verts+v,t=v===verts-1?1:floor(v/2)/steps
    pos.set([v===verts-1?0:v%2?1:-1,t],i*2)
-   root.set([x,z,k/full,rng()],i*4);trait.set(a,i*4)
+   root.set([x,z,k/full,own],i*4);trait.set(a,i*4)
   }
   const b=k*verts
   for(let s=0;s<steps-1;s++)ix.push(b+s*2,b+s*2+1,b+s*2+2,b+s*2+1,b+s*2+3,b+s*2+2)
@@ -67,7 +67,7 @@ const vertexBody=`
  vec4 land=turfAt(ground,slope);
  float away=length(vec3(ground.x,land.x,ground.y)-cameraPosition);
  // Share of the full number of blades that is left at this distance.
- float keep=mix(1.,.34,smoothstep(5.,13.,away));keep=mix(keep,.105,smoothstep(12.,33.,away));keep*=turfDense;
+ float keep=mix(1.,.43,smoothstep(4.,12.,away));keep=mix(keep,.145,smoothstep(11.,31.,away));keep*=turfDense;
  vec4 cloud=textureLod(noiseMap,ground*.00163,0.),clod=textureLod(noiseMap,ground*.0069,0.);
  vec4 tuft=textureLod(noiseMap,ground*.0427,0.),fine=textureLod(noiseMap,ground*.173,0.);
  // Thin cover breaks up into separate tussocks instead of an even stubble.
@@ -84,7 +84,7 @@ const vertexBody=`
  vec2 toEye=normalize(cameraPosition.xz-ground+.0001);
  // Far blades turn their broad side to the viewer to keep the sward closed.
  vec2 across=normalize(mix(vec2(-face.y,face.x),vec2(-toEye.y,toEye.x),smoothstep(9.,30.,away)*.85)+.0001);
- float wide=(.0075+.0085*trait.z)*(1.-.4*stalk)*pow(keep/turfDense,-.72);
+ float wide=(.0062+.0075*trait.z)*(1.-.4*stalk)*pow(keep/turfDense,-.66);
  wide=max(wide,away*.00062)*smoothstep(0.,.05,len);
  // Gusts travel over the field as visible waves, with a quick flutter on top.
  vec2 wind=vec2(.83,.56);

@@ -43,7 +43,7 @@ const needles=spray()
 export function pine(x,y,z,s){trees.push({x,y,z,s})}
 export function growPines(sample,sparse=false){
  const bins=new Map()
- const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,alphaTest:.34,map:needles})
+ const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,alphaTest:.34,alphaToCoverage:true,map:needles})
  mat.onBeforeCompile=s=>{
   s.uniforms.clockTime=air.clockTime
   s.uniforms.solar=air.solar;s.uniforms.moonlight=air.moonlight
