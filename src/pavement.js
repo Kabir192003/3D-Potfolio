@@ -201,22 +201,22 @@ export const laneSurface=`
  // lays stains, cracks and old skid marks over both, so no tile is ever seen to repeat.
  vec2 tarUV=p*.26+vec2(.021,-.013)*cloud.g;
  float layer=step(.5,highway+.25*(cloud.x-.5));
- vec2 fine=mix(p*.25,p*.5,layer);
- vec3 ballast=roadScan(fine,layer);
+ vec2 tarFine=mix(p*.25,p*.5,layer);
+ vec3 ballast=roadScan(tarFine,layer);
  // Only its light and dark count: the scan itself has a violet cast.
- vec3 broad=vec3(dot(roadScan(mat2(.94,.342,-.342,.94)*p*.0334,2.),vec3(.25,.55,.2)));
+ vec3 stains=vec3(dot(roadScan(mat2(.94,.342,-.342,.94)*p*.0334,2.),vec3(.25,.55,.2)));
  float wear=smoothstep(.31,.7,clod.r*.41+cloud.g*.59);
- vec3 tarScan=texture(tarNormal,vec3(fine,layer)).xyz;
+ vec3 tarScan=texture(tarNormal,vec3(tarFine,layer)).xyz;
  vec2 tarN=(tarScan.xy*2.-1.)*mix(2.2,1.5,layer)+(texture(tarNormal,vec3(mat2(.94,.342,-.342,.94)*p*.0334,2.)).xy*2.-1.)*.8;
  float tarR=tarScan.z;
- float worn=dot(broad,vec3(.25,.55,.2));
+ float worn=stains.x;
  float tarEdge=smoothstep(3.19,3.78,lateral+breakUp);
  // Whole stretches were resurfaced at different times.
  float relaid=smoothstep(.44,.56,texture2D(noiseMap,p*.00041+.37).g);
  vec3 paving=mix(mix(vec3(.102,.102,.103),vec3(.076,.078,.082),relaid),vec3(.058,.060,.064),fresh);
  // The stones stand out up close.
  float grainy=1.+.9*(1.-smoothstep(6.,40.,range));
- paving*=pow(max(ballast,vec3(.02)),vec3(mix(1.25,.8,layer)*grainy))*mix(vec3(1.),broad,.45)*(.90+.2*cloud.g+.1*(clod.r-.5));
+ paving*=pow(max(ballast,vec3(.02)),vec3(mix(1.25,.8,layer)*grainy))*mix(vec3(1.),stains,.45)*(.90+.2*cloud.g+.1*(clod.r-.5));
  paving*=1.-.17*tyres-.15*binder+.12*tarEdge*(1.-highway);
  paving=mix(paving,roadDust,tarEdge*.22*(1.-.6*highway));
  // The joint between the two passes of the paving machine.

@@ -32,7 +32,9 @@ export function surveyFeet(height){
   for(const o of [2,-2,2*w,-2*w,w+1,w-1,1-w,-w-1])up=Math.max(up,field[k+o]-y)
   maps[3*sheet+4*k+3]=Math.round(255*Math.min(1,Math.max(0,(up-4)/11)))
  }
- climate.climateMap.value.needsUpdate=true
+
+ // Tests build the world without a renderer and have no map.
+ if(climate.climateMap.value)climate.climateMap.value.needsUpdate=true
 }
 export const climateGLSL=`
  uniform sampler2DArray climateMap;uniform vec4 climateFrame;

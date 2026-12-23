@@ -40,7 +40,7 @@ function curve(p){
  out.push(p[n-1]);return out
 }
 const ring=()=>course(roadLines.find(l=>l.metro&&l.a.length>40&&hypot(l.a[0].x-l.a.at(-1).x,l.a[0].z-l.a.at(-1).z)<2).a.map(p=>({x:p.x,z:p.z,y:metro.level})),{closed:true,half:4.4})
-const skyway=()=>course(decks[0].line.slice(6,-6),{half:5})
+const skyway=()=>course(decks[0].line.slice(6,-6),{half:7.4})
 export const kinds={
  road:{name:'Road',about:'Clean asphalt and fast corners',colour:'#2fa8ff',icon:'M5 21 9 3h6l4 18M12 5v3m0 3v3m0 3v3'},
  dirt:{name:'Dirt',about:'Gravel, clay and slides',colour:'#e08b2c',icon:'M3 19l5-9 4 5 3-6 6 10zM6 6h.01M12 4h.01M18 6h.01'},
