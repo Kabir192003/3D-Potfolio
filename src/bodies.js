@@ -109,7 +109,10 @@ function build(id,{parts},rig){
  }
  for(const m of Object.values(finishes))m.side=T.DoubleSide
  const lights=[],signals=[],reverse=[],flash=basic(0xffb000),put=(g,geo,mat)=>{
-  const m=new T.Mesh(geo,mat);m.castShadow=!mat.isMeshBasicMaterial&&!mat.transparent;m.receiveShadow=!mat.isMeshBasicMaterial;g.add(m);return m
+  const m=new T.Mesh(geo,mat);m.castShadow=!mat.isMeshBasicMaterial&&!mat.transparent;m.receiveShadow=!mat.isMeshBasicMaterial
+  // Glass is drawn after the sea, so water shows through the windows, and before smoke and spray.
+  if(mat.transparent)m.renderOrder=2
+  g.add(m);return m
  }
  for(const [name,geo] of Object.entries(parts))if(finishes[name])put(body,geo,finishes[name])
  const box=new T.Box3();for(const [n,g] of Object.entries(parts))if(!n.startsWith('wheel.')&&n!=='whip')box.union(g.boundingBox)
