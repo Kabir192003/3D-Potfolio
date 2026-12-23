@@ -23,8 +23,9 @@ function texture(data,w,h,format=T.RGBAFormat,type=T.UnsignedByteType){
 
 // Each 10 m page is indexed only where a paved road passes. Store the distance to the
 // edge of the tarmac (below zero on the road), the offset from the middle, the phase of
-// the broken line and how far the paint may be seen. Where two roads meet, a point
-// belongs to the road it lies deeper in, and lines stop where the other road begins.
+// the broken line and the distance to the edge of the next road. Where two roads meet, a
+// point belongs to the road it lies deeper in, and lines stop where the other begins.
+// Inside the other road there is no line, so the phase tells whether one is a highway.
 // An extra sample shared at every page seam makes bilinear filtering valid
 // right up to the edge, including where two roads meet on a slope.
 export function bakeLanes(){
@@ -51,14 +52,14 @@ export function bakeLanes(){
  }
  const cols=ceil(sqrt(pages.size+1)),dim=side*cols,half=T.DataUtils.toHalfFloat
  const table=new Uint8Array(width*depth*2),field=new Uint16Array(dim*dim*4)
- const edges=new Float32Array(side*side),second=new Float32Array(side*side)
- const ids=new Array(side*side)
+ const edges=new Float32Array(side*side),second=new Float32Array(side*side),phase=new Float32Array(side*side)
+ const ids=new Array(side*side),others=new Array(side*side)
  let slot=0
  for(const [id,page] of pages){
   slot++
   const col=slot%cols,row=floor(slot/cols)
   table[2*id]=col;table[2*id+1]=row
-  edges.fill(VERGE);second.fill(VERGE);ids.fill(null)
+  edges.fill(VERGE);second.fill(VERGE);ids.fill(null);others.fill(null);phase.fill(0)
   const base=(row*dim+col)*side
   for(const s of page.list){
    const {x,z,len,u,v,a,station,range}=s
@@ -71,19 +72,20 @@ export function bakeLanes(){
      const l=ox+i*dx,t=clamp(l*u+b*v,0,len),du=l-t*u,dv=b-t*v,d=sqrt(du*du+dv*dv)-s.half-t*s.wider
      const m=j*side+i
      if(d<edges[m]){
-      if(ids[m]!==a)second[m]=min(second[m],edges[m])
+      if(ids[m]&&ids[m]!==a){second[m]=edges[m];others[m]=ids[m]}
       ids[m]=a;edges[m]=d
       const k=4*(base+j*dim+i)
       field[k+1]=half(b*u-l*v)
-      field[k+2]=half(max(cos((station+t)*Math.PI/6),3*s.solid))
-     }else if(d<second[m]&&ids[m]!==a)second[m]=d
+      phase[m]=max(cos((station+t)*Math.PI/6),3*s.solid)
+     }else if(d<second[m]&&ids[m]!==a){second[m]=d;others[m]=a}
     }
    }
   }
   for(let j=0;j<side;j++)for(let i=0;i<side;i++){
    const k=4*(base+j*dim+i),m=j*side+i
    field[k]=half(edges[m])
-   field[k+3]=half(T.MathUtils.smoothstep(second[m],.2,1.3))
+   field[k+2]=half(second[m]<-.3&&!!others[m]?.highway!==!!ids[m]?.highway?12:phase[m])
+   field[k+3]=half(second[m])
   }
  }
  return {
@@ -139,7 +141,7 @@ export const lanePrelude=`
  vec4 laneAt(vec2 pos){
    vec2 gridPos=(pos-roadSize.xy)*.1;
    vec2 page=floor(texture2D(pageMap,(floor(gridPos)+.5)/roadSize.zw).rg*255.+.5);
-   if(page.x+page.y<.5)return vec4(${VERGE.toFixed(1)},9.,0.,0.);
+   if(page.x+page.y<.5)return vec4(${VERGE.toFixed(1)},9.,0.,${VERGE.toFixed(1)});
    return texture2D(roadField,(page*roadPage.x+fract(gridPos)*roadPage.y+.5)/roadPage.z);
  }
  float lineCoverage(float d,float halfWidth,float aa){
@@ -159,6 +161,9 @@ export const laneSurface=`
  float stripeD=abs(signedD);
  float roadHalf=stripeD-past;
  float highway=smoothstep(6.5,7.5,roadHalf)*step(past,2.1);
+ // Old and new tarmac blend over a few metres where a country road joins a highway.
+ float joint=.5*smoothstep(3.5,8.,laneData.b)*(1.-smoothstep(0.,3.2,laneData.a-past+1.6*(cloud.x-.5)));
+ float fresh=mix(highway,1.-highway,joint),painted=smoothstep(.2,1.3,laneData.a);
  // How far a highway has opened out from the width of a bridge to its full width.
  float opened=smoothstep(8.4,11.3,roadHalf);
  vec3 lanes=mix(vec3(.30,4.35,7.95),vec3(1.35,5.35,9.3),opened);
@@ -241,7 +246,7 @@ export const laneSurface=`
  float tarEdge=smoothstep(3.19,3.78,lateral+breakUp);
  // Whole stretches were resurfaced at different times.
  float relaid=smoothstep(.44,.56,texture2D(noiseMap,p*.00041+.37).g);
- vec3 paving=mix(mix(vec3(.118,.118,.119),vec3(.079,.081,.085),relaid),vec3(.058,.060,.064),highway);
+ vec3 paving=mix(mix(vec3(.102,.102,.103),vec3(.076,.078,.082),relaid),vec3(.058,.060,.064),fresh);
  // The stones stand out up close.
  float grainy=1.+.9*(1.-smoothstep(6.,40.,range));
  paving*=pow(max(ballast,vec3(.02)),vec3(mix(1.25,.8,layer)*grainy))*mix(vec3(1.),broad,.45)*(.90+.2*cloud.g+.1*(clod.r-.5));
@@ -261,7 +266,7 @@ export const laneSurface=`
  edges+=(lineCoverage(abs(stripeD-lanes.z),.085,aa)+lineCoverage(abs(stripeD-lanes.y),.075,aa)*dash)*highway;
  centre=max(centre,inner);
  float fleck=smoothstep(.055,.35,.38*grit.g+.49*sand.r+.13*clod.a);
- float mask=laneData.a*mix(fleck,1.,.6*highway)*mix(.65,.95,grit.g)*(.8+.2*clod.y)*(.82+.18*clamp(worn,0.,1.3));
+ float mask=painted*mix(fleck,1.,.6*highway)*mix(.65,.95,grit.g)*(.8+.2*clod.y)*(.82+.18*clamp(worn,0.,1.3));
  float paint=min(1.,max(edges,centre))*mask;
  paving=mix(paving,mix(vec3(.80,.79,.74),vec3(.86,.50,.072),step(edges,centre)),paint);
  // Setts in the old town, polished in the wheel tracks and dusty at the kerb.
