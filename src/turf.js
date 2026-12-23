@@ -9,7 +9,7 @@ import {air} from './sky.js'
 import {shelter} from './materials.js'
 import {scene} from './art.js'
 import {detailLayer} from './detail.js'
-import {axle,size,gauge} from './motor.js'
+import {stance} from './motor.js'
 
 // Real blades instead of painted tufts. The ground around the camera is kept in
 // a small scrolling map (height, cover, length), so the GPU can root hundreds of
@@ -234,7 +234,7 @@ export class Turf{
   if(!ground||this.i===undefined)return 0
   const p=car.position,f=V(1,0,0).applyQuaternion(car.quaternion)
   let hits=0
-  const reach=axle*size,track=1.092*gauge
+  const {reach,track}=stance
   const r=ceil((reach+.6)/mark),ci=Math.round(p.x/mark),cj=Math.round(p.z/mark)
   if(this.mi!==undefined&&(abs(ci-this.mi)>M/2||abs(cj-this.mj)>M/2))this.marks.fill(-1e4)
   // Cells that wrap around to a new place start out untouched.

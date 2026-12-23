@@ -147,11 +147,13 @@ export function sceneryMaterial(){
 
 const probe={value:null},hasProbe={value:false}
 export function vehicleFinish(color,kind){
- const window=kind==='glass',paint=kind==='paint'
+ const clear=kind==='tint'||kind==='lens'||kind==='taillens',window=kind==='glass'||clear,paint=kind==='paint'
  const mat=new T.MeshPhysicalMaterial({
   color,metalness:window?.18:paint?.48:.77,roughness:window?.095:paint?.21:.31,
   clearcoat:window?.86:paint?1:.22,clearcoatRoughness:window?.055:.098
  })
+ // See-through glass: the cabin shows at a steep angle, the sky at a shallow one.
+ if(clear)Object.assign(mat,{transparent:true,opacity:kind==='lens'?.12:kind==='taillens'?.72:.5})
  mat.customProgramCacheKey=()=>kind
  mat.onBeforeCompile=s=>{
   Object.assign(s.uniforms,air,{probe,hasProbe})
@@ -173,6 +175,9 @@ export function vehicleFinish(color,kind){
    ${window?`// Shade the glass at low viewing angles, keeping the probe reflection.
    float upper=dot(inverseTransformDirection(eye,viewMatrix),vec3(0.,1.,0.));
    outgoingLight*=mix(.67,1.,smoothstep(-.21,.38,upper));`:''}
+   ${clear?`// Reflections stay at full strength where the glass itself is thin.
+   float cover=clamp(max(diffuseColor.a+grazing*.6,max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b))*${kind==='lens'?'.55':'.3'}),0.,1.);
+   outgoingLight*=${kind==='lens'?'1.':'1.15'};diffuseColor.a=cover;`:''}
    #include <opaque_fragment>
   `)
  }

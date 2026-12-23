@@ -7,7 +7,7 @@ import {FontLoader} from 'three/addons/loaders/FontLoader.js'
 import {TextGeometry} from 'three/addons/geometries/TextGeometry.js'
 import letters from 'three/examples/fonts/helvetiker_bold.typeface.json' with {type:'json'}
 import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,solid,props,settle} from './land.js'
-import {wheelPositions,axle,extension,size,gauge,tread,seat} from './motor.js'
+import {wheelPositions,axle,extension,size,gauge,tread,seat,radius} from './motor.js'
 export const scene=new T.Scene(),batch=new T.Group(),animations=[],lights=[],windows=[],beacons=[V(-11.15,4.92,-4.249)],ink=0x20343c,red=0xff4121,cream=0xe9e0c9,wood=0x8a6647,teal=0x12514e
 scene.background=new T.Color(0xffdfaa);scene.fog=new T.Fog(0xffdfaa,51,108)
 const unit=new T.BoxGeometry(),stone=new T.DodecahedronGeometry(1,0),mats=new Map(),font=new FontLoader().parse(letters)
@@ -376,5 +376,9 @@ export function buildCar(){
  tyre(w,Math.sign(z));wheels.push(w)
  struts.push(cyl(chassis,brass,x,0,z*.755,.088,1,7))
  }
- return {car,chassis,body,shade,wheels,lights,signals,aux:{lens:auxLens},extras:{paint,whip,struts,reverse,mud,footprints,drivingLights,rearLights}}
+ // Where the lamps, exhausts and tyres sit, for the light beams and effects.
+ const layout={size,seat,gauge,tyre:radius*tread,top:.12,
+  head:[2.245+extension,.564,.761],tail:[-2.28-extension,.49,.842],aux:[.89+extension,1.818,.415],
+  pipes:[-1,1].map(s=>[(-2-extension)*size,.11*size+seat,s*.72*gauge]),flame:size,shade:[size,gauge],patch:[size,gauge]}
+ return {car,chassis,body,shade,wheels,lights,signals,layout,aux:{lens:auxLens},extras:{paint,whip,struts,reverse,mud,footprints,drivingLights,rearLights}}
 }

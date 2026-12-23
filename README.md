@@ -14,7 +14,7 @@ Open the **Garage** (G) to choose between five cars. Each has its own engine, ge
 | Lamborghini Huracán EVO | 2.8 s | 325 km/h | All wheels |
 | Mini Cooper S | 6.9 s | 233 km/h | Front |
 
-The times are measured in the game. Shift selects sport mode with launch control, and B pulls the handbrake. The four named cars drive in the Highland’s body until they have 3D bodies of their own. Car names belong to their makers, who have no part in this project.
+The times are measured in the game. Shift selects sport mode with launch control, and B pulls the handbrake. The Mini has its own 3D body; the other three named cars drive in the Highland’s body until theirs is added. Bodies are made from openly licensed models with `tools/cars/convert.py` (Blender) and credited in the garage and in `licenses/cars.txt`. Car names belong to their makers, who have no part in this project.
 
 Try the practice yard to knock over cones, split crates and scatter tyre stacks. Hard impacts also break the timber rails and striped markers beside country roads. Use **Esc → Restore world** to put them back.
 

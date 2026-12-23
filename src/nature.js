@@ -12,7 +12,7 @@ import {climate,climateGLSL} from './climate.js'
 import {ground as country,biomeAt} from './biomes.js'
 import {air,skyGLSL} from './sky.js'
 import {seaMaterial} from './water.js'
-import {axle,size,gauge} from './motor.js'
+import {stance} from './motor.js'
 import * as T from 'three'
 import {sampleLand,V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,solid,groundGeometry,approach,stops,green,shore,clamp,distance,WATER,smooth,room,settle} from './land.js'
 import {scene,batch,box,cyl,mesh,rock,beam,group,wood,ink,cream,red,animations,mat,blob} from './art.js'
@@ -546,7 +546,7 @@ export class Meadow{
   const pts=q.m.geometry.attributes.position.array
   for(let k=0;k<q.size;k++){
    const x=pts[k*18+6],z=pts[k*18+8],dx=x-p.x,dz=z-p.z
-   if(abs(dx*f.x+dz*f.z)>axle*size+.25||abs(abs(dx*f.z-dz*f.x)-1.092*gauge)>.31)continue
+   if(abs(dx*f.x+dz*f.z)>stance.reach+.25||abs(abs(dx*f.z-dz*f.x)-stance.track)>.31)continue
    let blade=q.cuts.get(k)
    if(!blade){
     blade={x,z,index:k*6,chunk:q,down:-Infinity}

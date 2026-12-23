@@ -51,7 +51,8 @@ export const cars={
  mini:{
   name:'Mini Cooper S',kind:'Hot hatch',about:'Turbocharged 2.0 litre four, 189 hp, front-wheel drive.',
   sheet:{zero:6.9,power:189,weight:1250},
-  mass:1330,front:.62,cg:.54,base:2.495,track:1.493,size:[3.85,1.73,1.41],belly:.29,tyre:.308,wheelInertia:.95,
+  mass:1330,front:.62,cg:.54,base:2.495,track:1.493,paint:0xc4161c,credit:'Mini Cooper S by <a href="https://sketchfab.com/3d-models/b262744901a04cda823f17289d1a4847" target="_blank" rel="noopener">cenobyte</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, repainted and simplified',
+  body:{accent:0xf2f0ea,pipes:[[-1.83,-.48,.055]],rim:0xc2c5c8,plates:[[-1.735,-.055,.5,.11,-.05,-1],[1.935,-.337,.44,.095,-.05,1]]},size:[3.85,1.73,1.41],belly:.29,tyre:.308,wheelInertia:.95,
   torque:[[800,130],[1000,185],[1250,280],[4600,280],[5000,269],[6000,224],[6500,185]],
   idle:750,redline:6400,launch:2200,inertia:.17,spool:.35,lag:.5,
   gears:[4.459,2.508,1.556,1.142,.851,.672],reverse:3.185,final:3.502,shift:.2,efficiency:.83,split:1,converter:1.12,lock:.18,

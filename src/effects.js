@@ -1,5 +1,5 @@
 import {wake} from './waves.js'
-import {axle,extension,size,gauge,seat} from './motor.js'
+import {size} from './motor.js'
 import {Haze,dusty} from './haze.js'
 import * as T from 'three'
 import {metroShore} from './metromap.js'
@@ -59,29 +59,35 @@ export class Daylight {
  this.farDir=V();this.farHalf=0;this.farDue=false
  scene.add(sun,sun.target,far,far.target,this.sky,this.fill)
  this.local=Array.from({length:3},()=>{let b=new T.PointLight(0xffa12f,0,8.4,1.68);scene.add(b);return b})
- this.lenses=rig.extras
- this.auxLens=rig.aux.lens;this.auxState=0
+ this.auxState=0
  const pattern=beamPattern()
- // Lamps, targets and lenses share the sprung body's frame. Their pitch
- // follows braking and the grade, even when the chase camera looks sideways.
  this.projectors=[-1,1].map(side=>{
-  const z=side*.761,x=2.245+extension
   const head=new T.SpotLight(0xfff1de,0,38,.51,.73,1.43)
   head.map=pattern
-  head.position.set(x,.564,z)
-  head.target.position.set(x+16,-1.47,side*1.52)
-  rig.body.add(head,head.target)
-  const halo=glow(rig.body,x+.025,.564,z,1.09,0xffebcc)
-  const aux=glow(rig.body,.89+extension,1.818,side*.415,.86,0xffc071)
+  const halo=glow(rig.body,0,0,0,1.09,0xffebcc),aux=glow(rig.body,0,0,0,.86,0xffc071)
   const tail=new T.PointLight(0xff1d06,0,2.65,1.68)
-  tail.position.set(-2.28-extension,.49,side*.842)
-  rig.body.add(tail)
-  return {head,tail,halo,aux}
+  return {side,head,tail,halo,aux}
  })
+ this.wear(rig)
  const b=this.beacon=new T.SpotLight(0xffe8a9,0,40,.248,.91,1.18)
  b.position.set(-11.15,4.92,-4.249);scene.add(b,b.target)
  this.tower=glow(scene,-11.15,4.91,-3.56,4.61,0xffb64a)
  this.mode='auto'
+ }
+ // Lamps, targets and lenses share the sprung body's frame. Their pitch
+ // follows braking and the grade, even when the chase camera looks sideways.
+ wear({body,extras,aux:roof,layout:{size:scale,head:h,tail:q,aux:a}}){
+ this.lenses=extras;this.auxLens=roof.lens
+ for(const {side,head,tail,halo,aux} of this.projectors){
+  head.position.set(h[0],h[1],side*h[2])
+  head.target.position.set(h[0]+16,h[1]-2.034,side*h[2]*2)
+  halo.position.set(h[0]+.025,h[1],side*h[2]);halo.scale.setScalar(1.09*size/scale)
+  aux.visible=!!a;if(a)aux.position.set(a[0],a[1],side*a[2])
+  tail.position.set(q[0],q[1],side*q[2])
+  body.add(head,head.target,halo,aux,tail)
+ }
+ this.drop=h[1]
+ this.setAux(this.auxState)
  }
  setAux(n){
  this.auxState=n
@@ -126,7 +132,7 @@ export class Daylight {
  for(const {head,tail,halo,aux} of this.projectors){
   head.intensity=power*(high?127:91)
   head.distance=high?53:37
-  head.target.position.y=high?-.83:-1.47
+  head.target.position.y=this.drop-(high?1.394:2.034)
   halo.material.opacity=.018+.32*power
   aux.material.opacity=high?.23:this.auxState===2?0:.048*on
   tail.intensity=brake?2.7:1.04*on
@@ -155,10 +161,10 @@ export class Daylight {
 }
 // Read interpolated wheel transforms only after the stock motor has drawn
 // its suspension. Contact patches never take part in tyre ray casts.
-export function contactShadows({car,shade,wheels,extras},road){
+export function contactShadows({car,shade,wheels,extras,layout},road){
  for(const [i,w] of wheels.entries()){
   const patch=extras.footprints[i]
-  const c=patch.position.set(w.position.x*size,w.position.y*size+seat,w.position.z*gauge).applyQuaternion(car.quaternion).add(car.position)
+  const c=patch.position.set(w.position.x*layout.size,w.position.y*layout.size+layout.seat,w.position.z*layout.gauge).applyQuaternion(car.quaternion).add(car.position)
   const base=groundBelow(c.x,c.z,c.y)
   patch.material.opacity=.93*(1-smooth(c.y-base,.65,1.2))
   patch.visible=base>WATER&&patch.material.opacity>.01
@@ -196,7 +202,7 @@ export function effects(car,shaderWater=false){
  ripple(p.x,p.z)
  }
  let tails=[-1,1].map(s=>{
- let base=group(car,(-2-extension)*size,.11*size+seat,s*.72*gauge);base.scale.setScalar(size)
+ let base=group(car)
  let m=mesh(base,new T.CylinderGeometry(.075,.011,1,8),basic(0xffb37f),-.5,0,0)
  m.rotation.z=-PI/2;glow(base,-.15,0,0,1.36,0xff1837);return base
  })
@@ -227,7 +233,7 @@ export function effects(car,shaderWater=false){
  for(let q of tails){q.visible=state.boost&&state.gas>.6&&m.drive.shifting>0;q.scale.x=.54+speed*.058+.18*sin(42*t)}
  if(trail){
  for(let s of [-1,1]){
- let r=V(-axle*size,-.68,s*1.092*gauge).applyQuaternion(car.quaternion).add(p),i=s<0?0:1
+ let r=V(-m.spec.base/2,-.68,s*m.spec.track/2).applyQuaternion(car.quaternion).add(p),i=s<0?0:1
  const kind=m.contacts.find(c=>c.i===i*2)?.kind
  const slush=kind==='slush',wet=slush||kind==='mud'
  r.y=groundBelow(r.x,r.z,r.y)+.065
@@ -312,5 +318,7 @@ export function effects(car,shaderWater=false){
  pool.count=count;pool.instanceMatrix.needsUpdate=true;pool.instanceColor.needsUpdate=true
  a=a.filter(v=>v.life>0)
  }
- return {update,splash,clear:()=>{wake.clear();haze.clear();stir=when=0;a=[];last=[null,null];[...marks,...ripples].forEach(q=>q.visible=false)}}
+ // Move the exhausts to the current body.
+ const wear=({layout:{pipes,flame}})=>tails.forEach((q,i)=>{q.position.set(...pipes[i]);q.scale.setScalar(flame)})
+ return {update,splash,wear,clear:()=>{wake.clear();haze.clear();stir=when=0;a=[];last=[null,null];[...marks,...ripples].forEach(q=>q.visible=false)}}
 }

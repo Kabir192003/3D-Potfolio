@@ -10,13 +10,15 @@ export const alpha=(hz,dt)=>1-exp(-hz*Math.max(0,dt))
 // suspension travel. There are no speed-dependent FOV or boom changes.
 export class RearCamera {
  constructor(){
-  this.angle=0;this.y=0;this.pitch=.118
+  this.angle=0;this.y=0;this.pitch=.118;this.arm=8.2;this.rise=1.12
   this.reset()
   try{
    const p=JSON.parse(localStorage.getItem('coastal.chase.v1'))
    if([p?.yaw,p?.pitch,p?.zoom].every(Number.isFinite))this.adjust(p.yaw,p.pitch,p.zoom)
   }catch{}
  }
+ // Follow distance and eye level for a car of this size.
+ fit([long,,tall]){this.arm=8.2+(long-4.8)*.9;this.rise=1.12+(tall-2)*.55}
  reset(){this.yaw=0;this.tilt=0;this.zoom=1}
  adjust(yaw,pitch,scale=1){
   this.yaw=(this.yaw+yaw)%(2*Math.PI)
@@ -41,8 +43,8 @@ export class RearCamera {
   this.y=snap?pos.y:this.y+(pos.y-this.y)*alpha(13,dt)
   // Eye level sits a little above the roof of a life-size car, close enough
   // that kerbs, doors and trees keep their real scale around it.
-  const h=this.y+1.12
-  const arm=8.2*this.zoom
+  const h=this.y+this.rise
+  const arm=this.arm*this.zoom
   let pitch=clamp(this.pitch+this.tilt,.07,1.31)
   // A low user-set angle can look through a cut bank on the mountain.
   // Lift only enough to clear the terrain and retain the saved angle.

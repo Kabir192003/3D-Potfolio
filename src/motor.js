@@ -16,6 +16,8 @@ export const size=.8,gauge=.76,tread=.92,seat=-(1-size)*(radius+.15)-.035
 // Physical masses are scaled so that 1 unit is about 31 kg, which keeps the
 // props, traffic and debris in proportion to the car.
 const UNIT=86/2650,REST=.8
+// Half wheelbase and half track of the car on the road, for tyre tracks.
+export const stance={reach:axle*size,track:1.092*gauge}
 export const wheelPositions=[[-axle,-1.092],[axle,-1.092],[-axle,1.092],[axle,1.092]]
 export class Motor{
  constructor(car='highland'){
@@ -61,6 +63,7 @@ export class Motor{
  hull(0,c.belly,waist,long*.97,wide*.97,.1)
  hull(-long*.06,waist-.12,tall-.02,long*(tall<1.5?.4:.56),wide*.78,.1)
  const mass=this.mass=c.mass*UNIT,front=c.base*(1-c.front),rear=c.base*c.front
+ stance.reach=c.base/2;stance.track=c.track/2
  this.com=V(c.base/2-front,c.cg-REST,0)
  const yaw=mass*front*rear*(c.front<.5?.92:1.02)
  this.yawInertia=yaw
@@ -292,7 +295,7 @@ export class Motor{
  }
  // Grip of the ground under one wheel for this car's tyres.
  gripOf({kind}){const g=(surfaces[kind]||surfaces.asphalt).grip;return g<1?min(1,g*this.spec.loose):g}
- draw({car,body,shade,wheels,lights,signals,extras},brake,alpha=1){
+ draw({car,shade,wheels,hubs,lights,signals,extras,layout},brake,alpha=1){
  car.position.lerpVectors(this.before,this.body.translation(),alpha);car.quaternion.copy(this.oldQ).slerp(new T.Quaternion().copy(this.body.rotation()),alpha)
  let p=car.position,ground=(x,z)=>groundBelow(x,z,p.y),h=ground(p.x,p.z)
  shade.position.set(p.x,h+(this.road?.09:.042),p.z)
@@ -303,8 +306,10 @@ export class Motor{
  lights.forEach(o=>o.visible=brake)
  const drop=i=>T.MathUtils.lerp(this.oldHeights[i],this.heights[i],alpha)
  wheels.forEach((w,i)=>{
-  w.position.y=min(.12,(drop(i)-radius-seat)/size+radius*tread)
-  w.rotation.set(0,i%2?T.MathUtils.lerp(this.oldSteer,this.steer,alpha):0,T.MathUtils.lerp(this.oldSpins[i],this.spins[i],alpha),'YXZ')
+  const turn=i%2?T.MathUtils.lerp(this.oldSteer,this.steer,alpha):0
+  w.position.y=min(layout.top,(drop(i)-radius-layout.seat)/layout.size+layout.tyre)
+  if(hubs){hubs[i].position.y=w.position.y;hubs[i].rotation.y=turn}
+  w.rotation.set(0,turn,T.MathUtils.lerp(this.oldSpins[i],this.spins[i],alpha),'YXZ')
  })
  if(extras){
  for(const o of extras.reverse)o.visible=this.speed<-.26
@@ -315,9 +320,9 @@ export class Motor{
  if(coat){this.coatColour??=new T.Color(0x925332);this.coatColour.lerp(tint.setHex(coat),.015);extras.mud.material.color.copy(this.coatColour)}
  if(!this.water&&this.speed>6&&(this.surface==='sand'||this.surface==='snow'||this.surface==='ash'))this.dirt=min(1,this.dirt+dt*.03)
  extras.whip.rotation.z=.13+clamp(this.speed*.012,-.11,.26)+sinusoid(this.clock)*(.014+this.roughness*.89)
- for(let i=0;i<4;i++){
+ for(const [i,strut] of extras.struts.entries()){
  const y=wheels[i].position.y
- const strut=extras.struts[i];strut.position.y=(y+.32)/2;strut.scale.y=.32-y
+ strut.position.y=(y+.32)/2;strut.scale.y=.32-y
  }
  }
  this.impacts.draw(this.clock)

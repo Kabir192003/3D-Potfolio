@@ -19,6 +19,7 @@ import {flags} from './ridge.js'
 import {Software} from './software.js'
 import * as T from 'three'
 import {scene,animations,buildCar} from './art.js'
+import {Wardrobe,bodied} from './bodies.js'
 import {Traffic} from './traffic.js'
 import {roadLines,bounds,places} from './land.js'
 import {landEdge,landNames,placeInfo} from './open.js'
@@ -148,15 +149,17 @@ async function start(){
  const pad=new Pad(),run=new StageRun()
  let padState={},lastFlag=-2,practice=null
  let rig=buildCar(),motor=new Motor(savedCar(new URLSearchParams(location.search).get('car'))),meadow=renderer.isWebGLRenderer?new Turf():new Meadow(),light=new Daylight(rig),fx=effects(rig.car,!!renderer.isWebGLRenderer),sound=new Music(),lap=new Lap(),traffic=new Traffic(motor)
- rig.extras.paint.color.set(finishes[trip.finish][1])
+ // The first finish leaves each car in its own factory colour.
+ const wardrobe=new Wardrobe(rig),repaint=()=>rig.extras.paint.color.set(trip.finish||!cars[motor.car].paint?finishes[trip.finish][1]:cars[motor.car].paint)
+ const dress=async()=>{if(await wardrobe.wear(motor.car)){light.wear(rig);fx.wear(rig);repaint();rear.fit(cars[wardrobe.on].size)}}
+ await dress()
  const markers=raceMarkers(scene)
  const cut=clearView(scene,camera,rig.car)
  renderer.car=rig.car;renderer.light=light
  if(renderer.isWebGLRenderer)buildHorizon(renderer,{value:rig.car.position})
  const graphics=renderer.isWebGLRenderer?new CoastalRenderer(renderer,scene,camera):null
  if(graphics)graphics.turf=meadow
- // Cars with a 3D body of their own. The others borrow the Highland's.
- const bodies=new Set(['highland']),dial=new Dial($);dial.fit(motor.spec)
+ const dial=new Dial($);dial.fit(motor.spec)
  const draw=()=>graphics?graphics.draw():renderer.render(scene,camera)
  const budget=new FrameBudget()
  const options=new URLSearchParams(location.search)
@@ -197,13 +200,13 @@ async function start(){
  elevation=practice.firmSide?.83:.68;zoom=practice.firmSide?.95:.88;note(practice.name)
  }
  function garage(){
-  return '<article><h2>Truck paint</h2><p>Earn new paint at levels 2, 4 and 7 or finish different rallies. Collect 52 stamps for Sea glass or all '+(places.length+stops.length)+' for Peregrine silver.</p><div class="switches">'+finishes.map(([name,color,level,stamps,rank],id)=>'<button data-paint="'+id+'" aria-pressed="'+(id===trip.finish)+'" '+(trip.unlocked(id)?'':'disabled')+'><i class="swatch" style="background:#'+color.toString(16).padStart(6,'0')+'"></i>'+name+(trip.unlocked(id)?'':' · '+(rank?'Level '+rank:stamps?stamps+' stamps':level+(level===1?' rally':' rallies')))+'</button>').join('')+'</div></article>'
+  return '<article><h2>Paint</h2><p>Earn new paint at levels 2, 4 and 7 or finish different rallies. Collect 52 stamps for Sea glass or all '+(places.length+stops.length)+' for Peregrine silver.</p><div class="switches">'+finishes.map(([name,color,level,stamps,rank],id)=>'<button data-paint="'+id+'" aria-pressed="'+(id===trip.finish)+'" '+(trip.unlocked(id)?'':'disabled')+'><i class="swatch" style="background:#'+color.toString(16).padStart(6,'0')+'"></i>'+name+(trip.unlocked(id)?'':' · '+(rank?'Level '+rank:stamps?stamps+' stamps':level+(level===1?' rally':' rallies')))+'</button>').join('')+'</div></article>'
  }
- function showGarage(){clear();show('Garage','<p>Every car has its own engine, gearbox, weight, suspension and tyres, set to published road tests.</p>'+garageCards(motor.car,bodies)+garage(),true,'Coastal Drive  /  Garage')}
+ function showGarage(){clear();show('Garage','<p>Every car has its own engine, gearbox, weight, suspension and tyres, set to published road tests.</p>'+garageCards(motor.car,bodied)+garage(),true,'Coastal Drive  /  Garage')}
  // Change cars where you stand, facing the same way.
  function chooseCar(id){
  const p=motor.body.translation(),f=V(1,0,0).applyQuaternion(motor.body.rotation()),stop=motor.last
- endRally();motor.setCar(id);motor.reset(stop,{x:p.x,z:p.z,yaw:Math.atan2(-f.z,f.x)})
+ endRally();motor.setCar(id);dress();motor.reset(stop,{x:p.x,z:p.z,yaw:Math.atan2(-f.z,f.x)})
  saveCar(id);dial.fit(motor.spec);meadow.prev=null;fx.clear();snap=true;kick=0;clear();panel.close();note(cars[id].name)
  }
  function read(i){
@@ -369,7 +372,7 @@ async function start(){
  if('restore'in d){motor.restoreProps();meadow.restore();jump(motor.last)}
  if('camera'in d){rear.reset();rear.save();snap=true;angle=0;elevation=.583;zoom=1;panel.close()}
  if('quality'in d){quality=d.quality!=='low';ultra=d.quality==='ultra';try{localStorage.setItem('coastal.graphics.v1',d.quality)}catch{}resize();panel.close()}
- if('paint'in d&&trip.unlocked(+d.paint)){trip.repaint(+d.paint);rig.extras.paint.color.set(finishes[trip.finish][1]);panel.close();note(finishes[trip.finish][0])}
+ if('paint'in d&&trip.unlocked(+d.paint)){trip.repaint(+d.paint);repaint();panel.close();note(finishes[trip.finish][0])}
  if('shot'in d)photo()
  }
  function recover(){

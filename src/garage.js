@@ -14,6 +14,7 @@ export function garageCards(current,bodies){
   return '<article class="car"'+(id===current?' data-current':'')+'><small>'+c.kind+'</small><h2>'+c.name+'</h2><p>'+c.about+'</p><dl>'+
    [['0–100 km/h',c.sheet.zero.toFixed(1)+' s'],['Top speed',c.limit+' km/h'],['Power',c.sheet.power+' hp'],['Kerb weight',c.sheet.weight.toLocaleString('en-GB')+' kg'],['Gears',c.gears.length],['Drive',drive(c)]].map(row).join('')+'</dl>'+
    (bodies.has(id)?'':'<p class="pending">Its own 3D body is not in the game yet. It drives in the Highland’s body for now.</p>')+
+   (c.credit&&bodies.has(id)?'<p class="credit">3D model: '+c.credit+'</p>':'')+
    '<button class="btn" data-car="'+id+'" '+(id===current?'disabled':'')+'>'+(id===current?'Driving now':'Drive this car')+'</button></article>'
  }).join('')+'</div>'
 }
