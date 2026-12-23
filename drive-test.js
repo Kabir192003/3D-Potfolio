@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import {PerspectiveCamera,Group} from 'three'
+import {PerspectiveCamera,Group,Scene,Mesh,BoxGeometry,MeshStandardMaterial} from 'three'
 import {Motor,ready,dt} from './src/motor.js'
 import {terrain,props,V} from './src/land.js'
 import {verge} from './src/impacts.js'
 import {Expedition} from './src/expedition.js'
-import {RearCamera} from './src/chase.js'
+import {RearCamera,clearView} from './src/chase.js'
 import {Career,threshold} from './src/career.js'
 import {SpeedTraps,cameras} from './src/events.js'
 import {CollisionGrid} from './src/streaming.js'
@@ -13,6 +13,14 @@ const saved=new Map()
 globalThis.localStorage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)}
 const camera=new PerspectiveCamera(),truck=new Group(),focus=V()
 let chase=new RearCamera()
+// Scenery between the camera and the car fades. The car never does, also not a body
+// fitted later, or after the car has left the scene for the garage and come back.
+{
+ const world=new Scene(),car=new Group(),box=new BoxGeometry(),part=()=>new Mesh(box,new MeshStandardMaterial()),fades=m=>m.material.customProgramCacheKey().endsWith('-rear')
+ const first=part(),later=part(),tree=part(),wall=part();car.add(first);world.add(car,tree);clearView(world,camera,car)
+ world.remove(car);car.add(later);world.add(car);world.add(wall)
+ assert(fades(tree)&&fades(wall)&&!fades(first)&&!fades(later),'only scenery may fade')
+}
 const follow=()=>chase.update(camera,focus,truck,()=>0,1/60,true)
 follow()
 assert(camera.position.x<0)

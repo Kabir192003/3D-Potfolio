@@ -68,12 +68,13 @@ export class RearCamera {
 // no longer makes the camera jump over its crown or zoom into the truck.
 export function clearView(scene,camera,truck){
  const eye={value:new Vector3()},focus={value:new Vector3()},active={value:0}
- const skip=new Set(),done=new WeakSet()
- truck.traverse(m=>{if(m.material)for(const mat of [m.material].flat())skip.add(mat)})
+ const done=new WeakSet()
+ // Never the car itself. Its body changes and it returns from the garage, so look at where a part hangs.
+ const own=o=>{for(;o;o=o.parent)if(o===truck)return true;return false}
  function patch(obj){
-  if(!obj.isMesh||obj.geometry?.attributes.depthToBed||obj.geometry?.attributes.surface||obj.userData?.unfaded)return
+  if(!obj.isMesh||obj.geometry?.attributes.depthToBed||obj.geometry?.attributes.surface||obj.userData?.unfaded||own(obj))return
   for(const mat of [obj.material].flat()){
-   if(!mat||done.has(mat)||skip.has(mat)||mat.isShaderMaterial||mat.transparent)continue
+   if(!mat||done.has(mat)||mat.isShaderMaterial||mat.transparent)continue
    done.add(mat)
    const old=mat.onBeforeCompile
    const key=mat.customProgramCacheKey()
