@@ -3,6 +3,7 @@
 import * as T from 'three'
 import {roadLines,bounds} from './land.js'
 import {cityFrame,cityHalf} from './citymap.js'
+import {openGround,snowGround} from './scans.js'
 
 const {floor,ceil,min,max,sqrt,cos}=Math
 const pitch=10,steps=24,side=steps+1,range=5.8
@@ -94,7 +95,7 @@ export function bakeLanes(){
 }
 
 export async function preparePavement(){
- const keys=['tarMap','tarNormal','tarRough','trailMap','trailNormal','grassMap']
+ const keys=['tarMap','tarNormal','tarRough','trailMap','trailNormal']
  const images=__SURFACES__.map(async (src,i)=>{
   const img=new Image()
   img.src=src
@@ -129,7 +130,7 @@ function packed(normal,rough){
 // High frequency material detail uses filtered scans. The longer wavelength
 // variations, repairs and marking wear are independent of the tile repeat.
 export const lanePrelude=`
- uniform sampler2D pageMap,roadField,tarMap,tarNormal,trailMap,trailNormal,grassMap;
+ uniform sampler2D pageMap,roadField,tarMap,tarNormal,trailMap,trailNormal;
  uniform vec4 roadSize,cityFrame;uniform vec2 cityHalf;
  uniform vec3 roadPage;
  vec4 laneAt(vec2 pos){
@@ -159,32 +160,7 @@ export const laneSurface=`
  float binder=smoothstep(.57,.74,.36*cloud.y+.55*clod.g+.09*grit.y);
  float gritTrack=(1.-smoothstep(3.08,4.67,dist+.55*(clod.z-.5)))*lane.z*(1.-cliff);
  float dryBank=max(berm,gritTrack)*(1.-max(waterline,basin));
- float grown=(1.-lane.z)*(1.-cliff)*(1.-waterline)*smoothstep(.07,.6,soilPos.y);
- vec3 greens=texture2D(grassMap,p*.285+(cloud.xy-.5)*.13).rgb;
- // Two scales and angles of the same scan hide its repeat.
- vec3 greensB=texture2D(grassMap,mat2(.79,.61,-.61,.79)*p*.117+.31).rgb;
- float litter=mix(dot(greens,vec3(.28,.65,.07)),dot(greensB,vec3(.28,.65,.07)),.32+.36*clod.y);
- vec3 grassBase=meadowTone(cloud,clod)*(.30+5.6*litter);
- // Between the blades you look down on shaded thatch and earth. From afar only
- // the sunlit tips are visible, so the tone rises with distance.
- float thatch=(1.-smoothstep(14.,62.,range));
- grassBase=mix(grassBase,mix(vec3(.062,.046,.026),vec3(.128,.100,.058),clod.y)*(.35+4.6*litter),thatch*(.36+.34*smoothstep(.48,.72,.6*grit.y+.4*clod.w)));
- grassBase*=mix(1.12,.60,thatch);
- // Turf takes the tone of the local country. Where grass is thin, open sand,
- // red earth or leaf litter shows, with wind ripples across the dunes.
- vec3 turfTone=grassBase*turfAtPlace(p);
- float loose=.61+.42*cloud.x+.31*clod.y+.30*(grit.x-.5)+.24*(sand.w-.5);
- vec3 scan=texture2D(trailMap,p*.171+(clod.xy-.5)*.11).rgb,scanB=texture2D(trailMap,mat2(.71,.70,-.70,.71)*p*.063).rgb;
- float earthy=mix(dot(scan,vec3(.3,.6,.1)),dot(scanB,vec3(.3,.6,.1)),.4);
- vec3 bareTone=bioSoil.rgb*loose*(.42+3.05*earthy);
- float dune=(1.-bioSoil.a)*smoothstep(.45,.6,bioSoil.r)*(1.-snow);
- float ripples=sin(dot(p,vec2(6.1,3.4))+4.*cloud.y+2.6*clod.x+sin(p.y*.7))*smoothstep(34.,9.,range);
- bareTone*=1.+.10*dune*ripples;
- float stones=(1.-bioSoil.a)*smoothstep(.70,.84,grit.x*.6+sand.z*.4)*(1.-dune)*(1.-snow);
- bareTone=mix(bareTone,bioRock.rgb*(.5+.7*grit.g),stones*.65);
- float turfShare=smoothstep(.0,.55,bioSoil.a*1.15-.42*(clod.z+.6*grit.y-.62));
- soil=mix(soil,mix(bareTone,turfTone,turfShare),grown*.95);
-
+ ${openGround}
  vec2 dirtUV=p*.302+(cloud.yz-.5)*.14;
  vec3 roadDust=texture2D(trailMap,dirtUV).rgb;
  vec2 looseNormal=texture2D(trailNormal,dirtUV).xy*2.-1.;
@@ -199,7 +175,7 @@ export const laneSurface=`
  soil=mix(soil,earthRoad,dryBank*(.86-.65*wet));
  soil=mix(soil,vec3(.068,.042,.023),loam*gritTrack*.7);
  // Fresh snow lies on everything but the packed wheel tracks and steep rock.
- vec3 snowTone=vec3(.70,.755,.825)*(.86+.16*cloud.x+.13*clod.y+.09*(grit.y-.5)+.05*(sand.x-.5));
+ ${snowGround}
  float drift=snow*(1.-cliff*.86)*(1.-waterline);
  soil=mix(soil,snowTone,drift*mix(1.,.80-.62*rut,dryBank));
  wet=mix(wet,.0,drift*.7);
@@ -254,6 +230,5 @@ export const laneSurface=`
  soil=mix(soil,paving,tar);
  float tarRoughness=clamp(.36+.39*tarR+.09*paint-.096*tyres-.07*binder,.35,.89);
  wet=mix(wet,.033+.14*binder,tar);
- vec2 looseB=texture2D(trailNormal,p*.171+(clod.xy-.5)*.11).xy*2.-1.;
- vec2 aggregateNormal=mix(looseNormal*.45*dryBank+looseB*(.55-.38*snow)*grown*(1.-turfShare*.55)*(1.-smoothstep(30.,80.,range)),tarN*.38,tar);
+ vec2 aggregateNormal=mix(looseNormal*.45*dryBank,tarN*.38,tar);
 `

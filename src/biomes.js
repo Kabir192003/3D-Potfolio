@@ -10,16 +10,17 @@ const assigned=[COAST,COAST,COAST,COAST,COAST,COAST,COAST,COAST,
  AUTUMN,BLOOM,SNOW,SAVANNA,DUNES,JUNGLE,JUNGLE,CANYON,SAVANNA,TROPIC,BLOOM,TROPIC,TROPIC,TROPIC]
 const count=9
 // Ground: open soil or turf colour, share of grass. Rock: cliff colour. Leaf: far canopy.
+// Lies: share of rock in layers, of leaf litter on the ground, and how damp the rock is.
 export const ground=[
- {soil:[.128,.166,.050],grass:1,rock:[.267,.223,.182],canopy:[.085,.135,.045],blade:[0xb9a959,0x72954f]},
- {soil:[.455,.180,.082],grass:.05,rock:[.500,.170,.074],canopy:[.130,.150,.060],blade:[0xc79a4e,0x9a8f45]},
- {soil:[.640,.440,.235],grass:.0,rock:[.560,.360,.190],canopy:[.140,.170,.070],blade:[0xd2b26a,0xa59a50]},
- {soil:[.740,.800,.880],grass:.04,rock:[.190,.200,.220],canopy:[.120,.180,.150],blade:[0xe8eef2,0xb9c9c2]},
- {soil:[.066,.125,.028],grass:1,rock:[.330,.330,.270],canopy:[.035,.105,.022],blade:[0x7fa03a,0x3f7a2c]},
- {soil:[.560,.450,.290],grass:.42,rock:[.420,.350,.250],canopy:[.075,.160,.035],blade:[0xb4b04e,0x6fa03e]},
- {soil:[.150,.190,.050],grass:1,rock:[.300,.240,.180],canopy:[.095,.150,.045],blade:[0xbfb45a,0x86a848]},
- {soil:[.215,.115,.040],grass:.75,rock:[.220,.200,.180],canopy:[.340,.105,.022],blade:[0xc08a3e,0x8f8a3c]},
- {soil:[.400,.270,.095],grass:.78,rock:[.420,.260,.150],canopy:[.165,.175,.055],blade:[0xdcb450,0xb89a42]}
+ {soil:[.128,.166,.050],grass:1,rock:[.267,.223,.182],lies:[.15,.42,.45],canopy:[.085,.135,.045],blade:[0xb9a959,0x72954f]},
+ {soil:[.455,.180,.082],grass:.05,rock:[.500,.170,.074],lies:[1,0,0],canopy:[.130,.150,.060],blade:[0xc79a4e,0x9a8f45]},
+ {soil:[.640,.440,.235],grass:.0,rock:[.560,.360,.190],lies:[.85,0,0],canopy:[.140,.170,.070],blade:[0xd2b26a,0xa59a50]},
+ {soil:[.740,.800,.880],grass:.04,rock:[.190,.200,.220],lies:[0,.1,.15],canopy:[.120,.180,.150],blade:[0xe8eef2,0xb9c9c2]},
+ {soil:[.066,.125,.028],grass:1,rock:[.330,.330,.270],lies:[0,.7,1],canopy:[.035,.105,.022],blade:[0x7fa03a,0x3f7a2c]},
+ {soil:[.560,.450,.290],grass:.42,rock:[.420,.350,.250],lies:[.7,.2,.3],canopy:[.075,.160,.035],blade:[0xb4b04e,0x6fa03e]},
+ {soil:[.150,.190,.050],grass:1,rock:[.300,.240,.180],lies:[.35,.3,.25],canopy:[.095,.150,.045],blade:[0xbfb45a,0x86a848]},
+ {soil:[.215,.115,.040],grass:.75,rock:[.220,.200,.180],lies:[.2,1,.4],canopy:[.340,.105,.022],blade:[0xc08a3e,0x8f8a3c]},
+ {soil:[.400,.270,.095],grass:.78,rock:[.420,.260,.150],lies:[.8,.12,.05],canopy:[.165,.175,.055],blade:[0xdcb450,0xb89a42]}
 ]
 // Colour of the living grass, relative to the turf of the green coast.
 export const turf=[[1,1,1],[2.5,1.7,1.45],[2.9,2.05,1.9],[3.1,2.9,5.4],[.60,.96,.52],[1.10,1.13,.74],[1.04,1.12,.84],[1.5,1.04,.76],[2.75,1.68,1.1]]
