@@ -1,6 +1,7 @@
 import * as T from 'three'
-import {sampleLand,distance,solid} from './land.js'
-import {districts,outposts} from './mainland.js'
+import {sampleLand,distance,solid,roadGap} from './land.js'
+import {districts,outposts,highway,register} from './mainland.js'
+import {decks,STREET} from './metromap.js'
 import {scene} from './art.js'
 import {detailLayer} from './detail.js'
 import {Masonry,townhouse,villageMaterial} from './village-models.js'
@@ -24,6 +25,20 @@ const iron=0x323834,cement=0xb6aea1,wood=0x634939
 const batches=[]
 export const villageStats={buildings:0,shops:0,towns:[],sites:[],hamlets:[]}
 
+// Metres left before something would stand too close to a road. Homes, steps, fences and parked cars
+// leave 3 m beside a country road and 14 m beside the highway, the expressway and its ramps.
+const express=new Map(),SQUARE=16,square=(x,z)=>floor(x/SQUARE)*1000+floor(z/SQUARE)
+for(const [line,keep,half] of [[highway,14],...decks.map(d=>[d.line,d.half===STREET?6:14,d.half])])for(let i=1;i<line.length;i++){
+ const p=line[i-1],q=line[i],off=(half??p.half)+keep,wider=(half??q.half)+keep-off
+ register(express,{x:p.x,z:p.z,dx:q.x-p.x,dz:q.z-p.z,off,wider},off+max(0,wider)+6,SQUARE,square)
+}
+export function spare(x,z){
+ let best=roadGap(x,z,highway)-3
+ for(const s of express.get(square(x,z))||[]){
+  const u=x-s.x,v=z-s.z,t=min(1,max(0,(u*s.dx+v*s.dz)/(s.dx*s.dx+s.dz*s.dz||1)));best=min(best,hypot(u-t*s.dx,v-t*s.dz)-s.off-t*s.wider)
+ }
+ return best
+}
 // Around each stop, sample the actual approach and departure tangents in
 // order along the loop, including the seam between the last and first points.
 function street(p){
@@ -34,7 +49,7 @@ function street(p){
  const list=[]
  for(let i=-reach;i<=reach;i++){
   const a=at(i-1),b=at(i+1),q=at(i)
-  list.push({x:q.x,z:q.z,i,yaw:Math.atan2(a.z-b.z,b.x-a.x)})
+  list.push({x:q.x,z:q.z,i,half:q.half||3.95,extra:q.extra||0,yaw:Math.atan2(a.z-b.z,b.x-a.x)})
  }
  return list
 }
@@ -47,8 +62,9 @@ function overlaps(a,b){
  return abs(dx*a.c-dz*a.s)<a.w+t*b.w+u*b.d&&abs(dx*a.s+dz*a.c)<a.d+t*b.d+u*b.w&&
   abs(dx*b.c-dz*b.s)<b.w+t*a.w+u*a.d&&abs(dx*b.s+dz*b.c)<b.d+t*a.d+u*a.w
 }
+// setback: free ground between the edge of the road and whatever stands out furthest in front.
 function survey(p,side,m,lots,clear,setback,steep=1.65){
- const r=side===1?p.yaw:p.yaw+PI,c=cos(r),s=sin(r),offset=setback+m.d/2
+ const r=side===1?p.yaw:p.yaw+PI,c=cos(r),s=sin(r),offset=p.half+setback+m.front+m.d/2
  const x=p.x-offset*s,z=p.z-offset*c
  if(!clear(x,z))return
  const lot={x,z,r,c,s,w:m.w/2+.34,d:m.d/2+.36}
@@ -57,7 +73,7 @@ function survey(p,side,m,lots,clear,setback,steep=1.65){
  for(const a of [-1,-.5,0,.5,1])for(const b of [-1,0,1]){
   const u=x+c*a*lot.w+s*b*lot.d,v=z-s*a*lot.w+c*b*lot.d
   const y=sampleLand(u,v)
-  if(!clear(u,v)||distance(u,v)<5.57||y<.075)return
+  if(!clear(u,v)||y<.075||spare(u,v)<0||b===1&&spare(u+s*(m.front-.36),v+c*(m.front-.36))<0)return
   low=min(low,y);high=max(high,y)
   if(b===1){
    lintel=max(lintel,y)
@@ -113,9 +129,9 @@ function local(p,side,d){
 function walk(g,path,side,start,end,register){
  let prev,length=0
  for(let i=start;i<=end;i++){
-  const p=path[i],a=local(p,side,4.26),b=local(p,side,4.47),c=local(p,side,7.18)
+  const p=path[i],e=p.extra,a=local(p,side,4.26+e),b=local(p,side,4.47+e),c=local(p,side,8.3+e)
   if(distance(a[0],a[2])<4.04||distance(c[0],c[2])<6.12||
-   min(a[1],b[1],c[1])<.17||abs(a[1]-c[1])>.48){prev=null;continue}
+   spare(c[0],c[2])<0||min(a[1],b[1],c[1])<.17||abs(a[1]-c[1])>.6){prev=null;continue}
   const low=[a[0],a[1]-.5,a[2]]
   if(prev){
    const u=prev.a,v=prev.b,w=prev.c
@@ -124,9 +140,9 @@ function walk(g,path,side,start,end,register){
     const first=side>0?prev:{a,b,c,low},next=side>0?{a,b,c,low}:prev
     g.quad(cement,7,first.low,next.low,next.a,first.a,d,.5,length)
     g.quad(cement,7,first.a,next.a,next.b,first.b,d,.21,length)
-    g.quad(0x998e7e,7,first.b,next.b,next.c,first.c,d,2.71,length)
+    g.quad(0x998e7e,7,first.b,next.b,next.c,first.c,d,3.83,length)
     length+=d
-    register((a[0]+u[0]+c[0]+w[0])/4,(a[2]+u[2]+c[2]+w[2])/4,p.yaw,d/2+.43,1.75)
+    register((a[0]+u[0]+c[0]+w[0])/4,(a[2]+u[2]+c[2]+w[2])/4,p.yaw,d/2+.43,2.3)
    }
   }
   prev={a,b,c,low}
@@ -176,7 +192,7 @@ export function villages(reserve,clear){
     let id=shop?6+shopNo%6:floor(rand()*6)
     if(id===house)id=(id+1)%6
     const model=models[id]
-    const lot=survey(p,side,model,lots,clear,6.87+(shop?.12:.29)*rand())
+    const lot=survey(p,side,model,lots,clear,3.05+(shop?.12:.29)*rand())
     if(!lot)continue
     house=id
     const {x,y,z,r,c,s,w,d,door}=lot
@@ -206,7 +222,7 @@ export function villages(reserve,clear){
     }
     if(rand()<.67){
      const u=x+s*(deep+.69)+c*2,v=z+c*(deep+.69)-s*2
-     if(distance(u,v)>5.68)install(rand()<.25?extras.bench:extras.planter,u,sampleLand(u,v)+.14,v,r)
+     if(spare(u,v)>.3)install(rand()<.25?extras.bench:extras.planter,u,sampleLand(u,v)+.14,v,r)
     }
     j+=3
    }
@@ -218,7 +234,7 @@ export function villages(reserve,clear){
    let last=null
    for(let i=start+2;i<end;i+=side===1?14:11){
     const p=path[i],r=p.yaw+(side===1?0:PI)
-    const [x,y,z]=local(p,side,4.89)
+    const [x,y,z]=local(p,side,4.89+p.extra)
     if(!clear(x,z)||distance(x,z)<4.61||y<.2)continue
     const pole=side===1
     install(pole?extras.pole:extras.lamp,x,y-.09,z,r)
@@ -228,7 +244,7 @@ export function villages(reserve,clear){
    }
   }
   for(const p of lots)reserve(p.x,p.z,hypot(p.w,p.d)+.58)
-  for(let j=0;j<walks.length;j+=2)reserve(walks[j].x,walks[j].z,2.76)
+  for(let j=0;j<walks.length;j+=2)reserve(walks[j].x,walks[j].z,3.1)
   const group=new T.Group()
   group.matrixAutoUpdate=false
   for(const [m,items] of groups){
@@ -244,6 +260,19 @@ export function villages(reserve,clear){
   for(const m of group.children){m.matrixAutoUpdate=false;m.receiveShadow=true;m.castShadow=true}
   batches.push({group,x:town.x,z:town.z})
   villageStats.buildings+=info.buildings;villageStats.shops+=info.shops;villageStats.towns.push(info)
+ }
+}
+// The principal house backs away until its steps leave the road free as well.
+function seat(p,m,clear){
+ const c=cos(p.r),s=sin(p.r)
+ for(let back=0;back<16;back+=.8)for(const along of [0,2,-2,5,-5,8,-8]){
+  const x=p.x-s*back+c*along,z=p.z-c*back-s*along;let low=1e9,high=-1e9,ok=true
+  for(const a of [-1,-.5,0,.5,1])for(const b of [-1,0,1]){
+   const v=b*(m.d/2+.4)+(b===1?m.front:0),u=x+c*a*(m.w/2+.4)+s*v,w=z-s*a*(m.w/2+.4)+c*v,y=sampleLand(u,w)
+   if(spare(u,w)<0||y<.2||hypot(u-p.x,w-p.z)>8.4&&!clear(u,w))ok=false
+   low=min(low,y);high=max(high,y)
+  }
+  if(ok&&high-low<2.4)return {x,z,y:high-.12,r:p.r,c,s,w:m.w/2+.6,d:m.d/2+.6}
  }
 }
 // Every other settlement: six to ten homes in the local manner along both sides of
@@ -263,16 +292,16 @@ function hamlets(mat,clear,reserve){
    solid(x,y-1.9,z,m.w,m.h+1.9,m.d+.2,r);recordPlot(x,z,r,m.w+.4,m.d+.5);skyline(x,y-.4,z,r,m.w,m.h*.74,m.d,tone);villageStats.buildings++;count++
   }
   const main=principals.find(q=>q.town===town)
-  if(main){const m=get(kinds[0],homestead);build(m,main.x,main.y,main.z,main.r);lots.push({x:main.x,z:main.z,c:cos(main.r),s:sin(main.r),w:m.w/2+.6,d:m.d/2+.6,r:main.r,y:main.y})}
-  const spare=lots.length
+  if(main){const m=get(kinds[0],homestead),q=seat(main,m,clear);if(q){build(m,q.x,q.y,q.z,q.r);lots.push(q)}}
+  const first=lots.length
   for(const side of [-1,1])for(let j=2;j<path.length-2;j++){
-   const kind=kinds[turn%kinds.length],m=get(kind,homestead),lot=survey(path[j],side,m,lots,clear,8.4+5.5*rand(),2.5)
+   const kind=kinds[turn%kinds.length],m=get(kind,homestead),lot=survey(path[j],side,m,lots,clear,3.3+5*rand(),2.5)
    if(!lot)continue
    turn++;lots.push(lot);build(m,lot.x,lot.y,lot.z,lot.r);j+=3+floor(rand()*4)
   }
   // Yards come after all the houses, on ground that is still free.
-  const free=(x,z,r)=>clear(x,z)&&distance(x,z)>5.4+r&&!lots.some(q=>{const a=x-q.x,b=z-q.z;return abs(a*q.c-b*q.s)<q.w+r&&abs(a*q.s+b*q.c)<q.d+r})
-  for(const q of lots.slice(spare)){
+  const free=(x,z,r)=>clear(x,z)&&spare(x,z)>r&&!lots.some(q=>{const a=x-q.x,b=z-q.z;return abs(a*q.c-b*q.s)<q.w+r&&abs(a*q.s+b*q.c)<q.d+r})
+  for(const q of lots.slice(first)){
    const at=(u,v)=>[q.x+q.c*u+q.s*v,q.z-q.s*u+q.c*v],place=(k,make,u,v,r,size)=>{const [x,z]=at(u,v);if(!free(x,z,size))return false;const y=sampleLand(x,z);if(y<.2)return false;put(get(k,make),x,y,z,r);return [x,y,z]}
    const s=rand()<.5?1:-1
    if(rand()<.55){const p=place('woodpile',yard,s*(q.w+1.1),-.4,q.r+Math.PI/2,.7);if(p)solid(p[0],p[1]-.2,p[2],1.2,1.5,2.7,q.r)}
@@ -280,7 +309,7 @@ function hamlets(mat,clear,reserve){
    else if(rand()<.7)place('beds',yard,-s*(q.w+3),-1,q.r,2)
    // Rails along the front of the plot, open at the gate.
    for(let u=-q.w-1;u<=q.w+1;u+=2.44)if(abs(u)>1.6)place('fence',yard,u,q.d+2.2,q.r+(rand()-.5)*.03,.25)
-   if(rand()<.62){const [x,z]=at(s*(q.w+1.9),q.d-1.2);if(free(x,z,1.7)&&abs(sampleLand(x,z)-sampleLand(...at(s*(q.w+1.9),q.d+1.2)))<.5){const y=sampleLand(x,z),r=q.r-Math.PI/2+(rand()-.5)*.2;cars.push({x,y,z,r,v:everycar[floor(rand()*everycar.length)],c:floor(rand()*99)});solid(x,y,z,4.3,1.45,1.75,r)}}
+   if(rand()<.62){const [x,z]=at(s*(q.w+1.9),q.d-1.2);if(free(x,z,2.2)&&abs(sampleLand(x,z)-sampleLand(...at(s*(q.w+1.9),q.d+1.2)))<.5){const y=sampleLand(x,z),r=q.r-Math.PI/2+(rand()-.5)*.2;cars.push({x,y,z,r,v:everycar[floor(rand()*everycar.length)],c:floor(rand()*99)});solid(x,y,z,4.3,1.45,1.75,r)}}
   }
   for(const p of lots)reserve(p.x,p.z,hypot(p.w,p.d)+.5)
   for(const p of cars)reserve(p.x,p.z,2.8)
