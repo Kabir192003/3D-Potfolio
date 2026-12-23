@@ -18,13 +18,18 @@ const half=(axis,i)=>lines[axis][i]===0?AVENUE:STREET
 export const grid=[]
 {
  const [w,e]=[-246,246],[n,s]=[-178,178],r=26,loop=[]
- for(const [cu,cv,a0] of [[e-r,n+r,-PI/2],[e-r,s-r,0],[w+r,s-r,PI/2],[w+r,n+r,PI]])for(let i=0;i<=6;i++)loop.push([cu+r*cos(a0+i*PI/12),cv+r*sin(a0+i*PI/12)])
+ for(const [cu,cv,a0] of [[e-r,n+r,-PI/2],[e-r,s-r,0],[w+r,s-r,PI/2],[w+r,n+r,PI]]){
+  for(let i=0;i<=6;i++)loop.push([cu+r*cos(a0+i*PI/12),cv+r*sin(a0+i*PI/12)])
+  // Extra points hold the long sides straight.
+  const a=a0+PI/2,x=cu+r*cos(a),y=cv+r*sin(a),dx=-sin(a),dy=cos(a),far=abs(dx)>.5?2*(e-r):2*(s-r)
+  for(const f of [6,16,far/2,far-16,far-6])loop.push([x+dx*f,y+dy*f])
+ }
  grid.push({name:'Bayside Drive',half:STREET,loop:true,points:loop})
  for(const u of lines.u.slice(1,-1)){
   const end=abs(u)===164?89:178
-  grid.push({name:u?'':'Central Avenue',half:u?STREET:AVENUE,u,points:[[u,-178],[u,-89],[u,0],[u,89],...(end>89?[[u,178]]:[])]})
+  grid.push({name:u?'':'Central Avenue',half:u?STREET:AVENUE,u,points:[[u,u?-178:-174],[u,-89],[u,0],[u,89],...(end>89?[[u,u?178:174]]:[])]})
  }
- for(const v of lines.v.slice(1,-1))grid.push({name:v?'':'Harbour Avenue',half:v?STREET:AVENUE,v,points:[-246,-164,-82,0,82,164,246].map(u=>[u,v])})
+ for(const v of lines.v.slice(1,-1))grid.push({name:v?'':'Harbour Avenue',half:v?STREET:AVENUE,v,points:[v?-246:-242,-164,-82,0,82,164,v?246:242].map(u=>[u,v])})
 }
 export const lots=[]
 for(let i=0;i<6;i++)for(let j=0;j<4;j++){

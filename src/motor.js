@@ -5,7 +5,7 @@ import {inWild,wildKind,extraHandling,inPlay,patchSilt} from './surfaces.js'
 Object.assign(handling,extraHandling)
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
-import {bounds,V,solids,props,terrain,trailBodies,stops,clamp,tide,distance,height,roadHeight,visibleHeight,FORD,WATER,abs,hypot,min,max} from './land.js'
+import {bounds,V,solids,props,terrain,trailBodies,stops,clamp,tide,distance,height,roadHeight,groundBelow,FORD,WATER,abs,hypot,min,max} from './land.js'
 const sinusoid=t=>Math.sin(12*t),tint=new T.Color()
 export const ready=R.init(),dt=1/90,radius=.621,extension=.5,axle=1.34+extension
 // The truck is modelled a quarter larger than life. Draw it at the size of a
@@ -274,9 +274,9 @@ export class Motor{
  draw({car,body,shade,wheels,lights,signals,extras},brake,alpha=1){
  if(body)body.rotation.set(this.roll,0,this.pitch,'XYZ')
  car.position.lerpVectors(this.before,this.body.translation(),alpha);car.quaternion.copy(this.oldQ).slerp(new T.Quaternion().copy(this.body.rotation()),alpha)
- let p=car.position,h=visibleHeight(p.x,p.z)
+ let p=car.position,ground=(x,z)=>groundBelow(x,z,p.y),h=ground(p.x,p.z)
  shade.position.set(p.x,h+(this.road?.09:.042),p.z)
- const grade=V(visibleHeight(p.x-.5,p.z)-visibleHeight(p.x+.5,p.z),1,visibleHeight(p.x,p.z-.5)-visibleHeight(p.x,p.z+.5)).normalize()
+ const grade=V(ground(p.x-.5,p.z)-ground(p.x+.5,p.z),1,ground(p.x,p.z-.5)-ground(p.x,p.z+.5)).normalize()
  shade.quaternion.setFromUnitVectors(V(0,1,0),grade).multiply(new T.Quaternion().setFromEuler(new T.Euler(-Math.PI/2,new T.Euler().setFromQuaternion(car.quaternion,'YXZ').y,0,'YXZ')))
  shade.material.opacity=max(0,.83-max(car.position.y-h,0)*.171);shade.visible=!this.water
  for(let {s,indicator} of signals)indicator.visible=(this.stuck||this.signal===-s)&&this.phase<.335

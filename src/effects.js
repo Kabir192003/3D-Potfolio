@@ -1,10 +1,28 @@
 import {wake} from './waves.js'
 import {axle,extension,size,gauge,seat} from './motor.js'
 import * as T from 'three'
-import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,clamp,smooth,tide,WATER,visibleHeight,onBridge} from './land.js'
+import {metro} from './metromap.js'
+import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,clamp,smooth,tide,WATER,visibleHeight,groundBelow,onBridge} from './land.js'
 import {scene,mesh,group,lights,windows,beacons,glow,basic,cream} from './art.js'
 import {air,skyState} from './sky.js'
 import {setFocus} from './nature.js'
+// The key light looks up both shadow maps. The wide one is the second in the list.
+T.ShaderChunk.shadowmap_pars_fragment+=`
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
+ float wideShade(){
+  vec3 c=vDirectionalShadowCoord[1].xyz;c.z+=directionalLightShadows[1].shadowBias;
+  vec2 edge=min(c.xy,1.-c.xy);if(min(edge.x,edge.y)<0.||c.z>1.)return 1.;
+  vec2 s=directionalLightShadows[1].shadowMapSize,t=c.xy*s-.5,f=fract(t),uv=(floor(t)+.5)/s,o=1./s;
+  float a=mix(texture2DCompare(directionalShadowMap[1],uv,c.z),texture2DCompare(directionalShadowMap[1],uv+vec2(o.x,0.),c.z),f.x);
+  float b=mix(texture2DCompare(directionalShadowMap[1],uv+vec2(0.,o.y),c.z),texture2DCompare(directionalShadowMap[1],uv+o,c.z),f.x);
+  return mix(1.,mix(a,b,f.y),smoothstep(0.,.03,min(edge.x,edge.y)));
+ }
+#endif
+`
+T.ShaderChunk.lights_fragment_begin=T.ShaderChunk.lights_fragment_begin.replace(/(#if \( NUM_DIR_LIGHTS > 0 \)[\s\S]*?)(RE_Direct\()/,`$1#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1 && ( UNROLLED_LOOP_INDEX < 1 )
+  if(receiveShadow)directLight.color*=wideShade();
+  #endif
+  $2`)
 const color=c=>new T.Color(c)
 // A projected dipped beam in the headlight projector's coordinate system.
 function beamPattern(){
@@ -32,7 +50,13 @@ export class Daylight {
  sun.shadow.normalBias=.019;sun.shadow.bias=-.00007;sun.shadow.radius=2
  this.sky=new T.HemisphereLight(0xfffaff,0xffdbcd,1.58)
  this.fill=new T.DirectionalLight(0xbde9ff,.51);this.fill.position.set(6,5,-12)
- scene.add(sun,sun.target,this.sky,this.fill)
+ // A second map covers the wide view: towers, houses and tree crowns out to 170 m,
+ // or a whole city. It moves in steps and only then is it drawn again.
+ const far=this.far=new T.DirectionalLight(0xffffff,0);far.castShadow=true
+ far.shadow.mapSize.set(2048,2048);far.shadow.autoUpdate=false
+ Object.assign(far.shadow.camera,{near:1,far:900});far.shadow.bias=-.0011;far.shadow.normalBias=.35
+ this.farDir=V();this.farHalf=0;this.farDue=false
+ scene.add(sun,sun.target,far,far.target,this.sky,this.fill)
  this.local=Array.from({length:3},()=>{let b=new T.PointLight(0xffa12f,0,8.4,1.68);scene.add(b);return b})
  this.lenses=rig.extras
  this.auxLens=rig.aux.lens;this.auxState=0
@@ -75,6 +99,14 @@ export class Daylight {
   anchor.addScaledVector(axis,Math.round(v/size)*size-v)
  }
  sun.position.copy(anchor).addScaledVector(dir,72)
+ const town=Math.hypot(follow.x-metro.x,follow.z-metro.z)<620,half=town?345:170,far=this.far
+ const cx=town?metro.x:Math.round(follow.x/24)*24,cz=town?metro.z:Math.round(follow.z/24)*24
+ if(half!==this.farHalf||cx!==far.target.position.x||cz!==far.target.position.z||this.farDir.dot(dir)<.99993){
+  this.farHalf=half;this.farDir.copy(dir)
+  far.target.position.set(cx,town?20:follow.y,cz);far.position.copy(far.target.position).addScaledVector(dir,450)
+  Object.assign(far.shadow.camera,{left:-half,right:half,top:half,bottom:-half});far.shadow.camera.updateProjectionMatrix()
+  far.shadow.needsUpdate=true;this.farDue=true
+ }
  sun.intensity=5.35*smooth(altitude,-.04,.29)+night*.68
  sun.color.copy(air.radiance.value)
  this.sky.color.set(0xb4d3ff).lerp(color(0xffddbe),warm*.42).lerp(color(0x739bd8),night)
@@ -126,7 +158,7 @@ export function contactShadows({car,shade,wheels,extras},road){
  for(const [i,w] of wheels.entries()){
   const patch=extras.footprints[i]
   const c=patch.position.set(w.position.x*size,w.position.y*size+seat,w.position.z*gauge).applyQuaternion(car.quaternion).add(car.position)
-  const base=visibleHeight(c.x,c.z)
+  const base=groundBelow(c.x,c.z,c.y)
   patch.material.opacity=.93*(1-smooth(c.y-base,.65,1.2))
   patch.visible=base>WATER&&patch.material.opacity>.01
   if(patch.visible){
@@ -193,7 +225,7 @@ export function effects(car,shaderWater=false){
  let r=V(-axle*size,-.68,s*1.092*gauge).applyQuaternion(car.quaternion).add(p),i=s<0?0:1
  const kind=m.contacts.find(c=>c.i===i*2)?.kind
  const slush=kind==='slush',wet=slush||kind==='mud'
- r.y=visibleHeight(r.x,r.z)+.065
+ r.y=groundBelow(r.x,r.z,r.y)+.065
  if(m.water&&t>stir){
  ripple(r.x,r.z)
  const sideways=V(0,0,s).applyQuaternion(car.quaternion)
@@ -238,7 +270,7 @@ export function effects(car,shaderWater=false){
  for(let k=0;k<4;k++){
  const u=(k%2?1:-1)*(.5*len+.018),v=(k<2?1:-1)*width
  const x=dx*u-dz*v,z=dz*u+dx*v
- vertices.setXYZ(k,x,visibleHeight(x+q.position.x,z+q.position.z)-q.position.y+(m.road?.075:.03),z)
+ vertices.setXYZ(k,x,groundBelow(x+q.position.x,z+q.position.z,p.y)-q.position.y+(m.road?.075:.03),z)
  }
  vertices.needsUpdate=true;q.material.side=T.DoubleSide
  q.visible=true;q.life=1;q.density=wet?.54:sliding?.41:m.dirt>.2?.33:.167

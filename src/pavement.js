@@ -99,7 +99,12 @@ export async function preparePavement(){
   const img=new Image()
   img.src=src
   await img.decode()
-  const t=new T.Texture(img)
+  return img
+ })
+ const scans=await Promise.all(images)
+ scans.forEach((img,i)=>{
+  if(keys[i]==='tarRough')return
+  const t=new T.Texture(keys[i]==='tarNormal'?packed(img,scans[2]):img)
   t.wrapS=t.wrapT=T.RepeatWrapping
   t.anisotropy=i===0||i===3?8:4
   t.colorSpace=keys[i].endsWith('Map')?T.SRGBColorSpace:T.NoColorSpace
@@ -107,13 +112,24 @@ export async function preparePavement(){
   pavement[keys[i]]=uniform(t)
  })
  Object.assign(pavement,bakeLanes(),{cityFrame:uniform(new T.Vector4(...cityFrame)),cityHalf:uniform(new T.Vector2(...cityHalf))})
- await Promise.all(images)
+}
+// The ground samples as many textures as WebGL allows in one draw, so the
+// roughness scan rides in the blue channel of the normal map.
+function packed(normal,rough){
+ const w=normal.width,h=normal.height,read=img=>{
+  const c=document.createElement('canvas');c.width=w;c.height=h
+  const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,w,h);return [c,g,g.getImageData(0,0,w,h)]
+ }
+ const [canvas,g,a]=read(normal),b=read(rough)[2].data
+ for(let i=0;i<a.data.length;i+=4)a.data[i+2]=b[i]
+ g.putImageData(a,0,0)
+ return canvas
 }
 
 // High frequency material detail uses filtered scans. The longer wavelength
 // variations, repairs and marking wear are independent of the tile repeat.
 export const lanePrelude=`
- uniform sampler2D pageMap,roadField,tarMap,tarNormal,tarRough,trailMap,trailNormal,grassMap;
+ uniform sampler2D pageMap,roadField,tarMap,tarNormal,trailMap,trailNormal,grassMap;
  uniform vec4 roadSize,cityFrame;uniform vec2 cityHalf;
  uniform vec3 roadPage;
  vec4 laneAt(vec2 pos){
@@ -195,8 +211,9 @@ export const laneSurface=`
  float wear=smoothstep(.31,.7,clod.r*.41+cloud.g*.59);
  vec3 ballast=mix(texture2D(tarMap,tarUV).rgb,texture2D(tarMap,secondary).rgb,wear*.83);
  float dust=dot(ballast,vec3(.25,.55,.2));
- vec2 tarN=texture2D(tarNormal,tarUV).xy*2.-1.;
- float tarR=texture2D(tarRough,tarUV).r;
+ vec3 tarScan=texture2D(tarNormal,tarUV).xyz;
+ vec2 tarN=tarScan.xy*2.-1.;
+ float tarR=tarScan.z;
  float aggregate=clamp(.089+1.05*(dust-.097),.023,.28);
  float mottling=.81+.31*cloud.g+.14*(clod.r-.5)+.19*(grit.a-.5);
  float tarEdge=smoothstep(3.19,3.78,lateral+breakUp);

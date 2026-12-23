@@ -1,3 +1,4 @@
+import {crownShadows} from './backcountry.js'
 import {detailLayer,updateDetail} from './detail.js'
 import {VehicleProbe} from './materials.js'
 import * as T from 'three'
@@ -202,13 +203,15 @@ export class CoastalRenderer {
   this.turf?.update(camera,this.full?this.tier:2)
   const t=air.clockTime.value,light=night+air.dusk.value*.5
   const moved=this.shadowCar.distanceToSquared(renderer.car.position)
-  const shadowDue=t-this.shadowTime>=(moved>.001?.032:.081)||moved>.42||Math.abs(this.shadowLight-light)>.026
+  const shadowDue=t-this.shadowTime>=(moved>.001?.032:.081)||moved>.42||Math.abs(this.shadowLight-light)>.026||renderer.light.farDue
   this.probe.capture(renderer,scene,this.full)
   const auto=renderer.shadowMap.autoUpdate
   renderer.shadowMap.autoUpdate=auto&&shadowDue
   if(shadowDue){
    this.shadowTime=t;this.shadowCar.copy(renderer.car.position);this.shadowLight=light
   }
+  // Tree crowns join the wide map while it is being drawn.
+  const wide=renderer.light.farDue;if(wide){renderer.light.farDue=false;crownShadows(true)}
   const reflected=this.mirror.capture(renderer,scene,camera,this.full)
   // The key's projection is independent of the view. Render its map once.
   if(reflected)renderer.shadowMap.autoUpdate=false
@@ -216,6 +219,7 @@ export class CoastalRenderer {
   renderer.setRenderTarget(this.full?this.frame:null)
   renderer.render(scene,camera)
   renderer.shadowMap.autoUpdate=auto
+  if(wide)crownShadows(false)
   if(!this.full)return
   const u=this.blur.uniforms
   screen.material=this.blur

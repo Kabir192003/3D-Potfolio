@@ -1,0 +1,58 @@
+// City traffic: every lane is free of walls, piers and posts, neighbouring lanes never
+// touch, cars stop for a parked player, and a struck car becomes a loose body.
+import assert from 'node:assert/strict'
+global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){}})})}
+const {buildWorld}=await import('./src/world.js')
+const {solids,V}=await import('./src/land.js')
+buildWorld()
+const {Motor,ready,dt}=await import('./src/motor.js')
+const {Traffic}=await import('./src/traffic.js')
+const {metro}=await import('./src/metromap.js')
+await ready
+const {hypot,cos,sin,abs}=Math
+const m=new Motor(),t=new Traffic(m)
+// 1. Sweep a bus along the wide loops and a van along the others.
+const cells=new Map(),key=(x,z)=>Math.floor(x/20)*10000+Math.floor(z/20)
+for(const o of solids)if(o.z>1000&&hypot(o.x-metro.x,o.z-metro.z)<520){
+ const r=hypot(o.w,o.d)/2+7
+ for(let x=Math.floor((o.x-r)/20);x<=Math.floor((o.x+r)/20);x++)for(let z=Math.floor((o.z-r)/20);z<=Math.floor((o.z+r)/20);z++){const k=x*10000+z;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(o)}
+}
+const corners=(x,z,yaw,L,W)=>[[1,1],[1,-1],[-1,-1],[-1,1]].map(([a,b])=>[x+cos(yaw)*a*L/2+sin(yaw)*b*W/2,z-sin(yaw)*a*L/2+cos(yaw)*b*W/2])
+const apart=(p,q)=>{for(const s of [p,q])for(let i=0;i<4;i++){const a=s[i],b=s[(i+1)%4],nx=b[1]-a[1],nz=a[0]-b[0],f=r=>r.map(c=>c[0]*nx+c[1]*nz),u=f(p),v=f(q);if(Math.max(...u)<Math.min(...v)||Math.max(...v)<Math.min(...u))return true}return false}
+const bad=new Set();let checked=0
+for(const [li,lane] of t.lanes.entries()){
+ const v=lane.length<900?{L:4.8,W:1.88,H:2.08}:{L:10.8,W:2.5,H:3.05}
+ for(let i=0;i<lane.pts.length;i+=2){
+  const c={v,lane,s:i*1.5};t.place(c);const box=corners(c.x,c.z,c.yaw,v.L,v.W);checked++
+  for(const o of cells.get(key(c.x,c.z))||[]){
+   if(o.tilt||o.y+o.h<c.y+.4||o.y>c.y+v.H)continue
+   if(!apart(box,corners(o.x,o.z,o.r||0,o.w,o.d)))bad.add(`lane ${li} at ${c.x.toFixed(1)} ${c.z.toFixed(1)} meets a collider at ${o.x.toFixed(1)} ${o.z.toFixed(1)} (${o.w.toFixed(1)} x ${o.h.toFixed(1)} x ${o.d.toFixed(1)})`)
+  }
+ }
+}
+console.log(t.lanes.length,'lanes,',t.cars.length,'vehicles,',checked,'positions checked')
+for(const b of [...bad].slice(0,20))console.log(b)
+assert.equal(bad.size,0,'traffic lanes run into scenery')
+// 2. Let the city run: no two cars may overlap, whichever lanes they use.
+const far=t.lanes[0].cars[0];m.reset(0,{x:metro.x+3,z:metro.z-20,yaw:Math.PI/2})
+let closest=9
+for(let k=0;k<90*40;k++){
+ t.step(dt)
+ if(k%45===0)for(let i=0;i<t.cars.length;i++)for(let j=i+1;j<t.cars.length;j++){
+  const a=t.cars[i],b=t.cars[j];if(abs(a.y-b.y)>3||hypot(a.x-b.x,a.z-b.z)>12)continue
+  assert(apart(corners(a.x,a.z,a.yaw,a.v.L,a.v.W),corners(b.x,b.z,b.yaw,b.v.L,b.v.W)),`cars overlap at ${a.x.toFixed(1)} ${a.z.toFixed(1)}`)
+ }
+}
+// 3. A car behind a parked player waits.
+const lane=t.lanes.find(l=>l.length<700),c=lane.cars[0];c.s=60;c.speed=c.want;t.place(c)
+const at={v:c.v,lane,s:84};t.place(at);m.reset(0,{x:at.x,z:at.z,yaw:at.yaw})
+for(let k=0;k<90*6;k++){t.step(dt);m.step({})}
+const gap=hypot(c.x-m.body.translation().x,c.z-m.body.translation().z)
+console.log('stopped',gap.toFixed(1),'m behind the player at',(c.speed*3.6).toFixed(1),'km/h')
+assert(!c.loose&&c.speed<.5&&gap>3.5,'traffic must stop for the player')
+// 4. Ram it: the car is pushed away as a loose body.
+const q=m.body.translation(),x0=c.x,z0=c.z;m.body.setLinvel(V((c.x-q.x)*2.4,0,(c.z-q.z)*2.4),true)
+for(let k=0;k<90*2;k++){t.step(dt);m.step({})}
+console.log('pushed',hypot(c.x-x0,c.z-z0).toFixed(2),'m')
+assert(c.loose&&hypot(c.x-x0,c.z-z0)>.4,'a struck car must move')
+process.exit(0)

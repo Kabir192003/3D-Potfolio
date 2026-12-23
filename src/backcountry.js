@@ -14,6 +14,7 @@ import {detailLayer} from './detail.js'
 import {plantFar,models} from './forest.js'
 import {townGround} from './citymap.js'
 import {buildCity,cityView,cityStats} from './city.js'
+import {buildMetro,metroView,metroStats} from './metro.js'
 import {biomeKind,openness,fieldAt,COAST,CANYON,DUNES,SNOW,JUNGLE,TROPIC,BLOOM,AUTUMN,SAVANNA} from './biomes.js'
 import {flora,isTree,lastKind,PALM,FANPALM,SAGUARO,AGAVE,ACACIA,MAPLE,BIRCH,SNOWPINE,GIANT,BANANA,FERN,REDROCK,DRYBUSH,CYPRESS,SNOWBUSH,SNOWROCK,LAVENDER,MARIGOLD,ROSE,SCREE} from './flora.js'
 
@@ -219,10 +220,16 @@ function bakeCountry(){
   tile.lists.clear()
  }
 }
+export function crownShadows(on){
+ for(const {group} of tiles.values())if(group?.parent)for(const m of group.children){
+  if(!m.isInstancedMesh||m.userData.stand?.leaves)continue
+  if(on){m.userData.cast=m.castShadow;m.castShadow=true}else m.castShadow=m.userData.cast
+ }
+}
 export function surroundings(pos){
  if((pos.x-center.x)**2+(pos.z-center.z)**2<9)return
  center.copy(pos)
- villageView(pos);cityView(pos)
+ villageView(pos);cityView(pos);metroView(pos)
  const radius=detailed?219:118
  for(const tile of tiles.values()){
   const {center:p,group}=tile
@@ -442,7 +449,11 @@ export function country(links,full){
   place(kind,x,z,size,x*1.7+z,1)
   if(kind!==AGAVE)solid(x,height(x,z)-.1,z,.35*size,3.5*size,.35*size)
  },clear)
- census.buildings+=villageStats.buildings+cityStats.buildings
+ if(full)buildMetro((kind,x,z,size)=>{
+  place(kind,x,z,size,x*1.7+z,1)
+  if(kind!==AGAVE)solid(x,height(x,z)-.1,z,.35*size,3.5*size,.35*size)
+ },reserve)
+ census.buildings+=villageStats.buildings+cityStats.buildings+metroStats.buildings
  waysides(clear,reserve,census,full)
  for(const [k,path] of roads.entries()){
   if(path.metro)continue

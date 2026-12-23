@@ -270,6 +270,12 @@ export function sampleLand(x,z,channel=0){
 export function visibleHeight(x,z){
  return onBridge(x,z)?.106:max(FORD,sampleLand(x,z))
 }
+// Ground below something at height y: the bridge deck when it is on or above
+// the deck, otherwise the land underneath.
+export function groundBelow(x,z,y){
+ const k=z>1000?deckAt(x,z):null
+ return k&&k.gap<.4&&y>k.y-1.4?k.y:visibleHeight(x,z)
+}
 export function groundGeometry(){
  const cells=[]
  const ochre=new T.Color(0xcf8c52),rust=new T.Color(0xa36945),shale=new T.Color(0x9a8271),peat=new T.Color(0x58372a),reed=new T.Color(0x7b8737)

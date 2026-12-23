@@ -6,7 +6,7 @@ import {preparePavement} from './pavement.js'
 import {eventsMenu,eventCount,districtRace,cameras,SpeedTraps,km} from './events.js'
 import {districts} from './mainland.js'
 import {surroundings} from './backcountry.js'
-import {visibleHeight,sampleLand} from './land.js'
+import {visibleHeight,groundBelow,sampleLand} from './land.js'
 import {prepareSky} from './sky.js'
 import {prepareClimate} from './climate.js'
 import {buildHorizon} from './horizon.js'
@@ -19,6 +19,7 @@ import {flags} from './ridge.js'
 import {Software} from './software.js'
 import * as T from 'three'
 import {scene,animations,buildCar} from './art.js'
+import {Traffic} from './traffic.js'
 import {roadLines,bounds,places} from './land.js'
 import {landEdge,landNames,placeInfo} from './open.js'
 import {route as planRoute} from './nav.js'
@@ -144,7 +145,7 @@ async function start(){
  buildWorld()
  const pad=new Pad(),run=new StageRun()
  let padState={},lastFlag=-2,practice=null
- let rig=buildCar(),motor=new Motor(),meadow=renderer.isWebGLRenderer?new Turf():new Meadow(),light=new Daylight(rig),fx=effects(rig.car,!!renderer.isWebGLRenderer),sound=new Music(),lap=new Lap()
+ let rig=buildCar(),motor=new Motor(),meadow=renderer.isWebGLRenderer?new Turf():new Meadow(),light=new Daylight(rig),fx=effects(rig.car,!!renderer.isWebGLRenderer),sound=new Music(),lap=new Lap(),traffic=new Traffic(motor)
  rig.extras.paint.color.set(finishes[trip.finish][1])
  const markers=raceMarkers(scene)
  const cut=clearView(scene,camera,rig.car)
@@ -605,7 +606,7 @@ async function start(){
  if(panel.open||document.hidden){requestAnimationFrame(frame);return}
  if(quality&&!ultra&&graphics&&budget.observe(delta*1000))resize()
  acc+=delta
- while(acc>=dt){motor.step(state);career.step(motor,dt);pressed=false;acc-=dt;lap.update(motor.body.translation(),motor.body.linvel(),dt);run.update(motor.body.translation(),motor.body.linvel(),dt);trip.update(motor.body.translation(),motor.body.linvel(),dt,motor.ground&&!motor.water)
+ while(acc>=dt){traffic.step(dt);motor.step(state);career.step(motor,dt);pressed=false;acc-=dt;lap.update(motor.body.translation(),motor.body.linvel(),dt);run.update(motor.body.translation(),motor.body.linvel(),dt);trip.update(motor.body.translation(),motor.body.linvel(),dt,motor.ground&&!motor.water)
  const trap=traps.sample(motor.body.translation(),abs(motor.speed)*3.6,motor.ground&&!motor.water)
  if(trap)note(trap)
  if(panel.open)break}
@@ -613,17 +614,18 @@ async function start(){
  if(state.gas||state.jump)moved=true
  const braking=state.brake||state.gas*motor.speed<0
  motor.draw(rig,braking,snap?1:acc/dt)
+ traffic.draw(vista?V(vista[0],0,vista[2]):rig.car.position)
  contactShadows(rig,motor.road)
  let pos=rig.car.position,v=motor.body.linvel()
  updateNav(pos,t)
- const speed=hypot(v.x,v.z),h=max(0,visibleHeight(pos.x,pos.z))
+ const speed=hypot(v.x,v.z),under=(x,z)=>groundBelow(x,z,pos.y),h=max(0,under(pos.x,pos.z))
 
  const digits=$('#digits'),kph=String(Math.round(speed*3.6))
  if(digits.textContent!==kph)digits.textContent=kph
  $('#needle').setAttribute('transform','rotate('+(min(270,speed*6.48)-135)+' 60 60)')
 
  if(view===1){
-  angle=rear.update(camera,follow,rig.car,visibleHeight,delta,snap)
+  angle=rear.update(camera,follow,rig.car,under,delta,snap)
   kick=0;snap=false
  }else if(view===2){
   follow.copy(pos);camera.position.copy(pos).add(V(0,43,23));angle=0;camera.lookAt(follow);snap=false
@@ -641,7 +643,7 @@ async function start(){
  for(let i=1;i<=12;i++){
   const u=i/12
   const x=follow.x+(camera.position.x-follow.x)*u,z=follow.z+(camera.position.z-follow.z)*u
-  camera.position.y=max(camera.position.y,follow.y+(visibleHeight(x,z)+.46-follow.y)/u)
+  camera.position.y=max(camera.position.y,follow.y+(under(x,z)+.46-follow.y)/u)
  }
  const fov=baseFov+min(speed,40)*.1+(state.boost&&state.gas>0?1.4:0)
  camera.fov+=(fov-camera.fov)*(1-Math.exp(-4*delta));camera.updateProjectionMatrix()
