@@ -61,7 +61,8 @@ for(let j=0;j<ROWS;j++)for(let i=0;i<COLUMNS;i++){
 }
 // Elevated expressway in world coordinates, with the road height as third value. From
 // the west bridge it passes downtown, swings west and runs all the way round the south.
-export const DECK=12,DECKHALF=6.1,RAMPHALF=4.1,BEND=53
+// Two lanes each way on the main deck.
+export const DECK=12,DECKHALF=8.3,RAMPHALF=4.1,BEND=53
 export function expressway(startY,endY){
  const p=[[172,1029,startY],[171.4,1036,startY+.12],[170.5,1047,startY+.55],[169,1066,startY+1.5],[167.5,1100,14.6],[166.6,1140,15.6],[166,1180,14.9],[166,1220,13.2],[166,1262,DECK],[166,1320,DECK],[166,1380,DECK],[166,1440,DECK],[166,1468,DECK]]
  const R=BEND,add=(x,z)=>p.push([x,z,DECK]),turn=(cx,cz,a0,a1)=>{for(let i=1;i<8;i++){const a=a0+(a1-a0)*i/8;add(cx+R*cos(a),cz+R*sin(a))}}

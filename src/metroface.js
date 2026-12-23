@@ -49,7 +49,7 @@ export function metroMaterial(){
    fc=face;at=(modelMatrix*vec4(position,1.)).xyz;facing=mat3(modelMatrix)*normal;facing=dot(facing,facing)>1e-6?normalize(facing):vec3(0.,1.,0.);
   `)
   s.fragmentShader=skyGLSL+`
-   uniform sampler2D signs,tarMap,tarNormal;
+   uniform sampler2D signs;uniform highp sampler2DArray tarMap,tarNormal;
    varying vec4 fc;varying vec3 at,facing;
    float gRough,gMetal,gGlass,gFres,gAO,gCoat;vec3 gGlow,gTilt,gInside;
    // What a curved car body mirrors: the sky, a soft line of buildings and the road.
@@ -222,16 +222,20 @@ export function metroMaterial(){
     }else if(kind<10.5||kind>16.5&&kind<17.5){
      bool deck=kind>16.;
      vec2 q=deck?p:at.xz-vec2(${f(metro.x)},${f(metro.z)});
-     vec2 w=at.xz;vec3 a=texture2D(tarMap,w*.31).rgb,b=texture2D(tarMap,mat2(.8,.6,-.6,.8)*w*.117).rgb;
-     vec3 tar=mix(a,b,.42);tar*=.62+.35*noiseAt(w*.09)+.12*noiseAt(w*.7);
+     vec2 w=at.xz;
+     // Fresh dark tarmac with the stains and cracks of a scan 30 m wide over it.
+     vec3 tar=vec3(.062,.064,.068)*mix(vec3(1.),texture(tarMap,vec3(w*.5,1.)).rgb*5.556,.8)*mix(vec3(1.),vec3(dot(texture(tarMap,vec3(mat2(.94,.342,-.342,.94)*w*.0334,2.)).rgb,vec3(1.85))),.5);tar*=.86+.22*noiseAt(w*.09)+.08*noiseAt(w*.7);
      float patchy=step(.70,hash(floor(w/vec2(7.,5.))))*step(.12,fract(w.x/7.))*step(fract(w.x/7.),.62)*step(.2,fract(w.y/5.))*step(fract(w.y/5.),.78);
      tar*=1.-.22*patchy;
      float paint=0.,amber=0.,near=99.,halfW=${f(STREET)};
      if(deck){
       float x=abs(q.x),edge=seed;
-      paint=stripe(abs(x-edge+.75),.075,fw.x);
-      if(edge>5.)paint=max(paint,stripe(x,.07,fw.x)*step(fract(q.y/12.),.5));
-      float polish=exp(-pow(abs(abs(x-(edge>5.?2.7:0.))-.78),2.)*7.);tar*=1.-.14*polish;
+      // The main deck carries the lanes of the highway, the arched bridges one each way.
+      bool wide=edge>7.;
+      paint=stripe(abs(x-edge+(wide?.35:.75)),.08,fw.x);
+      if(wide){paint=max(paint,stripe(abs(x-4.35),.075,fw.x)*step(fract(q.y/12.),.33));amber=stripe(abs(x-.3),.07,fw.x);}
+      else if(edge>5.)paint=max(paint,stripe(x,.07,fw.x)*step(fract(q.y/12.),.5));
+      float lane_=wide?min(abs(x-2.35),abs(x-6.15)):abs(x-(edge>5.?2.7:0.)),polish=exp(-pow(abs(lane_-.78),2.)*7.);tar*=1.-.14*polish;
       tar*=1.-.55*stripe(abs(mod(q.y,40.)-20.),.10,fw.y);
       col=tar;
      }else{
@@ -275,7 +279,7 @@ export function metroMaterial(){
      }
      float worn=.60+.55*texture2D(noiseMap,w*.35).r;worn*=.72+.4*fine;
      col=mix(col,vec3(.66,.655,.63),clamp(paint*worn,0.,.94));col=mix(col,vec3(.74,.46,.06),clamp(amber*worn,0.,.94));
-     vec3 n=texture2D(tarNormal,w*.31).xyz*2.-1.;gTilt=vec3(n.x,n.y,0.)*.55;
+     vec3 n=texture(tarNormal,vec3(w*.5,1.)).xyz*2.-1.;gTilt=vec3(n.x,n.y,0.)*.55;
      gRough=mix(.80,.60,paint)-.42*evening*smoothstep(.35,.75,noiseAt(w*.13));
     }else if(kind<11.5){
      vec4 t=texture2D(signs,p);col=t.rgb*.75;gRough=.35;
