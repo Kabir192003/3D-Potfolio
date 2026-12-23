@@ -628,7 +628,7 @@ async function start(){
  else if(options.get('menu')){menu.first=options.get('menu')==='home';if(menu.first)light.mode=cycle||'dusk';open(options.get('menu'),{bay:options.get('bay')||'cars'})}
  else if(!at&&!vista&&!target){light.mode=cycle||'dusk';open('home')}
  else menu.first=false
- if(options.has('debug'))window.game={play,motor,menu,game,hud,camera,light,rear,traffic,keys,room:()=>room,state:()=>({speed:motor.speed*3.6})}
+ if(options.has('debug'))window.game={play,motor,menu,game,hud,camera,light,rear,traffic,keys,renderer,graphics,scene,rig,room:()=>room,state:()=>({speed:motor.speed*3.6})}
  frame(performance.now());load.hidden=true
 }
 start().catch(e=>{
