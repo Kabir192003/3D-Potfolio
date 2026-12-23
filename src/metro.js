@@ -212,7 +212,17 @@ function loft(g,rings,kind){
   at.forEach(([e,f],k)=>normals[e][f].forEach((w,m)=>{g.norm[first+k*3+m]=w}))
  }
  // Close both ends.
- for(const r of [rings[0],rings.at(-1)]){const [c]=kind(0,0);for(let j=0;j<floor(n/2);j++)g.quad(c,PAINT,r[j],r[j+1],r[n-2-j],r[n-1-j],1,1)}
+ for(const r of [rings[0],rings.at(-1)]){
+  const [c]=kind(0,0)
+  for(let j=0;j<floor(n/2);j++){
+   // Points of a cap can coincide, so take the normal from the whole outline.
+   const q=[r[j],r[j+1],r[n-2-j],r[n-1-j]],v=[0,0,0]
+   q.forEach((a,k)=>{const b=q[(k+1)%4];for(let m=0;m<3;m++)v[m]+=a[(m+1)%3]*b[(m+2)%3]-a[(m+2)%3]*b[(m+1)%3]})
+   const l=hypot(...v);if(l<1e-5)continue
+   const first=g.norm.length;g.quad(c,PAINT,...q,1,1)
+   for(let i=first;i<g.norm.length;i++)g.norm[i]=v[(i-first)%3]/l
+  }
+ }
 }
 // Tyre, alloy rim and dark arch. s is the side, z the outer face, w the tyre width.
 function wheel(k,x,r,s,z,w){

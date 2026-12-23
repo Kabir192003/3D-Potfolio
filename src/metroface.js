@@ -46,7 +46,7 @@ export function metroMaterial(){
   Object.assign(s.uniforms,air,{signs,tarMap:pavement.tarMap,tarNormal:pavement.tarNormal})
   s.vertexShader='attribute vec4 face; varying vec4 fc; varying vec3 at,facing;\n'+s.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
-   fc=face;at=(modelMatrix*vec4(position,1.)).xyz;facing=normalize(mat3(modelMatrix)*normal);
+   fc=face;at=(modelMatrix*vec4(position,1.)).xyz;facing=mat3(modelMatrix)*normal;facing=dot(facing,facing)>1e-6?normalize(facing):vec3(0.,1.,0.);
   `)
   s.fragmentShader=skyGLSL+`
    uniform sampler2D signs,tarMap,tarNormal;
@@ -104,7 +104,7 @@ export function metroMaterial(){
    void surface(inout vec3 col){
     float kind=floor(fc.z+.5),seed=fc.w;
     vec2 p=fc.xy,fw=max(fwidth(p),vec2(.0008));
-    vec3 N=normalize(facing),V_=normalize(at-cameraPosition);
+    vec3 N=normalize(facing+vec3(0.,1e-5,0.)),V_=normalize(at-cameraPosition);
     vec3 right=normalize(cross(vec3(0.,1.,0.),N)+vec3(.00001,0.,0.));
     vec3 d=vec3(dot(V_,right),V_.y,max(.02,-dot(V_,N)));
     float grime=noiseAt(vec2(at.x+at.z,at.y*.35)*.55),fine=texture2D(noiseMap,(at.xz+at.yy*vec2(.7,.3))*.11).g;
@@ -304,7 +304,7 @@ export function metroMaterial(){
    .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(mix(gRough,.12,gGlass),.08,1.);')
    .replace('#include <metalnessmap_fragment>','float metalnessFactor=gMetal*(1.-gGlass);diffuseColor.rgb*=1.-gGlass;')
    .replace('#include <normal_fragment_maps>',`
-    vec3 worldN=normalize(facing)*(gl_FrontFacing?1.:-1.);
+    vec3 worldN=normalize(facing+vec3(0.,1e-5,0.))*(gl_FrontFacing?1.:-1.);
     if(abs(worldN.y)>.7)worldN=normalize(worldN+vec3(gTilt.x,0.,gTilt.y));
     else worldN=normalize(worldN+gTilt.x*normalize(cross(vec3(0.,1.,0.),worldN))+vec3(0.,gTilt.y,0.));
     normal=normalize(mat3(viewMatrix)*worldN);

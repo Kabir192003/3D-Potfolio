@@ -23,6 +23,8 @@ const bloom=`
  vec3 sampleLight(vec2 uv){
   vec3 c=texture2D(source,uv).rgb;
   float b=max(c.r,max(c.g,c.b));
+  // One broken pixel must never spread through the blur.
+  if(isnan(c.r+c.g+c.b)||isinf(b))return vec3(0.);
   return extract?c*smoothstep(.78,1.9,b)*min(1.,6./max(b,.01)):c;
  }
  void main(){
