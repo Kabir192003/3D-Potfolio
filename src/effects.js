@@ -1,7 +1,7 @@
 import {wake} from './waves.js'
 import {axle,extension,size,gauge,seat} from './motor.js'
 import * as T from 'three'
-import {metro} from './metromap.js'
+import {metroShore} from './metromap.js'
 import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,clamp,smooth,tide,WATER,visibleHeight,groundBelow,onBridge} from './land.js'
 import {scene,mesh,group,lights,windows,beacons,glow,basic,cream} from './art.js'
 import {air,skyState} from './sky.js'
@@ -99,8 +99,8 @@ export class Daylight {
   anchor.addScaledVector(axis,Math.round(v/size)*size-v)
  }
  sun.position.copy(anchor).addScaledVector(dir,72)
- const town=Math.hypot(follow.x-metro.x,follow.z-metro.z)<620,half=town?345:170,far=this.far
- const cx=town?metro.x:Math.round(follow.x/24)*24,cz=town?metro.z:Math.round(follow.z/24)*24
+ const town=metroShore(follow.x,follow.z)>-120,half=town?345:170,far=this.far,grid=town?60:24
+ const cx=Math.round(follow.x/grid)*grid,cz=Math.round(follow.z/grid)*grid
  if(half!==this.farHalf||cx!==far.target.position.x||cz!==far.target.position.z||this.farDir.dot(dir)<.99993){
   this.farHalf=half;this.farDir.copy(dir)
   far.target.position.set(cx,town?20:follow.y,cz);far.position.copy(far.target.position).addScaledVector(dir,450)

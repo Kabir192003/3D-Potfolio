@@ -6,7 +6,7 @@ import {air,skyGLSL} from './sky.js'
 import {pavement} from './pavement.js'
 import {metro,AVENUE,STREET} from './metromap.js'
 
-export const GLASS=1,PUNCHED=2,RIBBON=3,BALCONY=4,SHOP=5,CONCRETE=6,LOUVRE=7,ROOF=8,PAVING=9,ASPHALT=10,SIGN=11,SCREEN=12,LIGHT=13,PAINT=14,BARS=15,STONE=16,DECKROAD=17,LATTICE=18,PANE=19
+export const GLASS=1,PUNCHED=2,RIBBON=3,BALCONY=4,SHOP=5,CONCRETE=6,LOUVRE=7,ROOF=8,PAVING=9,ASPHALT=10,SIGN=11,SCREEN=12,LIGHT=13,PAINT=14,BARS=15,STONE=16,DECKROAD=17,LATTICE=18,PANE=19,TILE=20,CANAL=21,LAWN=22,STEEL=23,SEAT=24
 // Window module and storey height of each façade, in metres.
 export const moduleOf={[GLASS]:[1.5,3.9],[PUNCHED]:[3.2,3.5],[RIBBON]:[3.2,3.7],[BALCONY]:[6.4,3],[SHOP]:[4.2,4.6]}
 
@@ -90,14 +90,15 @@ export function metroMaterial(){
     tower+=pane*step(.56,h)*mix(vec3(1.2,.72,.34),vec3(.62,.82,1.),step(.8,h))*moonlight*.75;
     return mix(sky,tower,mask);
    }
+   // Half the width of the streets that meet at crossing k: every fourth is an avenue.
+   vec2 streetHalf(vec2 k){return vec2(mod(k.x,4.)==0.?${f(AVENUE)}:${f(STREET)},k.y==0.||k.y==4.?${f(AVENUE)}:${f(STREET)});}
    vec3 lampGlow(vec2 p){
     // Pools below the lamp columns, which stand every 27 m along both kerbs.
-    vec2 a=abs(p),c=vec2(fract((p.x+13.7)/27.333)-.5,fract((p.y+7.)/29.667)-.5)*vec2(27.333,29.667);
-    float du=1e3,dv=1e3;
-    for(int i=0;i<4;i++){float l=float(i)*82.;du=min(du,abs(abs(a.x-l)-(i==0?${f(AVENUE+.9)}:${f(STREET+.9)})));}
-    for(int i=0;i<3;i++){float l=float(i)*89.;dv=min(dv,abs(abs(a.y-l)-(i==0?${f(AVENUE+.9)}:${f(STREET+.9)})));}
+    vec2 c=vec2(fract((p.x+13.7)/27.333)-.5,fract((p.y+7.)/29.667)-.5)*vec2(27.333,29.667);
+    vec2 k=floor(p/vec2(82.,89.)+.5),hw=streetHalf(k),off=abs(p-k*vec2(82.,89.));
+    float du=abs(off.x-hw.x-.9),dv=abs(off.y-hw.y-.9);
     float e=exp(-(du*du+c.y*c.y)*.018)+exp(-(dv*dv+c.x*c.x)*.018);
-    float core=exp(-dot(p,p)/9000.);
+    vec2 south=(p-vec2(-41.,340.))*vec2(1.,.62);float core=max(exp(-dot(p,p)/9000.),.8*exp(-dot(south,south)/11000.));
     vec3 neon=mix(vec3(.95,.24,.62),vec3(.16,.62,1.),smoothstep(.35,.65,noiseAt(p*.047)));
     return vec3(1.,.83,.62)*(.16+.92*min(e,1.25))+neon*core*1.05;
    }
@@ -231,14 +232,15 @@ export function metroMaterial(){
       vec2 aa=vec2(max(fwidth(q.x),fwidth(q.y)));vec2 a2=abs(q);
       // Distance along and across the closest street in each direction.
       vec2 L=vec2(82.,89.),k=floor(q/L+.5),off=q-k*L;
-      vec2 hw=vec2(k.x==0.?${f(AVENUE)}:${f(STREET)},k.y==0.?${f(AVENUE)}:${f(STREET)});
-      bool ns=abs(off.x)<hw.x&&a2.x<247.,ew=abs(off.y)<hw.y&&a2.y<184.;
-      if(abs(k.x)==2.&&q.y>95.)ns=false;
-      vec2 corner=max(a2-vec2(220.,152.),0.);float ring=length(corner)-26.;bool loop=min(corner.x,corner.y)>0.;
+      vec2 hw=streetHalf(k);
+      bool ns=abs(off.x)<hw.x&&a2.x<575.&&abs(q.y-267.)<451.,ew=abs(off.y)<hw.y&&abs(q.y-267.)<451.;
+      // The arched bridges arrive from the north, the ramps close one block each.
+      if(abs(k.x)==6.&&q.y< -183.)ns=abs(off.x)<hw.x;
+      if(abs(k.x)==2.&&q.y>95.&&q.y<172.3||abs(k.x)==5.&&q.y>629.&&q.y<706.3)ns=false;
+      vec2 corner=max(vec2(a2.x,abs(q.y-267.))-vec2(548.,419.),0.);float ring=length(corner)-26.;bool loop=min(corner.x,corner.y)>0.;
       if(loop){float x=abs(ring);paint=max(stripe(x,.07,aa.x)*step(fract(atan(corner.y,corner.x)*3.3),.5),stripe(abs(x-${f(STREET-.42)}),.075,aa.x));near=x;}
       else if(ns!=ew){
        float x=ns?off.x:off.y,s=ns?off.y:off.x,H=ns?hw.x:hw.y,O=ns?hw.y:hw.x,run=ns?q.y:q.x;
-       bool cross_=ns?(abs(k.y)<2.5&&!(abs(k.x)>2.5&&false)):abs(k.x)<3.5;
        float ax=abs(x),gone=abs(s)-O;near=ax;halfW=H;
        // Zebra crossings and stop lines before every junction.
        float zebra=box2(vec2(gone,0.),vec2(1.3,-1.),vec2(5.1,1.),aa)*step(ax,H-.3)*stripe(abs(mod(x,.9)-.45),.225,aa.x);
@@ -293,7 +295,31 @@ export function metroMaterial(){
     else if(kind<16.5){vec2 t=p/vec2(1.2,.6);t.x+=.5*mod(floor(t.y),2.);vec2 j=abs(fract(t)-.5);col*=(.86+.2*hash(floor(t)))*(.82+.34*fine);
      col*=1.-.40*max(stripe(.5-j.x,.005,fw.x/1.2),stripe(.5-j.y,.009,fw.y/.6))*(1.-smoothstep(.1,.4,fw.x));gRough=.48;}
     else if(kind<18.5){vec2 g=p/2.4;vec2 j=fract(g);float w_=.045;float on=min(abs(j.x-j.y),abs(j.x+j.y-1.));on=min(on,min(min(j.x,1.-j.x),min(j.y,1.-j.y))*1.2);if(on>w_+.6*fw.x/2.4)discard;gRough=.5;gMetal=.2;}
-    else{gInside=vec3(.018,.022,.026)*(horizon+.2);gGlass=1.;gFres=.08;}
+    else if(kind<19.5){gInside=vec3(.018,.022,.026)*(horizon+.2);gGlass=1.;gFres=.08;}
+    else if(kind<20.5){
+     // Glazed roof tiles: rounded columns, each row casting a line on the next.
+     vec2 t=p/vec2(.30,.27);float far=smoothstep(.2,.7,max(fw.x/.30,fw.y/.27)),bow=sin(fract(t.x)*3.14159),lap=smoothstep(.0,.22,fract(t.y));
+     col*=mix((.46+.62*bow)*(.60+.40*lap)*(.88+.24*hash(floor(t))),.80,far)*(.84+.32*fine);col=mix(col,col*vec3(.86,.95,.80),.5*smoothstep(.55,.8,noiseAt(at.xz*.6)));gRough=.46;
+    }else if(kind<21.5){
+     // Canal water: dark green, wind ripples and a broken reflection.
+     vec2 w=at.xz;float calm=1.-smoothstep(.02,.35,max(fw.x,fw.y));vec2 drift=vec2(clockTime*.16,-clockTime*.11);
+     vec2 big=vec2(noiseAt(w*.21+drift),noiseAt(w.yx*.23-drift))-.5,small=vec2(noiseAt(w*.83-drift*2.),noiseAt(w.yx*.91+drift*2.+4.))-.5;
+     gTilt=vec3(big*.055+small*.045*calm,0.);
+     gInside=vec3(.016,.034,.028)*(horizon*.9+radiance*.12+.1);gGlass=1.;gFres=.10;col=vec3(.02);
+    }else if(kind<22.5){
+     // Mown lawn, striped on the pitch.
+     float s=seed>.5?step(.5,fract(at.z/10.4)):.5,n=noiseAt(at.xz*.11),k=noiseAt(at.xz*1.7);
+     col*=(.62+.42*n+.35*(k-.5)+.5*(fine-.5))*(.86+.28*s);col=mix(col,col*vec3(1.25,1.12,.8),.6*smoothstep(.5,.8,noiseAt(at.xz*.05+3.)));gRough=.95;
+    }else if(kind<23.5){
+     // Corrugated steel with faded paint, rust and a stencilled block of type.
+     float far=smoothstep(.2,.7,fw.x/.28),r=fract(p.x/.28),web=smoothstep(.08,.18,abs(r-.5))-.0;
+     col*=mix(.70+.34*web,.95,far)*(.80+.34*fine);float rust=smoothstep(.68,.86,noiseAt(vec2((at.x+at.z)*.9+seed*40.,at.y*.8))+.18*fine);col=mix(col,vec3(.20,.085,.035),rust*.55);
+     gTilt=vec3((step(.5,r)-.5)*step(abs(abs(r-.5)-.13),.05)*.9*(1.-far),0.,0.);gRough=.56;gMetal=.15;
+    }else{
+     // Rows of folding seats.
+     vec2 t=vec2(p.x/.52,p.y);float far=smoothstep(.2,.7,fw.x/.52),x=abs(fract(t.x)-.5);float on=stripe(x,.40,fw.x/.52)*step(.45,p.y)*step(p.y,1.05);
+     col=mix(mix(vec3(.30,.30,.29),col,on),mix(vec3(.30),col,.6),far)*(.82+.3*fine);gRough=.6;
+    }
    }
   `+s.fragmentShader
    .replace('#include <color_fragment>',`
@@ -313,7 +339,7 @@ export function metroMaterial(){
     #include <lights_fragment_end>
     // Less sky is visible down in the street.
     float canyon=mix(.50,1.,smoothstep(2.,46.,at.y));
-    if(${f(metro.halfV)}-abs(at.z-${f(metro.z)})<18.||${f(metro.halfU)}-abs(at.x-${f(metro.x)})<20.)canyon=mix(canyon,1.,.7);
+    if(${f(metro.halfV)}-abs(at.z-${f(metro.z+metro.cv)})<18.||${f(metro.halfU)}-abs(at.x-${f(metro.x)})<20.)canyon=mix(canyon,1.,.7);
     reflectedLight.indirectDiffuse*=canyon*gAO;reflectedLight.indirectSpecular*=canyon;
    `)
    .replace('#include <opaque_fragment>',`

@@ -300,7 +300,7 @@ async function start(){
  function readPlace(i){
  const p=places[i];if(!p)return
  clear()
- show(p.name,'<p>'+(p.village?'Drive the high street through '+p.name+' in '+p.place+'. Follow the white roads to the next village or turn onto a gravel track.':placeInfo[p.type])+'</p><button class="btn" data-go-place="'+i+'">Go to '+p.name+' →</button><button class="btn" data-nav-place="'+i+'">Navigate there</button>',false,landNames[p.land]||'Open world')
+ show(p.name,'<p>'+(p.village?'Drive the high street through '+p.name+' in '+p.place+'. Follow the white roads to the next village or turn onto a gravel track.':p.about||placeInfo[p.type])+'</p><button class="btn" data-go-place="'+i+'">Go to '+p.name+' →</button><button class="btn" data-nav-place="'+i+'">Navigate there</button>',false,landNames[p.land]||'Open world')
  }
  function placeYaw(p){const r=planRoute(p.x,p.z,0,2).points,n=r[1]||[p.x+1,p.z];return Math.atan2(-(n[1]-p.z),n[0]-p.x)}
  function jumpTo(p){endRally();lastPlace=p;relocate(p)}
@@ -616,7 +616,7 @@ async function start(){
  if(state.gas||state.jump)moved=true
  const braking=state.brake||state.gas*motor.speed<0
  motor.draw(rig,braking,snap?1:acc/dt)
- traffic.draw(vista?V(vista[0],0,vista[2]):rig.car.position)
+ traffic.draw(vista?V(vista[0],0,vista[2]):rig.car.position,camera)
  contactShadows(rig,motor.road)
  let pos=rig.car.position,v=motor.body.linvel()
  updateNav(pos,t)

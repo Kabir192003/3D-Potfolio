@@ -3,7 +3,7 @@
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
 import {scene} from './art.js'
-import {metro,lots,decks,lines,AVENUE,STREET} from './metromap.js'
+import {metro,metroShore,lots,decks,lines,half,ramped,AVENUE,STREET} from './metromap.js'
 import {vehicles,vehicleMesh} from './metro.js'
 
 const {hypot,atan2,PI,cos,sin,min,max,abs,floor}=Math
@@ -31,22 +31,24 @@ function ring(x0,x1,z0,z1,radii,flip){
  }
  return flip?p.reverse():p
 }
-const offset=line=>line===0?AVENUE-2.45:STREET-2.95
+const offset=STREET-2.95
 export function lanes(){
- const list=[],get=(i,j)=>lots.find(l=>l.i===i&&l.j===j)
- const blocks=[]
- for(let j=0;j<4;j++)for(let i=0;i<6;i++){
-  // The ramps close the street between the outer pairs of blocks in the south.
-  if(j===3&&(i===1||i===5))continue
-  blocks.push([i,j===3&&(i===0||i===4)?i+1:i,j])
+ const list=[],taken=new Set(),ring_=(l,i)=>i===0||i===l.length-1
+ for(const lot of lots){
+  if(taken.has(lot))continue
+  let {i,j,I,J}=lot
+  // Where a ramp closes the street between two blocks, one lane goes around both.
+  const r=ramped.find(([k,row])=>row>=j&&row<J&&(k===I||k===i))
+  if(r){
+   if(lots.some(l=>l.estate&&(l.i===r[0]||l.I===r[0])&&r[1]>=l.j&&r[1]<l.J))continue
+   const mate=lots.find(l=>l.j===j&&l.i===I);taken.add(mate);I=mate.I
+  }
+  const [u0,u1,v0,v1]=[lines.u[i],lines.u[I],lines.v[j],lines.v[J]],wide=(a,k)=>half(a,k)>STREET?AVENUE-2.45:offset
+  const outer=(u,v)=>ring_(lines.u,u)&&ring_(lines.v,v)?26-offset:7.5
+  const l=lane(ring(u0+wide('u',i),u1-wide('u',I),v0+wide('v',j),v1-wide('v',J),[outer(I,J),outer(I,j),outer(i,j),outer(i,J)]),10+rnd()*3);l.block=true;list.push(l)
  }
- for(const [i,k,j] of blocks){
-  const [u0,u1,v0,v1]=[lines.u[i],lines.u[k+1],lines.v[j],lines.v[j+1]]
-  const outer=(u,v)=>abs(u)===246&&abs(v)===178?26-offset(1):7.5
-  list.push(lane(ring(u0+offset(u0),u1-offset(u1),v0+offset(v0),v1-offset(v1),[outer(u1,v1),outer(u1,v0),outer(u0,v0),outer(u0,v1)]),10+rnd()*3))
- }
- const o=offset(1)
- list.push(lane(ring(-246-o,246+o,-178-o,178+o,[26+o,26+o,26+o,26+o],true),15))
+ const o=offset,{west,east,north,south}=metro
+ list.push(lane(ring(west-o,east+o,north-o,south+o,[26+o,26+o,26+o,26+o],true),15))
  // The expressway, out on the left and back on the other side, turning at the bridge heads.
  const main=decks[0].line,side=s=>main.map((p,i)=>{const a=main[max(0,i-1)],b=main[min(main.length-1,i+1)],l=hypot(b.x-a.x,b.z-a.z)||1;return [p.x+(b.z-a.z)/l*2.9*s,p.z-(b.x-a.x)/l*2.9*s,p.y]})
  const cut=a=>a.slice(14,-14);list.push(lane([...cut(side(1)),...cut(side(-1)).reverse()],21))
@@ -61,7 +63,7 @@ export class Traffic{
    const gap=l.speed>18?64:l.speed>14?52:58,n=max(2,floor(l.length/gap))
    for(let i=0;i<n;i++){
     // Buses need the wide turns of the shore road and the expressway.
-    const v=choose(l.length<900),car={v,lane:l,s:(i+rnd()*.5)*l.length/n,speed:l.speed,want:l.speed*(.94+.12*rnd()),x:0,y:0,z:0,yaw:0,tilt:0,mesh:null,slot:null,loose:0}
+    const v=choose(l.block),car={v,lane:l,s:(i+rnd()*.5)*l.length/n,speed:l.speed,want:l.speed*(.94+.12*rnd()),x:0,y:0,z:0,yaw:0,tilt:0,slot:null,loose:0,n:this.cars.length}
     l.cars.push(car);this.cars.push(car)
    }
    l.cars.sort((a,b)=>a.s-b.s);l.cars.forEach((c,i)=>{c.at=i})
@@ -92,9 +94,9 @@ export class Traffic{
  // One physics step. The player is a box of 4.8 by 2.2 metres.
  step(dt){
   const p=this.motor.body.translation(),v=this.motor.body.linvel()
-  if(hypot(p.x-metro.x,p.z-metro.z)>820){for(const s of this.pool)if(s.car)this.free(s.car);this.away=true;return}
+  if(metroShore(p.x,p.z)<-420){for(const s of this.pool)if(s.car)this.free(s.car);this.away=true;return}
   this.away=false
-  const speed=hypot(v.x,v.z)
+  const speed=hypot(v.x,v.z),tick=this.tick=(this.tick??0)+1
   for(const c of this.cars){
    if(c.loose){this.drift(c,p,dt);continue}
    const dx=p.x-c.x,dz=p.z-c.z,d=hypot(dx,dz),fx=cos(c.yaw),fz=-sin(c.yaw)
@@ -105,7 +107,7 @@ export class Traffic{
    if(d<34&&abs(p.y-c.y)<3.5){const ahead=dx*fx+dz*fz,across=abs(dx*fz-dz*fx);if(ahead>0&&across<2.5)room=min(room,ahead-c.v.L/2-4.4)}
    const want=min(c.want,max(0,room)*.9),slow=want<c.speed
    c.speed+=max(-9*dt,min(2.4*dt,want-c.speed));if(slow&&room<=0)c.speed=max(0,c.speed-9*dt)
-   if(c.speed>.01){c.s=(c.s+c.speed*dt)%c.lane.length;this.place(c)}
+   if(c.speed>.01){c.s=(c.s+c.speed*dt)%c.lane.length;if(d<430||(tick+c.n)%24===0)this.place(c)}
    if(d<42&&!c.slot)this.take(c);else if(c.slot&&d>52)this.free(c)
    if(!c.slot)continue
    if(d<9&&abs(p.y-c.y)<3){
@@ -124,18 +126,23 @@ export class Traffic{
   const t=c.slot.b.translation();c.x=t.x;c.z=t.z
   if(hypot(p.x-t.x,p.z-t.z)>130||t.y<-4){this.free(c);this.place(c)}
  }
- draw(eye){
-  if(this.away){if(!this.hidden){for(const c of this.cars)if(c.mesh)c.mesh.visible=false;this.hidden=true}return}
-  this.hidden=false
+ // One instanced mesh per vehicle type, filled with the cars in view. Close ones are
+ // always kept, because their shadows can fall into the picture.
+ draw(eye,camera){
+  if(!this.fleet){this.fleet=new Map();for(const v of vehicles){const m=vehicleMesh(v);if(!m)return;const n=this.cars.filter(c=>c.v===v).length;const f=new T.InstancedMesh(m.geometry,m.material,max(1,n));f.castShadow=f.receiveShadow=true;f.userData.unfaded=true;f.frustumCulled=false;f.count=0;scene.add(f);this.fleet.set(v,f)}}
+  if(this.away){if(!this.hidden){for(const f of this.fleet.values())f.visible=false;this.hidden=true}return}
+  this.hidden=false;for(const f of this.fleet.values())f.count=0
+  if(camera){camera.updateMatrixWorld();view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);cone.setFromProjectionMatrix(view)}
   for(const c of this.cars){
-   const near=hypot(c.x-eye.x,c.z-eye.z)<NEAR
-   if(!near){if(c.mesh)c.mesh.visible=false;continue}
-   if(!c.mesh){c.mesh=vehicleMesh(c.v);scene.add(c.mesh)}
-   c.mesh.visible=true
-   if(c.loose){const b=c.slot.b,t=b.translation(),q=b.rotation(),h=.34+(c.v.H-.34)/2;c.mesh.quaternion.set(q.x,q.y,q.z,q.w);c.mesh.position.set(0,-h,0).applyQuaternion(c.mesh.quaternion).add(t)}
-   else{c.mesh.position.set(c.x,c.y+.01,c.z);c.mesh.quaternion.copy(turn(c))}
+   const d=hypot(c.x-eye.x,c.z-eye.z);if(d>NEAR)continue
+   if(camera&&d>45&&!cone.intersectsSphere(ball.set(spot.set(c.x,c.y+1.5,c.z),7)))continue
+   if(c.loose){const b=c.slot.b,t=b.translation(),q=b.rotation(),h=.34+(c.v.H-.34)/2;spin.set(q.x,q.y,q.z,q.w);spot.set(0,-h,0).applyQuaternion(spin).add(t)}
+   else{spot.set(c.x,c.y+.01,c.z);turn(c)}
+   const f=this.fleet.get(c.v);f.setMatrixAt(f.count++,view.compose(spot,spin,one))
   }
+  for(const f of this.fleet.values()){f.visible=f.count>0;f.instanceMatrix.needsUpdate=true}
  }
 }
+const view=new T.Matrix4(),cone=new T.Frustum(),ball=new T.Sphere(),spot=new T.Vector3(),one=new T.Vector3(1,1,1)
 const euler=new T.Euler(0,0,0,'YXZ'),spin=new T.Quaternion()
 function turn(c){euler.set(0,c.yaw,c.tilt);return spin.setFromEuler(euler)}

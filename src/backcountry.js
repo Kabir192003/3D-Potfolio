@@ -42,7 +42,7 @@ function place(kind,x,z,size,angle=0,shade=1){
 }
 // Hedges, stones and stray trees of the shared scenery take the local form.
 function native(kind,x,z){
- if(kind>7)return kind
+ if(kind>7||z>1180)return kind
  const land=biomeKind(x,z,1)
  if(land===COAST||land===BLOOM)return kind
  if(kind===6)return land===CANYON||land===DUNES?REDROCK:land===SNOW?SNOWROCK:6
@@ -346,7 +346,7 @@ function watch(g){
 function settlements(links){
  for(const [i,p] of outposts.entries()){
   const {name,yaw}=p
-  if(p.metro){p.scenic=yaw;p.tall=60;links.push({i:i+20,p:V(p.x+13,height(p.x,p.z)+1.6,p.z-4),r:2,h:.72});continue}
+  if(p.metro){p.scenic=yaw;p.tall=60;links.push({i:i+20,p:V(p.x+p.side,height(p.x,p.z)+1.6,p.z-4),r:2,h:.72});continue}
   if(p.city){
    // The town itself is the landmark. Its card opens from the plaza corner.
    p.scenic=yaw;p.tall=30;links.push({i:i+20,p:V(p.x+6,height(p.x,p.z)+1.6,p.z-7),r:2,h:.72});continue

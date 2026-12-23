@@ -51,7 +51,7 @@ export const roadLines=[]
 for(const [i,line] of roads.entries())line.paved??=(i<33&&![5,6,9,12,17,21,25,27,32].includes(i))||i>=54&&i<58
 function addToIndex(n,a){
  const paved=a.paved??[0,1,2,3,4,5,6,8,9].includes(n)
- roadLines.push({n,a,paved,half:a.half,deck:a.deck,metro:a.metro})
+ roadLines.push({n,a,paved,half:a.half,deck:a.deck,metro:a.metro&&!a.spur})
  for(let j=1;j<a.length;j++){
  let p=a[j-1],dx=a[j].x-p.x,dz=a[j].z-p.z,d=dx*dx+dz*dz
  let s={x:p.x,z:p.z,dx,dz,d,n,paved,half:a.half,deck:a.deck&&(a[j-1].z>1050)}
@@ -322,8 +322,9 @@ export function groundGeometry(){
  }
  geo.setAttribute('surface',new T.Float32BufferAttribute(paths,4));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals()
  const tyres=metroShore(a+17.5,b+17.5)>-40?p.array.slice():p.array
- // The paved city slab covers the soil, which drops away behind the quay wall.
- if(tyres!==p.array)for(let j=0;j<p.count;j++){const s=metroShore(p.getX(j),p.getZ(j));if(s>0)p.setY(j,metro.level-.5-7*(1-smooth(s,.5,6)))}
+ // The paved city slab covers the soil, which drops away behind the quay wall
+ // and under the canal.
+ if(tyres!==p.array)for(let j=0;j<p.count;j++){const s=metroShore(p.getX(j),p.getZ(j));if(s>0)p.setY(j,metro.level-7.5)}
  terrain.push([tyres,new Uint32Array(geo.index.array)])
  let sea=null
  if(depth.some(d=>d>-.073)){

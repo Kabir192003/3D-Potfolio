@@ -7,13 +7,13 @@ const {solids,V}=await import('./src/land.js')
 buildWorld()
 const {Motor,ready,dt}=await import('./src/motor.js')
 const {Traffic}=await import('./src/traffic.js')
-const {metro}=await import('./src/metromap.js')
+const {metro,metroShore}=await import('./src/metromap.js')
 await ready
 const {hypot,cos,sin,abs}=Math
 const m=new Motor(),t=new Traffic(m)
 // 1. Sweep a bus along the wide loops and a van along the others.
 const cells=new Map(),key=(x,z)=>Math.floor(x/20)*10000+Math.floor(z/20)
-for(const o of solids)if(o.z>1000&&hypot(o.x-metro.x,o.z-metro.z)<520){
+for(const o of solids)if(o.z>1000&&metroShore(o.x,o.z)>-240){
  const r=hypot(o.w,o.d)/2+7
  for(let x=Math.floor((o.x-r)/20);x<=Math.floor((o.x+r)/20);x++)for(let z=Math.floor((o.z-r)/20);z<=Math.floor((o.z+r)/20);z++){const k=x*10000+z;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(o)}
 }

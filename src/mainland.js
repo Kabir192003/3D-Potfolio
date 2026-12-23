@@ -1,11 +1,11 @@
 import {prepareBiomes,landform,openness} from './biomes.js'
 import {city,ring,streets,cityPoint,townGround,townLevel} from './citymap.js'
-import {metro,metroShore,metroPoint,grid as cityGrid,expressway,ramps,addDeck,deckAt,DECKHALF,RAMPHALF} from './metromap.js'
+import {metro,metroShore,metroPoint,grid as cityGrid,expressway,ramps,arches,addDeck,deckAt,DECKHALF,RAMPHALF,STREET} from './metromap.js'
 import {uplands} from './uplands.js'
 import {CatmullRomCurve3,Vector3,MathUtils} from 'three'
 const {cos,sin,abs,min,max,hypot,floor,exp}=Math
 const {smoothstep:smooth,clamp}=MathUtils
-export const bounds={west:-1240,east:1420,north:-840,south:1680}
+export const bounds={west:-1240,east:1420,north:-840,south:2240}
 // The seeded scenery of the main island was laid out on this frame.
 export const mainlandSouth=1120
 export const outside=(x,z)=>x< -120||x>300||z< -35||z>315
@@ -138,7 +138,7 @@ road(ring,true).paved=true
 for(const line of streets)road(line).paved=true
 {const [x,z]=cityPoint(-19,0);outposts.push({x,z,yaw:-city.turn,name:city.name,place:'Windrush',region:11,city:true})}
 // Road heights where the two bridges leave the coast road.
-const BRIDGE=[11.1,11.1]
+const BRIDGE=[11.1,11.1],LANDING=[8.05,6.45]
 // Hoshimi City: ground streets first, then the expressway with its two ramps.
 for(const {points,half,loop} of cityGrid){
  const line=road(points.map(([u,v])=>[...metroPoint(u,v),0]),!!loop)
@@ -146,11 +146,23 @@ for(const {points,half,loop} of cityGrid){
  for(const p of line)p.y=0
 }
 {
- const n=roads.length
- road(expressway(BRIDGE[0],BRIDGE[1]));for(const r of ramps)road(r)
- for(const line of roads.slice(n)){line.paved=line.metro=line.deck=true;line.half=line===roads[n]?DECKHALF:RAMPHALF;addDeck(line,line.half)}
+ const deck=(points,half)=>{const line=road(points);line.paved=line.metro=line.deck=true;line.half=half;addDeck(line,half)}
+ deck(expressway(BRIDGE[0],BRIDGE[1]),DECKHALF)
+ for(const r of ramps)deck(r,RAMPHALF)
+ // The arched bridges leave the coast at road level and come down to the quay.
+ for(const [k,{spur,deck:way}] of arches.entries()){
+  const run=[0];for(let i=1;i<way.length;i++)run.push(run[i-1]+hypot(way[i][0]-way[i-1][0],way[i][1]-way[i-1][1]))
+  const end=run[way.length-3]
+  deck(way.map(([x,z],i)=>{const t=min(1,run[i]/end);return [x,z,LANDING[k]+(metro.level+.03-LANDING[k])*smooth(t,0,1)+2.6*sin(t*Math.PI)**2]}),STREET)
+  const line=road(spur);line.paved=line.metro=line.spur=true
+ }
 }
-{const [x,z]=metroPoint(0,-30);outposts.push({x,z,yaw:Math.PI/2,name:metro.name,place:'the southern bay',region:19,metro:true})}
+for(const [name,u,v,yaw,side,about] of [
+ [metro.name,0,-30,1,13,'The scramble crossing in the heart of the city. Towers and neon all around, the expressway two blocks west and east.'],
+ ['Old Hoshimi',-492,490,1,8.2,'Tiled roofs, narrow lanes and power lines. The five-storey pagoda stands one block north-east.'],
+ ['Hoshimi Stadium',0,420,1,13,'Take the tunnel on the north or south side and drive out onto the pitch. The city park is across the avenue.'],
+ ['Hoshimi Harbour',492,418,-1,8.2,'Container stacks, trucks and a ship under the cranes. The gate is straight ahead.']]){
+ const [x,z]=metroPoint(u,v);outposts.push({x,z,yaw:yaw*Math.PI/2,name,place:'the southern bay',region:19,metro:true,side,about})}
 prepareBiomes(bounds,districts,roads)
 
 export function region(x,z){
@@ -172,7 +184,7 @@ function register(map,seg,r){
   map.get(key).push(seg)
  }
 }
-for(const line of roads)if(!line.metro)for(let i=1;i<line.length;i++){
+for(const line of roads)if(!line.metro||line.spur)for(let i=1;i<line.length;i++){
  const a=line[i-1],b=line[i],dx=b.x-a.x,dz=b.z-a.z
  const seg={x:a.x,z:a.z,y:a.y,dy:b.y-a.y,dx,dz,inv:1/(dx*dx+dz*dz)}
  register(grid,seg,1)
