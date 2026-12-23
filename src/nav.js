@@ -6,7 +6,7 @@ const STEP=11,JOIN=9
 let nodes=null,adj=null
 function build(){
  nodes=[];adj=[]
- const lines=[]
+ const lines=[],raised=new Set()
  for(const {n,a,deck} of roadLines){
  const ids=[];let last=null,acc=0
  for(let i=0;i<a.length;i++){
@@ -17,7 +17,7 @@ function build(){
  }
  last=p
  }
- lines.push(ids)
+lines.push(ids);if(deck)for(const id of ids)raised.add(id)
  }
  const link=(i,j,k=1)=>{const d=hypot(nodes[i][0]-nodes[j][0],nodes[i][1]-nodes[j][1])*k;adj[i].push([j,d]);adj[j].push([i,d])}
  for(const ids of lines)for(let i=1;i<ids.length;i++)link(ids[i-1],ids[i])
@@ -29,23 +29,25 @@ function build(){
  for(const o of cells.get(key(x+dx*JOIN,z+dz*JOIN))||[]){
  if(o.li===li&&Math.abs(o.pos-pos)<4)continue
  // The expressway passes above the streets and only joins them where the levels meet.
- if(hypot(nodes[o.id][0]-x,nodes[o.id][1]-z)<JOIN&&Math.abs(nodes[o.id][2]-nodes[id][2])<(z>1000?2.5:99))link(id,o.id,1.2)
+ if(hypot(nodes[o.id][0]-x,nodes[o.id][1]-z)<(raised.has(id)&&raised.has(o.id)?6:JOIN)&&Math.abs(nodes[o.id][2]-nodes[id][2])<(z>1000?2.5:99))link(id,o.id,1.2)
  }
  }
  const k=key(x,z);if(!cells.has(k))cells.set(k,[]);cells.get(k).push({li,pos,id})
  }))
 }
-function nearest(x,z,count,max){
+function nearest(x,z,count,max,y){
  const list=[]
- for(let i=0;i<nodes.length;i++){const d=hypot(nodes[i][0]-x,nodes[i][1]-z);if(d<max)list.push([i,d])}
+ for(let i=0;i<nodes.length;i++){if(y!=null&&Math.abs(nodes[i][2]-y)>2.5)continue
+ const d=hypot(nodes[i][0]-x,nodes[i][1]-z);if(d<max)list.push([i,d])}
  return list.sort((a,b)=>a[1]-b[1]).slice(0,count)
 }
 // Shortest drivable route as a list of [x,z] points. Falls back to a straight line when the
 // start or the goal is not near any road, or the roads between them are not connected.
-export function route(ax,az,bx,bz){
+// ay and by say which level to start and finish on where one road crosses above another.
+export function route(ax,az,bx,bz,ay=null,by=null){
  if(!nodes)build()
  const S=nodes.length,G=S+1,dist=new Float64Array(S+2).fill(Infinity),prev=new Int32Array(S+2).fill(-1),done=new Uint8Array(S+2)
- const extra=new Map([[S,nearest(ax,az,4,90)],[G,nearest(bx,bz,4,90)]])
+ const extra=new Map([[S,nearest(ax,az,4,90,ay)],[G,nearest(bx,bz,4,90,by)]])
  const goalLinks=new Map(extra.get(G).map(([i,d])=>[i,d]))
  if(!extra.get(S).length||!goalLinks.size)return straight(ax,az,bx,bz)
  const h=(i)=>i===G?0:i===S?hypot(ax-bx,az-bz):hypot(nodes[i][0]-bx,nodes[i][1]-bz)

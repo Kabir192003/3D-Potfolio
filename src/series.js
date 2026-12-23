@@ -23,7 +23,9 @@ function streets(corners,{closed=true,half=5}={}){
 function through(points,opt={}){
  return ()=>{
   const all=[]
-  for(let i=1;i<points.length;i++){const r=route(...points[i-1],...points[i]);for(const p of r.points.slice(all.length?1:0))all.push(p)}
+  // A place marked true lies on the expressway: take the nearest point of its deck.
+  const at=points.map(([x,z,raised])=>{if(!raised)return [x,z];const p=decks[0].line.reduce((a,b)=>hypot(b.x-x,b.z-z)<hypot(a.x-x,a.z-z)?b:a);return [p.x,p.z,p.y]})
+  for(let i=1;i<at.length;i++){const [a,b,h]=at[i-1],[c,d,k]=at[i],r=route(a,b,c,d,h,k);r.points[0]=at[i-1];r.points[r.points.length-1]=at[i];for(const p of r.points.slice(all.length?1:0))all.push(p)}
   // The planner starts and ends at open ground beside the road: keep to the road itself.
   const line=curve(all.slice(1,-1).filter((p,i,a)=>!i||hypot(p[0]-a[i-1][0],p[1]-a[i-1][1])>3).map(p=>({x:p[0],z:p[1],y:p[2]>5&&p[1]>1000?p[2]:null})))
   return course(line,{half:3.2,smooth:4,...opt})
@@ -63,7 +65,7 @@ export const races=[
  {id:'skyway',kind:'street',name:'Skyway Sprint',place:'Hoshimi Expressway',laps:1,pay:14000,light:'night',make:skyway},
  {id:'harbour',kind:'drag',name:'Harbour Avenue Quarter Mile',place:'Hoshimi City',laps:1,pay:6000,field:3,distance:402.34,make:streets([[-520,0],[500,0]],{closed:false,half:8.4})},
  {id:'stadium',kind:'drag',name:'Stadium Avenue Half Mile',place:'Hoshimi City',laps:1,pay:8000,field:3,light:'night',distance:804.67,make:streets([[-540,356],[540,356]],{closed:false,half:8.4})},
- {id:'tour',kind:'tour',name:'The Grand Tour',place:'Coast to city',laps:1,pay:45000,make:through([[-942,-499],[-505,-716],[-10,-475],[513,-730],[1008,-456],[1244,-257],[874,366],[991,698],[640,993],[464,1034],[494,1250],[740,1520],[330,2055]],{half:3.4})}
+ {id:'tour',kind:'tour',name:'The Grand Tour',place:'Coast to city',laps:1,pay:45000,make:through([[-942,-499],[-505,-716],[-10,-475],[513,-730],[1008,-456],[1244,-257],[874,366],[991,698],[640,993],[464,1034],[494,1250,true],[740,1700,true],[330,2055,true]],{half:3.4})}
 ]
 const made=new Map()
 export function track(id){

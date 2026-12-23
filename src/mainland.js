@@ -1,6 +1,6 @@
 import {prepareBiomes,landform,openness} from './biomes.js'
 import {city,ring,streets,cityPoint,townGround,townLevel} from './citymap.js'
-import {metro,metroShore,metroPoint,grid as cityGrid,expressway,ramps,arches,addDeck,deckAt,DECKHALF,RAMPHALF,STREET} from './metromap.js'
+import {metro,metroShore,metroPoint,grid as cityGrid,expressway,ramps,arches,decks,addDeck,deckAt,DECKHALF,RAMPHALF,STREET} from './metromap.js'
 import {uplands} from './uplands.js'
 import {CatmullRomCurve3,Vector3,MathUtils} from 'three'
 const {cos,sin,abs,min,max,hypot,floor,exp}=Math
@@ -138,7 +138,7 @@ road(ring,true).paved=true
 for(const line of streets)road(line).paved=true
 {const [x,z]=cityPoint(-19,0);outposts.push({x,z,yaw:-city.turn,name:city.name,place:'Windrush',region:11,city:true})}
 // Road heights where the two bridges leave the coast road.
-const BRIDGE=[11.1,11.1],LANDING=[8.05,6.45]
+const BRIDGE=[11.13,11.16],LANDING=[8.05,6.45]
 // Hoshimi City: ground streets first, then the expressway with its two ramps.
 for(const {points,half,loop} of cityGrid){
  const line=road(points.map(([u,v])=>[...metroPoint(u,v),0]),!!loop)
@@ -330,6 +330,19 @@ function oldGrade(x,z){
  }
  return passHeight(x,z,valley+west+downs+slope+summit+folds)*smooth(max(-120-x,x-300,-35-z,z-315),0,85)
 }
+// The first metres of the expressway at either bridge: distance outside the deck,
+// distance along it from the coast road, and its height there.
+let mouths=null
+function approach(x,z){
+ if(!decks.length||z>1085||abs(x-318)>205||abs(x-318)<95)return null
+ mouths??=[decks[0].line,[...decks[0].line].reverse()].map(line=>{const m=[{...line[0],r:0}];for(let i=1;m[m.length-1].r<34;i++){const p=line[i],o=m[m.length-1];m.push({x:p.x,y:p.y,z:p.z,r:o.r+hypot(p.x-o.x,p.z-o.z)})}return m})
+ let best=null
+ for(const m of mouths)for(let i=1;i<m.length;i++){
+  const a=m[i-1],b=m[i],dx=b.x-a.x,dz=b.z-a.z,l=b.r-a.r;let t=((x-a.x)*dx+(z-a.z)*dz)/(l*l);if(i>1)t=max(0,t);if(i<m.length-1)t=min(1,t)
+  const far=hypot(x-a.x-t*dx,z-a.z-t*dz);if(!best||far<best.far)best={far,gap:far-DECKHALF,r:a.r+t*l,y:a.y+max(0,t)*(b.y-a.y)}
+ }
+ return best&&best.gap<24&&best.r>-7&&best.r<34?best:null
+}
 export function transition(x,z,d,s,base){
  let y=0,k=0
  if(x<-95&&x>=-120&&abs(z-118)<18){
@@ -388,7 +401,12 @@ export function relief(x,z,d,s){
  const hills=max(0,form+line+rough*(.7+min(line/24,1.35))*smooth(max(-120-x,x-300,-35-z,z-315),0,28))
  const shoreFade=smooth(s,0,27)
  const top=transition(x,z,d,s,hills*(shoreFade+(1-shoreFade)*(1-smooth(d,5,12))))
- // Keep the ground below the approach of the expressway bridges.
- if(z>1020&&z<1130){const k=deckAt(x,z);if(k.gap<9&&d>4.5)return min(top,k.y-.22-.6*smooth(d,4.5,12)+5*smooth(k.gap,1.5,9))}
- return top
+ if(z<985||z>1130)return top
+ // Keep the ground below the approach of the bridges.
+ const k=z>1020?deckAt(x,z):null,below=k&&k.gap<9&&d>4.5?min(top,k.y-.22-.6*smooth(d,4.5,12)+5*smooth(k.gap,1.5,9)):top
+ const q=approach(x,z);if(!q)return below
+ // The coast road and its verges meet the expressway deck at one level. The ground
+ // then drops away under the span.
+ const met=below+(q.y-.03-below)*(1-smooth(q.gap,.6,24))*smooth(q.r,-7,0)*(1-smooth(q.r,14,30))
+ return met+(min(met,below,q.y-.43)-met)*smooth(q.r,9,13)*(1-smooth(q.gap,.5,1.6))
 }

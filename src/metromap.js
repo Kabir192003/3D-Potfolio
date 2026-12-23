@@ -74,8 +74,13 @@ export function expressway(startY,endY){
  p.push([494,1468,DECK],[494,1440,DECK],[494,1380,DECK],[494,1320,DECK],[494,1262,DECK],[494,1220,13.2],[493.4,1180,14.9],[490,1140,15.6],[483,1100,14.6],[473.5,1066,endY+1.5],[467.6,1047,endY+.55],[465.2,1040,endY+.12],[464,1034,endY])
  return p
 }
-// Where the main line bends away, a ramp carries straight on down to the street.
-export const ramps=[[166,0],[494,0],[-80,534],[740,534]].map(([x,s])=>[[1450,DECK-.012],[1466,DECK-.012],[1478,DECK-.25],[1490,DECK-.95],[1520,DECK-3.1],[1550,DECK-5.3],[1578,DECK-7.3],[1590,metro.level+.75],[1599,metro.level+.12],[1606,metro.level+.02]].map(([z,y])=>[x,z+s,y]))
+// Where the main line bends away, a ramp carries straight on down to the street. It
+// stays level until the main deck has cleared it, then eases into an even slope.
+const LEVEL=1503,LAND=1606,EASE=.22
+const slope=u=>u<EASE?u*u/(2*EASE*(1-EASE)):u>1-EASE?1-(1-u)**2/(2*EASE*(1-EASE)):(u-EASE/2)/(1-EASE)
+export const ramps=[[166,0],[494,0],[-80,534],[740,534]].map(([x,s])=>[1450,1466,1484,LEVEL,...Array.from({length:13},(_,i)=>LEVEL+(LAND-LEVEL)*(i+1)/13)].map(z=>{
+ const top=DECK-.012;return [x,z+s,z<=LEVEL?top:top-(top-metro.level-.02)*slope((z-LEVEL)/(LAND-LEVEL))]
+}))
 // Two arched street bridges join the coast road further out and land at Bayside Drive.
 // Each is one straight line from the junction, with a single bend at the quay.
 export const ARCHU=492,SPUR=40

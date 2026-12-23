@@ -54,7 +54,7 @@ function addToIndex(n,a){
  roadLines.push({n,a,paved,half:a.half,deck:a.deck,metro:a.metro&&!a.spur})
  for(let j=1;j<a.length;j++){
  let p=a[j-1],dx=a[j].x-p.x,dz=a[j].z-p.z,d=dx*dx+dz*dz
- let s={x:p.x,z:p.z,dx,dz,d,n,paved,half:a.half,deck:a.deck&&(a[j-1].z>1050)}
+ let s={x:p.x,z:p.z,dx,dz,d,n,paved,half:a.half,deck:a.deck&&(a[j-1].z>1046)}
  for(let k=-1;k<=1;k++)for(let l=-1;l<=1;l++){let i=key(p.x+k*10,p.z+l*10);if(!index.has(i))index.set(i,[]);index.get(i).push(s)}
  }
 }

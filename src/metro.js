@@ -2,7 +2,7 @@
 // around a scramble crossing, a financial quarter, waterfront homes, the old town, a
 // canal, a park, a stadium and a container port, all inside a three-kilometre
 // expressway loop. Four bridges join it to the coast.
-import {solid,room,roadLines} from './land.js'
+import {solid,room,roadLines,height} from './land.js'
 import {metro,metroPoint,metroShore,lines,lots,half as halfOf,wideU,wideV,decks,deckAt,landmark,COLUMNS,ROWS,ARCHU,AVENUE,STREET,WALK} from './metromap.js'
 import {metroMaterial,moduleOf,tallUV,wideUV,GLASS,PUNCHED,RIBBON,BALCONY,SHOP,CONCRETE,LOUVRE,ROOF,PAVING,ASPHALT,SIGN,SCREEN,LIGHT,PAINT,BARS,STONE,DECKROAD,LATTICE,PANE} from './metroface.js'
 import {Y,KERB,metroStats,groups,rnd,reseed,span,pick,rect,soft,grow,prism,part,put,side,onWall,batch,finish,drum,signPanel,screenWall,block,shophouse,tower,flats,kit,model,carTones,pavement,tube,useMaterial,vehicles,vehicleMesh} from './metrokit.js'
@@ -187,30 +187,47 @@ function expressway(){
   for(let i=0;i<line.length;i++){const p=line[i];if(i){const d=hypot(p.x-line[i-1].x,p.z-line[i-1].z);acc+=d;station+=d}if(!i||acc>=4||i===line.length-1){acc=0;pts.push({x:p.x,y:p.y,z:p.z,s:station})}}
   pts.forEach((p,i)=>{const a=pts[max(0,i-1)],b=pts[min(pts.length-1,i+1)],l=hypot(b.x-a.x,b.z-a.z)||1;p.nx=-(b.z-a.z)/l;p.nz=(b.x-a.x)/l})
   // The arched bridges end at the quay, where the street takes over.
-  const arch=half===STREET;let q=null,due=false
+  const arch=half===STREET,open=[true,true];let q=null,due=false
   for(let i=1;i<pts.length;i++){
    const a=pts[i-1],b=pts[i];if(arch&&metroShore(b.x,b.z)>.4)break
    if(!q||hypot(q.x-b.x,q.z-b.z)>60)q=batch(b.x,b.z,320)
    const g=q.base,at=(p,l,y)=>[p.x+p.nx*l,p.y+y,p.z+p.nz*l],len=b.s-a.s
-   g.seed=half;g.quad(0xffffff,DECKROAD,at(a,half,0),at(b,half,0),at(b,-half,0),at(a,-half,0));{const k=g.finish.length/4-4;[[half,a.s],[half,b.s],[-half,b.s],[-half,a.s]].forEach((v,n)=>{g.finish[(k+n)*4]=v[0];g.finish[(k+n)*4+1]=v[1]})}
+   // The first metres lie on the coast road and follow its surface.
+   const start=min(b.s,arch?1e9:pts[pts.length-1].s-a.s)<10,lie=(p,l)=>{const q=at(p,l,0);if(start&&min(p.s,arch?1e9:pts[pts.length-1].s-p.s)<9)q[1]=height(q[0],q[2])+.03;return q}
+   g.seed=half
+   for(let n=0,m=start?6:1;n<m;n++){
+    const l=half-2*half*n/m,r=half-2*half*(n+1)/m;g.quad(0xffffff,DECKROAD,lie(a,l),lie(b,l),lie(b,r),lie(a,r));const k=g.finish.length/4-4;[[l,a.s],[l,b.s],[r,b.s],[r,a.s]].forEach((v,n)=>{g.finish[(k+n)*4]=v[0];g.finish[(k+n)*4+1]=v[1]})
+   }
    g.seed=.6
-   const lift=min(a.y,b.y)>Y+1.9||a.z<1230
-   if(lift){
+   // On land the approach stands on a solid abutment, closed towards the water.
+   const under=p=>min(...[0,half,half+1.2,half+2.6].flatMap(l=>[height(p.x+p.nx*l,p.z+p.nz*l),height(p.x-p.nx*l,p.z-p.nz*l)])),shoreward=a.z<1100,bank=shoreward&&under(b)>b.y-6.4
+   const lift=min(a.y,b.y)>Y+1.9||shoreward||a.z<1230
+   if(bank){
+    const low=min(under(a),under(b))-1.6
+    for(const s of [-1,1]){const w=[at(a,s*(half+.45),start?-.3:0),at(b,s*(half+.45),start?-.12:0)],lo=w.map(p=>[p[0],low,p[2]]),f=s>0?[lo[1],lo[0],w[0],w[1]]:[lo[0],lo[1],w[1],w[0]];f.reverse();g.quad(0xa5a49e,CONCRETE,f[3],f[2],f[1],f[0],len,4,a.s)}
+    for(const [p,way] of [[a,-1],[b,1]]){const e=[at(p,half+.45,-.05),at(p,-half-.45,-.05)],d=e.map(q=>[q[0],low,q[2]]),f=way>0?[d[0],d[1],e[1],e[0]]:[d[1],d[0],e[0],e[1]];g.quad(0x9b9a94,CONCRETE,...f,2*half,4)}
+   }else if(lift){
     // Box girder: sloping webs and a broad soffit.
     for(const s of [-1,1]){const w=[at(a,s*(half+.45),-.35),at(b,s*(half+.45),-.35),at(b,s*half*.62,-2),at(a,s*half*.62,-2)];if(s<0)w.reverse();g.quad(0xa5a49e,CONCRETE,w[3],w[2],w[1],w[0],len,2.2,a.s)}
     g.quad(0x8f8e89,CONCRETE,at(a,-half*.62,-2),at(b,-half*.62,-2),at(b,half*.62,-2),at(a,half*.62,-2),len,half,a.s)
    }else for(const s of [-1,1]){const w=[[...at(a,s*(half+.45),0)],[...at(b,s*(half+.45),0)]],lo=w.map(p=>[p[0],Y,p[2]]);const f=s>0?[lo[1],lo[0],w[0],w[1]]:[lo[0],lo[1],w[1],w[0]];f.reverse();g.quad(0xa5a49e,CONCRETE,f[3],f[2],f[1],f[0],len,3,a.s)}
    for(const s of [-1,1]){
     // Parapets stop where a slip road joins.
-    const m=at(b,s*(half+.2),0);if(deckAt(m[0],m[2],half).gap<.5&&deckAt(m[0],m[2],half).s)continue
+    const off=(p,l)=>{const m=at(p,s*l,0),k=deckAt(m[0],m[2],half);return k.s?k.gap:99};if(min(off(a,half+.2),off(b,half+.2))<.5){open[(s+1)/2]=true;continue}
     if(b.z<1075&&[a,b].some(p=>crossed(p.x+p.nx*s*(half+.2),p.z+p.nz*s*(half+.2)))||b.y<Y+.12&&half<5)continue
+    // A striped cushion guards the nose where two parapets part.
+    if(open[(s+1)/2]&&i>1&&half<5&&b.y>Y+1&&off(a,half+1.4)<off(a,half+.2)){
+     const o=at(a,s*(half+.62),0),yaw=atan2(-(b.z-a.z),b.x-a.x);put(g,part(n=>{n.seed=.4;for(let k=0;k<5;k++)n.box(k%2?0x16181a:0xf0b400,.2-k*.34,.5-.03*k,0,.34,1.05-.06*k,1.15-.12*k,PAINT)}),...o,yaw)
+     solid(o[0]-cos(yaw)*.5,o[1],o[2]+sin(yaw)*.5,1.7,1,1.1,yaw)
+    }
+    open[(s+1)/2]=false
     const [p0,p1,p2,p3]=[at(a,s*(half+.06),0),at(b,s*(half+.06),0),at(b,s*(half+.45),0),at(a,s*(half+.45),0)],up=(p,h)=>[p[0],p[1]+h,p[2]]
     const inn=s>0?[p0,p1]:[p1,p0],out=s>0?[p2,p3]:[p3,p2]
     g.quad(0xb4b2ab,CONCRETE,inn[1],inn[0],up(inn[0],.92),up(inn[1],.92),len,.92,a.s);g.quad(0xb4b2ab,CONCRETE,up(out[1],-.4),up(out[0],-.4),up(out[0],.92),up(out[1],.92),len,1.3,a.s);g.quad(0xc3c1ba,CONCRETE,up(p0,.92),up(p1,.92),up(p2,.92),up(p3,.92),len,.4)
     const cx=(p0[0]+p2[0])/2,cz=(p0[2]+p2[2])/2,yaw=atan2(-(b.z-a.z),b.x-a.x);solid(cx,(a.y+b.y)/2-.1,cz,hypot(p1[0]-p0[0],p1[2]-p0[2])+.15,1.15,.45,yaw,atan2(b.y-a.y,len))
     if(i%2===0)q.near.box(s>0?0xffb347:0xf4f6f6,...at(b,s*(half-.03),.62),.09,.12,.09,LIGHT)
    }
-   solid((a.x+b.x)/2,(a.y+b.y)/2-.62,(a.z+b.z)/2,len+.5,.6,2*half+.9,atan2(-(b.z-a.z),b.x-a.x),atan2(b.y-a.y,len))
+   if(!start)solid((a.x+b.x)/2,(a.y+b.y)/2-.62,(a.z+b.z)/2,len+.5,.6,2*half+.9,atan2(-(b.z-a.z),b.x-a.x),atan2(b.y-a.y,len))
    // Lamps on the deck, alternating sides.
    if(i%8===4){const s=i%16===4?1:-1,p=at(b,s*(half+.25),.9);if(deckAt(p[0],p[2],half).gap>1||!deckAt(p[0],p[2],half).s)put(q.near,model('lamp'),p[0],p[1],p[2],atan2(-b.nx*s,-b.nz*s))}
    // Portal piers over the streets, twin legs in the bay.
@@ -236,7 +253,7 @@ function expressway(){
 function bridges(){
  const main=decks[0].line,at=z=>{const w=z<0;let best=null,d=1e9;for(const p of main){if((p.x<330)!==w)continue;const e=abs(p.z-abs(z));if(e<d){d=e;best=p}}return best}
  for(const w of [-1,1]){
-  const q=batch(at(w*1140).x,1140,4000),g=q.base,A=1046,B=1092,C=1184,D=1236,top=62,c=0xe4e7e6,off=7.3;g.seed=.4
+  const q=batch(at(w*1140).x,1140,4000),g=q.base,A=1051,B=1092,C=1184,D=1236,top=62,c=0xe4e7e6,off=7.3;g.seed=.4
   const deck=z=>at(w*z)
   for(const z of [B,C]){
    const p=deck(z)
@@ -246,6 +263,13 @@ function bridges(){
   }
   const cable=z=>{const y0=deck(A).y+1.2,y1=deck(D).y+1.2,low=deck((B+C)/2).y+3.2;if(z<B){const f=(z-A)/(B-A);return y0+(top-y0)*(f*.72+f*f*.28)}if(z<C){const f=2*(z-B)/(C-B)-1;return low+(top-low)*f*f}const f=(D-z)/(D-C);return y1+(top-y1)*(f*.72+f*f*.28)}
   for(const s of [-1,1])for(let z=A;z<D;z+=3){const a=deck(z),b=deck(min(D,z+3)),p=[a.x+s*6.95,cable(z),z],e=[b.x+s*6.95,cable(min(D,z+3)),min(D,z+3)];if(z===A){const run=[];for(let q_=A;q_<=D+.1;q_+=2)run.push([deck(min(D,q_)).x+s*6.95,cable(min(D,q_)),min(D,q_)]);tube(g,0xd5d9d8,run,.21,10)}if((z-A)%6===0&&p[1]>a.y+1.6)g.wire(0xc4c8c8,[p[0],a.y-.2,z],p,.045)}
+  // Each cable ends in a concrete anchor block built onto the side of the deck.
+  for(const z of [A,D]){
+   const p=deck(z),e=deck(z===A?z+6:z-6),x=(z===A?-1:1),yaw=atan2(-(z===A?e.z-p.z:p.z-e.z),z===A?e.x-p.x:p.x-e.x)
+   for(const s of [-1,1]){
+    const cx=p.x+s*7.6,cz=p.z;put(g,part(k=>{k.seed=.5;k.box(0xa9a79f,0,-.45,0,4.4,4.2,1.6,CONCRETE);k.box(0xb9b7af,-x*.5,1.95,0,3,.6,1.6,CONCRETE)}),cx,p.y,cz,yaw);solid(cx,p.y-2.7,cz,4.4,5,1.7,yaw)
+   }
+  }
   for(let z=A+3;z<D;z+=12)for(const s of [-1,1])q.near.box(0xeafcff,deck(z).x+s*6.95,cable(z)+.35,z,.24,.24,.24,LIGHT)
   q.nearReach=900
  }
