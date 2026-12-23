@@ -1,6 +1,6 @@
 import {crownShadows} from './backcountry.js'
 import {detailLayer,updateDetail} from './detail.js'
-import {VehicleProbe} from './materials.js'
+import {VehicleProbe,carLayer} from './materials.js'
 import * as T from 'three'
 import {makeSky,air} from './sky.js'
 import {SeaMirror} from './water.js'
@@ -37,9 +37,55 @@ const bloom=`
   gl_FragColor=vec4(sum,1.);
  }
 `
+// Contact shading and sun shafts change slowly across the picture, so they are worked out for every
+// second pixel each way. The final pass blends them back along the edges in the depth buffer.
+const soften=`
+ varying vec2 uv0;
+ uniform sampler2D depthTex;
+ uniform vec2 pixel,frustum,planes;
+ uniform vec3 lightUV;
+ float linearDepth(vec2 uv){
+  float z=texture2D(depthTex,uv).r;
+  return planes.x*planes.y/(planes.y-z*(planes.y-planes.x));
+ }
+ // Always from the middle of a pixel, where its depth was measured. Anything else shades flat ground in stripes.
+ vec3 positionAt(vec2 uv){
+  uv=(floor(uv/pixel)+.5)*pixel;
+  return vec3((uv*2.-1.)*frustum,-1.)*linearDepth(uv);
+ }
+ // Reconstruct a view-space hemisphere from the depth buffer. Take the
+ // shorter gradient on each axis so silhouettes don't shadow the sky.
+ float contact(vec2 uv){
+  vec3 p=positionAt(uv);
+  if(p.z < -74.)return 1.;
+  vec3 l=p-positionAt(uv-vec2(pixel.x,0.)),r=positionAt(uv+vec2(pixel.x,0.))-p;
+  vec3 b=p-positionAt(uv-vec2(0.,pixel.y)),t=positionAt(uv+vec2(0.,pixel.y))-p;
+  vec3 normal=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(b.z)<abs(t.z)?b:t));
+  float occ=0.;
+  float phase=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))*1.27;
+  vec2 dir=vec2(cos(phase),sin(phase));
+  for(int i=0;i<12;i++){
+   float rad=(float(i)+1.)/12.;
+   vec2 offset=dir*(.045+.76*rad*rad)/(-2.*p.z*frustum);
+   vec3 delta=positionAt(uv+offset)-p;
+   float len=length(delta);
+   occ+=max(0.,dot(normal,delta)/max(len,.001)-.14)*(1.-smoothstep(.12,1.18,len));
+   dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
+  }
+  return 1.-min(.56,occ*.122)*(1.-smoothstep(42.,74.,-p.z));
+ }
+ void main(){
+  float lit=0.;
+  vec2 at=(floor(gl_FragCoord.xy)*2.+.5)*pixel,toSun=lightUV.xy-at;
+  // Sky visibility along the ray makes shafts fan past leaves and roofs.
+  if(lightUV.z*(1.-smoothstep(.12,.79,length(toSun)))>.001)for(int i=1;i<=12;i++)lit+=step(.9999999,texture2D(depthTex,at+toSun*(float(i)*.08)).r);
+  gl_FragColor=vec4(contact(at),lit/12.,min(linearDepth(at),6000.),1.);
+ }
+`
 const composite=`
  varying vec2 uv0;
- uniform sampler2D frame,depthTex,glowTex;
+ uniform sampler2D frame,depthTex,glowTex,softTex;
+ uniform vec2 softSize;
  uniform vec2 pixel,frustum,planes;
  uniform vec3 lightUV,radiance;
  uniform float moonlight,dusk;
@@ -64,30 +110,6 @@ const composite=`
   float z=texture2D(depthTex,uv).r;
   return planes.x*planes.y/(planes.y-z*(planes.y-planes.x));
  }
- vec3 positionAt(vec2 uv){
-  return vec3((uv*2.-1.)*frustum,-1.)*linearDepth(uv);
- }
- // Reconstruct a view-space hemisphere from the depth buffer. Take the
- // shorter gradient on each axis so silhouettes don't shadow the sky.
- float contact(vec2 uv){
-  vec3 p=positionAt(uv);
-  if(p.z < -74.)return 1.;
-  vec3 l=p-positionAt(uv-vec2(pixel.x,0.)),r=positionAt(uv+vec2(pixel.x,0.))-p;
-  vec3 b=p-positionAt(uv-vec2(0.,pixel.y)),t=positionAt(uv+vec2(0.,pixel.y))-p;
-  vec3 normal=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(b.z)<abs(t.z)?b:t));
-  float occ=0.;
-  float phase=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))*1.27;
-  vec2 dir=vec2(cos(phase),sin(phase));
-  for(int i=0;i<12;i++){
-   float rad=(float(i)+1.)/12.;
-   vec2 offset=dir*(.045+.76*rad*rad)/(-2.*p.z*frustum);
-   vec3 delta=positionAt(uv+offset)-p;
-   float len=length(delta);
-   occ+=max(0.,dot(normal,delta)/max(len,.001)-.14)*(1.-smoothstep(.12,1.18,len));
-   dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
-  }
-  return 1.-min(.56,occ*.122)*(1.-smoothstep(42.,74.,-p.z));
- }
  float luma(vec3 x){return dot(x,vec3(.2126,.7152,.0722));}
  vec3 filterEdge(vec2 uv){
   vec3 mid=texture2D(frame,uv).rgb;
@@ -103,21 +125,29 @@ const composite=`
   vec3 edge=.5*(texture2D(frame,uv+dir*.21).rgb+texture2D(frame,uv-dir*.21).rgb);
   return mix(mid,edge,.76);
  }
+ // The four nearest half-size pixels, each counted by how well its distance matches.
+ vec2 softAt(vec2 uv,float z){
+  vec2 q=(uv/pixel-.5)*.5,f=fract(q);ivec2 at=ivec2(floor(q)),top=ivec2(softSize)-1;
+  vec2 sum=vec2(0.);float all=0.;
+  for(int i=0;i<4;i++){
+   ivec2 o=ivec2(i&1,i>>1);
+   vec3 s=texelFetch(softTex,clamp(at+o,ivec2(0),top),0).rgb;
+   vec2 k=mix(1.-f,f,vec2(o));
+   float w=(k.x*k.y+.03)/(.004+abs(s.b-z)/max(z,.2));
+   sum+=s.rg*w;all+=w;
+  }
+  return sum/all;
+ }
  void main(){
-  vec3 col=filterEdge(uv0)*contact(uv0);
-  float sceneZ=texture2D(depthTex,uv0).r;
-  if(sceneZ<.9999999)col=aerial(col,uv0,linearDepth(uv0));
+  float sceneZ=texture2D(depthTex,uv0).r,away=linearDepth(uv0);
+  vec2 soft=softAt(uv0,away);
+  vec3 col=filterEdge(uv0)*(sceneZ<.9999999?soft.r:1.);
+  if(sceneZ<.9999999)col=aerial(col,uv0,away);
   col+=texture2D(glowTex,uv0).rgb*(.128+.11*moonlight);
   vec2 toSun=lightUV.xy-uv0;
   float fade=lightUV.z*(1.-smoothstep(.12,.79,length(toSun)));
   if(fade>.001){
-   float lit=0.;
-   for(int i=1;i<=12;i++){
-    vec2 sampleUV=uv0+toSun*(float(i)*.08);
-    lit+=step(.9999999,texture2D(depthTex,sampleUV).r);
-   }
-   // Sky visibility along the ray makes shafts fan past leaves and roofs.
-   col+=radiance*lit*fade*.013;
+   col+=radiance*soft.g*fade*.156;
    vec2 offset=toSun*vec2(pixel.y/pixel.x,1.);
    float radius=length(offset);
    if(radius<.27){
@@ -151,7 +181,7 @@ export class CoastalRenderer {
   this.renderer=renderer
   this.scene=scene
   this.camera=camera
-  camera.layers.enable(detailLayer)
+  camera.layers.enable(detailLayer);camera.layers.enable(carLayer)
   this.shadowTime=-1;this.shadowLight=-5;this.shadowCar=new T.Vector3()
   // All passes share the same simulation pose. Update it once per display frame.
   scene.matrixAutoUpdate=false
@@ -160,19 +190,22 @@ export class CoastalRenderer {
   this.hdr=renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float')
   const type=this.hdr?T.HalfFloatType:T.UnsignedByteType
   this.probe=new VehicleProbe(type,renderer.car)
-  this.mirror=new SeaMirror(type,scene,camera)
+  this.mirror=new SeaMirror(type,scene,camera);this.mirror.eye.layers.enable(carLayer)
   this.frame=new T.WebGLRenderTarget(1,1,{type,samples:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
   this.horizontal=new T.WebGLRenderTarget(1,1,{type,depthBuffer:false})
   this.vertical=this.horizontal.clone()
+  this.soft=new T.WebGLRenderTarget(1,1,{type,depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter})
   this.lightUV=new T.Vector3()
   this.blur=new T.ShaderMaterial({vertexShader,fragmentShader:bloom,depthTest:false,depthWrite:false,
    uniforms:{source:uniform(null),stepUV:uniform(new T.Vector2()),extract:uniform(true)}})
   this.combine=new T.ShaderMaterial({vertexShader,fragmentShader:composite,depthTest:false,depthWrite:false,
-   uniforms:{frame:uniform(this.frame.texture),glowTex:uniform(this.vertical.texture),
+   uniforms:{frame:uniform(this.frame.texture),glowTex:uniform(this.vertical.texture),softTex:uniform(this.soft.texture),softSize:uniform(new T.Vector2()),
     depthTex:uniform(this.frame.depthTexture),pixel:uniform(new T.Vector2()),frustum:uniform(new T.Vector2()),
     planes:uniform(new T.Vector2(camera.near,camera.far)),moonlight:air.moonlight,
     lightUV:uniform(this.lightUV),radiance:air.radiance,dusk:air.dusk,mist:air.mist,solar:air.solar,
     view:uniform(camera.matrixWorld),eye:uniform(camera.position)}})
+  const {depthTex,pixel,frustum,planes,lightUV}=this.combine.uniforms
+  this.softener=new T.ShaderMaterial({vertexShader,fragmentShader:soften,depthTest:false,depthWrite:false,uniforms:{depthTex,pixel,frustum,planes,lightUV}})
   const triangle=new T.BufferGeometry()
   triangle.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
   this.screen=new T.Mesh(triangle,this.combine)
@@ -190,6 +223,7 @@ export class CoastalRenderer {
   for(const buffer of [this.horizontal,this.vertical])
    buffer.setSize(full?Math.ceil(w/4):1,full?Math.ceil(h/4):1)
   this.combine.uniforms.pixel.value.set(1/w,1/h)
+  this.soft.setSize(full?Math.ceil(w/2):1,full?Math.ceil(h/2):1);this.combine.uniforms.softSize.value.set(this.soft.width,this.soft.height)
  }
  // An indoor scene with its own camera: reflections in the floor, then the same
  // bloom, contact shading and tone mapping as outdoors.
@@ -261,6 +295,9 @@ export class CoastalRenderer {
   renderer.render(screen,this.ortho)
   const m=camera.projectionMatrix.elements
   this.combine.uniforms.frustum.value.set(1/m[0],1/m[5])
+  screen.material=this.softener
+  renderer.setRenderTarget(this.soft)
+  renderer.render(screen,this.ortho)
   screen.material=this.combine
   renderer.setRenderTarget(null)
   renderer.render(screen,this.ortho)

@@ -2,7 +2,7 @@
 // floor that mirrors it, and a camera that moves to the part being worked on.
 import * as T from 'three'
 import {blob,label} from './art.js'
-import {probe,hasProbe,coat,mirrorSpace} from './materials.js'
+import {probe,hasProbe,coat,mirrorSpace,carLayer} from './materials.js'
 import {air} from './sky.js'
 import {cars} from './cars.js'
 import {radius} from './motor.js'
@@ -75,7 +75,7 @@ export class Showroom{
   // Painted bay under the car.
   const line=std(0xe8a33a,.7),mark=(w,d,x,z)=>{const o=new T.Mesh(new T.PlaneGeometry(w,d),line);o.rotation.x=-PI/2;o.position.set(x,.004,z);o.receiveShadow=true;scene.add(o)}
   for(const s of [-1,1]){mark(6.6,.07,0,s*1.75);mark(.07,.8,-3.3,s*1.38);mark(.07,.8,3.3,s*1.38)}
-  this.camera=new T.PerspectiveCamera(36,1,.1,60);this.turn=0;this.lift=0;this.zoom=1;this.now=null;this.shot='all';this.time=0;this.left=0;this.free=0
+  this.camera=new T.PerspectiveCamera(36,1,.1,60);this.camera.layers.enable(carLayer);this.turn=0;this.lift=0;this.zoom=1;this.now=null;this.shot='all';this.time=0;this.left=0;this.free=0
   this.eye=new T.CubeCamera(.1,30,new T.WebGLCubeRenderTarget(512,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}));this.eye.position.set(0,1.1,0);scene.add(this.eye)
   // Soft light panels that only the reflections see, as in a photo studio: they draw long, clean gradients along the flanks.
   this.eye.layers.enable(1)

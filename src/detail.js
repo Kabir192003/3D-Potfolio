@@ -41,6 +41,24 @@ export function seaTile(m,x,z){
  waters.push({m,box:m.geometry.boundingBox,cell:Math.round((z-bounds.north)/35)*cols+Math.round((x-bounds.west)/35)})
 }
 const terrain=[],shoreline=[],groves=[],crowns=[],statics=[]
+// Tiles are kept in squares of 140 m. A square out of reach costs nothing: it is skipped as a whole, by the
+// loop below and by the renderer. Nothing in it moves, so its place is worked out once.
+const SIZE=140,REACH=338,squares=[]
+export const still=o=>{o.updateMatrixWorld(true);o.updateMatrixWorld=()=>{};return o}
+export const streamed=[]
+function arrange(){
+ const found=new Map()
+ const put=(kind,list,at)=>{for(const e of list.splice(0)){
+  const {x,z}=at(e),i=Math.floor(x/SIZE),j=Math.floor(z/SIZE),k=i*4096+j
+  if(!found.has(k)){const g=new T.Group();g.matrixAutoUpdate=false;found.set(k,{g,x:(i+.5)*SIZE,z:(j+.5)*SIZE,on:true,terrain:[],waters:[],shoreline:[],groves:[],crowns:[],statics:[]})}
+  const s=found.get(k);s[kind].push(e);streamed.push(e.m)
+  if(e.m.parent?.isScene)s.g.add(e.m)
+ }}
+ const middle=e=>({x:(e.box.min.x+e.box.max.x)/2,z:(e.box.min.z+e.box.max.z)/2}),centre=e=>e.center
+ const home=terrain[0]?.m.parent
+ put('terrain',terrain,middle);put('waters',waters,middle);put('shoreline',shoreline,centre);put('groves',groves,centre);put('crowns',crowns,centre);put('statics',statics,centre)
+ for(const s of found.values()){home.add(s.g);still(s.g);squares.push(s)}
+}
 // All vertices of these batches are baked in world coordinates. Their
 // transforms never change as the camera moves or the wind shader runs.
 function lockTransform(m){
@@ -99,44 +117,49 @@ export function crownDetail(m){
 
 export function updateDetail(camera,focus,tier){
  const pos=camera.position
+ if(terrain.length)arrange()
  let changed=false
  const show=(cell,on)=>{const v=on?255:0;if(mask[cell]!==v){mask[cell]=v;changed=true}}
- for(const {m,box,cell} of waters){
-  m.visible=box.distanceToPoint(pos)<drawn
-  show(cell,m.visible)
- }
- for(const {m,box,n,full,empty,cell} of terrain){
-  const dist=box.distanceToPoint(pos)
-  m.visible=dist<drawn&&(!empty||dist<47)
-  show(cell,dist<drawn)
-  if(!m.visible)continue
-  const mesh=m.geometry
-  const near=dist<(tier?32:44)||box.distanceToPoint(focus)<19
-  mesh.setIndex(near?full:terrainIndex(n,dist<82?2:4))
-  m.layers.set(dist>92?detailLayer:0)
- }
- for(const {m,center,casts} of shoreline){
-  const d=pos.distanceToSquared(center)
-  m.visible=d<64*64
-  m.castShadow=casts&&d<38*38
-  m.layers.set(d>36*36?detailLayer:0)
- }
- for(const {m,center} of groves){
-  const d=pos.distanceToSquared(center)
-  m.visible=d<199*199
-  m.layers.set(d>85*85?detailLayer:0)
- }
- for(const {m,center} of statics){
-  const d=pos.distanceToSquared(center)
-  m.visible=d<211*211
-  m.layers.set(d>99*99?detailLayer:0)
- }
- for(const {m,center,faces} of crowns){
-  const d=pos.distanceToSquared(center)
-  m.visible=d<195*195
-  m.layers.set(d>76*76?detailLayer:0)
-  const fraction=1-.67*T.MathUtils.smoothstep(Math.sqrt(d),30,78)
-  m.geometry.setDrawRange(0,6*Math.ceil(faces*fraction))
+ for(const s of squares){
+  const on=Math.hypot(s.x-pos.x,s.z-pos.z)<REACH
+  if(!on){if(s.on){s.on=s.g.visible=false;for(const {cell} of s.waters)show(cell,false);for(const {cell} of s.terrain)show(cell,false)}continue}
+  s.on=s.g.visible=true
+  for(const {m,box,cell} of s.waters){
+   m.visible=box.distanceToPoint(pos)<drawn
+   show(cell,m.visible)
+  }
+  for(const {m,box,n,full,empty,cell} of s.terrain){
+   const dist=box.distanceToPoint(pos)
+   m.visible=dist<drawn&&(!empty||dist<47)
+   show(cell,dist<drawn)
+   if(!m.visible)continue
+   const near=dist<(tier?32:44)||box.distanceToPoint(focus)<19
+   m.geometry.setIndex(near?full:terrainIndex(n,dist<82?2:4))
+   m.layers.set(dist>92?detailLayer:0)
+  }
+  for(const {m,center,casts} of s.shoreline){
+   const d=pos.distanceToSquared(center)
+   m.visible=d<64*64
+   m.castShadow=casts&&d<38*38
+   m.layers.set(d>36*36?detailLayer:0)
+  }
+  for(const {m,center} of s.groves){
+   const d=pos.distanceToSquared(center)
+   m.visible=d<199*199
+   m.layers.set(d>85*85?detailLayer:0)
+  }
+  for(const {m,center} of s.statics){
+   const d=pos.distanceToSquared(center)
+   m.visible=d<211*211
+   m.layers.set(d>99*99?detailLayer:0)
+  }
+  for(const {m,center,faces} of s.crowns){
+   const d=pos.distanceToSquared(center)
+   m.visible=d<195*195
+   m.layers.set(d>76*76?detailLayer:0)
+   const fraction=1-.67*T.MathUtils.smoothstep(Math.sqrt(d),30,78)
+   m.geometry.setDrawRange(0,6*Math.ceil(faces*fraction))
+  }
  }
  if(changed)tileMask.value.needsUpdate=true
 }

@@ -1,4 +1,4 @@
-import {villages,villageView,villageStats} from './villages.js'
+import {villages,villageView,villageStats,villageGroups} from './villages.js'
 import {bounds} from './land.js'
 import {verge} from './impacts.js'
 import {patches} from './open.js'
@@ -11,10 +11,10 @@ import {finish} from './materials.js'
 import {principals} from './villages.js'
 import {growPines} from './pines.js'
 import {plant} from './wildflowers.js'
-import {detailLayer} from './detail.js'
+import {detailLayer,still} from './detail.js'
 import {plantFar,models} from './forest.js'
 import {townGround} from './citymap.js'
-import {buildCity,cityView,cityStats} from './city.js'
+import {buildCity,cityView,cityStats,cityGroups} from './city.js'
 import {buildMetro,metroView,metroStats} from './metro.js'
 import {biomeKind,biomeAt,snowCover,openness,fieldAt,COAST,CANYON,DUNES,SNOW,JUNGLE,TROPIC,BLOOM,AUTUMN,SAVANNA} from './biomes.js'
 import {flora,isTree,lastKind,PALM,FANPALM,SAGUARO,AGAVE,ACACIA,MAPLE,BIRCH,SNOWPINE,GIANT,BANANA,FERN,REDROCK,DRYBUSH,CYPRESS,SNOWBUSH,SNOWROCK,LAVENDER,MARIGOLD,ROSE,SCREE} from './flora.js'
@@ -193,7 +193,7 @@ function prop(kind){
 // Bake each stand once, including its world-space transforms, tint and
 // bounds. Only attach the groups in front of the fog horizon. A camera
 // turn or a return trip never regenerates the trees or reallocates buffers.
-const center=V(Infinity,0,Infinity),tint=new T.Color()
+const center=V(Infinity,0,Infinity),tint=new T.Color(),near=new Set()
 const hidden=new T.Matrix4().makeTranslation(0,-800,0)
 let detailed=true
 function bakeCountry(){
@@ -244,15 +244,17 @@ function bakeCountry(){
     group.add(m)
    }
   }
-  tile.lists.clear()
+  still(group);tile.lists.clear()
  }
 }
 export function crownShadows(on){
- for(const {group} of tiles.values())if(group?.parent)for(const m of group.children){
+ for(const {group} of near)for(const m of group.children){
   if(!m.isInstancedMesh||m.userData.stand?.leaves)continue
   if(on){m.userData.cast=m.castShadow;m.castShadow=true}else m.castShadow=m.userData.cast
  }
 }
+// All groups that hang in the scene only near the car.
+export const comings=()=>[...[...tiles.values()].map(t=>t.group).filter(Boolean),...villageGroups(),...cityGroups()]
 export function surroundings(pos){
  if((pos.x-center.x)**2+(pos.z-center.z)**2<9)return
  center.copy(pos)
@@ -262,18 +264,18 @@ export function surroundings(pos){
   const {center:p,group}=tile
   const range=(p.x-pos.x)**2+(p.z-pos.z)**2
   if(range>radius*radius){
-   if(group.parent)group.removeFromParent()
+   if(group.parent){group.removeFromParent();near.delete(tile)}
    continue
   }
-  if(!group.parent)scene.add(group)
+  if(!group.parent){scene.add(group);near.add(tile)}
   // Knee-high crops thin out sooner than trees, two tiles from the car.
-  const far=range>85*85,near=range<46*46,step=far?2:near?0:1
+  const far=range>85*85,close=range<46*46,step=far?2:close?0:1
   if(tile.step===step)continue
   tile.step=step
   for(const m of group.children){
    const part=m.userData.stand
-   m.geometry=(part.crop?!near:far)&&part.distant?part.distant:part.geometry
-   m.castShadow=!far&&!part.leaves&&(!part.crop||near)
+   m.geometry=(part.crop?!close:far)&&part.distant?part.distant:part.geometry
+   m.castShadow=!far&&!part.leaves&&(!part.crop||close)
    m.layers.set(far?detailLayer:0)
   }
  }

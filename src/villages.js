@@ -298,6 +298,8 @@ function park(q){
  for(const c of q.cars){const m=vehicleMesh(vehicles[c.k]);if(!m)return;m.position.set(c.x,c.y,c.z);m.rotation.y=c.r;m.updateMatrix();m.matrixAutoUpdate=false;q.group.add(m)}
  q.cars=null
 }
+// Everything that is attached when the car comes near.
+export function villageGroups(){return batches.map(q=>{if(q.cars)park(q);return q.group})}
 export function villageView(pos){
  for(const q of batches){
   const {group,x,z}=q

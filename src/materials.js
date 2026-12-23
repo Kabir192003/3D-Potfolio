@@ -232,6 +232,9 @@ export function coat(mat,kind='gloss'){
 // A small moving reflection probe for paint and glass. Update one face at a
 // time while driving, then re-capture all six after a map jump or clock change.
 const order=[0,4,1,5,2,0,4,1,5,3]
+// The car's own parts are on a layer that the probe does not see. Hiding the car instead would put out its
+// lamps, and with fewer lights every surface in the world needs a different program.
+export const carLayer=3
 export class VehicleProbe {
  constructor(type,car){
   this.car=car
@@ -254,8 +257,8 @@ export class VehicleProbe {
   this.time=t;this.night=night;this.warm=warm
   eye.position.copy(car.position);eye.position.y+=.35
   mirrorSpace.probeAt.value.copy(eye.position);mirrorSpace.floorY.value=car.position.y-.8;mirrorSpace.room.value.w=0
-  const visible=car.visible,auto=renderer.shadowMap.autoUpdate
-  car.visible=false
+  const auto=renderer.shadowMap.autoUpdate
+  car.traverse(o=>{if(!o.isLight&&o.layers.mask===1)o.layers.set(carLayer)})
   renderer.shadowMap.autoUpdate=false
   try{
    if(reset)eye.update(renderer,scene)
@@ -268,7 +271,6 @@ export class VehicleProbe {
    }
   }finally{
    renderer.setRenderTarget(null)
-   car.visible=visible
    renderer.shadowMap.autoUpdate=auto
   }
   probe.value=buffer.texture

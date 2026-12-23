@@ -4,13 +4,15 @@ import {RearCamera,lens,preferences,clearView} from './chase.js'
 import {Expedition,finishes} from './expedition.js'
 import {preparePavement} from './pavement.js'
 import {eventRoute,eventCount} from './events.js'
-import {surroundings} from './backcountry.js'
+import {surroundings,comings} from './backcountry.js'
 import {visibleHeight,groundBelow} from './land.js'
 import {prepareSky,air} from './sky.js'
 import {prepareClimate} from './climate.js'
 import {buildHorizon} from './horizon.js'
 import {CoastalRenderer} from './render.js'
-import {FrameBudget} from './detail.js'
+import {FrameBudget,streamed} from './detail.js'
+import {Warmer} from './warm.js'
+import {flowerPatches} from './wildflowers.js'
 import {raceMarkers} from './markers.js'
 import {Pad,moveFocus} from './pad.js'
 import {StageRun,stages,sector,trailStop,route,nearest,point,length,slug} from './trail.js'
@@ -82,6 +84,9 @@ async function start(){
  if(rich)buildHorizon(renderer,{value:rig.car.position})
  const graphics=rich?new CoastalRenderer(renderer,scene,camera):null
  if(graphics)graphics.turf=meadow
+ // Program errors only show with ?shaders: asking for them makes the page wait for every program.
+ renderer.debug&&(renderer.debug.checkShaderErrors=options.has('shaders'))
+ const warmer=graphics?new Warmer(graphics):null
  const draw=()=>graphics?graphics.draw():renderer.render(scene,camera)
  const budget=new FrameBudget()
  let mode=options.get('quality')
@@ -93,14 +98,14 @@ async function start(){
  let zoom=1,angle=0,elevation=.583,dist=38,wide=38,drive=31
  let baseFov=camera.fov,placeNear=-1
  function resize(){
-  const scale=graphics&&!ultra?[1,.8,.625][budget.tier]:1
+  const scale=graphics?(ultra?[1,.86,.74]:[1,.8,.625])[budget.tier]:1
   const a=camera.aspect=innerWidth/innerHeight
   baseFov=camera.fov=view===1?lens(a):29+30*clamp((1.01-a)/.62,0,1)
   wide=clamp(54/a,32.5,43);drive=clamp(38/a,29.3,38)
   camera.updateProjectionMatrix();renderer.setPixelRatio(quality?min(ultra?2:1.45,devicePixelRatio,Math.sqrt((ultra?7200000:2850000)/(innerWidth*innerHeight)))*scale:.82);renderer.setSize(innerWidth,innerHeight,false)
   renderer.shadowMap.enabled=quality
   graphics?.resize(quality,ultra?0:budget.tier)
-  const full=quality&&(ultra||budget.tier<2);if(wardrobe.full!==full){wardrobe.full=full;dress()}
+  const full=quality;if(wardrobe.full!==full){wardrobe.full=full;dress()}
   if(menu?.atlas){menu.atlas.size();menu.atlas.draw()}
  }
  let menu=null
@@ -201,7 +206,7 @@ async function start(){
   }
   return road()
  }
- function relocate(p){settle();motor.reset(motor.last,{x:p.x,z:p.z,y:p.y,yaw:p.yaw??placeYaw(p)});moved=true;angle=0;elevation=.583;zoom=1;toRoad()}
+ function relocate(p){settle();warmer?.around(p);motor.reset(motor.last,{x:p.x,z:p.z,y:p.y,yaw:p.yaw??placeYaw(p)});moved=true;angle=0;elevation=.583;zoom=1;toRoad()}
  function updateNav(pos,time){
   const r=play.race;mini.hidden=run.active
   if(mini.hidden||time-lastMap<.048)return
@@ -227,7 +232,7 @@ async function start(){
   if(starting)return;starting=true
   try{await dark(async()=>{
    menu.hide();leaveAll();settle();if(dirty)freshen()
-   const p=await play.grid(id);relocate(p);const e=play.race.event;hud.show(e.name,e.place+(e.laps>1?', '+e.laps+' laps':''),2100)
+   const p=await play.grid(id);relocate(p);await warmer?.surfaces();const e=play.race.event;hud.show(e.name,e.place+(e.laps>1?', '+e.laps+' laps':''),2100)
   })}finally{starting=false}
  }
  function results(){menu.last=play.settle();clear();snap=true;menu.show('result')}
@@ -522,7 +527,7 @@ async function start(){
   const wants=go&&(any('KeyT')||padState.rewind)
   if(wants&&!taking&&!trip.rally&&!run.active&&!lap.active&&!event.finished&&!(event.active&&event.countdown>0)&&play.rewind.start()){taking=true;play.skills.reset();play.stunts.on=null;$('#rewind').hidden=false}
   if(taking&&!wants){play.rewind.stop();taking=false;$('#rewind').hidden=true;acc=0;play.mark()}
-  if(quality&&!ultra&&graphics&&budget.observe(delta*1000))resize()
+  if(quality&&graphics&&budget.observe(delta*1000))resize()
   if(taking)play.rewind.play(delta)
   else if(go||alive){
    acc+=delta
@@ -636,6 +641,7 @@ async function start(){
    $('#timer').textContent=!lap.running?'Accelerate to start':(lap.next?'Gate '+lap.next+'/8':'Finish')+'  '+clock(lap.time)
    $('#bearing').style.transform='rotate('+(Math.atan2(q.x-pos.x,pos.z-q.z)+angle)+'rad)'
   }
+  if(go)warmer?.step(pos)
   if(!rich){const fast=speed>1||!!state.gas||pointers.size>0;if(fast!==!!renderer.fast){renderer.fast=fast;renderer.setSize(innerWidth,innerHeight)}}
   draw()
  }
@@ -648,7 +654,13 @@ async function start(){
  else if(options.get('menu')){menu.first=options.get('menu')==='home';if(menu.first)light.mode=cycle||'dusk';open(options.get('menu'),{bay:options.get('bay')||'cars'})}
  else if(!at&&!vista&&!target){light.mode=cycle||'dusk';open('home')}
  else menu.first=false
- if(options.has('debug'))window.game={play,motor,menu,game,hud,camera,light,rear,traffic,keys,renderer,graphics,scene,rig,room:()=>room,state:()=>({speed:motor.speed*3.6})}
+ if(options.has('debug'))window.game={warmer,play,motor,menu,game,hud,camera,light,rear,traffic,keys,renderer,graphics,scene,rig,room:()=>room,state:()=>({speed:motor.speed*3.6})}
+ if(warmer){
+  // Everything the drive can show is prepared now, behind the loading screen.
+  const at=motor.body.translation(),groups=comings();traffic.draw(at);draw();for(const g of groups)g.updateMatrixWorld()
+  const flowers=flowerPatches();warmer.plot([...streamed,...flowers,...groups.flatMap(g=>g.children)])
+  await warmer.surfaces(...groups,...flowers.slice(0,1));warmer.around(at)
+ }
  frame(performance.now());load.hidden=true
 }
 start().catch(e=>{

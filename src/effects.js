@@ -158,16 +158,22 @@ export class Daylight {
  this.beacon.distance=tall?63:40
  this.beacon.intensity=(tall?491:172)*on
  this.beacon.target.position.set(tower.x+cos(t*.716)*radius,0,tower.z+sin(t*.716)*radius)
- let bulbColor=color(0xffcd6b).lerp(color(0xffefad),on)
- for(let l of lights){
- l.dist=l.pos.distanceToSquared(follow)
- l.halo.visible=l.pool.visible=l.bulb.visible=l.dist<155*155
- if(!l.halo.visible)continue
- l.halo.material.opacity=.03+.76*on;l.bulb.material.color.copy(bulbColor).multiplyScalar(1+on*2.7);l.pool.material.opacity=on*.223
+ // Street lamps share three materials. Only those within reach hang in the scene.
+ if(!this.lamps||this.lampsAt.distanceToSquared(follow)>36){
+  this.lampsAt=follow.clone();this.lamps=[]
+  for(const l of lights){
+   const near=l.pos.distanceToSquared(follow)<190*190;if(near)this.lamps.push(l)
+   if(near===l.lit)continue
+   if(l.lit===undefined)for(const k of ['halo','bulb','pool']){l[k].material=lights[0][k].material;l[k].updateMatrix();l[k].matrixAutoUpdate=false}
+   l.lit=near;for(const k of ['halo','bulb','pool'])if(near)scene.add(l[k]);else l[k].removeFromParent()
+  }
  }
- lights.sort((a,b)=>a.dist-b.dist)
+ const lamp=lights[0]
+ lamp.halo.material.opacity=.03+.76*on;lamp.bulb.material.color.set(0xffcd6b).lerp(color(0xffefad),on).multiplyScalar(1+on*2.7);lamp.pool.material.opacity=on*.223
+ for(const l of this.lamps)l.dist=l.pos.distanceToSquared(follow)
+ this.lamps.sort((a,b)=>a.dist-b.dist)
  for(let i=0;i<this.local.length;i++){
- let b=this.local[i],l=lights[i];b.position.copy(l.pos);b.intensity=(1-smooth(l.dist,144,370))*on*26.7
+ let b=this.local[i],l=this.lamps[i];if(l)b.position.copy(l.pos);b.intensity=l?(1-smooth(l.dist,144,370))*on*26.7:0
  }
  }
 }

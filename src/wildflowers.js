@@ -28,19 +28,21 @@ export function plant(x,y,z,h,c){
  patches.get(id).push({x,y,z,h,c})
 }
 let active=[],lastX,lastZ
+// Patches hang in the scene only while the car is close.
+export const flowerPatches=()=>[...batches.values()]
 export function localFlowers(p){
  const x=cell(p.x),z=cell(p.z)
  if(x===lastX&&z===lastZ)return
  lastX=x;lastZ=z
- for(const m of active)m.visible=false
- active=[]
+ const was=active;active=[]
  // Cover the complete shader fade for every point in the current cell.
  // A patch near a corner can reach a full cell closer than its centre.
  const reach=Math.ceil(fadeEnd/patchSize)
  for(let i=-reach;i<=reach;i++)for(let j=-reach;j<=reach;j++){
   const m=batches.get(key(x+i,z+j))
-  if(m){m.visible=true;active.push(m)}
+  if(m){if(!m.parent)scene.add(m);active.push(m)}
  }
+ for(const m of was)if(!active.includes(m))m.removeFromParent()
 }
 function spray(){
  // Two thin stem faces, two swept leaves and a tilted blossom. A negative
@@ -119,8 +121,7 @@ export function growFlowers(focus){
   m.receiveShadow=true
   m.computeBoundingSphere()
   m.boundingSphere.radius+=.35
-  scene.add(m)
-  m.visible=false;m.matrixAutoUpdate=false
+  m.matrixAutoUpdate=false
   batches.set(id,m)
  }
  patches.clear()

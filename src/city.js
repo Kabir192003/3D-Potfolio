@@ -395,6 +395,7 @@ function slab(q,u0,u1,v0,v1){
   for(let j=0;j<nv;j++)if(dry(0,j)&&dry(0,j+1)&&dry(nu,j)&&dry(nu,j+1)){kerb(at(nu,j+1,-.3),at(nu,j,-.3),at(nu,j,.12),at(nu,j+1,.12));kerb(at(0,j,-.3),at(0,j+1,-.3),at(0,j+1,.12),at(0,j,.12))}
  }
 }
+export const cityGroups=()=>groups.map(q=>q.group)
 export function cityView(pos){
  for(const q of groups){
   const d=hypot(q.x-pos.x,q.z-pos.z),show=d<430
