@@ -330,16 +330,16 @@ function oldGrade(x,z){
  }
  return passHeight(x,z,valley+west+downs+slope+summit+folds)*smooth(max(-120-x,x-300,-35-z,z-315),0,85)
 }
-// The first metres of the expressway at either bridge: distance outside the deck,
-// distance along it from the coast road, and its height there.
+// The first metres of every bridge on the coast: distance outside the deck, distance
+// along it from the road that leads to it, and its height there.
 let mouths=null
 function approach(x,z){
- if(!decks.length||z>1085||abs(x-318)>205||abs(x-318)<95)return null
- mouths??=[decks[0].line,[...decks[0].line].reverse()].map(line=>{const m=[{...line[0],r:0}];for(let i=1;m[m.length-1].r<34;i++){const p=line[i],o=m[m.length-1];m.push({x:p.x,y:p.y,z:p.z,r:o.r+hypot(p.x-o.x,p.z-o.z)})}return m})
+ if(!decks.length||z>1085)return null
+ mouths??=[[decks[0].line,DECKHALF],[[...decks[0].line].reverse(),DECKHALF],...decks.filter(d=>d.half===STREET).map(d=>[d.line,STREET])].map(([line,half])=>{const m=[{...line[0],r:0}];m.half=half;for(let i=1;m[m.length-1].r<34;i++){const p=line[i],o=m[m.length-1];m.push({x:p.x,y:p.y,z:p.z,r:o.r+hypot(p.x-o.x,p.z-o.z)})}return m})
  let best=null
- for(const m of mouths)for(let i=1;i<m.length;i++){
+ for(const m of mouths)if(abs(m[0].x-x)<62&&abs(m[0].z-z)<62)for(let i=1;i<m.length;i++){
   const a=m[i-1],b=m[i],dx=b.x-a.x,dz=b.z-a.z,l=b.r-a.r;let t=((x-a.x)*dx+(z-a.z)*dz)/(l*l);if(i>1)t=max(0,t);if(i<m.length-1)t=min(1,t)
-  const far=hypot(x-a.x-t*dx,z-a.z-t*dz);if(!best||far<best.far)best={far,gap:far-DECKHALF,r:a.r+t*l,y:a.y+max(0,t)*(b.y-a.y)}
+  const far=hypot(x-a.x-t*dx,z-a.z-t*dz);if(!best||far<best.far)best={far,gap:far-m.half,r:a.r+t*l,y:a.y+max(0,t)*(b.y-a.y)}
  }
  return best&&best.gap<24&&best.r>-7&&best.r<34?best:null
 }

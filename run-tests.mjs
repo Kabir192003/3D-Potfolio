@@ -1,7 +1,7 @@
 // Runs the driving and world test scripts in parallel: two at a time on small CI machines, more where there are cores to spare.
 import {spawn} from 'node:child_process'
 import {availableParallelism} from 'node:os'
-const scripts=['opentest.js a','opentest.js b','trailtest.js','sim.js','laptest.js','water-test.js','padtest.js','roadtest.js','drive-test.js','traffic-test.js','performance-test.js','body-test.js','race-test.js loop,dirt','race-test.js city,deck','race-test.js upgrades,garage,places,rewind,stunts']
+const scripts=['opentest.js a','opentest.js b','trailtest.js','sim.js','laptest.js','water-test.js','padtest.js','roadtest.js','join-test.js','drive-test.js','traffic-test.js','performance-test.js','body-test.js','race-test.js loop,dirt','race-test.js city,deck','race-test.js upgrades,garage,places,rewind,stunts']
 const limit=Math.max(1,Math.min(scripts.length,Math.max(2,Math.floor(availableParallelism()/2))))
 let next=0,failed=0,running=0
 function launch(){

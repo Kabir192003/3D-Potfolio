@@ -189,7 +189,13 @@ function expressway(){
   // The arched bridges end at the quay, where the street takes over.
   const arch=half===STREET,open=[true,true];let q=null,due=false
   for(let i=1;i<pts.length;i++){
-   const a=pts[i-1],b=pts[i];if(arch&&metroShore(b.x,b.z)>.4)break
+   const a=pts[i-1];let b=pts[i]
+   if(arch&&metroShore(b.x,b.z)>.4){
+    if(metroShore(a.x,a.z)>.4)break
+    // The last piece stops exactly at the quay.
+    let f=0,t=1;for(let k=0;k<12;k++){const h=(f+t)/2;if(metroShore(a.x+(b.x-a.x)*h,a.z+(b.z-a.z)*h)>.4)t=h;else f=h}
+    b=pts[i]={...b,x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t,s:a.s+(b.s-a.s)*t}
+   }
    if(!q||hypot(q.x-b.x,q.z-b.z)>60)q=batch(b.x,b.z,320)
    const g=q.base,at=(p,l,y)=>[p.x+p.nx*l,p.y+y,p.z+p.nz*l],len=b.s-a.s
    // The first metres lie on the coast road and follow its surface.
