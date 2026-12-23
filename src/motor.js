@@ -8,6 +8,10 @@ import R from '@dimforge/rapier3d-compat'
 import {bounds,V,solids,props,terrain,trailBodies,stops,clamp,tide,distance,height,roadHeight,visibleHeight,FORD,WATER,abs,hypot,min,max} from './land.js'
 const sinusoid=t=>Math.sin(12*t),tint=new T.Color()
 export const ready=R.init(),dt=1/90,radius=.621,extension=.5,axle=1.34+extension
+// The truck is modelled a quarter larger than life. Draw it at the size of a
+// real long-wheelbase off-roader about its contact patches: 4.8 m by 2.2 m on
+// 0.9 m tyres. The springs and the chassis keep their own dimensions.
+export const size=.8,gauge=.76,tread=.92,seat=-(1-size)*(radius+.15)-.035
 export const wheelPositions=[[-axle,-1.092],[axle,-1.092],[-axle,1.092],[axle,1.092]]
 export class Motor{
  constructor(){
@@ -277,6 +281,16 @@ export class Motor{
  shade.material.opacity=max(0,.83-max(car.position.y-h,0)*.171);shade.visible=!this.water
  for(let {s,indicator} of signals)indicator.visible=(this.stuck||this.signal===-s)&&this.phase<.335
  lights.forEach(o=>o.visible=brake)
+ // The springs are measured at the corners of the chassis. Find the same
+ // plane under the drawn wheels, so every tyre still stands on the ground.
+ const drop=i=>T.MathUtils.lerp(this.oldHeights[i],this.heights[i],alpha)
+ const mean=(drop(0)+drop(1)+drop(2)+drop(3))/4
+ wheels.forEach((w,i)=>{
+  const along=drop(i)+drop(i^2)-2*mean,across=drop(i)+drop(i^1)-2*mean,twist=drop(i)-mean-along/2-across/2
+  const y=mean+size*(along+across)/2+size*size*twist
+  w.position.y=min(.12,(y-radius-seat)/size+radius*tread)
+  w.rotation.set(0,i%2?T.MathUtils.lerp(this.oldTurn,this.turn,alpha)*.48:0,T.MathUtils.lerp(this.oldSpin,this.spin,alpha)/(size*tread),'YXZ')
+ })
  if(extras){
  for(const o of extras.reverse)o.visible=this.speed<-.26
  extras.mud.visible=this.dirt>.02
@@ -287,11 +301,10 @@ export class Motor{
  if(!this.water&&this.speed>6&&(this.surface==='sand'||this.surface==='snow'||this.surface==='ash'))this.dirt=min(1,this.dirt+dt*.03)
  extras.whip.rotation.z=.13+clamp(this.speed*.012,-.11,.26)+sinusoid(this.clock)*(.014+this.roughness*.89)
  for(let i=0;i<4;i++){
- const y=T.MathUtils.lerp(this.oldHeights[i],this.heights[i],alpha)
+ const y=wheels[i].position.y
  const strut=extras.struts[i];strut.position.y=(y+.32)/2;strut.scale.y=.32-y
  }
  }
- wheels.forEach((w,i)=>{w.position.y=T.MathUtils.lerp(this.oldHeights[i],this.heights[i],alpha);w.rotation.set(0,i%2?T.MathUtils.lerp(this.oldTurn,this.turn,alpha)*.48:0,T.MathUtils.lerp(this.oldSpin,this.spin,alpha),'YXZ')})
  this.impacts.draw(this.clock)
  for(let {g,b,pos,broken} of this.movers){if(broken)continue;g.position.copy(b.translation());g.quaternion.copy(b.rotation());if(g.position.y< -5){b.setTranslation(pos,true);b.setLinvel(V(),true);b.setAngvel(V(),true)}}
  }

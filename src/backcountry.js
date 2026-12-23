@@ -82,7 +82,10 @@ function vegetate(x,z,land,stand){
   [[0,1,1,3,3],[0,4,4,2,0],[0,3,3,4,1],[0,4,2,3,4],[1,1,3,4,3],[0,1,1,3,4],[0,3,4,4,2],[0,3,1,2,4]][id][Math.floor(chance()*5)]
  // Trees cannot take root on a sheer cut.
  if(steep>7.84)kind=biome===JUNGLE&&steep<14?FERN:6
- let s=between(.80,1.62)*(1+.152*stand)*(small.has(kind)?.92:1.12)
+ // Woodland trees stand 8 to 20 m tall, as they do beside a real road.
+ let s=between(.80,1.62)*(1+.152*stand)*(small.has(kind)?.92:kind===6||kind===GIANT||kind===SAGUARO?1.12:kind===PALM||kind===FANPALM?1.24:1.42)
+ // Conifers are clothed to the ground. Keep their skirts out of the lane.
+ if(kind===5||kind===SNOWPINE||kind===CYPRESS)s=Math.min(s,Math.max(.8,(road-2.6)/2.1))
  // Rocks keep a full car width of verge between them and the lane.
  if(kind===6){s=Math.min(s,(road-5.1)/.86);if(s<.55){place(draw(home.under),x,z,1,between(0,TAU));return}}
  place(kind,x,z,s,between(0,TAU),between(.80,1.18))
@@ -401,8 +404,9 @@ function settlements(links){
   solid(cx,y-1,cz,h===4?5.5:4,h+1,4,a)
   if(platform&&!tower&&!wind)solid(cx,y+7.86,cz,4.8,1.66,4.8,a)
   if(h===4)solid(cx+2.64*sin(a),y-.33,cz+2.64*cos(a),1.85,1.57,1.3,a)
-  const [x,z]=settle(p.x-6.48*sin(a),p.z-6.48*cos(a),3.9,.5,a,.9),base=height(x,z)
-  const sign=group(batch,x,base,z);sign.rotation.y=a
+  const [x,z]=settle(p.x-6.1*sin(a),p.z-6.1*cos(a),2.5,.4,a,.9),base=height(x,z)
+  // A village name board: 2.4 m wide with its lettering at bonnet height.
+  const sign=group(batch,x,base,z);sign.rotation.y=a;sign.scale.setScalar(.62)
   for(const s of [-1,1]){
    timber(sign,oak,s*1.59,.98,0,.17,2.53,.174)
    box(sign,brass,s*1.59,2.26,0,.22,.134,.22)
@@ -410,10 +414,10 @@ function settlements(links){
   box(sign,teal,0,1.66,0,3.96,1.04,.179)
   label(sign,name.toUpperCase(),0,1.69,.097,3.64,.691)
   timber(sign,wood,0,2.19,0,4.06,.104,.259)
-  solid(x,base,z,3.71,2.17,.155,a)
-  links.push({i:i+20,p:V(x,base+1.66,z),r:2,h:.72})
-  const lampSide=distance(x+cos(a)*2.68,z-sin(a)*2.68)>distance(x-cos(a)*2.68,z+sin(a)*2.68)?1:-1
-  lamp(x+lampSide*cos(a)*2.68,z-lampSide*sin(a)*2.68)
+  solid(x,base,z,2.3,1.36,.14,a)
+  links.push({i:i+20,p:V(x,base+1.05,z),r:1.4,h:.6})
+  const lampSide=distance(x+cos(a)*1.9,z-sin(a)*1.9)>distance(x-cos(a)*1.9,z+sin(a)*1.9)?1:-1
+  lamp(x+lampSide*cos(a)*1.9,z-lampSide*sin(a)*1.9)
   label(sign,name.toUpperCase(),0,1.69,-.097,3.64,.691).rotation.y=PI
   for(const side of [-1,1]){
    const x=cx+side*9.22*cos(a),z=cz-side*9.22*sin(a)
