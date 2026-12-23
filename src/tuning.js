@@ -81,7 +81,7 @@ export function tuned(id,setup=empty()){
  for(const [i,k] of [[1,'camberF'],[0,'camberR']]){const a=t(k);hold[i]*=1+.022*a-.03*a*a;c.grip[0]*=1-.012*max(0,a)}
  c.steer*=1+.08*t('toe');hold[1]*=1+.014*t('toe');hold[0]*=1-.006*t('toe')
  c.final*=1+.35*t('final')
- const g=c.gears,mid=(g.length-1)/2;c.gears=g.map((r,i)=>r*(1-.16*t('spread')*(i-mid)/mid))
+ const g=c.gears,mid=(g.length-1)/2||1;c.gears=g.map((r,i)=>r*(1-.16*t('spread')*(i-mid)/mid))
  c.lean*=1-.16*(t('barF')+t('barR'));c.bar=clamp(c.bar+.13*(t('barF')-t('barR')),.15,.85)
  hold[1]*=1-.012*t('barF');hold[0]*=1-.012*t('barR')
  c.ride[0]*=1+.3*t('springF');c.ride[1]*=1+.3*t('springR')

@@ -527,7 +527,7 @@ async function start(){
   const nose=V(1,0,0).applyQuaternion(rig.car.quaternion),heading=Math.atan2(-nose.z,nose.x)
   play.look(pos,heading)
   hud.drive(motor,speed,{hand:state.brake&&go&&!(event.active&&event.countdown>0),aux:light.auxState})
-  sound.draw(motor,{muted:!go&&!alive,rival:play.loud})
+  sound.draw(motor,{muted:!go&&!alive,pack:play.loud})
   if(home){homeView(delta,pos,under);snap=true}
   else if(view===1||event.active){
    // Swings round the grid before the start and round the car after the finish.

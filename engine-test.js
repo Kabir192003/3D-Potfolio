@@ -1,0 +1,41 @@
+// Renders the engines without a browser and checks that each one sounds like its
+// layout: the right firing note, its own spectrum, and clean gearshifts.
+// Usage: node engine-test.js [folder for .wav files]
+import assert from 'node:assert/strict'
+import {writeFileSync} from 'node:fs'
+import {worklet,voices} from './src/engine.js'
+import {cars} from './src/cars.js'
+export const RATE=48000
+let Engine
+new Function('AudioWorkletProcessor','sampleRate','registerProcessor',worklet)(class{constructor(){this.port={}}},RATE,(n,c)=>{Engine=c})
+// goal(t): what the car tells the engine at each moment. Returns both channels.
+export function render(id,seconds,goal,events=[]){
+ const e=new Engine(),n=Math.ceil(seconds*RATE/128)*128,L=new Float32Array(n),R=new Float32Array(n);e.port.onmessage({data:{spec:voices[id]}});let k=0
+ for(let i=0;i<n;i+=128){const t=i/RATE;while(k<events.length&&events[k][0]<=t)e.port.onmessage({data:events[k++][1]});if(i%768===0)e.port.onmessage({data:{redline:cars[id].redline,speed:0,boost:0,...goal(t)}});e.process([],[[L.subarray(i,i+128),R.subarray(i,i+128)]])}
+ return [L,R]
+}
+export const rms=(x,a=0,b=x.length)=>{let s=0;for(let i=a;i<b;i++)s+=x[i]*x[i];return Math.sqrt(s/(b-a))}
+// Strength of one frequency.
+const level=(x,hz,a=RATE,n=RATE)=>{let c=0,s=0;for(let i=0;i<n;i++){const w=.5-.5*Math.cos(2*Math.PI*i/n),p=2*Math.PI*hz*i/RATE;c+=x[a+i]*w*Math.cos(p);s+=x[a+i]*w*Math.sin(p)}return Math.hypot(c,s)/n*4}
+export const wav=(file,[L,R])=>{const n=L.length,b=Buffer.alloc(44+n*4);b.write('RIFF',0);b.writeUInt32LE(36+n*4,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(2,22);b.writeUInt32LE(RATE,24);b.writeUInt32LE(RATE*4,28);b.writeUInt16LE(4,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(n*4,40);for(let i=0;i<n;i++){b.writeInt16LE(Math.max(-1,Math.min(1,L[i]))*32767,44+i*4);b.writeInt16LE(Math.max(-1,Math.min(1,R[i]))*32767,46+i*4)}writeFileSync(file,b)}
+if(process.argv[1]?.endsWith('engine-test.js')){
+ const prints=[]
+ for(const id of Object.keys(cars)){
+  const s=voices[id];assert(s,id+' has no engine sound');const red=cars[id].redline,rpm=s.electric?9000:Math.round(red*.62/60)*60
+  const t0=performance.now(),[x]=render(id,2.2,()=>({rpm,load:1,boost:s.electric?0:.9})),ms=(performance.now()-t0)/2.2
+  assert(x.every(Number.isFinite),id+' breaks up');let peak=0;for(const v of x)peak=Math.max(peak,Math.abs(v))
+  const loud=rms(x,RATE*.6),[idle]=render(id,2.2,()=>({rpm:cars[id].idle,load:0})),quiet=rms(idle,RATE)
+  // The note of an engine is its firing rate; half orders give it character.
+  const turn=rpm/60,fire=s.electric?turn*4:turn*s.fire.length/2,note=level(x,fire),near=Math.max(level(x,fire*1.07),level(x,fire*.93)),half=[.5,1.5,2.5].map(k=>level(x,turn*k)).reduce((a,b)=>a+b)
+  assert(note>near*3,id+' does not sound its firing note: '+note.toFixed(4)+' against '+near.toFixed(4))
+  const bands=[60,120,240,480,960,1920,3840,7680].map((f,i,l)=>{let q=0;for(let h=Math.ceil(f/(turn/2))*turn/2;h<f*2;h+=turn/2)q+=level(x,h,RATE,RATE/4)**2;return Math.sqrt(q)}),sum=Math.hypot(...bands)
+  prints.push([id,bands.map(b=>b/sum)])
+  // A shift must drop the note and bring it back without a click louder than the engine.
+  const at=1.4,[g]=render(id,2,t=>({rpm:t<at?red*.93:red*.7,load:t>at&&t<at+(s.cut||.05)?.15:1,boost:.9}),[[at,{shift:1,rpm:red*.93}]]);let top=0;for(const v of g)top=Math.max(top,Math.abs(v));assert(top<1.3,id+' shift peaks at '+top)
+  console.log(id.padEnd(12),'loud',loud.toFixed(3),'idle',quiet.toFixed(3),'peak',peak.toFixed(2),'note',Math.round(fire)+' Hz',(note/loud).toFixed(2),'half orders',(half/loud).toFixed(2),'cpu',(ms/10).toFixed(1)+'%',bands.map(b=>Math.round(b/sum*99)).join(' '))
+  assert(ms<150,id+' takes too long to compute')
+ }
+ let closest=[9];for(let i=0;i<prints.length;i++)for(let j=0;j<i;j++){const d=Math.hypot(...prints[i][1].map((v,k)=>v-prints[j][1][k]));if(d<closest[0])closest=[d,prints[i][0],prints[j][0]]}
+ console.log('most alike',closest[1],closest[2],closest[0].toFixed(3))
+ console.log('engine sounds passed')
+}

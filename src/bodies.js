@@ -6,12 +6,12 @@ import {vehicleFinish} from './materials.js'
 import {cars} from './cars.js'
 import {size,gauge} from './motor.js'
 import {V,max} from './land.js'
-const files=typeof __CARS__==='undefined'?{}:__CARS__,REST=.8
-export const bodied=new Set(['highland',...Object.keys(files)])
+// Bodies are separate files beside the page, fetched when a car is first needed.
+const REST=.8,fetched=async id=>{const r=await fetch('cars/'+id+'.car?'+__BUILD__);if(!r.ok)throw Error('No body for '+id+': '+r.status);return r.arrayBuffer()}
+export const bodied=new Set(['highland',...(typeof __BODIES__==='undefined'?[]:__BODIES__)])
 
 // Undo the converter: planar, delta-coded columns behind a JSON header.
-async function unpack(text){
- const raw=Uint8Array.from(atob(text),c=>c.charCodeAt(0))
+async function unpack(raw){
  const bytes=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())
  const n=new DataView(bytes.buffer).getUint32(0,true),head=JSON.parse(new TextDecoder().decode(bytes.subarray(4,4+n)))
  let at=4+n
@@ -177,7 +177,7 @@ export class Wardrobe{
   this.rig=rig;this.looks=new Map([['highland',Promise.resolve({chassis,body,wheels,hubs:null,lights,signals,layout,aux,extras,skin})]]);this.on='highland'
  }
  load(id){
-  if(!this.looks.has(id))this.looks.set(id,unpack(files[id]).then(data=>({...build(id,data,this.rig),data})))
+  if(!this.looks.has(id))this.looks.set(id,fetched(id).then(unpack).then(data=>({...build(id,data,this.rig),data})))
   return this.looks.get(id)
  }
  // Resolves once the body is on the car, or to false when another was chosen meanwhile.

@@ -7,10 +7,11 @@
 // front: share of the weight on the front axle. grip: [braking, cornering] on dry
 // asphalt. ride: [front, rear] spring frequency in Hz. travel: [bump, droop].
 // belly: height of the hull over the road, between the wheels. lean: body roll in degrees at 1 g. bar: share of the roll stiffness in front.
+import {roster} from './roster.js'
 const g63=[[800,300],[1000,420],[1500,620],[2000,790],[2500,850],[3500,850],[4500,800],[5500,740],[6000,684],[6500,610],[7000,500]]
 export const cars={
  highland:{
-  name:'Highland 19',kind:'Off-road SUV',about:'The house car. A V8 off-roader in the class of the AMG G 63, on taller all-terrain tyres.',
+  group:'suv',name:'Highland 19',kind:'Off-road SUV',about:'The house car. A V8 off-roader in the class of the AMG G 63, on taller all-terrain tyres.',
   sheet:{zero:4.6,power:519,weight:2540},
   mass:2620,front:.52,cg:.82,base:2.944,track:1.66,size:[4.8,2.12,2.0],belly:.44,tyre:.457,wheelInertia:2.6,
   torque:g63.map(([rpm,nm])=>[rpm,nm*.9]),idle:700,redline:6800,launch:2600,inertia:.28,spool:.22,lag:.35,
@@ -19,7 +20,7 @@ export const cars={
   ride:[1.5,1.6],damp:[.34,.56],travel:[.16,.17],lean:5.6,bar:.56,steer:.66
  },
  g63:{
-  name:'Mercedes-AMG G 63',kind:'Performance SUV',about:'Twin-turbo 4.0 litre V8, 577 hp, all-wheel drive.',
+  group:'suv',name:'Mercedes-AMG G 63',kind:'Performance SUV',about:'Twin-turbo 4.0 litre V8, 577 hp, all-wheel drive.',
   sheet:{zero:4.2,power:577,weight:2650},
   mass:2730,front:.54,cg:.80,base:2.89,track:1.638,size:[4.87,1.98,1.97],belly:.40,tyre:.396,wheelInertia:2.4,
   torque:g63,idle:700,redline:6800,launch:2600,inertia:.28,spool:.22,lag:.35,
@@ -28,7 +29,7 @@ export const cars={
   ride:[1.6,1.7],damp:[.36,.6],travel:[.11,.13],lean:4.9,bar:.57,steer:.52
  },
  raptor:{
-  name:'Ford F-150 Raptor',kind:'Pickup truck',about:'Twin-turbo 3.5 litre V6, 450 hp, long-travel desert suspension.',
+  group:'suv',name:'Ford F-150 Raptor',kind:'Pickup truck',about:'Twin-turbo 3.5 litre V6, 450 hp, long-travel desert suspension.',
   sheet:{zero:5.8,power:450,weight:2660},
   mass:2740,front:.57,cg:.80,base:3.693,track:1.869,size:[5.91,2.2,2.03],belly:.46,tyre:.436,wheelInertia:3.1,
   torque:[[800,280],[1000,350],[1500,500],[2000,610],[2500,670],[3000,691],[3500,685],[4000,665],[5000,610],[5850,548],[6200,470]],
@@ -38,7 +39,7 @@ export const cars={
   ride:[1.25,1.35],damp:[.32,.52],travel:[.24,.2],lean:6.4,bar:.58,steer:.56
  },
  huracan:{
-  name:'Lamborghini Huracán EVO',kind:'Supercar',about:'Naturally aspirated 5.2 litre V10, 640 PS at 8,000 rpm, all-wheel drive.',
+  group:'super',name:'Lamborghini Huracán EVO',kind:'Supercar',about:'Naturally aspirated 5.2 litre V10, 640 PS at 8,000 rpm, all-wheel drive.',
   sheet:{zero:2.8,power:631,weight:1560},
   mass:1640,front:.43,cg:.45,base:2.62,track:1.644,size:[4.52,1.93,1.17],belly:.25,tyre:.3455,wheelInertia:1.5,
   torque:[[1000,290],[2000,385],[3000,440],[4000,490],[5000,540],[6000,585],[6500,600],[7000,595],[8000,561],[8500,520],[8700,480]],
@@ -49,7 +50,7 @@ export const cars={
   ride:[2.3,2.5],damp:[.42,.7],travel:[.075,.07],lean:1.7,bar:.50,steer:.55
  },
  mini:{
-  name:'Mini Cooper S',kind:'Hot hatch',about:'Turbocharged 2.0 litre four, 189 hp, front-wheel drive.',
+  group:'hatch',name:'Mini Cooper S',kind:'Hot hatch',about:'Turbocharged 2.0 litre four, 189 hp, front-wheel drive.',
   sheet:{zero:6.9,power:189,weight:1250},
   mass:1330,front:.62,cg:.54,base:2.495,track:1.493,paint:0xc4161c,credit:'Mini Cooper S by <a href="https://sketchfab.com/3d-models/b262744901a04cda823f17289d1a4847" target="_blank" rel="noopener">cenobyte</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, repainted and simplified',
   body:{accent:0xf2f0ea,pipes:[[-1.83,-.48,.055]],rim:0xc2c5c8,plates:[[-1.735,-.055,.5,.11,-.05,-1],[1.935,-.337,.44,.095,-.05,1]]},size:[3.85,1.73,1.41],belly:.29,tyre:.308,wheelInertia:.95,
@@ -60,6 +61,11 @@ export const cars={
   ride:[1.9,2.0],damp:[.38,.62],travel:[.09,.1],lean:3.4,bar:.44,steer:.55
  }
 }
+// The classes of the garage, in order.
+export const groups={hyper:'Hypercars',super:'Supercars',gt:'Grand tourers',sport:'Sports cars',muscle:'Muscle cars',hatch:'Hot hatches',suv:'SUVs and pickups'}
+// The page offers a car of the wider garage once its body has been built. Tests see them all.
+const built=typeof __BODIES__==='undefined'?null:new Set(__BODIES__)
+for(const [id,c] of Object.entries(roster))if(!built||built.has(id))cars[id]=c
 export const G=9.81
 // The published road tests are met on the test pad, at 1. The roads of the game
 // are fresh race asphalt with more bite. Slack widens the slip at which loose ground gives its best grip.

@@ -16,7 +16,11 @@ Choose between five cars in the **Garage** (G). Each has its own engine, gearbox
 | Lamborghini Huracán EVO | 2.8 s | 325 km/h | All wheels |
 | Mini Cooper S | 6.9 s | 233 km/h | Front |
 
-The times are measured in the game. The garage has twelve kinds of upgrade, nineteen tuning sliders, and paint, finish, wheel and window colours. Parts and sliders change the figures the physics runs on, so a change in the garage is a change on the road. The Mini has its own 3D body; the other three named cars drive in the Highland’s body until theirs is added. Bodies are made from openly licensed models with `tools/cars/convert.py` (Blender) and credited in the garage and in `licenses/cars.txt`. Car names belong to their makers, who have no part in this project.
+The times are measured in the game. The garage has twelve kinds of upgrade, nineteen tuning sliders, and paint, finish, wheel and window colours. Parts and sliders change the figures the physics runs on, so a change in the garage is a change on the road.
+
+Specifications for 27 more cars are in `src/roster.js`, from a 1968 Mini Cooper S to a McLaren Senna. A car joins the garage, sorted by class, once its 3D body is in `models/`. The Mini has its own body; the other three named cars drive in the Highland’s until theirs is added.
+
+Every car also has its own engine sound. `src/engine.js` builds it from the layout of the real engine: number of cylinders, firing order, exhaust, turbo or supercharger, and gearbox. The sounds are generated, not recorded. Press **Rev the engine** in the garage to hear one. Bodies are made from openly licensed models with `tools/cars/convert.py` (Blender) and credited in the garage and in `licenses/cars.txt`. Car names belong to their makers, who have no part in this project.
 
 Try the practice yard to knock over cones, split crates and scatter tyre stacks. Hard impacts also break the timber rails and striped markers beside country roads. Use **Esc → Restore world** to put them back.
 
@@ -48,7 +52,7 @@ npm test
 npm run build
 ```
 
-Open `dist/index.html` in a browser. This file bundles the game, physics, fonts and music code, so it works offline. An offline copy always shows the edition you downloaded. Use the live link above for updates.
+Open `dist/index.html` in a browser. This file bundles the game, physics, fonts and music code, so it works offline. Car bodies are separate files in `dist/cars`, which a browser only loads from a web server; without one, every car wears the Highland’s body. An offline copy always shows the edition you downloaded. Use the live link above for updates.
 
 ## Controls
 
@@ -83,9 +87,10 @@ Add `?at=x,z` to the address to start at a world position.
 
 The simulation uses a fixed 90 Hz time step, a Rapier rigid body, four independent wheel rays and a triangle mesh shared with the terrain renderer. Three.js renders the scene on WebGL 2. A lower frame rate CPU path supports browsers without WebGL. The time trial saves the best time in browser storage.
 
-- Edit `src/mainland.js` for highland roads, `src/backcountry.js` for scenery, `src/content.js` for the driving guide, `src/land.js` for terrain and stops, `src/world.js` and `src/exhibits.js` for landmarks, `src/cars.js` for the data of each car, `src/drivetrain.js` for engine, gearbox, brakes and tyres, and `src/motor.js` for suspension and body.
+- Edit `src/mainland.js` for highland roads, `src/backcountry.js` for scenery, `src/content.js` for the driving guide, `src/land.js` for terrain and stops, `src/world.js` and `src/exhibits.js` for landmarks, `src/cars.js` and `src/roster.js` for the data of each car, `src/drivetrain.js` for engine, gearbox, brakes and tyres, and `src/motor.js` for suspension and body.
 - Run `node drive-test.js` to check camera persistence, driver rewards, collision streaming, acceleration, brake response and breakable props.
 - Run `node performance-test.js` to measure 0–60 mph, the quarter mile, top speed, stopping distance and skidpad grip of every car against published road tests. They are met on a test pad; the roads of the game have more grip.
+- Run `node engine-test.js` to render every engine without a browser and check its firing note, volume and gearshifts. Edit `src/engine.js` to change how a car sounds.
 - Run `node race-test.js` to drive whole races against rivals, compare a stock and an upgraded car, and check rewind, stunts, skill chains and the shop.
 - Edit `src/series.js` for races, `src/stunts.js` for traps and zones, `src/tuning.js` for upgrades and sliders, `src/race.js` for rivals, `src/play.js` for the rules that tie them together, and `src/menu.js`, `src/hud.js` and `src/showroom.js` for the screens and the garage.
 - Run `node opentest.js` to check road access, tyre surfaces and computer-driven passes through all five country sprints.

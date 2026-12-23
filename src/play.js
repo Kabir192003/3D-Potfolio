@@ -1,7 +1,7 @@
 // Everything that happens between the car and the menus: races, stunts, skill
 // chains, rewinding, money and the look of the car.
 import {cars} from './cars.js'
-import {Garage} from './tuning.js'
+import {Garage,simulate,rating} from './tuning.js'
 import {Race,RaceBook,levels} from './race.js'
 import {races,kinds,startOf} from './series.js'
 import {Stunts,stunts,types} from './stunts.js'
@@ -56,9 +56,9 @@ export class Play{
   else this.hud.toast(name,'+'+points+' XP')
   this.wallet()
  }
- // Rivals drive the cars that have a body of their own.
+ // Rivals drive the five cars closest to yours in performance that have a body of their own.
  async grid(id){
-  const e=races.find(r=>r.id===id),mine=this.motor.car,others=[...bodied].filter(c=>c!==mine),models=others.length?[...others,mine]:[mine]
+  const e=races.find(r=>r.id===id),mine=this.motor.car,rate=c=>rating(simulate(this.garage.spec(c))),near=rate(mine),others=[...bodied].filter(c=>c!==mine).map(c=>[c,Math.abs(rate(c)-near)]).sort((a,b)=>a[1]-b[1]).slice(0,5).map(c=>c[0]),models=others.length?[...others,mine]:[mine]
   await this.fleet?.ready(models)
   const pose=this.race.start(id,this.garage.spec(mine),this.options.level,mine,models)
   const m=this.race.track.mid[pose.i]
@@ -85,15 +85,15 @@ export class Play{
   if(!race.active||race.running&&!race.finished)this.rewind.record(dt)
   const v=abs(m.speed);if(m.ground&&!m.water&&v>4){const c=this.career,k=c.metres;c.metres+=v*dt;if(Math.floor(c.metres/2000)>Math.floor(k/2000))c.award('Distance',40)}
  }
- // Once a frame: nearby cars, for close passes, slipstream and the sound of the closest rival.
+ // Once a frame: nearby cars, for close passes, slipstream and the sound of the closest rivals.
  look(pos,yaw){
-  const fx=cos(yaw),fz=-sin(yaw),out=[];let loud=null
+  const fx=cos(yaw),fz=-sin(yaw),out=[],loud=[]
   if(this.race.active)for(const r of this.race.rivals){
    const x=r.pose.x-pos.x,z=r.pose.z-pos.z,d=hypot(x,z);if(d>60)continue
-   const side=-x*fz+z*fx;if(!loud||d<loud.d)loud={id:r.id,d,side:side/max(4,d),v:hypot(r.vx,r.vz)}
+   const side=-x*fz+z*fx;loud.push({id:r.id,key:r.n,d,side:side/max(4,d),v:hypot(r.vx,r.vz)})
    out.push({x:r.pose.x,z:r.pose.z,v:abs(r.v),key:'r'+r.n,rival:true,ahead:x*fx+z*fz,across:abs(side)})
   }else for(const c of this.traffic.cars)if(abs(c.x-pos.x)<30&&abs(c.z-pos.z)<30)out.push({x:c.x,z:c.z,v:c.speed,key:c.n})
-  this.near=out;this.loud=loud
+  this.near=out;this.loud=loud.sort((a,b)=>a.d-b.d).slice(0,3)
  }
  // Once a frame, for the eye.
  draw(pos,t,speed,extras,night,free){

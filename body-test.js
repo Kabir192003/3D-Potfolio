@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync,readdirSync} from 'node:fs'
 global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){}})})}
-const files=Object.fromEntries(readdirSync('models').filter(f=>f.endsWith('.car')).map(f=>[f.slice(0,-4),readFileSync('models/'+f).toString('base64')]))
-globalThis.__CARS__=files
+const files=Object.fromEntries(readdirSync('models').filter(f=>f.endsWith('.car')).map(f=>[f.slice(0,-4),readFileSync('models/'+f)]))
+globalThis.__BODIES__=Object.keys(files);globalThis.__BUILD__='';globalThis.fetch=async url=>new Response(files[url.match(/cars\/(.*)\.car/)[1]])
 const {Wardrobe,bodied}=await import('./src/bodies.js'),{buildCar}=await import('./src/art.js'),{Motor,ready,dt}=await import('./src/motor.js')
 const {cars}=await import('./src/cars.js'),{contactShadows}=await import('./src/effects.js'),T=await import('three')
 const {groundGeometry}=await import('./src/land.js')

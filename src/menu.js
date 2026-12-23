@@ -1,6 +1,6 @@
 // Menus: home, races, garage, map, driver and settings, and the screens before
 // and after a race. Works with mouse, keyboard and gamepad.
-import {cars} from './cars.js'
+import {cars,groups} from './cars.js'
 import {parts,sliders,simulate,rating,classOf,classes,bars,fitted,empty} from './tuning.js'
 import {races,kinds,track,lengthOf} from './series.js'
 import {types} from './stunts.js'
@@ -80,7 +80,12 @@ export class Menu{
  }
  garage(){
   const g=this.game,{garage}=g,id=g.car,c=cars[id],spec=garage.spec(id),b=this.bay;let shelf=''
-  if(b==='cars')shelf=Object.entries(cars).map(([k,v])=>{const f=figures(garage.spec(k));return '<button class="line" data-do="car:'+k+'"'+press(k===id)+(k===id?' data-first':'')+'><h3>'+v.name+'</h3>'+badge(f.pi)+'<p>'+v.kind+', '+round(f.power)+' hp'+(g.bodied.has(k)?'':'. Uses the Highland body until its own model is added')+'</p></button>'}).join('')
+  if(b==='cars'){
+   // Sorted by class, slowest first. The chips show one class at a time.
+   const all=Object.entries(cars).map(([k,v])=>({k,v,f:figures(garage.spec(k))})),have=Object.keys(groups).filter(q=>all.some(o=>o.v.group===q));if(!have.includes(this.group))this.group=null
+   if(have.length>1)shelf='<div class="pick">'+[['','All'],...have.map(q=>[q,groups[q]])].map(([q,n])=>'<button data-do="group:'+q+'"'+press((this.group||'')===q)+'>'+n+'</button>').join('')+'</div>'
+   for(const q of have)if(!this.group||this.group===q)shelf+=(this.group?'':'<div class="group">'+groups[q]+'</div>')+all.filter(o=>o.v.group===q).sort((x,y)=>x.f.pi-y.f.pi).map(({k,v,f})=>'<button class="line" data-do="car:'+k+'"'+press(k===id)+(k===id?' data-first':'')+'><h3>'+v.name+'</h3>'+badge(f.pi)+'<p>'+v.kind+', '+round(f.power)+' hp'+(g.bodied.has(k)?'':'. Uses the Highland body until its own model is added')+'</p></button>').join('')
+  }
   if(b==='upgrades'){
    const now=garage.setup[id].parts
    if(this.part){
@@ -104,7 +109,7 @@ export class Menu{
  sheet(spec,next){
   const g=this.game,c=cars[g.car],a=figures(spec),b=next?figures(next):a,one=bars(a),two=bars(b)
   const change=(x,y,unit,digits=0,less=false)=>{const d=y-x,p=y.toFixed(digits).replace(/\B(?=(\d{3})+(?!\d))/g,',');return p+unit+(abs(d)>=.5*10**-digits?' <span class="'+((d>0)!==less?'up':'down')+'" style="color:'+((d>0)!==less?'var(--mint)':'#ff8d70')+'">'+(d>0?'▲':'▼')+'</span>':'')}
-  return '<div><h2>'+c.name+'</h2><p>'+badge(b.pi)+'</p></div><div class="bars">'+two.map(([n,v],i)=>{const u=one[i][1],lo=min(u,v)*10,hi=max(u,v)*10;return '<div><span>'+n+'</span><b>'+v.toFixed(1)+'</b><i style="--a:'+lo.toFixed(1)+'%;--b:'+hi.toFixed(1)+'%;--d:'+(v>=u?'var(--mint)':'var(--hot)')+'"></i></div>'}).join('')+'</div><dl class="facts">'+fact('Power',change(a.power,b.power,' hp'))+fact('Torque',change(a.torque,b.torque,' Nm'))+fact('Weight',change(spec.mass,(next||spec).mass,' kg',0,true))+fact('Top speed',change(a.top,b.top,' km/h'))+fact('0 to 100',change(a.zero,b.zero,' s',1,true))+fact('100 to 0',change(a.stop,b.stop,' m',1,true))+fact('Cornering',change(a.lateral,b.lateral,' g',2))+fact('Drive',(next||spec).split===1?'Front':(next||spec).split===0?'Rear':'All wheels')+'</dl>'+(c.credit&&g.bodied.has(g.car)?'<p class="credit">3D model: '+c.credit+'</p>':'')
+  return '<div><h2>'+c.name+'</h2><p>'+badge(b.pi)+'</p></div><div class="bars">'+two.map(([n,v],i)=>{const u=one[i][1],lo=min(u,v)*10,hi=max(u,v)*10;return '<div><span>'+n+'</span><b>'+v.toFixed(1)+'</b><i style="--a:'+lo.toFixed(1)+'%;--b:'+hi.toFixed(1)+'%;--d:'+(v>=u?'var(--mint)':'var(--hot)')+'"></i></div>'}).join('')+'</div><dl class="facts">'+fact('Power',change(a.power,b.power,' hp'))+fact('Torque',change(a.torque,b.torque,' Nm'))+fact('Weight',change(spec.mass,(next||spec).mass,' kg',0,true))+fact('Top speed',change(a.top,b.top,' km/h'))+fact('0 to 100',change(a.zero,b.zero,' s',1,true))+fact('100 to 0',change(a.stop,b.stop,' m',1,true))+fact('Cornering',change(a.lateral,b.lateral,' g',2))+fact('Drive',(next||spec).split===1?'Front':(next||spec).split===0?'Rear':'All wheels')+'</dl><button class="act" data-do="rev">Rev the engine</button>'+(c.credit&&g.bodied.has(g.car)?'<p class="credit">3D model: '+c.credit+'</p>':'')
  }
  peek(key){if(this.tab!=='garage'||!this.part||key===this.peeked)return;this.peeked=key;const [p,l]=key.split('.'),g=this.game,s=this.el.querySelector('.sheet');if(s)s.innerHTML=this.sheet(g.garage.spec(g.car),g.garage.preview(g.car,p,+l))}
  map(){
@@ -143,7 +148,9 @@ export class Menu{
   if(f==='bay'){this.bay=a;this.part=null;s.move();g.shot(a==='paint'||a==='cars'?'all':a==='tuning'?'low':'side');this.render(true);return}
   if(f==='part'){this.part=a||null;s.move();g.shot(a?{engine:'nose',intake:'rear',boost:'nose',tyres:'wheel',brakes:'wheel',suspension:'wheel',bars:'low',weight:'side',gearbox:'low',differential:'rear',drive:'low',aero:'rear'}[a]:'side');this.render();this.focus(a?'[data-first]':null);return}
   if(f==='fit'){const l=+a,cost=g.garage.price(g.car,this.part,l),ok=g.fit(this.part,l);if(!ok)s.back();else if(cost)s.buy();else s.accept();this.render(true);return}
-  if(f==='car'){if(a!==g.car){s.accept();g.choose(a).then(()=>this.open&&this.tab==='garage'&&this.render(true))}return}
+  if(f==='group'){this.group=a||null;s.move();this.render(true);return}
+  if(f==='rev'){s.listen(g.car);return}
+  if(f==='car'){if(a!==g.car){s.accept();s.listen(a);g.choose(a).then(()=>this.open&&this.tab==='garage'&&this.render(true))}return}
   if(f==='untune'){g.untune();s.accept();this.render(true);return}
   if(f==='look'){const [k,v]=a.split('=');g.look(k,v);s.move();if(k==='rim'||k==='caliper')g.shot('wheel');else g.shot('all');this.render(true);return}
   if(f==='filter'){this.filter[a]=!this.filter[a];s.move();this.render(true);return}
