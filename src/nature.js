@@ -8,7 +8,8 @@ import {foliage} from './foliage.js'
 import {dressShore} from './coast.js'
 import {pine,growPines} from './pines.js'
 import {finish,shelter} from './materials.js'
-import {climate,climateGLSL} from './climate.js'
+import {climate,climateGLSL,surveyFeet} from './climate.js'
+import {scans,scanGLSL,outcropGLSL} from './scans.js'
 import {ground as country,biomeAt} from './biomes.js'
 import {air,skyGLSL} from './sky.js'
 import {seaMaterial} from './water.js'
@@ -23,10 +24,10 @@ export function ground(){
  // A mipmapped noise field sampled at four scales keeps the fine grit stable
  // when the camera moves. The wheel bands follow the actual road network.
  bed.onBeforeCompile=s=>{
- Object.assign(s.uniforms,air,pavement,climate,{time,focus,shelter})
+ Object.assign(s.uniforms,air,pavement,climate,scans,{time,focus,shelter})
  s.vertexShader='attribute vec4 surface; varying vec3 soilPos; varying vec4 lane;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
  soilPos=position;lane=surface;`)
- s.fragmentShader=skyGLSL+lanePrelude+climateGLSL+'uniform sampler2D shelter;uniform float time;uniform vec3 focus;varying vec3 soilPos;varying vec4 lane;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ s.fragmentShader=skyGLSL+lanePrelude+climateGLSL+scanGLSL+outcropGLSL+'uniform sampler2D shelter;uniform float time;uniform vec3 focus;varying vec3 soilPos;varying vec4 lane;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
  vec2 p=soilPos.xz;
  vec4 cloud=texture2D(noiseMap,p*.00163);
  vec4 clod=texture2D(noiseMap,p*.0069);
@@ -91,45 +92,35 @@ export function ground(){
  vec3 soil=mix(base,dirt,edge);
  soil*=mix(vec3(.79,.85,.85),vec3(.43,.48,.51),waterline);
  soil*=1.+.17*(cloud.w-.5)+.23*(clod.r-.5)+.28*(grit.g-.5)+.32*(sand.w-.5)-.12*stone;
- // A vertical pair of projections keeps beds of shale aligned across
- // switchbacks and at the sea cliffs, where a top projection stretches.
- vec3 slopeN=abs(inverseTransformDirection(normalize(vNormal),viewMatrix));
- float cliff=(1.-smoothstep(.50,.87,slopeN.y+.085*(cloud.r-.5)))*smoothstep(3.,5.4,dist);
- vec4 bioSoil,bioRock;climateAt(p,bioSoil,bioRock);
+ vec3 slopeN=inverseTransformDirection(normalize(vNormal),viewMatrix),stepX=dFdx(soilPos),stepY=dFdy(soilPos);
+ vec4 bioSoil,bioRock,lies=liesAt(p);climateAt(p,bioSoil,bioRock);
  // The snow line follows altitude on the high summit, away from the desert.
  float snow=clamp(max(bioRock.a*1.12-.06*clod.x,smoothstep(47.,58.,soilPos.y+9.*(cloud.x-.5)+4.*(clod.y-.5))*step(.7,bioSoil.a)),0.,1.);
- float shelf=0.;
- if(cliff>.001){
-  float side=slopeN.x*slopeN.x/max(.001,dot(slopeN.xz,slopeN.xz));
-  float layer=soilPos.y+.12*p.x-.079*p.y+1.6*cloud.r+.39*clod.b;
-  vec3 plane=vec3(p.x,layer,p.y)*vec3(.0036,.013,.0036);
-  vec3 rock=mix(texture2D(noiseMap,plane.xy).rgb,texture2D(noiseMap,plane.zy).rgb,side);
-  float fracture=mix(texture2D(noiseMap,plane.xy*4.34).r,texture2D(noiseMap,plane.zy*4.34).r,side);
-  float seam=(1.-smoothstep(.02,.24,abs(fract(layer*.31+.9*rock.g+.62*fracture)-.5)))*smoothstep(.38,.86,fracture)*smoothstep(.24,.81,rock.r);
-  shelf=cliff*(.59*(rock.g-.5)+.34*(fracture-.5)-.09*seam);
-  vec3 shale=mix(bioRock.rgb*.27,bioRock.rgb,rock.b);
-  // Sedimentary beds in alternating tones, strongest in the red canyon.
-  float beds=texture2D(noiseMap,vec2(.37,layer*.0061+.009*cloud.g)).r;
-  float fine=texture2D(noiseMap,vec2(.71,layer*.031)).g;
-  float red=smoothstep(.02,.32,bioRock.r-bioRock.g);
-  shale*=mix(1.,.52+.72*beds+.34*fine,.35+.6*red);
-  shale=mix(shale,shale.rrr*vec3(1.1,.72,.52),red*smoothstep(.62,.8,beds)*.6);
-  shale*=.95+shelf*1.14+.27*(rock.r-.5);
-  soil=mix(soil,shale,cliff);
- }
+ float cliff,stoneOpen,stoneRough,groundOpen=1.;vec3 stoneTone,stoneGrade,groundGrade=vec3(0.);
+ outcrop(soilPos,slopeN,stepX,stepY,range,bioSoil,bioRock,lies,snow,cliff,stoneTone,stoneGrade,stoneOpen,stoneRough);
+ cliff*=smoothstep(3.,5.4,dist);
  ${laneSurface}
  // Two scrolling interference fields concentrate sunlight on the shallow bed.
  float ca=sin(9.*p.x+sin(7.*p.y+time)+time*.71)+sin(11.*p.y+sin(4.4*p.x-time*.71));
  soil*=1.+(1.-smoothstep(-.68,-.46,soilPos.y))*(1.-moonlight)*1.12*(1.-smoothstep(.01,.27,abs(ca)));
  diffuseColor.rgb=soil;
- float bump=shelf+(.33*clod.x+.19*grit.z+.16*sand.r-.21*rut*lane.z+.28*stone+.64*gritFade*grainCap*lane.z+.49*peb*lane.z);
+ float bump=lane.z*(.33*clod.x+.19*grit.z+.16*sand.r-.21*rut+.28*stone+.64*gritFade*grainCap+.49*peb);
+ groundGrade+=vec3(crust.tilt.x,0.,-crust.tilt.y)*drift*fine*.8;
  `).replace('#include <roughnessmap_fragment>',`
  #include <roughnessmap_fragment>
- roughnessFactor=mix(mix(.89-.1*stone,.112+.065*cloud.r,wet),tarRoughness,tar);
+ roughnessFactor=mix(mix(mix(.89-.1*stone,stoneRough,cliff),.112+.065*cloud.r,wet),tarRoughness,tar);
  `).replace('#include <normal_fragment_maps>',`
  #include <normal_fragment_maps>
  vec3 facets=mat3(viewMatrix)*vec3(aggregateNormal.x,0.,-aggregateNormal.y);
  normal=normalize(normal+facets*(1.-wet)-vec3(dFdx(bump),dFdy(bump),0.)*mix(.61,.062,wet)*(1.-tar));
+ vec3 relief=mix(groundGrade*.85,stoneGrade,cliff)*(1.-wet)*(1.-tar);
+ if(dot(relief,relief)>.000001)normal=normalize(mat3(viewMatrix)*bend(inverseTransformDirection(normal,viewMatrix),relief));
+ `).replace('#include <aomap_fragment>',`
+ // Cracks and hollows see less of the sky, and part of them lies out of the sun.
+ float openAll=mix(mix(groundOpen,.16+.84*stoneOpen,cliff),1.,tar);
+ reflectedLight.indirectDiffuse*=openAll;reflectedLight.indirectSpecular*=openAll;// Where the sun only grazes a slope, its bumps must not flare up.
+ float graze=mix(1.,smoothstep(-.03,.24,dot(slopeN,solar)),cliff);
+ reflectedLight.directDiffuse*=mix(1.,openAll,.6)*graze;reflectedLight.directSpecular*=openAll*graze;
  `).replace('#include <opaque_fragment>',`
  vec3 nWorld=inverseTransformDirection(normal,viewMatrix);
  vec3 ray=reflect(normalize(soilPos-cameraPosition),nWorld);
@@ -139,8 +130,9 @@ export function ground(){
  #include <opaque_fragment>
  `)
  }
- const sea=seaMaterial(focus)
- for(let {geo,sea:surface,a,b} of groundGeometry()){
+ const sea=seaMaterial(focus),cells=groundGeometry()
+ if(detailed)surveyFeet(sampleLand)
+ for(let {geo,sea:surface,a,b} of cells){
  if(geo){let land=mesh(scene,geo,bed);land.castShadow=detailed;if(detailed)groundTile(land)}
  if(!surface)continue
  if(detailed)wetTile(surface)
