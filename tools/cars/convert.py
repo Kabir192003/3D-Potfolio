@@ -124,7 +124,8 @@ for name,list_ in groups.items():
 for name,(P,Q,U,C) in sorted(parts.items()):
     P=P.reshape(-1,3);Q=Q.reshape(-1,3);U=U.reshape(-1,2);C=C.reshape(-1,3)
     lo=P.min(0);span=max(float((P.max(0)-lo).max()),1e-6)
-    qp=np.round((P-lo)/span*65535).astype('u2');Q/=np.maximum(np.linalg.norm(Q,axis=1,keepdims=True),1e-9);qn=np.round(Q*127).astype('i1')
+    qp=np.round((P-lo)/span*65535).astype('u2');Q/=np.maximum(np.linalg.norm(Q,axis=1,keepdims=True),1e-9);# Directions are folded onto a square (octahedral) and kept to 1/4095: coarser steps show as breaks in reflections.
+    f=Q/np.maximum(np.abs(Q).sum(1,keepdims=True),1e-9);e=f[:,[0,2]].copy();under=f[:,1]<0;e[under]=(1-np.abs(f[under][:,[2,0]]))*np.where(f[under][:,[0,2]]<0,-1,1);qn=np.round((e*.5+.5)*4095).astype('u2')
     keys=[qp.astype('i4'),qn.astype('i4')]
     uv=name in plan.textured;colour=name in plan.coloured
     if uv: ub=U.min(0);us=max(float((U.max(0)-ub).max()),1e-6);qu=np.round((U-ub)/us*65535).astype('u2');keys.append(qu.astype('i4'))
@@ -134,10 +135,10 @@ for name,(P,Q,U,C) in sorted(parts.items()):
     # Number the vertices in drawing order: neighbours then compress well.
     used,where=np.unique(tri.ravel(),return_index=True);order=used[np.argsort(where)]
     remap=np.empty(len(first),'i4');remap[order]=np.arange(len(order));tri=remap[tri];pick=first[order]
-    g={'name':name,'v':len(pick),'t':len(tri),'lo':[round(float(x),5) for x in lo],'span':round(span,6)}
+    g={'name':name,'fold':1,'v':len(pick),'t':len(tri),'lo':[round(float(x),5) for x in lo],'span':round(span,6)}
     delta=lambda a:np.diff(a.astype('i4'),axis=0,prepend=0).astype(a.dtype).T.copy(order='C')
     split=lambda a:np.frombuffer(a.tobytes(),'u1').reshape(-1,2).T.tobytes()
-    blob+=split(delta(qp[pick]))+delta(qn[pick]).tobytes()
+    blob+=split(delta(qp[pick]))+split(delta(qn[pick]))
     if uv: g['uv']=[float(ub[0]),float(ub[1]),us];blob+=split(delta(qu[pick]))
     if colour: g['c']=1;blob+=delta(qc[pick]).tobytes()
     big=len(pick)>65535;ix=tri.ravel().astype('i4');d=np.diff(ix,prepend=0);z=((d<<1)^(d>>31)).astype('u4');g['wide']=int(big)

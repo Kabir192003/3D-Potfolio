@@ -146,43 +146,66 @@ export function sceneryMaterial(){
 }
 
 export const probe={value:null},hasProbe={value:false}
+// Where the reflections were captured, how high the road is there, and the size of the room when indoors.
+export const mirrorSpace={probeAt:{value:V(0,1.24,0)},floorY:{value:0},room:{value:new T.Vector4()}}
+const reflections=`uniform samplerCube probe;uniform bool hasProbe;uniform vec3 probeAt;uniform float floorY;uniform vec4 room;
+ // What a mirror at this point would show. Rays that meet the road, or a wall of the garage, are
+ // bent to the spot they really hit, so reflections slide over the panels as the car or the viewer moves.
+ vec3 seen(vec3 at,vec3 R,float blur){
+  if(!hasProbe){vec3 sky=atmosphere(R);return mix(horizon*.25,sky,smoothstep(-.18,.08,R.y));}
+  vec3 ray=R;float shade=1.;
+  float lift=max(.03,at.y-floorY),run=R.y<-.004?lift/-R.y:1e3;
+  if(room.w>.5){
+   vec3 low=vec3(-room.x,floorY,-room.z),high=vec3(room.x,floorY+room.y,room.z),d=mix(vec3(1e-4),R,step(vec3(1e-4),abs(R)));
+   vec3 t=max((low-at)/d,(high-at)/d);ray=at+R*max(.1,min(t.x,min(t.y,t.z)))-probeAt;
+  }else if(run<60.)ray=at+R*run-probeAt;
+  // Close to the car the road lies in its shadow.
+  shade=mix(.16,1.,smoothstep(.0,1.7,run*length(R.xz)));
+  return (blur<.01?textureCube(probe,ray).rgb:textureLod(probe,ray,blur).rgb)*shade;
+ }
+`
 export function vehicleFinish(color,kind){
  const clear=kind==='tint'||kind==='lens'||kind==='taillens',window=kind==='glass'||clear,paint=kind==='paint'
  const mat=new T.MeshPhysicalMaterial({
-  color,metalness:window?.18:paint?.48:.77,roughness:window?.095:paint?.21:.31,
-  clearcoat:window?.86:paint?1:.22,clearcoatRoughness:window?.055:.098
+  color,metalness:window?.0:paint?.52:.86,roughness:window?.06:paint?.4:.3,
+  clearcoat:window?.7:paint?1:0,clearcoatRoughness:window?.03:.035
  })
+ if(paint)mat.specularIntensity=0 // under lacquer only the metal flakes shine
  // See-through glass: the cabin shows at a steep angle, the sky at a shallow one.
  if(clear)Object.assign(mat,{transparent:true,opacity:kind==='lens'?.12:kind==='taillens'?.72:.5})
  // Paint can be polished, satin, matte, chrome or change colour with the angle.
- const look=paint?{gloss:{value:1},mirror:{value:0},flipping:{value:0},flip:{value:new T.Color(color)}}:null
+ const look=paint?{gloss:{value:1},mirror:{value:0},flipping:{value:0},haze:{value:0},flip:{value:new T.Color(color)}}:null
  mat.userData.look=look
  mat.customProgramCacheKey=()=>kind
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,air,{probe,hasProbe},look)
-  s.fragmentShader=skyGLSL+'uniform samplerCube probe; uniform bool hasProbe;'+(look?'uniform float gloss,mirror,flipping;uniform vec3 flip;':'')+'\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+  Object.assign(s.uniforms,air,{probe,hasProbe},mirrorSpace,look)
+  s.fragmentShader=skyGLSL+reflections+(look?'uniform float gloss,mirror,flipping,haze;uniform vec3 flip;':'')+'\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
    vec3 eye=normalize(vViewPosition);
-   vec3 R=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
-   vec3 env=atmosphere(R);
-   env=mix(horizon*.25,env,smoothstep(-.18,.08,R.y));
-   if(hasProbe)env=textureCube(probe,R,${window?'0.0':paint?'1.25':'2.2'}).rgb;
-   float grazing=pow(1.-clamp(dot(eye,normal),0.,1.),4.);
-   vec3 shine=${window?'vec3(.088,.115,.132)':paint?'vec3(.083,.068,.066)':'diffuseColor.rgb*.61'};
-   ${paint?`outgoingLight=mix(outgoingLight,outgoingLight*flip/max(vec3(.06),diffuseColor.rgb),flipping*smoothstep(.2,.95,1.-clamp(dot(eye,normal),0.,1.)));
-   shine=mix(shine*gloss,diffuseColor.rgb*.88,mirror);
-   if(mirror>.5&&hasProbe)env=textureCube(probe,R,0.).rgb;
-   outgoingLight+=env*mix(shine,vec3(.73)*gloss,grazing);`:'outgoingLight+=env*mix(shine,vec3(.73),grazing);'}
-   ${paint?`// Thin metallic base coat under the clear lacquer.
-   vec3 N=inverseTransformDirection(normal,viewMatrix);
-   float rim=pow(1.-clamp(dot(eye,normal),0.,1.),2.);
-   float glint=pow(max(0.,dot(R,solar)),44.);
-   outgoingLight+=radiance*(glint*.34+rim*.018)*(1.-moonlight)*gloss;
-   outgoingLight+=diffuseColor.rgb*(.12+.09*N.y)*(1.-moonlight*.78);`:''}
-   ${window?`// Shade the glass at low viewing angles, keeping the probe reflection.
-   float upper=dot(inverseTransformDirection(eye,viewMatrix),vec3(0.,1.,0.));
-   outgoingLight*=mix(.67,1.,smoothstep(-.21,.38,upper));`:''}
+   float facing=clamp(dot(eye,normal),0.,1.),slant=1.-facing;
+   vec3 R=inverseTransformDirection(reflect(-eye,normal),viewMatrix),N=inverseTransformDirection(normal,viewMatrix);
+   vec3 at=(vec4(-vViewPosition,0.)*viewMatrix).xyz+cameraPosition;
+   // Indoors the lamps are in the reflection already.
+   if(room.w>.5)outgoingLight=totalDiffuse+totalEmissiveRadiance;
+   ${paint?`// Three layers. Pigment lit by the whole surroundings, metal flakes that mirror them softly in the
+   // paint's own colour, and clear lacquer: almost invisible face-on, a mirror at a shallow angle.
+   vec3 pigment=diffuseColor.rgb;
+   pigment=mix(pigment,flip,flipping*smoothstep(.12,.85,slant));
+   outgoingLight*=mix(vec3(1.),pigment/max(vec3(.02),diffuseColor.rgb),flipping);
+   // Light at an angle passes through more pigment: edges turn deeper and richer.
+   vec3 deep=pigment*mix(vec3(1.),pigment/max(.02,max(pigment.r,max(pigment.g,pigment.b))),slant*.7);
+   vec3 around=seen(at,N,5.5),soft=seen(at,R,3.6);
+   float flake=metalnessFactor*(.22+1.5*facing*facing);
+   outgoingLight=outgoingLight*mix(1.,.62+.5*facing,metalnessFactor)+deep*(around*.34*(1.-metalnessFactor*.6)+soft*flake*1.15);
+   float lacquer=(.045+.955*pow(slant,4.6))*gloss;
+   vec3 clean=seen(at,R,haze);
+   outgoingLight=mix(outgoingLight*(1.-lacquer)+clean*lacquer,clean*mix(pigment,vec3(1.),lacquer)*.94,mirror);`
+   :window?`float lacquer=.05+.95*pow(slant,4.8);
+   vec3 clean=seen(at,R,0.);
+   outgoingLight+=clean*lacquer;`
+   :`vec3 metal=mix(diffuseColor.rgb,vec3(1.),pow(slant,5.)*.8);
+   outgoingLight+=seen(at,R,roughnessFactor*6.5)*metal*(.25+.75*metalnessFactor);`}
    ${clear?`// Reflections stay at full strength where the glass itself is thin.
-   float cover=clamp(max(diffuseColor.a+grazing*.6,max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b))*${kind==='lens'?'.55':'.3'}),0.,1.);
+   float cover=clamp(max(diffuseColor.a+lacquer*.8,max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b))*${kind==='lens'?'.55':'.3'}),0.,1.);
    outgoingLight*=${kind==='lens'?'1.':'1.15'};diffuseColor.a=cover;`:''}
    #include <opaque_fragment>
   `)
@@ -192,25 +215,26 @@ export function vehicleFinish(color,kind){
 
 // Finishes for the paint in the garage.
 export const coats={
- gloss:{name:'Gloss',metalness:.48,roughness:.21,clearcoat:1,gloss:1,mirror:0},metallic:{name:'Metallic',metalness:.72,roughness:.3,clearcoat:1,gloss:1.15,mirror:0},
- pearl:{name:'Pearl shift',metalness:.6,roughness:.26,clearcoat:1,gloss:1.1,mirror:0,flip:1},satin:{name:'Satin',metalness:.42,roughness:.46,clearcoat:.12,gloss:.42,mirror:0},
- matte:{name:'Matte',metalness:.12,roughness:.78,clearcoat:0,gloss:.1,mirror:0},chrome:{name:'Chrome',metalness:.9,roughness:.08,clearcoat:1,gloss:1,mirror:.92}
+ gloss:{name:'Gloss',metalness:.52,roughness:.4,clearcoat:1,gloss:1},metallic:{name:'Metallic',metalness:.72,roughness:.36,clearcoat:1,gloss:1},
+ pearl:{name:'Pearl shift',metalness:.6,roughness:.36,clearcoat:1,gloss:1,flip:1},satin:{name:'Satin',metalness:.45,roughness:.5,clearcoat:.1,gloss:.5,haze:3.1},
+ matte:{name:'Matte',metalness:.1,roughness:.8,clearcoat:0,gloss:.16,haze:4.6},chrome:{name:'Chrome',metalness:.9,roughness:.12,clearcoat:1,gloss:1,mirror:.95}
 }
 export function coat(mat,kind='gloss'){
  const c=coats[kind]||coats.gloss,l=mat.userData.look;if(!l)return
- mat.metalness=c.metalness;mat.roughness=c.roughness;mat.clearcoat=c.clearcoat;l.gloss.value=c.gloss;l.mirror.value=c.mirror;l.flipping.value=c.flip||0
+ mat.metalness=c.metalness;mat.roughness=c.roughness;mat.clearcoat=c.clearcoat;l.gloss.value=c.gloss;l.haze.value=c.haze||0;l.mirror.value=c.mirror||0;l.flipping.value=c.flip||0
  // The second colour of a pearl sits a third of the way round the colour wheel.
  const h={};mat.color.getHSL(h);l.flip.value.setHSL((h.h+.3)%1,Math.min(1,h.s+.25),Math.min(.6,h.l+.08))
 }
 // A small moving reflection probe for paint and glass. Update one face at a
 // time while driving, then re-capture all six after a map jump or clock change.
+const order=[0,4,1,5,2,0,4,1,5,3]
 export class VehicleProbe {
  constructor(type,car){
   this.car=car
-  this.buffer=new T.WebGLCubeRenderTarget(96,{type,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
-  this.eye=new T.CubeCamera(.23,49,this.buffer)
+  this.buffer=new T.WebGLCubeRenderTarget(256,{type,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+  this.eye=new T.CubeCamera(.23,130,this.buffer)
   this.last=V(1e4,0,0)
-  this.face=0
+  this.face=0 // turn in `order`: the four sides change fastest, so they come round twice as often
   this.time=-1
   this.night=-1
   this.warm=-1
@@ -221,10 +245,11 @@ export class VehicleProbe {
   const night=air.moonlight.value,warm=air.dusk.value
   const reset=!hasProbe.value||this.last.distanceToSquared(car.position)>64||
    Math.abs(this.night-night)>.17||Math.abs(this.warm-warm)>.21
-  if(!reset&&t-this.time<(this.last.distanceToSquared(car.position)>.025?.078:.35))return
+  if(!reset&&t-this.time<(this.last.distanceToSquared(car.position)>.01?.032:.3))return
   this.last.copy(car.position)
   this.time=t;this.night=night;this.warm=warm
-  eye.position.copy(car.position);eye.position.y+=1.24
+  eye.position.copy(car.position);eye.position.y+=.35
+  mirrorSpace.probeAt.value.copy(eye.position);mirrorSpace.floorY.value=car.position.y-.8;mirrorSpace.room.value.w=0
   const visible=car.visible,auto=renderer.shadowMap.autoUpdate
   car.visible=false
   renderer.shadowMap.autoUpdate=false
@@ -232,9 +257,10 @@ export class VehicleProbe {
    if(reset)eye.update(renderer,scene)
    else{
     eye.updateMatrixWorld()
-    renderer.setRenderTarget(buffer,this.face)
-    renderer.render(scene,eye.children[this.face])
-    this.face=(this.face+1)%6
+    const side=order[this.face]
+    renderer.setRenderTarget(buffer,side)
+    renderer.render(scene,eye.children[side])
+    this.face=(this.face+1)%order.length
    }
   }finally{
    renderer.setRenderTarget(null)

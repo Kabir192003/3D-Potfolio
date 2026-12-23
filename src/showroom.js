@@ -2,7 +2,7 @@
 // floor that mirrors it, and a camera that moves to the part being worked on.
 import * as T from 'three'
 import {label} from './art.js'
-import {probe,hasProbe,coat} from './materials.js'
+import {probe,hasProbe,coat,mirrorSpace} from './materials.js'
 import {air} from './sky.js'
 import {cars} from './cars.js'
 import {radius} from './motor.js'
@@ -51,8 +51,8 @@ export class Showroom{
   edges.forEach(([x,z,a],i)=>tubes.setMatrixAt(i,m.makeRotationY(a).setPosition(x,H-.32,z)));tubes.frustumCulled=false;stage.add(tubes)
   // Light: one key with a shadow, two soft fills and the glow of the room.
   const spot=(x,y,z,power,colour,shadow)=>{const l=new T.SpotLight(colour,power,24,.92,.9,1.3);l.position.set(x,y,z);l.target.position.set(0,.4,0);stage.add(l,l.target);if(shadow){l.castShadow=true;l.shadow.mapSize.set(2048,2048);l.shadow.radius=5;l.shadow.bias=-.0004;l.shadow.normalBias=.03;l.shadow.camera.near=1;l.shadow.camera.far=12}return l}
-  spot(.6,H-.35,.5,70,0xf6f9ff,true);spot(4.2,H-.5,4.4,52,0xf4f3f2);spot(-4.4,H-.5,3.6,44,0xe2efff);spot(-3,H-.6,-4.2,36,0xffeadb)
-  stage.add(new T.HemisphereLight(0xdce8f5,0x3a332c,.85))
+  spot(.6,H-.35,.5,50,0xf6f9ff,true);spot(4.2,H-.5,4.4,34,0xf4f3f2);spot(-4.4,H-.5,3.6,30,0xe2efff);spot(-3,H-.6,-4.2,26,0xffeadb)
+  stage.add(new T.HemisphereLight(0xdce8f5,0x3a332c,.62))
   // Polished concrete.
   this.mirror=new T.WebGLRenderTarget(8,8,{type:T.HalfFloatType,samples:2})
   const cv=document.createElement('canvas');cv.width=cv.height=512;const g=cv.getContext('2d');g.fillStyle='#7a7d80';g.fillRect(0,0,512,512);let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647
@@ -75,6 +75,12 @@ export class Showroom{
   for(const s of [-1,1]){mark(6.6,.07,0,s*1.75);mark(.07,.8,-3.3,s*1.38);mark(.07,.8,3.3,s*1.38)}
   this.camera=new T.PerspectiveCamera(36,1,.1,60);this.turn=0;this.lift=0;this.zoom=1;this.now=null;this.shot='all';this.time=0;this.left=0;this.free=0
   this.eye=new T.CubeCamera(.1,30,new T.WebGLCubeRenderTarget(512,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}));this.eye.position.set(0,1.1,0);scene.add(this.eye)
+  // Soft light panels that only the reflections see, as in a photo studio: they draw long, clean gradients along the flanks.
+  this.eye.layers.enable(1)
+  const fade=document.createElement('canvas');fade.width=64;fade.height=128;const f=fade.getContext('2d'),up=f.createLinearGradient(0,0,0,128);up.addColorStop(0,'#fff');up.addColorStop(.35,'#d8d8d8');up.addColorStop(1,'#000');f.fillStyle=up;f.fillRect(0,0,64,128)
+  const side=f.createLinearGradient(0,0,64,0);side.addColorStop(0,'rgba(0,0,0,1)');side.addColorStop(.12,'rgba(0,0,0,0)');side.addColorStop(.88,'rgba(0,0,0,0)');side.addColorStop(1,'rgba(0,0,0,1)');f.fillStyle=side;f.fillRect(0,0,64,128)
+  const soft=(w,h,x,y,z,ry,power)=>{const o=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:new T.CanvasTexture(fade),color:new T.Color(0xeaf2ff).multiplyScalar(power),blending:T.AdditiveBlending,transparent:true,depthWrite:false}));o.position.set(x,y,z);o.rotation.y=ry;o.layers.set(1);scene.add(o)}
+  for(const s of [-1,1]){soft(12.5,4.2,0,H-2.15,s*(Z-.2),s>0?PI:0,2.5);soft(9.5,4.0,s*(X-.2),H-2.05,0,-s*PI/2,1.8)}
  }
  // Moves the car in, or back to the road.
  open(renderer,rig){
@@ -103,7 +109,7 @@ export class Showroom{
   const across=(L*Math.abs(sin(a))+W*Math.abs(cos(a)))*height/(2*d*Math.tan(camera.fov*PI/360)),fits=['all','side','top','low'].includes(this.shot)&&this.free?Math.max(.6,min(1,this.free*width/across)):1
   camera.zoom+=((fits-camera.zoom)*(this.fitted?1-exp(-5*dt):1));this.fitted=true
   camera.setViewOffset(width,height,-this.left*width/2,0,width,height);camera.lookAt(x,y,z);camera.updateProjectionMatrix();camera.updateMatrixWorld()
-  probe.value=this.eye.renderTarget.texture;hasProbe.value=true;air.moonlight.value=.55;air.radiance.value.setRGB(.4,.4,.42)
+  probe.value=this.eye.renderTarget.texture;hasProbe.value=true;mirrorSpace.probeAt.value.copy(this.eye.position);mirrorSpace.floorY.value=0;mirrorSpace.room.value.set(X,H,Z,1);air.moonlight.value=.55;air.radiance.value.setRGB(.4,.4,.42)
  }
  reflect(renderer,camera,w,h){
   const {mirror,stage,scene,floor}=this,mw=Math.ceil(w/2),mh=Math.ceil(h/2);if(mirror.width!==mw||mirror.height!==mh)mirror.setSize(mw,mh)

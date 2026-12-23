@@ -244,7 +244,6 @@ async function start(){
   set(k,v){
    if(k==='level')play.options.level=+v
    if(k==='line')play.options.line=v
-   if(k==='smear'){play.options.smear=!!v;if(graphics)graphics.smear=!!v}
    if(k==='miles'){play.options.miles=!!v;hud.miles=!!v;$('#unit').textContent=v?'mph':'km/h'}
    if(k==='light'){play.options.light=v;if(!play.race.active)light.mode=v}
    if(k==='view'){view=+v;prefs.save(view);snap=true;zoom=1;elevation=.583;resize()}
@@ -454,7 +453,6 @@ async function start(){
  }
 
 
- if(graphics)graphics.smear=play.options.smear
  hud.fit(motor.spec);hud.miles=play.options.miles;$('#unit').textContent=hud.miles?'mph':'km/h';sound.car(motor.car)
  // ?at=x,z[,yaw] starts the drive at a world position, handy for sharing a spot.
  const at=options.get('at'),spot=at?.split(',').map(Number)

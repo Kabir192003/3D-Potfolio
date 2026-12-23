@@ -82,18 +82,20 @@ def run(k,plan,budget=62000):
                     e=C-(a-O)*scale;far&=~((np.hypot(e[:,0],e[:,1])<R*1.06)&(abs(e[:,2])<.3))
                 if far.any(): out.setdefault(('matte',BLACK),[]).append((P[far],q[far]))
             else: out.setdefault((g,col),[]).append((P[m],q[m]))
-    def thin(P,Q,n):
+    def thin(P,Q,n,even=0):
         # Weld, collapse to n triangles, then take the shading from the nearest point of the original.
         v,ix=np.unique(np.round(P.reshape(-1,3)*2e4).astype('i8'),axis=0,return_inverse=True);v=v/2e4;t=ix.reshape(-1,3)
         ok=(t[:,0]!=t[:,1])&(t[:,1]!=t[:,2])&(t[:,0]!=t[:,2]);t=t[ok];P=P[ok];Q=Q[ok]
-        if len(t)<=n: return P,Q
+        tree=BVHTree.FromPolygons(P.reshape(-1,3).tolist(),np.arange(len(P)*3).reshape(-1,3).tolist())
+        if len(t)<=n and not even: return P,Q
         me=bpy.data.meshes.new('x');me.from_pydata(v.tolist(),[],t.tolist());me.validate();o=bpy.data.objects.new('x',me);bpy.context.scene.collection.objects.link(o)
-        mod=o.modifiers.new('d','DECIMATE');mod.ratio=n/len(t);mod.use_collapse_triangulate=True
+        mod=o.modifiers.new('d','DECIMATE');mod.ratio=min(1,n/len(t));mod.use_collapse_triangulate=True
         ev=o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh();ev.calc_loop_triangles()
         co=np.empty(len(ev.vertices)*3,'f4');ev.vertices.foreach_get('co',co);co=co.reshape(-1,3);tr=np.empty(len(ev.loop_triangles)*3,'i4');ev.loop_triangles.foreach_get('vertices',tr);tr=tr.reshape(-1,3)
         bpy.data.objects.remove(o)
+        if even: co,tr=evenly(co,tr,even,tree,np)
         N=co[tr];fn=np.cross(N[:,1]-N[:,0],N[:,2]-N[:,0]);good=np.linalg.norm(fn,axis=1)>1e-12;N=N[good];fn=fn[good];fn/=np.linalg.norm(fn,axis=1,keepdims=True)
-        tree=BVHTree.FromPolygons(P.reshape(-1,3).tolist(),np.arange(len(P)*3).reshape(-1,3).tolist());mid=N.mean(1,keepdims=True);at=(N*.94+mid*.06).reshape(-1,3);S=np.empty((len(at),3),'f4')
+        mid=N.mean(1,keepdims=True);at=(N*.94+mid*.06).reshape(-1,3);S=np.empty((len(at),3),'f4')
         E1=P[:,1]-P[:,0];E2=P[:,2]-P[:,0]
         for i,point in enumerate(at.tolist()):
             loc,_,j,_=tree.find_nearest(point);w=np.array(loc,'f4')-P[j,0];a,b=E1[j],E2[j];aa,ab,bb,wa,wb=a@a,a@b,b@b,w@a,w@b;den=aa*bb-ab*ab
@@ -102,7 +104,7 @@ def run(k,plan,budget=62000):
         S=S.reshape(-1,3,3);S/=np.maximum(np.linalg.norm(S,axis=2,keepdims=True),1e-9)
         # Panels have two sides close together: keep the side this face looks to.
         turn=(S*fn[:,None]).sum(2);S=np.where((turn<-.2)[...,None],-S,S);S=np.where((abs(turn)<.2)[...,None],fn[:,None]*np.sign(turn+1e-9)[...,None],S)
-        return N.astype('f4'),share_normals(N.astype('f4'),S.astype('f4'),np)
+        N=N.astype('f4');S=share_normals(N,S.astype('f4'),np);return N,polish(N,S,np) if even else S
     def sheet(P,cell=.012,close=3):
         # A mesh grille becomes one smooth panel in its place, and the game draws the holes.
         pts=[P[:,0],P[:,1],P[:,2],P.mean(1)];pts=np.concatenate(pts);side=np.sign(np.median(pts[:,0]));lo=pts[:,1:].min(0)-cell*4;g=np.floor((pts[:,1:]-lo)/cell).astype(int);h,w=g.max(0)+6
@@ -136,7 +138,7 @@ def run(k,plan,budget=62000):
         P=np.concatenate([a for a,_ in l]);Q=np.concatenate([b for _,b in l])
         if g=='grille':
             for part in split(P,np): put('grille',*sheet(part))
-        else: put(g,*thin(P,Q,quota[g,col]),col)
+        else: put(g,*thin(P,Q,quota[g,col],{'paint':.075,'accent':.075,'gloss':.09,'glass':.11}.get(g,0)),col)
     for g,l in wheel.items():
         P=np.concatenate([a for a,_ in l]);Q=np.concatenate([b for _,b in l])
         if g=='wheel.tyre': *t,tread=lathe(P,R,tyre,lip,np);put(g,*t);continue
@@ -152,6 +154,38 @@ def run(k,plan,budget=62000):
         plates.append([round(float(x),4) for x in ((hi[0] if s>0 else lo[0])+s*.006,(lo[1]+hi[1])/2-.8,min(hi[2]-lo[2],.52),min(hi[1]-lo[1],.16),-max(-.6,min(.6,tilt)),s)])
     print('PLATES',plates)
     return {'scale':1,'origin':(0,0,0),'hub':(0,0,0),'axes':np.eye(3),'head':{'plates':plates,'tread':tread,'slim':getattr(plan,'slim',1)}}
+
+# Splits every edge longer than `size` and puts the new points on the original surface. Smooth panels
+# shrink to a few large triangles when simplified, and reflections would zigzag across those.
+def evenly(co,tr,size,tree,np):
+    for _ in range(5):
+        e=np.stack([tr[:,[0,1]],tr[:,[1,2]],tr[:,[2,0]]],1);e.sort(2);span=np.linalg.norm(co[e[...,0]]-co[e[...,1]],axis=2)
+        # Narrow strips stay as they are: only edges of broad triangles count, for both sides alike.
+        broad=np.linalg.norm(np.cross(co[tr[:,1]]-co[tr[:,0]],co[tr[:,2]]-co[tr[:,0]]),axis=1)/np.maximum(span.max(1),1e-9)>size*.3
+        key=e[...,0].astype('i8')*len(co)+e[...,1];long=(span>size)&np.isin(key,key[broad])
+        if not long.any(): break
+        pairs,back=np.unique(e[long],axis=0,return_inverse=True);mid=(co[pairs[:,0]]+co[pairs[:,1]])/2;reach=np.linalg.norm(co[pairs[:,0]]-co[pairs[:,1]],axis=1)*.05+.001
+        for i,p in enumerate(mid.tolist()):
+            hit=tree.find_nearest(p,float(reach[i]))
+            if hit[0] is not None: mid[i]=hit[0]
+        m=np.full(long.shape,-1);m[long]=len(co)+back.ravel();co=np.concatenate([co,mid.astype('f4')]);new=[tr[~long.any(1)]]
+        for turn in range(3): # rotate each case so the first edge is split
+            a,b,c=[tr[:,(turn+i)%3] for i in range(3)];x,y,z=[m[:,(turn+i)%3] for i in range(3)];one=(x>=0)&(y<0)&(z<0);two=(x>=0)&(y>=0)&(z<0)
+            f=lambda k,*v:np.stack([w[k] for w in v],1)
+            new+=[f(one,a,x,c),f(one,x,b,c),f(two,x,b,y),f(two,a,x,y),f(two,a,y,c)]
+        k=(m>=0).all(1);a,b,c=tr.T;x,y,z=m.T;new+=[np.stack([w[k] for w in v],1) for v in ((a,x,z),(x,b,y),(z,y,c),(x,y,z))]
+        tr=np.concatenate(new)
+    return co,tr
+
+# Evens out small ripples in the shading of smooth panels, across every edge that is not a crease.
+def polish(P,Q,np,rounds=60,crease=.97):
+    _,at=np.unique(np.concatenate([np.round(P.reshape(-1,3)*2e4),np.round(Q.reshape(-1,3)*400)],1).astype('i8'),axis=0,return_inverse=True);at=at.ravel();n=at.max()+1;q=np.zeros((n,3));q[at]=Q.reshape(-1,3)
+    t=at.reshape(-1,3);e=np.concatenate([t[:,[0,1]],t[:,[1,2]],t[:,[2,0]]]);e.sort(1);e=np.unique(e,axis=0);e=e[e[:,0]!=e[:,1]];a,b=e.T
+    v=np.zeros((n,3));v[at]=P.reshape(-1,3);near=1/np.maximum(np.linalg.norm(v[a]-v[b],axis=1),.004) # close neighbours count for more
+    for _ in range(rounds):
+        w=((q[a]*q[b]).sum(1)>crease)*near;sum_=np.stack([np.bincount(a,w*q[b,i],n)+np.bincount(b,w*q[a,i],n) for i in range(3)],1);m=np.bincount(a,w,n)+np.bincount(b,w,n)
+        q+=np.where(m[:,None]>0,sum_/np.maximum(m,1e-9)[:,None]-q,0)*.6;q/=np.maximum(np.linalg.norm(q,axis=1,keepdims=True),1e-9)
+    return q[at].reshape(Q.shape).astype('f4')
 
 # Corners that meet at a point with nearly the same normal get exactly the same one, so they can share a vertex.
 def share_normals(P,Q,np):

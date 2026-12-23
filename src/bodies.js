@@ -30,7 +30,15 @@ async function unpack(raw){
   const geo=new T.BufferGeometry(),p=wide(g.v,3),pos=new Float32Array(g.v*3)
   for(let i=0;i<pos.length;i++)pos[i]=g.lo[i%3]+p[i]*g.span/65535
   geo.setAttribute('position',new T.BufferAttribute(pos,3))
-  geo.setAttribute('normal',new T.BufferAttribute(slim(g.v,3,Int8Array),3,true))
+  if(g.fold){ // directions folded onto a square, 12 bits each way
+   const f=wide(g.v,2),n=new Float32Array(g.v*3)
+   for(let i=0;i<g.v;i++){
+    let x=f[i*2]/2047.5-1,z=f[i*2+1]/2047.5-1;const y=1-Math.abs(x)-Math.abs(z)
+    if(y<0){const a=x;x=(1-Math.abs(z))*(a<0?-1:1);z=(1-Math.abs(a))*(z<0?-1:1)}
+    const l=Math.hypot(x,y,z)||1;n[i*3]=x/l;n[i*3+1]=y/l;n[i*3+2]=z/l
+   }
+   geo.setAttribute('normal',new T.BufferAttribute(n,3))
+  }else geo.setAttribute('normal',new T.BufferAttribute(slim(g.v,3,Int8Array),3,true))
   if(g.uv){
    const u=wide(g.v,2),uv=new Float32Array(g.v*2)
    for(let i=0;i<uv.length;i++)uv[i]=g.uv[i%2]+u[i]*g.uv[2]/65535
@@ -135,10 +143,10 @@ function build(id,{parts,plates,turned,slim},rig){
  const mudColour=new T.Color(0x925332),uniforms={mudAmount:{value:0},mudColour:{value:mudColour},mudLine:{value:look.mudLine??.12}}
  const mud={visible:false,material:{color:mudColour,get opacity(){return uniforms.mudAmount.value},set opacity(v){uniforms.mudAmount.value=v}}}
  const paint=soiled(vehicleFinish(c.paint??0xe43415,'paint'),{uniforms},'paint'),drivingLights=basic(0xffefd7),rearLights=basic(0xff3514)
- const steel=color=>vehicleFinish(color,'steel')
+ const steel=(color,rough=.3)=>{const m=vehicleFinish(color,'steel');m.roughness=rough;return m}
  const finishes={
   paint,accent:soiled(vehicleFinish(look.accent??0xf2f0ea,'paint'),{uniforms},'paint'),gloss:vehicleFinish(0x0b0c0e,'paint'),
-  chrome:steel(0xd4d8da),satin:steel(0x3c3f43),glass:vehicleFinish(look.glass??0x0c1418,'tint'),lens:vehicleFinish(0xdfe8ec,'lens'),
+  chrome:steel(0xd4d8da,.06),satin:steel(0x3c3f43,.42),glass:vehicleFinish(look.glass??0x0c1418,'tint'),lens:vehicleFinish(0xdfe8ec,'lens'),
   matte:soiled(new T.MeshStandardMaterial({vertexColors:true,roughness:.78}),{uniforms},'matte'),grille:honeycomb(look.mesh??.032),
   taillens:vehicleFinish(0x8c0508,'taillens'),lamp:drivingLights,red:rearLights,amber:new T.MeshStandardMaterial({color:0xd8650c,roughness:.25,emissive:0x3a1400})
  }
@@ -182,7 +190,7 @@ function build(id,{parts,plates,turned,slim},rig){
   const lean=group(whip);lean.rotation.z=-.13;lean.add(m)
  }
  // One modelled wheel, turned round for the left side. The caliper steers but does not spin.
- const wheelMats={'wheel.tyre':turned?new T.MeshStandardMaterial({map:treadOf(look.tread||'road'),bumpMap:treadOf(look.tread||'road'),bumpScale:5,roughness:.9}):rubber(),'wheel.rim':steel(look.rim??0xb9bdc1),'wheel.dark':steel(0x2a2c2f),'wheel.disc':steel(0x7d8084),'wheel.caliper':vehicleFinish(look.caliper??0xb01218,'paint')}
+ const wheelMats={'wheel.tyre':turned?new T.MeshStandardMaterial({map:treadOf(look.tread||'road'),bumpMap:treadOf(look.tread||'road'),bumpScale:5,roughness:.9}):rubber(),'wheel.rim':steel(look.rim??0xb9bdc1,.2),'wheel.dark':steel(0x2a2c2f),'wheel.disc':steel(0x7d8084,.36),'wheel.caliper':vehicleFinish(look.caliper??0xb01218,'paint')}
  for(const m of Object.values(wheelMats)){m.side=T.DoubleSide;shielded(m)}
  const wheels=[],hubs=[]
  for(const [i,[x,z]] of [[-1,-1],[1,-1],[-1,1],[1,1]].entries()){

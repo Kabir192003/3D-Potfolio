@@ -42,7 +42,7 @@ export const cars={
  huracan:{
   group:'super',name:'Lamborghini Huracán EVO',kind:'Supercar',about:'Naturally aspirated 5.2 litre V10, 640 PS at 8,000 rpm, all-wheel drive.',
   sheet:{zero:2.8,power:631,weight:1560},
-  mass:1640,front:.43,cg:.45,base:2.62,track:1.644,paint:0x74b516,body:{rim:0x1d1e20,tread:'sport',pipes:[[-2.05,-.42,.42]]},size:[4.52,1.93,1.17],belly:.25,tyre:.3455,wheelInertia:1.5,
+  mass:1640,front:.43,cg:.45,base:2.62,track:1.644,paint:0x5fa80e,body:{rim:0x1d1e20,tread:'sport',pipes:[[-2.05,-.42,.42]]},size:[4.52,1.93,1.17],belly:.25,tyre:.3455,wheelInertia:1.5,
   torque:[[1000,290],[2000,385],[3000,440],[4000,490],[5000,540],[6000,585],[6500,600],[7000,595],[8000,561],[8500,520],[8700,480]],
   idle:900,redline:8650,launch:4600,inertia:.16,spool:1,lag:.05,
   // Overall ratios of the DL800 gearbox: 15.332, 10.193, 7.40, 5.58, 4.39, 3.48, 2.57.
