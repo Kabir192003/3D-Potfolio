@@ -6,7 +6,12 @@ import {detailLayer} from './detail.js'
 import {Masonry,townhouse,villageMaterial} from './village-models.js'
 import {recordPlot} from './plots.js'
 import {skyline} from './proxies.js'
+import {homestead,yard,manner,SHED} from './homestead.js'
+import {biomeKind} from './biomes.js'
+import {vehicles,vehicleMesh} from './metro.js'
 export {urban} from './plots.js'
+// The principal house of each settlement, chosen where its name board stands.
+export const principals=[]
 
 const {hypot,abs,min,max,sin,cos,floor,PI}=Math
 const paint=[
@@ -17,7 +22,7 @@ const paint=[
 ]
 const iron=0x323834,cement=0xb6aea1,wood=0x634939
 const batches=[]
-export const villageStats={buildings:0,shops:0,towns:[],sites:[]}
+export const villageStats={buildings:0,shops:0,towns:[],sites:[],hamlets:[]}
 
 // Around each stop, sample the actual approach and departure tangents in
 // order along the loop, including the seam between the last and first points.
@@ -42,7 +47,7 @@ function overlaps(a,b){
  return abs(dx*a.c-dz*a.s)<a.w+t*b.w+u*b.d&&abs(dx*a.s+dz*a.c)<a.d+t*b.d+u*b.w&&
   abs(dx*b.c-dz*b.s)<b.w+t*a.w+u*a.d&&abs(dx*b.s+dz*b.c)<b.d+t*a.d+u*a.w
 }
-function survey(p,side,m,lots,clear,setback){
+function survey(p,side,m,lots,clear,setback,steep=1.65){
  const r=side===1?p.yaw:p.yaw+PI,c=cos(r),s=sin(r),offset=setback+m.d/2
  const x=p.x-offset*s,z=p.z-offset*c
  if(!clear(x,z))return
@@ -59,9 +64,9 @@ function survey(p,side,m,lots,clear,setback){
    if(!a)door=y
   }
  }
- if(high-low>1.65||lintel-door>.39||high-door>.86)return
- const y=max(lintel+.19,high-.18)
- if(y-low>1.65)return
+ if(high-low>steep||steep<2&&(lintel-door>.39||high-door>.86))return
+ const y=max(lintel+.19,high-.18)-(steep>2?.22:0)
+ if(y-low>steep)return
  return {...lot,y,door}
 }
 function furniture(kind){
@@ -149,6 +154,7 @@ export function villages(reserve,clear){
  const models=Array.from({length:12},(_,i)=>townhouse(i))
  const extras=Object.fromEntries(['pole','lamp','planter','bench'].map(k=>[k,furniture(k)]))
  const mat=villageMaterial(),color=new T.Color(),mx=new T.Matrix4()
+ hamlets(mat,clear,reserve)
  for(const town of outposts){
   if(!town.village)continue
   let seed=81214+town.region*1117
@@ -240,12 +246,66 @@ export function villages(reserve,clear){
   villageStats.buildings+=info.buildings;villageStats.shops+=info.shops;villageStats.towns.push(info)
  }
 }
+// Every other settlement: six to ten homes in the local manner along both sides of
+// the road, each with a fence, a shed or woodpile and usually a car.
+function hamlets(mat,clear,reserve){
+ const models=new Map(),get=(k,make)=>{if(!models.has(k))models.set(k,make(k));return models.get(k)}
+ const mx=new T.Matrix4(),color=new T.Color()
+ for(const town of outposts){
+  if(town.village||town.city||town.metro)continue
+  let seed=5519+town.region*911+floor(abs(town.x)*7)
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const groups=new Map(),lots=[],cars=[],put=(m,x,y,z,r,c=0xffffff)=>{if(!groups.has(m))groups.set(m,[]);groups.get(m).push({x,y,z,r,c})}
+  const [kinds,palette]=manner[biomeKind(town.x,town.z)]||manner[0],path=street({...town,region:town.region})
+  let turn=floor(rand()*kinds.length),count=0
+  const build=(m,x,y,z,r)=>{
+   const tone=palette[floor(rand()*palette.length)];put(m,x,y,z,r,tone)
+   solid(x,y-1.9,z,m.w,m.h+1.9,m.d+.2,r);recordPlot(x,z,r,m.w+.4,m.d+.5);skyline(x,y-.4,z,r,m.w,m.h*.74,m.d,tone);villageStats.buildings++;count++
+  }
+  const main=principals.find(q=>q.town===town)
+  if(main){const m=get(kinds[0],homestead);build(m,main.x,main.y,main.z,main.r);lots.push({x:main.x,z:main.z,c:cos(main.r),s:sin(main.r),w:m.w/2+.6,d:m.d/2+.6,r:main.r,y:main.y})}
+  const spare=lots.length
+  for(const side of [-1,1])for(let j=2;j<path.length-2;j++){
+   const kind=kinds[turn%kinds.length],m=get(kind,homestead),lot=survey(path[j],side,m,lots,clear,8.4+5.5*rand(),2.5)
+   if(!lot)continue
+   turn++;lots.push(lot);build(m,lot.x,lot.y,lot.z,lot.r);j+=3+floor(rand()*4)
+  }
+  // Yards come after all the houses, on ground that is still free.
+  const free=(x,z,r)=>clear(x,z)&&distance(x,z)>5.4+r&&!lots.some(q=>{const a=x-q.x,b=z-q.z;return abs(a*q.c-b*q.s)<q.w+r&&abs(a*q.s+b*q.c)<q.d+r})
+  for(const q of lots.slice(spare)){
+   const at=(u,v)=>[q.x+q.c*u+q.s*v,q.z-q.s*u+q.c*v],place=(k,make,u,v,r,size)=>{const [x,z]=at(u,v);if(!free(x,z,size))return false;const y=sampleLand(x,z);if(y<.2)return false;put(get(k,make),x,y,z,r);return [x,y,z]}
+   const s=rand()<.5?1:-1
+   if(rand()<.55){const p=place('woodpile',yard,s*(q.w+1.1),-.4,q.r+Math.PI/2,.7);if(p)solid(p[0],p[1]-.2,p[2],1.2,1.5,2.7,q.r)}
+   if(rand()<.5){const p=place(SHED,homestead,-s*(q.w+2.6),-q.d+1.2,q.r,2);if(p)solid(p[0],p[1]-.5,p[2],3.4,3,2.7,q.r)}
+   else if(rand()<.7)place('beds',yard,-s*(q.w+3),-1,q.r,2)
+   // Rails along the front of the plot, open at the gate.
+   for(let u=-q.w-1;u<=q.w+1;u+=2.44)if(abs(u)>1.6)place('fence',yard,u,q.d+2.2,q.r+(rand()-.5)*.03,.25)
+   if(rand()<.62){const [x,z]=at(s*(q.w+1.9),q.d-1.2);if(free(x,z,1.7)&&abs(sampleLand(x,z)-sampleLand(...at(s*(q.w+1.9),q.d+1.2)))<.5){const y=sampleLand(x,z),r=q.r-Math.PI/2+(rand()-.5)*.2;cars.push({x,y,z,r,k:floor(rand()*vehicles.length*.75)});solid(x,y,z,4.3,1.45,1.75,r)}}
+  }
+  for(const p of lots)reserve(p.x,p.z,hypot(p.w,p.d)+.5)
+  for(const p of cars)reserve(p.x,p.z,2.8)
+  const group=new T.Group();group.matrixAutoUpdate=false
+  for(const [m,items] of groups){
+   const mesh=new T.InstancedMesh(m.geometry,mat,items.length)
+   for(const [i,t] of items.entries()){mesh.setMatrixAt(i,mx.makeRotationY(t.r).setPosition(t.x,t.y,t.z));mesh.setColorAt(i,color.set(t.c))}
+   mesh.computeBoundingSphere();mesh.matrixAutoUpdate=false;mesh.receiveShadow=true;mesh.castShadow=true;group.add(mesh)
+  }
+  batches.push({group,x:town.x,z:town.z,cars});villageStats.hamlets.push({name:town.name,homes:count})
+ }
+}
+// Cars share the city's paintwork, which exists once the whole world is built.
+function park(q){
+ for(const c of q.cars){const m=vehicleMesh(vehicles[c.k]);if(!m)return;m.position.set(c.x,c.y,c.z);m.rotation.y=c.r;m.updateMatrix();m.matrixAutoUpdate=false;q.group.add(m)}
+ q.cars=null
+}
 export function villageView(pos){
- for(const {group,x,z} of batches){
+ for(const q of batches){
+  const {group,x,z}=q
   const d=(x-pos.x)**2+(z-pos.z)**2
   if(d>290*290){
    if(group.parent)group.removeFromParent()
   }else{
+   if(q.cars)park(q)
    if(!group.parent)scene.add(group)
    const far=d>167*167
    for(const m of group.children){

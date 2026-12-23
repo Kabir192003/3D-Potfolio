@@ -20,6 +20,44 @@ function lettering(){
  return t
 }
 
+// The room behind a pane, traced as a box: walls, floor, furniture, a lamp, and
+// curtains, nets or a blind in the window itself. c and size are in metres.
+const interior=`
+ vec3 lodging(vec2 c,vec2 size,vec3 d,float id,float on,float shop,vec3 day){
+  float low=shop>.5?.45:.95,depth=shop>.5?4.6:3.4;
+  vec2 q=c+vec2(.9,low),s=vec2(size.x+1.8,shop>.5?3.1:2.55);
+  vec2 w=vec2(d.x>0.?s.x-q.x:q.x,d.y>0.?s.y-q.y:q.y)/max(abs(d.xy),vec2(.0001));
+  float back=depth/d.z,t=min(back,min(w.x,w.y));vec3 h=vec3(q+d.xy*t,d.z*t);
+  vec3 paper=mix(vec3(.58,.50,.38),mix(vec3(.36,.43,.40),vec3(.52,.33,.27),step(.5,fract(id*5.3))),step(.35,fract(id*3.7))),col;
+  if(t==w.y)col=d.y>0.?vec3(.62,.60,.55):vec3(.20,.125,.075)*(.8+.4*step(.5,fract(h.x*3.5)));
+  else{
+   col=paper*(.92+.08*step(.5,fract((h.x+h.z)*4.)));
+   float a=(t==back?h.x:h.z)+id*9.,cell=floor(a/1.15),n=fract(sin(cell*17.3+id*40.)*4375.8);vec2 k=vec2(fract(a/1.15),h.y);
+   if(shop>.5){
+    // Shelves of small goods on every wall.
+    vec2 g=vec2(a/.16,h.y/.42);float e=fract(sin(dot(floor(g),vec2(12.9,78.2)))*4375.8);vec2 u=fract(g);
+    vec3 thing=mix(vec3(.55,.47,.36),.5+.5*cos(6.28*(e*.3+n+vec3(0.,.33,.67))),.42);
+    col=mix(vec3(.24,.17,.11),thing,step(u.y,.35+.45*e)*step(.10,u.x)*step(u.x,.92)*step(h.y,2.2)*step(.1,e));
+   }else{
+    // A dresser or bookcase, and pictures on the wall.
+    float high=.75+1.1*n;if(n>.42&&h.y<high&&k.x>.06&&k.x<.94){vec2 g=vec2(k.x*9.,h.y/.31);float e=fract(sin(dot(floor(g)+cell,vec2(12.9,78.2)))*4375.8);col=mix(vec3(.16,.095,.055),mix(vec3(.35,.12,.09),vec3(.14,.24,.27),e),step(.18,fract(g.y))*step(e,.8)*.8);}
+    else if(k.x>.28&&k.x<.72&&h.y>1.35&&h.y<1.95)col=mix(vec3(.12,.08,.05),vec3(.42,.46,.44)*(.6+.6*n),step(.32,k.x)*step(k.x,.68)*step(1.4,h.y)*step(h.y,1.9));
+   }
+  }
+  // Daylight falls off into the room. In the evening a warm lamp takes over.
+  vec3 bulb=vec3(s.x*.5,s.y-.55,depth*.55)-h;float glow_=1./(1.+.55*dot(bulb,bulb));
+  col*=day*(.62*exp(-h.z*.55)+.05)*(1.+.5*shop)+vec3(1.,.63,.31)*on*(1.9+shop)*(.18+1.5*glow_);
+  // Cloth hanging just inside the glass, lit by the sky from outside and by the lamp behind.
+  vec2 v=c/size;float fold=.80+.20*sin(c.x*52.+3.*sin(c.x*9.+id*20.)),cloth=0.;vec3 dye=mix(vec3(.72,.68,.60),mix(vec3(.38,.13,.10),vec3(.22,.30,.38),step(.6,fract(id*7.1))),step(.45,fract(id*11.3)));
+  if(shop<.5){
+   float style=fract(id*13.7),e=abs(v.x-.5);
+   if(style<.52)cloth=smoothstep(.27,.285,e+.05*v.y*(1.-v.y));
+   else if(style<.74){cloth=.80*step(v.y,.52);dye=vec3(.80,.79,.75);}
+   else if(style<.90){cloth=step(.34+.4*fract(id*29.),v.y);dye=vec3(.70,.64,.52);fold=.9+.1*step(.5,fract(c.y*14.));}
+  }
+  return mix(col,dye*fold*(day*.36+vec3(1.,.62,.30)*on*.62),cloth);
+ }
+`
 // In metres so seams and courses remain consistent between buildings.
 // Type: 1 rendered plaster, 2 slate, 3 masonry, 4 pane, 5 lamp, 6 timber,
 // 7 footpath, 8 shutter, 9 display window, 10 hedge, 32+ shop sign.
@@ -28,7 +66,7 @@ export function villageMaterial(){
  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.79})
  mat.onBeforeCompile=s=>{
   Object.assign(s.uniforms,air,{signs:{value:signs}})
-  s.vertexShader='attribute vec4 finishData; varying vec3 faceUV, townPoint;\n'+s.vertexShader
+  s.vertexShader='attribute vec4 finishData; varying vec3 faceUV, townPoint, townRel;\n'+s.vertexShader
    .replace('#include <color_vertex>',`
     vColor = color;
     #ifdef USE_INSTANCING_COLOR
@@ -43,8 +81,10 @@ export function villageMaterial(){
      localTown=instanceMatrix*localTown;
     #endif
     townPoint=(modelMatrix*localTown).xyz;
+    // Relative to the eye, so fine measurements stay exact far from the origin.
+    townRel=townPoint-cameraPosition;
    `)
-  s.fragmentShader=skyGLSL+'uniform sampler2D signs; varying vec3 faceUV,townPoint;\n'+s.fragmentShader
+  s.fragmentShader=skyGLSL+'uniform sampler2D signs; varying vec3 faceUV,townPoint,townRel;\n'+interior+s.fragmentShader
    .replace('#include <color_fragment>',`
     #include <color_fragment>
     vec2 p=faceUV.xy;
@@ -52,23 +92,47 @@ export function villageMaterial(){
     float wear=texture2D(noiseMap,townPoint.xy*.21+townPoint.zy*.17).g-.5;
     float grain=wear*.18;
     bool pane=(kind==4.||kind==9.);
+    vec2 along=vec2(townPoint.x+townPoint.z,townPoint.y);
+    float fine_=texture2D(noiseMap,along*.83).b-.5,mid_=noiseAt(along*2.1)-.5,broad=noiseAt(along*.47)-.5;
     if(kind==1.){
-     grain+=.17*(noiseAt(townPoint.xz*1.65+townPoint.y*.46)-.53);
-     grain-=.32*smoothstep(1.7,2.24,abs(p.y-2.37));
+     // Hand-floated render: trowel sweeps, water runs below the eaves and sills,
+     // a damp grey-green foot and a few places where the coat has blown.
+     float runs=noiseAt(vec2(along.x*4.3,along.y*.27)),foot=1.-smoothstep(.0,1.25,p.y+.5*mid_);
+     grain+=.17*broad+.13*mid_+.17*fine_;
+     grain-=.21*smoothstep(.54,.88,runs)*smoothstep(.2,4.2,p.y)+.20*smoothstep(1.75,2.34,p.y-2.37);
+     float tone_=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+     diffuseColor.rgb=mix(vec3(tone_)*vec3(1.04,1.,.93),diffuseColor.rgb,.76-.22*smoothstep(.1,.4,broad));
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.112,.075),.46*foot*(.6+.8*noiseAt(along*3.7)));
+     float blown=smoothstep(.765,.78,.62*noiseAt(along*.61+3.)+.38*noiseAt(along*2.7));
+     if(blown>.01){
+      vec2 b=along*vec2(4.35,13.);b.x+=.5*mod(floor(b.y),2.);vec2 j=abs(fract(b)-.5);
+      vec3 brick=mix(vec3(.30,.125,.075),vec3(.40,.215,.13),noiseAt(floor(b)*3.1));
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(brick,vec3(.40,.36,.30),max(smoothstep(.43,.47,j.x),smoothstep(.36,.42,j.y))),blown);grain-=.12*blown*(1.-smoothstep(.78,.82,noiseAt(along*.61+3.)));
+     }
     }else if(kind==2.||kind==3.||kind==7.){
+     // Slates, coursed stone and flags, every piece with a tone of its own.
      vec2 b=p*(kind==2.?vec2(4.1,3.8):kind==3.?vec2(2.18,4.7):vec2(1.14,1.42));
-     b.x+=.5*mod(floor(b.y),2.);
-     vec2 fw=max(fwidth(b),vec2(.001));
-     vec2 seam=abs(fract(b)-.5);
-     vec2 line=smoothstep(.435-.4*fw,.495+.4*fw,seam);
-     float joint=max(line.x,line.y);
-     float tile=noiseAt(floor(b)*5.82);
-     float lap=kind==2.?pow(fract(b.y),4.)*.2:0.;
-     grain+=mix((tile-.5)*.49-joint*.36-lap,-.095,smoothstep(.21,.89,max(fw.x,fw.y)));
+     if(kind==3.){float row=floor(b.y);b.x=b.x*(.72+.55*fract(sin(row*12.9)*43758.5))+row*.37;}
+     else b.x+=.5*mod(floor(b.y),2.);
+     vec2 fw=max(fwidth(b),vec2(.001)),seam=abs(fract(b)-.5);
+     vec2 line=smoothstep(.445-.4*fw,.495+.4*fw,seam);
+     float joint=max(line.x,line.y),far_=smoothstep(.21,.89,max(fw.x,fw.y));
+     vec2 id_=floor(b);float tile=noiseAt(id_*5.82),hue=fract(sin(dot(id_,vec2(12.98,78.23)))*43758.5);
+     vec3 warm_=kind==2.?mix(vec3(.90,.96,1.10),vec3(1.10,1.0,.95),hue):mix(vec3(.93,.96,1.0),vec3(1.12,1.0,.84),hue);
+     diffuseColor.rgb*=mix(warm_*(.72+.56*tile),vec3(.97),far_*.8);
+     if(kind==3.)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.34,.30),joint*.62*(1.-far_));
+     grain+=(1.-far_)*(kind==2.?-.40*joint-.30*pow(fract(b.y),5.):kind==3.?.14*(noiseAt(p*9.)-.5)-.13*joint:-.34*joint)+.16*fine_;
+     // Moss creeps up from the gutters and the shaded joints.
+     float moss=smoothstep(.56,.80,.6*noiseAt(townPoint.xz*.8)+.4*noiseAt(p*3.1)+.10*joint);
+     if(kind!=7.)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.098,.030)*(.7+.8*noiseAt(p*17.)),moss*(kind==2.?.62:.34));
     }else if(kind==6.||kind==8.){
      float slat=p.y*(kind==8.?12.:5.75);
      float joint=smoothstep(.8,1.,fract(slat))*(1.-smoothstep(.2,.82,fwidth(slat)));
      grain+=noiseAt(p*vec2(1.09,33.))*.28-.15-joint*.48;
+     // Paint chalks in the sun and wears to grey wood along the edges.
+     float board=fract(sin(floor(slat)*7.13+floor(p.x*.41)*3.7)*4375.85),l_=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+     diffuseColor.rgb=mix(vec3(l_),diffuseColor.rgb,.78)*(.86+.26*board);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.27,.245,.215),.55*smoothstep(.60,.80,.55*noiseAt(p*vec2(1.7,21.))+.45*noiseAt(along*1.3)));
     }else if(kind==10.){
      grain+=(noiseAt(townPoint.xz*13.+townPoint.y*9.)-.52)*.91;
     }else if(kind==11.){
@@ -117,15 +181,26 @@ export function villageMaterial(){
    .replace('#include <opaque_fragment>',`
     outgoingLight*=sunCover(townPoint);
     if(pane){
-     vec3 eyeDir=normalize(vViewPosition);
-     vec3 dir=inverseTransformDirection(reflect(-eyeDir,normal),viewMatrix);
-     float sky=smoothstep(-.28,.21,dir.y+.21*noiseAt(dir.xz*7.));
-     float glint=pow(1.-clamp(dot(eyeDir,normal),0.,1.),4.);
-     outgoingLight+=mix(vec3(.026,.046,.048),atmosphere(dir),sky)*(.26+.43*glint);
-     float room=noiseAt(floor(townPoint.xz*.19)+floor(townPoint.y*.37));
-     float blind=smoothstep(.24,.43,abs(p.x-.5))*.46;
-     float lamp=(.28+.57*p.y+blind)*smoothstep(.18,.5,room);
-     outgoingLight+=vec3(1.45,.63,.19)*lamp*(moonlight+.14*dusk);
+     vec3 d=normalize(townRel),N=inverseTransformDirection(normalize(vNormal),viewMatrix);if(dot(N,d)>0.)N=-N;
+     vec3 ray=reflect(d,normalize(N+vec3(noiseAt(townPoint.xz*.7)-.5,noiseAt(townPoint.yx*.9)-.5,0.)*.018));
+     float fres=.055+.945*pow(1.-clamp(-dot(d,N),0.,1.),5.);
+     // What stands across the street: trees and roofs up to eye level, then sky.
+     float edge_=.13+.10*noiseAt(vec2(atan(ray.x,ray.z)*7.,2.))+.05*noiseAt(vec2(atan(ray.x,ray.z)*31.,5.));
+     vec3 across=mix(vec3(.050,.056,.034),vec3(.11,.105,.09),noiseAt(vec2(atan(ray.x,ray.z)*11.,ray.y*9.)))*(horizon+.05);
+     vec3 mirror=mix(across,atmosphere(normalize(vec3(ray.x,max(ray.y,.02),ray.z))),smoothstep(edge_-.03,edge_+.03,ray.y));
+     if(abs(N.y)<.5){
+      vec3 tx=normalize(vec3(N.z,0.,-N.x));float ax=dot(townRel,tx);
+      vec2 gx=vec2(dFdx(ax),dFdy(ax)),gp=vec2(dFdx(p.x),dFdy(p.x));float way=dot(gx,gp)<0.?-1.:1.;
+      vec2 m=clamp(vec2(length(gx)/max(length(gp),1e-5),length(vec2(dFdx(townRel.y),dFdy(townRel.y)))/max(length(vec2(dFdx(p.y),dFdy(p.y))),1e-5)),vec2(.4),vec2(5.));
+      vec3 mid=townPoint-tx*way*(p.x-.5)*m.x-vec3(0.,(p.y-.5)*m.y,0.);
+      float id=fract(noiseAt(mid.xz*1.31+mid.y*.71)*9.7);
+      vec3 into=vec3(dot(d,tx)*way,d.y,max(-dot(d,N),.03));
+      float light_=smoothstep(.30,.36,id)*clamp(moonlight*1.1+dusk*.55,0.,1.);
+      vec3 seen=lodging(p*m,m,into,id,light_,kind==9.?1.:0.,mix(horizon,vec3(dot(horizon,vec3(.33))),.7)*vec3(1.06,1.,.92));
+      // The glass sits back in its reveal.
+      seen*=1.-.55*(1.-smoothstep(0.,.16,(1.-p.y)*m.y))-.25*(1.-smoothstep(0.,.07,min(p.x,1.-p.x)*m.x));
+      outgoingLight=seen*(1.-fres)+mirror*(fres+.045)+outgoingLight*.10;
+     }else outgoingLight+=mirror*(fres*.8+.05);
     }else if(kind==5.)outgoingLight+=vec3(2.9,1.29,.38)*(moonlight+.19*dusk);
     #include <opaque_fragment>
    `)

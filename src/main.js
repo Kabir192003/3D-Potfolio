@@ -578,6 +578,8 @@ async function start(){
  if(at){const [x,z,yaw=0]=at.split(',').map(Number);if(isFinite(x)&&isFinite(z)&&isFinite(yaw)&&x>X0&&x<X1&&z>Z0&&z<Z1){motor.reset(0,{x,z,yaw});snap=true;moved=true;angle=0}}
  // ?view=x,y,z,tx,ty,tz[,fov] holds the camera at a viewpoint, for photographs.
  const vista=options.get('view')?.split(',').map(Number)
+ // ?ground measures both heights of the view from the land below them.
+ if(vista&&options.has('ground')){vista[1]+=visibleHeight(vista[0],vista[2]);vista[4]+=visibleHeight(vista[3],vista[5])}
  const stats=$('#fps')
  stats.hidden=!options.has('fps')
  let frameCount=0,elapsed=0

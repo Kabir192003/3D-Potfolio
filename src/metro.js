@@ -290,7 +290,7 @@ export const vehicles=[
  ...[0xeceeec,0x8fb3a4,0xc9b68c].map(c=>({make:()=>model('van',c),L:3.4,W:1.48,H:1.88,share:1})),
  ...[0xe9eaea,0x24272b].map(c=>({make:()=>model('minibus',c),L:4.8,W:1.88,H:2.08,share:.8})),
  ...[[0xe8ece8,0x2b8f93],[0xe9e4d6,0xb8322a]].map(c=>({make:()=>model('bus',...c),L:10.8,W:2.5,H:3.05,share:.5}))]
-export const vehicleMesh=v=>{v.geometry??=v.make().mesh(material).geometry;const m=new T.Mesh(v.geometry,material);m.castShadow=m.receiveShadow=true;m.userData.unfaded=true;return m}
+export const vehicleMesh=v=>{if(!material)return null;v.geometry??=v.make().mesh(material).geometry;const m=new T.Mesh(v.geometry,material);m.castShadow=m.receiveShadow=true;m.userData.unfaded=true;return m}
 const cache=new Map()
 const model=(name,...a)=>{const k=name+a;if(!cache.has(k))cache.set(k,kit[name](...a));return cache.get(k)}
 

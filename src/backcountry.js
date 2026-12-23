@@ -4,10 +4,11 @@ import {verge} from './impacts.js'
 import {patches} from './open.js'
 import {waysides} from './waysides.js'
 import * as T from 'three'
-import {settle,V,height,sampleLand,shore,distance,solid,sin,cos,TAU,PI,rand,pick,abs,smooth} from './land.js'
-import {districts,roads,outposts,region,outside,mainlandSouth} from './mainland.js'
+import {settle,V,height,sampleLand,shore,distance,room,solid,sin,cos,TAU,PI,rand,pick,abs,smooth} from './land.js'
+import {districts,roads,outposts,region,outside,mainlandSouth,skylarkBends,cedarRun,reedBanks,southLight,eastBends,oceanRoad} from './mainland.js'
 import {scene,batch,box,cyl,mesh,group,rock,beam,lamp,glow,basic,bake,label,animations,ink,cream,wood,teal,windows,beacons} from './art.js'
-import {finish,cottageGlass} from './materials.js'
+import {finish} from './materials.js'
+import {principals} from './villages.js'
 import {growPines} from './pines.js'
 import {plant} from './wildflowers.js'
 import {detailLayer} from './detail.js'
@@ -61,7 +62,9 @@ const chance=()=>((plantSeed=Math.imul(plantSeed,1664525)+1013904223>>>0)/429496
 const between=(a,b)=>a+(b-a)*chance()
 function draw(mix){let r=chance()*mix.reduce((s,q)=>s+q[1],0);for(const [k,w] of mix)if((r-=w)<0)return k;return mix[0][0]}
 function vegetate(x,z,land,stand){
- const biome=biomeKind(x,z,between(-1,1)),home=habitat[biome],road=distance(x,z),id=land.id%8
+ const biome=biomeKind(x,z,between(-1,1)),home=habitat[biome],id=land.id%8
+ // City approaches are wider than country roads, so measure from their real edge.
+ const road=Math.min(distance(x,z),room(x,z)+3.95)
  const base=sampleLand(x,z),dx=sampleLand(x+1,z)-sampleLand(x-1,z),dz=sampleLand(x,z+1)-sampleLand(x,z-1),steep=dx*dx+dz*dz
  if(biome===BLOOM&&flowerField(x,z,steep))return
  let share=home.share+.34*stand
@@ -315,64 +318,6 @@ function watch(g){
  cyl(g,brick,1.65,10.9,1.65,.055,4)
  box(g,brass,2.46,12.41,1.65,1.64,.85,.042)
 }
-const glass=cottageGlass()
-function lodge(g,color){
- finish(box(g,slate,0,-.66,0,5.61,2.91,4.02),5)
- for(let k=0;k<5;k++){
-  const y=.53-.267*k
-  for(let n=0;n<6;n++)finish(box(g,k%2?0x786960:0x716356,(n-2.5)*.906,y,2.034,.894,.254,.118),2)
- }
- for(const i of [-1,1]){
-  const pane=box(g,glass,i*2.761,2.04,0,.065,1.35,1.25)
-  windows.push(pane)
-  for(const j of [-1,0,1]){
-   box(g,cream,2.804*i,2.04+j*.69,0,.074,.075,1.41)
-   box(g,cream,2.804*i,2.04,j*.645,.074,1.46,.074)
-  }
-  for(const j of [-1,1])box(g,teal,2.797*i,2.04,j*.991,.068,1.41,.551)
- }
- for(let j=0;j<13;j++)timber(g,j===0?oak:color,0,.82+j*.22,0,5.51,.211,3.83)
- for(const i of [-1,1]){
-  box(g,cream,i*2.68,2,1.89,.16,3.19,.18)
-  for(let j=0;j<8;j++){
-   const r=1-j/8
-   timber(g,color,0,3.64+.175*j,i*1.82,5.24*r,.17,.16)
-  }
-  for(let j=0;j<12;j++){
-   const x=i*(j+.5)*.2667
-   finish(box(g,j%3?slate:0x394857,x,5.15-abs(x)*.536,0,.313,.14,4.74),7,2).rotation.z=-i*.49
-  }
-  cyl(g,ink,i*3.19,3.39,0,.093,4.93,8).rotation.x=PI/2
-  cyl(g,slate,i*2.85,1.68,-1.69,.062,3.68,8)
-  for(const a of [-1,1]){
-   const x=i*1.61+a*.89
-   timber(g,teal,x,2.03,1.948,.448,1.41,.083)
-   for(let j=-4;j<=4;j++)box(g,0x32746a,x,2.07+j*.151,2.011,.417,.093,.092).rotation.x=-.19
-  }
-  timber(g,cream,i*1.59,4.11,2.34,3.7,.2,.17).rotation.z=-i*.49
-  const pane=box(g,glass,i*1.61,2.03,1.94,1.19,1.25,.04)
-  windows.push(pane)
-  for(let j=-1;j<=1;j++){
-   box(g,cream,i*1.61+j*.62,2.03,1.98,.078,1.38,.081)
-   box(g,cream,i*1.61,2.03+j*.629,1.98,1.28,.071,.081)
-  }
-  timber(g,oak,i*1.61,1.25,2.17,1.41,.31,.36)
-  for(let j=0;j<7;j++)rock(g,j%2?0xffc448:0xd64736,i*1.61+(j-3)*.17,1.51,2.21,.13)
- }
- timber(g,oak,0,1.81,1.964,1.17,2.34,.12)
- for(let i=-5;i<4;i++)timber(g,wood,0,.15+.17*i,2.94-.25*i,1.83,.21,.33)
- for(const i of [-1,1]){
-  timber(g,cream,.614*i,1.79,1.98,.088,2.36,.139)
-  timber(g,oak,.841*i,.59,2.88,.085,1.33,.092)
-  timber(g,wood,.841*i,1.44,2.47,.112,.107,1.19).rotation.x=.42
- }
- box(g,brass,.411,1.76,2.067,.109,.14,.108)
- timber(g,cream,0,3.04,1.98,1.34,.097,.139)
- finish(box(g,brick,1.52,4.57,-.98,.53,2.13,.53),5)
- cyl(g,ink,1.52,5.86,-.98,.15,.41,12)
- box(g,slate,1.52,5.66,-.98,.71,.16,.71)
-}
-
 function settlements(links){
  for(const [i,p] of outposts.entries()){
   const {name,yaw}=p
@@ -395,23 +340,31 @@ function settlements(links){
    if(q>score){cx=x;cz=z;a=r;score=q}
   }
   p.scenic=a+((i%2)?.48:-.54)
-  ;[cx,cz]=settle(cx,cz,5.8,5.8,a,1.2)
+  const tower=/Light|Lantern|Beacon/.test(name),wind=/Mill|Windward/.test(name)
+  const platform=/Point|Hill|Tidewatch|Rest|Tor|Bluff|Rock|Quarry/.test(name),dwelling=!tower&&!wind&&!platform
+  if(dwelling&&p.village){p.tall=8;reserve(p.x,p.z,10);nameboard(links,i,p,a);continue}
+  ;[cx,cz]=settle(cx,cz,...(dwelling?[11.4,9]:[5.8,5.8]),a,1.2)
   const y=height(cx,cz),g=group(batch,cx,y,cz)
   g.rotation.y=a
-  reserve(cx,cz,7);reserve(p.x,p.z,10)
-  finish(cyl(g,0x776558,0,-.61,0,2.47,1.46,18),5)
-  const tower=/Light|Lantern|Beacon/.test(name),wind=/Mill|Windward/.test(name)
-  const platform=/Point|Hill|Tidewatch|Rest|Tor|Bluff|Rock|Quarry/.test(name)
+  reserve(cx,cz,dwelling?8.4:7);reserve(p.x,p.z,10)
+  // A house stands level with the highest corner of its plot.
+  let home=y
+  if(dwelling)for(const u of [-5.2,0,5.2])for(const v of [-4,0,4])home=Math.max(home,sampleLand(cx+cos(a)*u+sin(a)*v,cz-sin(a)*u+cos(a)*v)-.12)
+  else finish(cyl(g,0x776558,0,-.61,0,2.47,1.46,18),5)
   const h=tower?15:wind?9:platform?8:4
   p.tall=h
   if(tower){beacon(g);beacons.push(V(cx,y+13.99,cz))}
   else if(wind)mill(g,cx,y,cz,a)
   else if(platform)watch(g)
-  else lodge(g,[brick,teal,0xcb8036,0x627d8b,0xc96a4a][i%5])
+  else if(!p.village)principals.push({town:p,x:cx,y:home,z:cz,r:a})
   census.buildings++
-  solid(cx,y-1,cz,h===4?5.5:4,h+1,4,a)
+  if(!dwelling)solid(cx,y-1,cz,4,h+1,4,a)
   if(platform&&!tower&&!wind)solid(cx,y+7.86,cz,4.8,1.66,4.8,a)
-  if(h===4)solid(cx+2.64*sin(a),y-.33,cz+2.64*cos(a),1.85,1.57,1.3,a)
+  nameboard(links,i,p,a)
+ }
+}
+function nameboard(links,i,p,a){
+  const {name}=p
   const [x,z]=settle(p.x-6.1*sin(a),p.z-6.1*cos(a),2.5,.4,a,.9),base=height(x,z)
   // A village name board: 2.4 m wide with its lettering at bonnet height.
   const sign=group(batch,x,base,z);sign.rotation.y=a;sign.scale.setScalar(.62)
@@ -427,22 +380,23 @@ function settlements(links){
   const lampSide=distance(x+cos(a)*1.9,z-sin(a)*1.9)>distance(x-cos(a)*1.9,z+sin(a)*1.9)?1:-1
   lamp(x+lampSide*cos(a)*1.9,z-lampSide*sin(a)*1.9)
   label(sign,name.toUpperCase(),0,1.69,-.097,3.64,.691).rotation.y=PI
-  for(const side of [-1,1]){
-   const x=cx+side*9.22*cos(a),z=cz-side*9.22*sin(a)
-   if(distance(x,z)<7.69||shore(x,z)<5||!clear(x,z)||abs(height(x,z)-height(x+3*sin(a),z+3*cos(a)))>1.16)continue
-   const h=height(x,z)
-   const house=group(batch,x,h,z);house.rotation.y=a+side*.12
-   lodge(house,[0xefab55,0xf5ebca,0x44796c,0xa44734][(i+side+1)%4])
-   solid(x,h-.63,z,5.52,4.71,4,a+side*.12)
-   const yaw=house.rotation.y
-   solid(x+2.64*sin(yaw),h-.33,z+2.64*cos(yaw),1.85,1.57,1.3,yaw)
-   reserve(x,z,5.1);census.buildings++
-  }
+}
+
+// Race routes keep a clear run-off outside every tight bend, where a car that
+// arrives too fast slides wide.
+function runoffs(){
+ for(const line of [skylarkBends,cedarRun,reedBanks,southLight,eastBends,oceanRoad])for(let i=5;i<line.length-5;i++){
+  const p=line[i],a=line[i-5],b=line[i+5]
+  const ux=p.x-a.x,uz=p.z-a.z,vx=b.x-p.x,vz=b.z-p.z,turn=Math.atan2(ux*vz-uz*vx,ux*vx+uz*vz)
+  if(abs(turn)<.3)continue
+  const l=Math.hypot(b.x-a.x,b.z-a.z)||1,side=turn>0?1:-1,nx=side*(b.z-a.z)/l,nz=-side*(b.x-a.x)/l
+  for(const r of [6,10,14])reserve(p.x+nx*r,p.z+nz*r,3.6)
  }
 }
 
 export function country(links,full){
  detailed=full
+ runoffs()
  settlements(links)
  villages(reserve,clear)
  if(full)buildCity(reserve,(kind,x,z,size)=>{
