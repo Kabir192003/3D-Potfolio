@@ -55,4 +55,18 @@ const q=m.body.translation(),x0=c.x,z0=c.z;m.body.setLinvel(V((c.x-q.x)*2.4,0,(c
 for(let k=0;k<90*2;k++){t.step(dt);m.step({})}
 console.log('pushed',hypot(c.x-x0,c.z-z0).toFixed(2),'m')
 assert(c.loose&&hypot(c.x-x0,c.z-z0)>.4,'a struck car must move')
+let hits=0
+// 5. Hard hits shove every kind of vehicle along the road, and it ends up standing on its wheels.
+for(const v of new Set(t.cars.map(c=>c.v))){
+ const flat=l=>l.length<900&&l.pts.every(p=>abs(p[2]-l.pts[0][2])<.05),c=t.cars.find(c=>c.v===v&&flat(c.lane));if(!c)continue
+ const want=c.want;for(const o of t.cars)if(o.slot)t.free(o)
+ c.loose=0;c.speed=c.want=0;t.place(c);const back=v.L/2+6;m.reset(0,{x:c.x-back*cos(c.yaw),z:c.z+back*sin(c.yaw),yaw:c.yaw})
+ for(let k=0;k<45;k++){t.step(dt);m.step({})}
+ if(!c.slot||c.loose)continue
+ const y=c.slot.b.translation().y;let high=0;m.body.setLinvel(V(cos(c.yaw)*20,0,-sin(c.yaw)*20),true)
+ for(let k=0;k<90*4;k++){t.step(dt);m.step({brake:k>40});if(c.slot)high=Math.max(high,c.slot.b.translation().y-y)}
+ if(c.slot){const u=c.slot.b.rotation();hits++;assert(high<.8&&1-2*(u.x*u.x+u.z*u.z)>.9,`a ${v.L} m vehicle is thrown ${high.toFixed(1)} m up`)}
+ c.want=want
+}
+assert(hits>6);console.log(hits,'kinds of vehicle stay on their wheels')
 process.exit(0)

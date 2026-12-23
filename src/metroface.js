@@ -6,7 +6,7 @@ import {air,skyGLSL} from './sky.js'
 import {pavement} from './pavement.js'
 import {metro,AVENUE,STREET} from './metromap.js'
 
-export const GLASS=1,PUNCHED=2,RIBBON=3,BALCONY=4,SHOP=5,CONCRETE=6,LOUVRE=7,ROOF=8,PAVING=9,ASPHALT=10,SIGN=11,SCREEN=12,LIGHT=13,PAINT=14,BARS=15,STONE=16,DECKROAD=17,LATTICE=18,PANE=19,TILE=20,CANAL=21,LAWN=22,STEEL=23,SEAT=24
+export const GLASS=1,PUNCHED=2,RIBBON=3,BALCONY=4,SHOP=5,CONCRETE=6,LOUVRE=7,ROOF=8,PAVING=9,ASPHALT=10,SIGN=11,SCREEN=12,LIGHT=13,PAINT=14,BARS=15,STONE=16,DECKROAD=17,LATTICE=18,PANE=19,TILE=20,CANAL=21,LAWN=22,STEEL=23,SEAT=24,BODYWORK=25
 // Window module and storey height of each façade, in metres.
 export const moduleOf={[GLASS]:[1.5,3.9],[PUNCHED]:[3.2,3.5],[RIBBON]:[3.2,3.7],[BALCONY]:[6.4,3],[SHOP]:[4.2,4.6]}
 
@@ -51,7 +51,13 @@ export function metroMaterial(){
   s.fragmentShader=skyGLSL+`
    uniform sampler2D signs,tarMap,tarNormal;
    varying vec4 fc;varying vec3 at,facing;
-   float gRough,gMetal,gGlass,gFres,gAO;vec3 gGlow,gTilt,gInside;
+   float gRough,gMetal,gGlass,gFres,gAO,gCoat;vec3 gGlow,gTilt,gInside;
+   // What a curved car body mirrors: the sky, a soft line of buildings and the road.
+   vec3 kerbside(vec3 R,float evening){
+    float a=atan(R.z,R.x),edge=.30+.13*sin(a*3.+1.)+.07*sin(a*7.);
+    vec3 sky=horizon*mix(1.05,.62,clamp(R.y,0.,1.)),wall=horizon*.16+vec3(1.,.72,.42)*evening*.10*(.6+.4*sin(a*11.));
+    vec3 c=mix(wall,sky,smoothstep(edge-.10,edge+.12,R.y));return mix(horizon*.07,c,smoothstep(-.10,.05,R.y));
+   }
    float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
    float stripe(float d,float w,float aa){return clamp((w-d)/max(aa,.0005)+.5,0.,1.);}
    float box2(vec2 q,vec2 a,vec2 b,vec2 aa){vec2 s=clamp((q-a)/aa+.5,0.,1.)*clamp((b-q)/aa+.5,0.,1.);return s.x*s.y;}
@@ -295,7 +301,7 @@ export function metroMaterial(){
     else if(kind<16.5){vec2 t=p/vec2(1.2,.6);t.x+=.5*mod(floor(t.y),2.);vec2 j=abs(fract(t)-.5);col*=(.86+.2*hash(floor(t)))*(.82+.34*fine);
      col*=1.-.40*max(stripe(.5-j.x,.005,fw.x/1.2),stripe(.5-j.y,.009,fw.y/.6))*(1.-smoothstep(.1,.4,fw.x));gRough=.48;}
     else if(kind<18.5){vec2 g=p/2.4;vec2 j=fract(g);float w_=.045;float on=min(abs(j.x-j.y),abs(j.x+j.y-1.));on=min(on,min(min(j.x,1.-j.x),min(j.y,1.-j.y))*1.2);if(on>w_+.6*fw.x/2.4)discard;gRough=.5;gMetal=.2;}
-    else if(kind<19.5){gInside=vec3(.018,.022,.026)*(horizon+.2);gGlass=1.;gFres=.08;}
+    else if(kind<19.5){gInside=vec3(.012,.015,.018)*(horizon+.2);gGlass=1.;gFres=.07;gCoat=1.;}
     else if(kind<20.5){
      // Glazed roof tiles: rounded columns, each row casting a line on the next.
      vec2 t=p/vec2(.30,.27);float far=smoothstep(.2,.7,max(fw.x/.30,fw.y/.27)),bow=sin(fract(t.x)*3.14159),lap=smoothstep(.0,.22,fract(t.y));
@@ -315,6 +321,9 @@ export function metroMaterial(){
      float far=smoothstep(.2,.7,fw.x/.28),r=fract(p.x/.28),web=smoothstep(.08,.18,abs(r-.5))-.0;
      col*=mix(.70+.34*web,.95,far)*(.80+.34*fine);float rust=smoothstep(.68,.86,noiseAt(vec2((at.x+at.z)*.9+seed*40.,at.y*.8))+.18*fine);col=mix(col,vec3(.20,.085,.035),rust*.55);
      gTilt=vec3((step(.5,r)-.5)*step(abs(abs(r-.5)-.13),.05)*.9*(1.-far),0.,0.);gRough=.56;gMetal=.15;
+    }else if(kind>24.5){
+     // Car paint under clear lacquer.
+     gRough=.42;gMetal=.0;gCoat=1.;
     }else{
      // Rows of folding seats.
      vec2 t=vec2(p.x/.52,p.y);float far=smoothstep(.2,.7,fw.x/.52),x=abs(fract(t.x)-.5);float on=stripe(x,.40,fw.x/.52)*step(.45,p.y)*step(p.y,1.05);
@@ -324,7 +333,7 @@ export function metroMaterial(){
   `+s.fragmentShader
    .replace('#include <color_fragment>',`
     #include <color_fragment>
-    gMetal=0.;gGlass=0.;gFres=.06;gGlow=vec3(0.);gTilt=vec3(0.);gInside=vec3(0.);
+    gMetal=0.;gGlass=0.;gCoat=0.;gFres=.06;gGlow=vec3(0.);gTilt=vec3(0.);gInside=vec3(0.);
     surface(diffuseColor.rgb);
    `)
    .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(mix(gRough,.12,gGlass),.08,1.);')
@@ -351,9 +360,13 @@ export function metroMaterial(){
     outgoingLight+=diffuseColor.rgb*lampGlow(at.xz-vec2(${f(metro.x)},${f(metro.z)}))*street*smoothstep(.12,.62,moonlight+dusk*.4)*.62;
     if(gGlass>.003){
      float F=gFres+(1.-gFres)*pow(1.-face_,5.);
-     vec3 pane=gInside*(1.-F)+opposite(R,at,fc.w)*F;
+     vec3 pane=gInside*(1.-F)+(gCoat>.5?kerbside(R,smoothstep(.12,.62,moonlight+dusk*.4))*1.3:opposite(R,at,fc.w))*F;
      pane+=radiance*F*pow(max(0.,dot(R,solar)),1400.)*26.*(1.-moonlight);
      outgoingLight=mix(outgoingLight,pane,gGlass);
+    }
+    else if(gCoat>.5){
+     float F=.045+.955*pow(1.-face_,5.);
+     outgoingLight=outgoingLight*(1.-F)+(kerbside(R,smoothstep(.12,.62,moonlight+dusk*.4))+radiance*pow(max(0.,dot(R,solar)),900.)*30.*(1.-moonlight)*cover)*F;
     }
     outgoingLight+=gGlow;
     #include <opaque_fragment>

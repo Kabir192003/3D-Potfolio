@@ -5,7 +5,7 @@ import {scene} from './art.js'
 import {solid} from './land.js'
 import {Masonry} from './village-models.js'
 import {metro} from './metromap.js'
-import {metroMaterial,moduleOf,tall,wide,tallUV,wideUV,GLASS,PUNCHED,RIBBON,BALCONY,SHOP,CONCRETE,LOUVRE,ROOF,PAVING,ASPHALT,SIGN,SCREEN,LIGHT,PAINT,BARS,STONE,DECKROAD,LATTICE,PANE} from './metroface.js'
+import {metroMaterial,moduleOf,tall,wide,tallUV,wideUV,GLASS,PUNCHED,RIBBON,BALCONY,SHOP,CONCRETE,LOUVRE,ROOF,PAVING,ASPHALT,SIGN,SCREEN,LIGHT,PAINT,BARS,STONE,DECKROAD,LATTICE,PANE,BODYWORK} from './metroface.js'
 
 const {abs,min,max,floor,round,hypot,PI,sin,cos,atan2,sqrt}=Math
 let seed=90210
@@ -258,12 +258,12 @@ export const kit={
   const st=[[-2.2,.60,.74,.64,.60],[-2.17,.80,.82,.84,.68],[-2.03,.93,.865,.965,.70],[-1.62,.955,.88,.995,.67],[-1.16,.955,.885,1.27,.615],[-.78,.95,.885,1.43,.585],[-.36,.945,.885,1.475,.585],[.10,.935,.885,1.465,.585],[.44,.925,.885,1.42,.58],[.80,.915,.885,1.20,.615],[1.18,.90,.88,.955,.67],[1.62,.845,.87,.895,.68],[1.98,.755,.835,.80,.63],[2.15,.62,.76,.67,.55],[2.2,.48,.68,.50,.48]]
   const ring=([x,hs,w,hr,wr])=>{const lo=.24+.05*(abs(x)>2.1),half=[[w*.93,lo],[w*.99,lo+.10],[w,min(.62,hs-.1)],[w*.985,hs-.035],[w*.955,hs],[wr,hr-.045],[wr*.90,hr-.012],[wr*.5,hr],[0,hr+.006]];return [...half.map(([z,y])=>[x,y,-z]),...half.slice(0,-1).reverse().map(([z,y])=>[x,y,z])]}
   k.seed=.04
-  loft(k,st.map(ring),(i,m)=>{const b=m<8?m:15-m,cab=i>=3&&i<10;if(b===4&&i>=4&&i<10)return [0,PANE];if(b>=5&&(i===3||i===4||i===8||i===9))return [0,PANE];return [c,PAINT]})
+  loft(k,st.map(ring),(i,m)=>{const b=m<8?m:15-m,cab=i>=3&&i<10;if(b===4&&i>=4&&i<10)return [0,PANE];if(b>=5&&(i===3||i===4||i===8||i===9))return [0,PANE];return [c,BODYWORK]})
   k.box(0x101214,0,.27,0,4.0,.10,1.5,PAINT)
   for(const s of [1,-1]){
    k.box(0x17191b,-.36,1.19,s*.752,.075,.50,.02,PAINT,-s*.56);k.box(0x17191b,-.36,.70,s*.889,.012,.50,.006,PAINT);k.box(0x17191b,.92,.66,s*.889,.012,.44,.006,PAINT)
    for(const x of [-.72,.28])k.box(0xb9bcbe,x,.83,s*.892,.17,.025,.025,PAINT)
-   k.box(c,.83,1.0,s*.98,.13,.13,.2,PAINT)
+   k.box(c,.83,1.0,s*.98,.13,.13,.2,BODYWORK)
    for(const x of [-1.34,1.36])wheel(k,x,.325,s,.885,.205)
    k.box(0xfff6e4,2.055,.655,s*.60,.17,.09,.30,LIGHT);k.box(0x1a1c1e,2.17,.40,s*.56,.06,.10,.20,PAINT);k.box(0xd21a12,-2.15,.79,s*.60,.07,.10,.36,LIGHT)
   }
@@ -277,9 +277,9 @@ export function boxy(c,{L,W,H,sill,belt,nose=.25,axles,band=0,posts=1.5,roof=c})
  return part(k=>{
   k.seed=.08
   const side=[[-L,.34],[-L,H-.08],[-L+.12,H],[L-nose,H],[L-.05,belt],[L,sill+.35],[L,.34]]
-  for(let i=0;i<side.length;i++){const a=side[i],b=side[(i+1)%side.length];k.quad(i===2?roof:c,PAINT,[b[0],b[1],-W],[a[0],a[1],-W],[a[0],a[1],W],[b[0],b[1],W])}
+  for(let i=0;i<side.length;i++){const a=side[i],b=side[(i+1)%side.length];k.quad(i===2?roof:c,BODYWORK,[b[0],b[1],-W],[a[0],a[1],-W],[a[0],a[1],W],[b[0],b[1],W])}
   for(const s of [1,-1]){
-   for(let i=1;i<side.length-1;i++){const t=[side[0],side[i],side[i+1]].map(p=>[p[0],p[1],s*W]);if(s>0)t.reverse();k.quad(c,PAINT,t[0],t[1],t[2],null)}
+   for(let i=1;i<side.length-1;i++){const t=[side[0],side[i],side[i+1]].map(p=>[p[0],p[1],s*W]);if(s>0)t.reverse();k.quad(c,BODYWORK,t[0],t[1],t[2],null)}
    const z=s*(W+.012),n=max(1,round((2*L-nose-.6)/posts)),w=(2*L-nose-.6)/n
    for(let i=0;i<n;i++){const x0=-L+.25+i*w+.05,x1=x0+w-.1,q=[[x0,belt,z],[x1,belt,z],[x1,H-.24,z],[x0,H-.24,z]];if(s<0)q.reverse();k.quad(0,PANE,...q,1,1)}
    if(band)k.box(band,-nose/2,belt-.22,s*(W+.008),2*L-nose-.1,.16,.02,PAINT)
