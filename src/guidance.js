@@ -1,7 +1,7 @@
 import {roadLines,stops,places,bounds} from './land.js'
 
 const {hypot,atan2,sin,cos,min,max,abs,PI}=Math
-const ink='#102e36',paper='#fff9e8',mint='#89f8d7',amber='#ffba48'
+const ink='#0c151c',paper='#f2f5f6',mint='#5df2b6',amber='#ffc23c'
 const distance=m=>m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m'
 const views=[148,342,880]
 const markers=[...places,...stops]
@@ -129,12 +129,12 @@ function routeLine(c,path,info,scale){
   if(!b||a.d-progress>340/scale){c.lineTo(a.x,a.z);break}
   c.quadraticCurveTo(a.x,a.z,(a.x+b.x)/2,(a.z+b.z)/2)
  }
- stroke(c,'#103456',10/scale);stroke(c,'#e1fff9',8/scale);stroke(c,'#0071da',6/scale)
+ stroke(c,'#0a161e',9/scale);stroke(c,amber,6/scale)
  const step=31/scale
  for(let d=Math.ceil((progress+14/scale)/step)*step;d<min(path.at(-1).d-8/scale,progress+250/scale);d+=step){
   const a=at(path,d-2),b=at(path,d+2),p=at(path,d)
   c.save();c.translate(p.x,p.z);c.rotate(atan2(b.z-a.z,b.x-a.x));c.scale(1/scale,1/scale)
-  c.beginPath();c.moveTo(-2,-2.5);c.lineTo(1,0);c.lineTo(-2,2.5);stroke(c,'#fff',1.8);c.restore()
+  c.beginPath();c.moveTo(-2,-2.5);c.lineTo(1,0);c.lineTo(-2,2.5);stroke(c,'#0a161e',1.8);c.restore()
  }
 }
 
@@ -147,7 +147,8 @@ export class Guidance{
   const points=rally.line.slice(start).map(p=>[p.x,p.z])
   return {points,connected:true,gateIndex:rally.checkpoints[rally.next].index-start}
  }
- draw(c,pos,car,backing,plan,dest,zoom=0,speed=0){
+ // extra: {icons:[{x,z,colour,round}],cars:[{x,z,colour}],track,i,gate}
+ draw(c,pos,car,backing,plan,dest,zoom=0,speed=0,extra={}){
   const q=car.quaternion
   const heading=atan2(2*(q.x*q.z-q.w*q.y),1-2*(q.y*q.y+q.z*q.z))
   const angle=-PI/2-heading,scale=220/views[zoom],cx=110,cy=dest?137:122
@@ -161,7 +162,7 @@ export class Guidance{
   c.fillStyle='#164966';c.fillRect(0,0,220,220)
   c.save();c.translate(cx,cy);c.rotate(angle);c.scale(scale,scale);c.translate(-pos.x,-pos.z)
   c.imageSmoothingEnabled=true;c.drawImage(backing,bounds.minX,bounds.minZ)
-  c.fillStyle='#092f38a8';c.fillRect(bounds.minX,bounds.minZ,backing.width,backing.height)
+  c.fillStyle='#0a1a22b5';c.fillRect(bounds.minX,bounds.minZ,backing.width,backing.height)
   for(const sealed of [false,true]){
   c.beginPath()
   for(const {pts,r,paved} of this.roads){
@@ -171,13 +172,24 @@ export class Guidance{
    for(let j=1;j<pts.length;j++)c.lineTo(pts[j].x,pts[j].z)
   }
   const w=[5.7,3.6,1.85][zoom]
-  stroke(c,'#1c373b',(w+1.6)/scale);stroke(c,sealed?'#fff7e2':'#ebb677',(sealed?w:w*.81)/scale)
+  stroke(c,'#0c1a20',(w+1.6)/scale);stroke(c,sealed?'#e9eef0':'#c99a63',(sealed?w:w*.81)/scale)
   }
   for(const p of markers){
    if(hypot(p.x-pos.x,p.z-pos.z)>185/scale)continue
    if(zoom===2&&p.region==null)continue
-   circle(c,p.x,p.z,(p.village?4.4:zoom===2?2.4:3.3)/scale,p.village?'#d67921':ink);stroke(c,paper,1.3/scale)
+   circle(c,p.x,p.z,(p.village?4.4:zoom===2?2.4:3.3)/scale,p.village?'#ffffff':ink);stroke(c,paper,1.3/scale)
   }
+  if(extra.track){
+   const t=extra.track,n=Math.min(t.count-1,Math.ceil(260/scale/t.step));c.beginPath()
+   for(let k=-Math.ceil(n*.4);k<=n;k+=2){if(!t.closed&&(extra.i+k<0||extra.i+k>=t.count))continue;const p=t.mid[t.wrap(extra.i+k)];c.lineTo(p.x,p.z)}
+   stroke(c,'#0a161e',9/scale);stroke(c,'#35b4ff',6/scale)
+   if(extra.gate){circle(c,extra.gate.x,extra.gate.z,6/scale,amber);stroke(c,ink,2/scale)}
+  }
+  for(const p of extra.icons||[]){
+   if(hypot(p.x-pos.x,p.z-pos.z)>185/scale)continue
+   const r=(p.big?6.5:4.6)/scale;c.save();c.translate(p.x,p.z);c.rotate(-angle+PI/4);c.fillStyle=p.big?'#0c151c':p.colour;c.fillRect(-r,-r,2*r,2*r);c.strokeStyle=p.big?p.colour:'#0c151c';c.lineWidth=(p.big?2.6:1.4)/scale;c.strokeRect(-r,-r,2*r,2*r);c.restore()
+  }
+  for(const p of extra.cars||[]){circle(c,p.x,p.z,4.6/scale,p.colour);stroke(c,ink,1.4/scale)}
   if(routed){
    Object.assign(info,project(this.path,pos,plan.gateIndex))
    routeLine(c,this.path,info,scale)
@@ -212,7 +224,7 @@ export class Guidance{
   // The truck is always upright. Its signed heading rotates the map.
   circle(c,cx,cy,15,'#09242f60')
   c.beginPath();c.moveTo(cx,cy-13);c.lineTo(cx+9,cy+9);c.lineTo(cx,cy+5);c.lineTo(cx-9,cy+9);c.closePath()
-  stroke(c,ink,5);stroke(c,paper,3);c.fillStyle='#fb501e';c.fill()
+  stroke(c,ink,5);stroke(c,paper,3);c.fillStyle='#ff5427';c.fill()
   c.restore()
   return info
  }

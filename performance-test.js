@@ -18,7 +18,7 @@ export const published={
  highland:{}
 }
 const m=new Motor(),MPH=.44704
-m.pad='asphalt'
+m.pad='pad'
 // The pad is short, so the car is carried back while its motion continues.
 const home=()=>{const p=m.body.translation();if(p.x>0)m.body.setTranslation(V(p.x-60,p.y,p.z),true);if(p.x<-60)m.body.setTranslation(V(p.x+60,p.y,p.z),true);if(p.z>100)m.body.setTranslation(V(p.x,p.y,p.z-40),true);if(p.z<60)m.body.setTranslation(V(p.x,p.y,p.z+40),true)}
 const start=()=>{m.reset(0,{x:-45,z:70,yaw:0});for(let i=0;i<120;i++)m.step()}

@@ -41,6 +41,7 @@ const composite=`
  varying vec2 uv0;
  uniform sampler2D frame,depthTex,glowTex;
  uniform vec2 pixel,frustum,planes;
+ uniform float shutter;uniform mat4 toLast,toCar;uniform vec3 carBox;
  uniform vec3 lightUV,radiance;
  uniform float moonlight,dusk;
  uniform mat4 view;
@@ -103,8 +104,26 @@ const composite=`
   vec3 edge=.5*(texture2D(frame,uv+dir*.21).rgb+texture2D(frame,uv-dir*.21).rgb);
   return mix(mid,edge,.76);
  }
+ // The box around the player's car moves with the camera and stays sharp.
+ bool onCar(vec3 p){vec3 q=(toCar*vec4(p,1.)).xyz;return all(lessThan(abs(q-vec3(0.,.5,0.)),carBox));}
+ // Motion blur along the path each point took since the last frame.
+ vec3 streak(vec2 uv){
+  vec3 p=positionAt(uv);if(onCar(p))return filterEdge(uv);
+  vec4 was=toLast*vec4(p,1.);if(was.w<.1)return filterEdge(uv);
+  vec2 path=(uv-(was.xy/was.w*.5+.5))*shutter;float len=length(path/pixel);
+  if(len<1.6)return filterEdge(uv);
+  path*=min(1.,.045/length(path));
+  float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))-.5;
+  vec3 sum=texture2D(frame,uv).rgb;float n=1.;
+  for(int i=0;i<8;i++){
+   vec2 at=uv+path*((float(i)+.5+jitter)/8.-.5);
+   if(at.x<0.||at.y<0.||at.x>1.||at.y>1.||onCar(positionAt(at)))continue;
+   sum+=min(texture2D(frame,at).rgb,vec3(9.));n+=1.;
+  }
+  return sum/n;
+ }
  void main(){
-  vec3 col=filterEdge(uv0)*contact(uv0);
+  vec3 col=(shutter>0.?streak(uv0):filterEdge(uv0))*contact(uv0);
   float sceneZ=texture2D(depthTex,uv0).r;
   if(sceneZ<.9999999)col=aerial(col,uv0,linearDepth(uv0));
   col+=texture2D(glowTex,uv0).rgb*(.128+.11*moonlight);
@@ -152,6 +171,7 @@ export class CoastalRenderer {
   this.scene=scene
   this.camera=camera
   camera.layers.enable(detailLayer)
+  this.smear=true;this.lastView=new T.Matrix4();this.lastEye=new T.Vector3(1e6,0,0)
   this.shadowTime=-1;this.shadowLight=-5;this.shadowCar=new T.Vector3()
   // All passes share the same simulation pose. Update it once per display frame.
   scene.matrixAutoUpdate=false
@@ -170,6 +190,7 @@ export class CoastalRenderer {
   this.combine=new T.ShaderMaterial({vertexShader,fragmentShader:composite,depthTest:false,depthWrite:false,
    uniforms:{frame:uniform(this.frame.texture),glowTex:uniform(this.vertical.texture),
     depthTex:uniform(this.frame.depthTexture),pixel:uniform(new T.Vector2()),frustum:uniform(new T.Vector2()),
+    shutter:uniform(0),toLast:uniform(new T.Matrix4()),toCar:uniform(new T.Matrix4()),carBox:uniform(new T.Vector3(2.7,1.4,1.3)),
     planes:uniform(new T.Vector2(camera.near,camera.far)),moonlight:air.moonlight,
     lightUV:uniform(this.lightUV),radiance:air.radiance,dusk:air.dusk,mist:air.mist,solar:air.solar,
     view:uniform(camera.matrixWorld),eye:uniform(camera.position)}})
@@ -191,8 +212,23 @@ export class CoastalRenderer {
    buffer.setSize(full?Math.ceil(w/4):1,full?Math.ceil(h/4):1)
   this.combine.uniforms.pixel.value.set(1/w,1/h)
  }
+ // An indoor scene with its own camera: reflections in the floor, then the same
+ // bloom, contact shading and tone mapping as outdoors.
+ drawRoom(room,camera){
+  const {renderer}=this,{x:w,y:h}=renderer.getDrawingBufferSize(new T.Vector2()),auto=renderer.shadowMap.autoUpdate
+  renderer.toneMappingExposure=1.02
+  room.reflect(renderer,camera,w,h)
+  if(!this.full){renderer.setRenderTarget(null);renderer.render(room.scene,camera);return}
+  renderer.shadowMap.autoUpdate=true
+  renderer.setRenderTarget(this.frame);renderer.render(room.scene,camera);renderer.shadowMap.autoUpdate=auto
+  this.shadowTime=-1;this.lightUV.z=0;this.combine.uniforms.shutter.value=0
+  const view=this.combine.uniforms.view.value,eye=this.combine.uniforms.eye.value,planes=this.combine.uniforms.planes.value,old=[planes.x,planes.y]
+  this.combine.uniforms.view.value=camera.matrixWorld;this.combine.uniforms.eye.value=camera.position;planes.set(camera.near,camera.far)
+  this.finish(camera)
+  this.combine.uniforms.view.value=view;this.combine.uniforms.eye.value=eye;planes.set(...old)
+ }
  draw(){
-  const {renderer,scene,camera,horizontal,vertical,screen}=this
+  const {renderer,scene,camera}=this
   const night=air.moonlight.value
   renderer.toneMappingExposure=.92+.38*night
   updateDetail(camera,renderer.car.position,this.tier)
@@ -223,7 +259,22 @@ export class CoastalRenderer {
   renderer.shadowMap.autoUpdate=auto
   if(wide)crownShadows(false)
   if(!this.full)return
-  const u=this.blur.uniforms
+  const p=this.lightUV.copy(air.solar.value).transformDirection(camera.matrixWorldInverse)
+  if(p.z<-.1){
+   p.applyMatrix4(camera.projectionMatrix).multiplyScalar(.5).addScalar(.5)
+   p.z=(1-night)*T.MathUtils.clamp((.59-Math.max(Math.abs(p.x-.5),Math.abs(p.y-.5)))*10,0,1)
+  }else p.z=0
+  // Shutter open for a third of a 60 Hz frame, whatever the frame rate.
+  const c=this.combine.uniforms,now=performance.now(),gap=now-(this.lastTime||0),move=this.lastEye.distanceTo(camera.position)
+  c.shutter.value=this.smear&&this.tier<2&&gap<120&&move<9&&move>.02?Math.min(1,9/Math.max(gap,4)):0
+  c.toLast.value.multiplyMatrices(this.lastView,camera.matrixWorld)
+  c.toCar.value.copy(renderer.car.matrixWorld).invert().multiply(camera.matrixWorld)
+  this.finish(camera)
+  this.lastView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);this.lastEye.copy(camera.position);this.lastTime=now
+ }
+ // Bloom, then everything on one triangle.
+ finish(camera){
+  const {renderer,horizontal,vertical,screen}=this,u=this.blur.uniforms
   screen.material=this.blur
   u.extract.value=true
   u.stepUV.value.set(1/horizontal.width,0)
@@ -237,11 +288,6 @@ export class CoastalRenderer {
   renderer.render(screen,this.ortho)
   const m=camera.projectionMatrix.elements
   this.combine.uniforms.frustum.value.set(1/m[0],1/m[5])
-  const p=this.lightUV.copy(air.solar.value).transformDirection(camera.matrixWorldInverse)
-  if(p.z<-.1){
-   p.applyMatrix4(camera.projectionMatrix).multiplyScalar(.5).addScalar(.5)
-   p.z=(1-night)*T.MathUtils.clamp((.59-Math.max(Math.abs(p.x-.5),Math.abs(p.y-.5)))*10,0,1)
-  }else p.z=0
   screen.material=this.combine
   renderer.setRenderTarget(null)
   renderer.render(screen,this.ortho)

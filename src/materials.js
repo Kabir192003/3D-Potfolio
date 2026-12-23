@@ -145,7 +145,7 @@ export function sceneryMaterial(){
  return mat
 }
 
-const probe={value:null},hasProbe={value:false}
+export const probe={value:null},hasProbe={value:false}
 export function vehicleFinish(color,kind){
  const clear=kind==='tint'||kind==='lens'||kind==='taillens',window=kind==='glass'||clear,paint=kind==='paint'
  const mat=new T.MeshPhysicalMaterial({
@@ -154,10 +154,13 @@ export function vehicleFinish(color,kind){
  })
  // See-through glass: the cabin shows at a steep angle, the sky at a shallow one.
  if(clear)Object.assign(mat,{transparent:true,opacity:kind==='lens'?.12:kind==='taillens'?.72:.5})
+ // Paint can be polished, satin, matte, chrome or change colour with the angle.
+ const look=paint?{gloss:{value:1},mirror:{value:0},flipping:{value:0},flip:{value:new T.Color(color)}}:null
+ mat.userData.look=look
  mat.customProgramCacheKey=()=>kind
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,air,{probe,hasProbe})
-  s.fragmentShader=skyGLSL+'uniform samplerCube probe; uniform bool hasProbe;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+  Object.assign(s.uniforms,air,{probe,hasProbe},look)
+  s.fragmentShader=skyGLSL+'uniform samplerCube probe; uniform bool hasProbe;'+(look?'uniform float gloss,mirror,flipping;uniform vec3 flip;':'')+'\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
    vec3 eye=normalize(vViewPosition);
    vec3 R=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
    vec3 env=atmosphere(R);
@@ -165,12 +168,15 @@ export function vehicleFinish(color,kind){
    if(hasProbe)env=textureCube(probe,R,${window?'0.0':paint?'1.25':'2.2'}).rgb;
    float grazing=pow(1.-clamp(dot(eye,normal),0.,1.),4.);
    vec3 shine=${window?'vec3(.088,.115,.132)':paint?'vec3(.083,.068,.066)':'diffuseColor.rgb*.61'};
-   outgoingLight+=env*mix(shine,vec3(.73),grazing);
+   ${paint?`outgoingLight=mix(outgoingLight,outgoingLight*flip/max(vec3(.06),diffuseColor.rgb),flipping*smoothstep(.2,.95,1.-clamp(dot(eye,normal),0.,1.)));
+   shine=mix(shine*gloss,diffuseColor.rgb*.88,mirror);
+   if(mirror>.5&&hasProbe)env=textureCube(probe,R,0.).rgb;
+   outgoingLight+=env*mix(shine,vec3(.73)*gloss,grazing);`:'outgoingLight+=env*mix(shine,vec3(.73),grazing);'}
    ${paint?`// Thin metallic base coat under the clear lacquer.
    vec3 N=inverseTransformDirection(normal,viewMatrix);
    float rim=pow(1.-clamp(dot(eye,normal),0.,1.),2.);
    float glint=pow(max(0.,dot(R,solar)),44.);
-   outgoingLight+=radiance*(glint*.34+rim*.018)*(1.-moonlight);
+   outgoingLight+=radiance*(glint*.34+rim*.018)*(1.-moonlight)*gloss;
    outgoingLight+=diffuseColor.rgb*(.12+.09*N.y)*(1.-moonlight*.78);`:''}
    ${window?`// Shade the glass at low viewing angles, keeping the probe reflection.
    float upper=dot(inverseTransformDirection(eye,viewMatrix),vec3(0.,1.,0.));
@@ -184,6 +190,18 @@ export function vehicleFinish(color,kind){
  return mat
 }
 
+// Finishes for the paint in the garage.
+export const coats={
+ gloss:{name:'Gloss',metalness:.48,roughness:.21,clearcoat:1,gloss:1,mirror:0},metallic:{name:'Metallic',metalness:.72,roughness:.3,clearcoat:1,gloss:1.15,mirror:0},
+ pearl:{name:'Pearl shift',metalness:.6,roughness:.26,clearcoat:1,gloss:1.1,mirror:0,flip:1},satin:{name:'Satin',metalness:.42,roughness:.46,clearcoat:.12,gloss:.42,mirror:0},
+ matte:{name:'Matte',metalness:.12,roughness:.78,clearcoat:0,gloss:.1,mirror:0},chrome:{name:'Chrome',metalness:.9,roughness:.08,clearcoat:1,gloss:1,mirror:.92}
+}
+export function coat(mat,kind='gloss'){
+ const c=coats[kind]||coats.gloss,l=mat.userData.look;if(!l)return
+ mat.metalness=c.metalness;mat.roughness=c.roughness;mat.clearcoat=c.clearcoat;l.gloss.value=c.gloss;l.mirror.value=c.mirror;l.flipping.value=c.flip||0
+ // The second colour of a pearl sits a third of the way round the colour wheel.
+ const h={};mat.color.getHSL(h);l.flip.value.setHSL((h.h+.3)%1,Math.min(1,h.s+.25),Math.min(.6,h.l+.08))
+}
 // A small moving reflection probe for paint and glass. Update one face at a
 // time while driving, then re-capture all six after a map jump or clock change.
 export class VehicleProbe {

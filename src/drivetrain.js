@@ -10,7 +10,7 @@ export class Drivetrain{
  constructor(spec){this.spec=spec;this.reset()}
  reset(speed=0){
   this.wheel=[0,0,0,0].map(()=>speed/this.spec.tyre)
-  this.gear=1;this.rpm=this.spec.idle;this.shifting=this.hold=0;this.air=0;this.throttle=this.pedal=0
+  this.gear=1;this.rpm=this.spec.idle;this.shifting=this.hold=0;this.air=0;this.ease=0;this.throttle=this.pedal=0
   this.slide=[0,0,0,0];this.clutch=0
  }
  torqueAt(rpm){
@@ -21,44 +21,51 @@ export class Drivetrain{
  ratio(k=this.gear){const c=this.spec;return k<0?-c.reverse*c.final:c.gears[k-1]*c.final}
  // Pull at the wheels in a given gear, used to choose the best one.
  pull(k,axle){const r=this.ratio(k),rpm=abs(axle*r)*RPM;return rpm>this.spec.redline?0:this.torqueAt(max(rpm,this.spec.idle*1.6))*r}
- shiftGear(dt,speed,axle,gas,reverse){
+ shiftGear(dt,speed,axle,gas,reverse,braking=0){
   const c=this.spec;this.hold-=dt;this.shifting=max(0,this.shifting-dt)
   if(reverse){if(speed<.8)this.gear=-1;return}
   if(this.gear<0){this.gear=1;return}
   if(this.shifting>0||this.hold>0)return
   const road=max(speed,0)/c.tyre,rpm=road*this.ratio()*RPM
-  const up=c.redline*(gas>.85?.985:.38+.45*gas)
+  // A lifted throttle keeps the gear, so the next press answers at once. Only a
+  // relaxed cruise lets the revs settle.
+  this.ease=gas>.6||braking>.1?0:min(1,this.ease+dt/(gas>.05?2.2:5))
+  const up=c.redline*(gas>.85?.985:.93-.45*this.ease+.05*gas)
   // On full throttle a gear is held to the limiter while it still pulls harder than the next.
   const revs=max(rpm,gas>.5?axle*this.ratio()*RPM*.97:0)
-  if(this.gear<c.gears.length&&revs>up&&rpm>up*.72&&(gas<=.85||revs>c.redline*1.004||this.pull(this.gear,min(road,c.redline/RPM/this.ratio()))<this.pull(this.gear+1,road)*1.12)){this.gear++;this.shifting=c.shift;this.hold=c.shift+.22;return}
+  if(this.gear<c.gears.length&&revs>up&&rpm>up*.72&&(gas<=.85||revs>c.redline*1.004||this.pull(this.gear,min(road,c.redline/RPM/this.ratio()))<this.pull(this.gear+1,road)*1.12)){this.gear++;this.shifting=c.shift;this.hold=c.shift+.22;this.down=false;return}
   if(this.gear>1){
-   const lower=road*this.ratio(this.gear-1)*RPM
+   const at=k=>road*this.ratio(k)*RPM,lower=at(this.gear-1)
    // Kick down when a lower gear pulls harder. Otherwise drop as the revs fall.
-   if(gas>.6?lower<c.redline*.88&&this.pull(this.gear-1,road)>this.pull(this.gear,road)*1.06:rpm<c.idle*1.75){this.gear--;this.shifting=c.shift*.8;this.hold=c.shift+.18}
+   // Both go straight to the right gear instead of stepping through the ones between.
+   let k=this.gear
+   if(gas>.6)while(k>1&&at(k-1)<c.redline*.9&&this.pull(k-1,road)>this.pull(k,road)*1.14)k--
+   else{const low=braking>.1?.46:.4-.2*this.ease;while(k>1&&at(k)<c.redline*low&&at(k-1)<c.redline*.82)k--}
+   if(k<this.gear){this.gear=k;this.shifting=min(.09,c.shift*.6);this.hold=.16;this.down=true}
   }
  }
  // wheels: {load,vx,vy,kind,grip,soft} for each corner, load 0 when it hangs in the air.
  // Returns the force along and across each tyre.
  step(dt,wheels,{gas=0,brake=0,hand=false,sport=false,speed=0,reverse=false}){
   const c=this.spec,w=this.wheel,R=c.tyre
-  this.throttle+=(gas-this.throttle)*(1-exp(-(gas>this.throttle?14:22)*dt))
-  this.pedal+=(brake-this.pedal)*(1-exp(-(brake>this.pedal?16:28)*dt))
+  this.throttle+=(gas-this.throttle)*(1-exp(-(gas>this.throttle?48:40)*dt))
+  this.pedal+=(brake-this.pedal)*(1-exp(-(brake>this.pedal?55:45)*dt))
   const share=[(1-c.split)/2,c.split/2,(1-c.split)/2,c.split/2]
   const axle=share.reduce((a,s,i)=>a+s*w[i],0)
-  this.shiftGear(dt,speed,axle,gas,reverse)
+  this.shiftGear(dt,speed,axle,gas,reverse,brake)
   const ratio=this.ratio(),locked=axle*ratio*RPM
   // A slipping clutch or converter lets the engine rev ahead of the wheels at a start.
   const stall=c.idle+(c.launch-c.idle)*this.throttle*(sport?1.15:1),want=max(c.idle,locked,stall)
-  this.rpm+=(min(want,c.redline*1.02)-this.rpm)*(1-exp(-(locked>stall?60:18)*dt))
+  this.rpm+=(min(want,c.redline*1.02)-this.rpm)*(1-exp(-(locked>stall?70:34)*dt))
   this.clutch=clamp(locked/max(this.rpm,1),0,1)
   const multiply=1+(c.converter-1)*clamp(1-this.clutch/.86,0,1)
   // Turbochargers need time to build pressure. The base torque is there at once.
-  this.air+=(this.throttle-this.air)*(1-exp(-dt/(this.throttle>this.air?c.lag*(sport?.4:1):.12)))
+  this.air+=(this.throttle-this.air)*(1-exp(-dt/(this.throttle>this.air?c.lag*(sport?.3:.36):.3)))
   const fill=c.spool+(1-c.spool)*clamp(this.air/max(this.throttle,.05),0,1)
   let engine=this.torqueAt(this.rpm)*this.throttle*fill*multiply
   if(locked>c.redline)engine*=clamp(1-(locked-c.redline)/220,0,1)
   engine*=clamp((c.limit/3.6+.1-speed)/.5,0,1)*(reverse?clamp((11+speed)/2,0,1):1)
-  const cut=this.shifting>0?(c.shift<.08?.82:.42):1
+  const cut=this.shifting>0?(this.down?.8:c.shift<.08?.82:.42):1
   // Engine braking on a closed throttle.
   const coast=(1-this.throttle)*(.045+.05*this.rpm/c.redline)*c.torque.reduce((a,t)=>max(a,t[1]),0)*clamp(abs(locked)/c.idle-.6,0,1)
   let drive=hand?0:(engine*cut-coast*sign(axle*ratio||1))*ratio*c.efficiency
@@ -77,7 +84,7 @@ export class Drivetrain{
     const inertia=c.wheelInertia+(hand?0:share[i]*c.inertia*ratio*ratio*(this.clutch>.97?1:.25))
     const brakes=peak*(f?c.bias:1-c.bias)/2+(hand&&!f?c.mass*9.81*R*.6:0)
     const base=max(abs(q.vx),CREEP),slip=(w[i]*R-q.vx)/base/kp,side=q.vy/base/ap,both=hypot(slip,side)
-    const load=q.load,mux=c.grip[0]*q.grip,muy=c.grip[1]*q.grip
+    const load=q.load,mux=c.grip[0]*q.grip,muy=c.grip[1]*q.grip*(c.hold?c.hold[f]:1)
     // Heavily loaded rubber gives a little less for each newton.
     const usual=c.mass*9.81*(f?c.front:1-c.front)/2,worn=clamp(1-.09*(load/usual-1),.72,1.1)
     const k=both>1e-6?curve(both)/both:B*C

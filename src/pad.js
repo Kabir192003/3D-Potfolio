@@ -1,7 +1,7 @@
 // The browser maps Xbox and PlayStation layouts to the same physical positions.
 export const axis=(v=0,d=.14)=>Math.sign(v)*Math.max(0,(Math.abs(v)-d)/(1-d))
 const actions=['accept','back','jump','reset','horn','boost','','','map','menu','music','centre','up','down','left','right']
-const zero=()=>({turn:0,gas:0,look:0,tilt:0,boost:false,brake:false,events:[]})
+const zero=()=>({turn:0,gas:0,look:0,tilt:0,boost:false,brake:false,rewind:false,events:[]})
 export class Pad{
  constructor(){this.buttons=[];this.index=-1;this.nextPulse=0;this.nextMove=0}
  read(pads,now){
@@ -24,7 +24,7 @@ export class Pad{
  state.turn=-(x*.61+x*x*x*.39)||(+held[14]-held[15])
  state.gas=axis(button(7),.045)-axis(button(6),.045)||(+held[12]-held[13])
  state.look=axis(p.axes[2],.18);state.tilt=axis(p.axes[3],.18)
- state.brake=held[1];state.boost=held[5]
+ state.brake=held[1];state.boost=held[5];state.rewind=held[3]
  for(let i=0;i<12;i++)if(actions[i]&&held[i]&&!this.buttons[i])state.events.push(actions[i])
  const move=held[12]||y<-.55?'up':held[13]||y>.55?'down':held[14]||x<-.65?'left':held[15]||x>.65?'right':''
  if(move&&(move!==this.move||now>=this.nextMove)){

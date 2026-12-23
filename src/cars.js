@@ -32,8 +32,8 @@ export const cars={
   sheet:{zero:5.8,power:450,weight:2660},
   mass:2740,front:.57,cg:.80,base:3.693,track:1.869,size:[5.91,2.2,2.03],belly:.46,tyre:.436,wheelInertia:3.1,
   torque:[[800,280],[1000,350],[1500,500],[2000,610],[2500,670],[3000,691],[3500,685],[4000,665],[5000,610],[5850,548],[6200,470]],
-  idle:650,redline:6050,launch:2300,inertia:.24,spool:.25,lag:.42,
-  gears:[4.696,2.985,2.146,1.769,1.52,1.275,1,.854,.689,.636],reverse:4.866,final:4.10,shift:.18,efficiency:.84,split:.32,converter:1.75,lock:.3,
+  idle:650,redline:6050,launch:2400,inertia:.24,spool:.45,lag:.42,
+  gears:[4.696,2.985,2.146,1.769,1.52,1.275,1,.854,.689,.636],reverse:4.866,final:4.10,shift:.18,efficiency:.87,split:.32,converter:1.75,lock:.3,
   drag:1.75,lift:0,limit:193,grip:[.755,.82],peak:[.13,.17],loose:1.2,brakes:1.15,bias:.62,
   ride:[1.25,1.35],damp:[.32,.52],travel:[.24,.2],lean:6.4,bar:.58,steer:.56
  },
@@ -61,11 +61,12 @@ export const cars={
  }
 }
 export const G=9.81
-// Dry asphalt is 1. Slack widens the slip at which loose ground gives its best grip.
+// The published road tests are met on the test pad, at 1. The roads of the game
+// are fresh race asphalt with more bite. Slack widens the slip at which loose ground gives its best grip.
 // Roll is the rolling resistance as a share of the weight.
 export const surfaces={
- asphalt:{grip:1,slack:1,roll:.013},dirt:{grip:.76,slack:1.5,roll:.02},gravel:{grip:.68,slack:1.8,roll:.028},
- clay:{grip:.66,slack:1.6,roll:.035},grass:{grip:.62,slack:1.6,roll:.045},scrub:{grip:.56,slack:1.8,roll:.06},
+ pad:{grip:1,slack:1,roll:.013},asphalt:{grip:1.16,slack:1,roll:.013},dirt:{grip:.82,slack:1.5,roll:.02},gravel:{grip:.74,slack:1.8,roll:.028},
+ clay:{grip:.66,slack:1.6,roll:.035},grass:{grip:.67,slack:1.6,roll:.045},scrub:{grip:.56,slack:1.8,roll:.06},
  rocks:{grip:.8,slack:1.4,roll:.035},logs:{grip:.72,slack:1.4,roll:.035},water:{grip:.55,slack:1.6,roll:.05},
  mud:{grip:.48,slack:2.4,roll:.09},slush:{grip:.42,slack:2.6,roll:.1},sand:{grip:.55,slack:2.6,roll:.1},
  ash:{grip:.56,slack:2.2,roll:.07},snow:{grip:.38,slack:2,roll:.055},ice:{grip:.16,slack:1.3,roll:.012}

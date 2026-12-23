@@ -93,6 +93,17 @@ export class Daylight {
  this.auxState=n
  this.auxLens.color.setHex(n===2?0x292621:0xffb661).multiplyScalar(n===1?2.12:.9)
  }
+ // Studio light for the home screen, borrowed from the lighthouse.
+ flatter(car,eye){
+ const b=this.beacon,away=V(eye.x-car.x,0,eye.z-car.z).normalize()
+ b.position.set(car.x+away.x*5.2-away.z*4.4,car.y+4.6,car.z+away.z*5.2+away.x*4.4);b.target.position.set(car.x,car.y-.1,car.z);b.distance=17;b.angle=.62;b.intensity=300*(.25+.75*this.moon)
+ for(const {head,halo} of this.projectors){head.intensity*=.55;halo.material.opacity*=.6}
+ }
+ // Lamps turned low indoors.
+ indoors(){
+ for(const {head,tail,halo,aux} of this.projectors){head.intensity=2.4;halo.material.opacity=.07;aux.material.opacity=0;tail.intensity=.25}
+ this.lenses.mud.material.opacity=0
+ }
  step(t,follow,brake,car){
  const {dir,warm,night,altitude}=skyState(t,this.mode)
  this.moon=night;this.dusk=warm
@@ -141,6 +152,7 @@ export class Daylight {
  const lighting=color(0x274756).lerp(color(0xffbd66),on).multiplyScalar(1+on*.82)
  for(let pane of windows)pane.material.color.copy(lighting)
  const tower=beacons.reduce((a,b)=>a.distanceToSquared(follow)<=b.distanceToSquared(follow)?a:b)
+ this.beacon.angle=.248
  const tall=tower!==beacons[0],radius=tall?41:18
  this.beacon.position.copy(tower)
  this.beacon.distance=tall?63:40

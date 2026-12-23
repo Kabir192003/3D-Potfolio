@@ -165,6 +165,7 @@ function build(id,{parts},rig){
  return {chassis:root,body,wheels,hubs,lights,signals,aux:{lens:basic(0xffcc66)},
   layout:{size:1,seat:0,gauge:1,tyre:c.tyre,top:-REST+c.tyre+c.travel[0]+.02,head,tail,aux:null,pipes,flame:look.flame??.55,
    shade:[long/4.8*size,wide/2.12*gauge],patch:[size*ratio,gauge*ratio]},
+  skin:{paint,accent:finishes.accent,rim:wheelMats['wheel.rim'],caliper:wheelMats['wheel.caliper'],glass:finishes.glass},
   extras:{paint,whip,struts:[],reverse,mud,footprints:rig.extras.footprints,drivingLights,rearLights}}
 }
 
@@ -172,8 +173,8 @@ function build(id,{parts},rig){
 // others are unpacked on demand and kept.
 export class Wardrobe{
  constructor(rig){
-  const {chassis,body,wheels,lights,signals,layout,aux,extras}=rig
-  this.rig=rig;this.looks=new Map([['highland',Promise.resolve({chassis,body,wheels,hubs:null,lights,signals,layout,aux,extras})]]);this.on='highland'
+  const {chassis,body,wheels,lights,signals,layout,aux,extras,skin}=rig
+  this.rig=rig;this.looks=new Map([['highland',Promise.resolve({chassis,body,wheels,hubs:null,lights,signals,layout,aux,extras,skin})]]);this.on='highland'
  }
  load(id){
   if(!this.looks.has(id))this.looks.set(id,unpack(files[id]).then(data=>({...build(id,data,this.rig),data})))

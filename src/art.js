@@ -371,14 +371,16 @@ export function buildCar(){
  compact(splatter)
  const mud=splatter.children[0]
  mud.material=mud.material.clone();mud.material.transparent=true;mud.castShadow=false
+ // The rims have a finish of their own, so they can be painted in the garage.
+ const rim=vehicleFinish(0x939698,'steel')
  for(let [x,z] of wheelPositions){
  const w=group(chassis,x,-.16,z);w.scale.setScalar(tread)
- tyre(w,Math.sign(z));wheels.push(w)
+ tyre(w,Math.sign(z));w.traverse(o=>{if(o.material===alloy)o.material=rim});wheels.push(w)
  struts.push(cyl(chassis,brass,x,0,z*.755,.088,1,7))
  }
  // Where the lamps, exhausts and tyres sit, for the light beams and effects.
  const layout={size,seat,gauge,tyre:radius*tread,top:.12,
   head:[2.245+extension,.564,.761],tail:[-2.28-extension,.49,.842],aux:[.89+extension,1.818,.415],
   pipes:[-1,1].map(s=>[(-2-extension)*size,.11*size+seat,s*.72*gauge]),flame:size,shade:[size,gauge],patch:[size,gauge]}
- return {car,chassis,body,shade,wheels,lights,signals,layout,aux:{lens:auxLens},extras:{paint,whip,struts,reverse,mud,footprints,drivingLights,rearLights}}
+ return {car,chassis,body,shade,wheels,lights,signals,layout,aux:{lens:auxLens},skin:{paint,rim,glass},extras:{paint,whip,struts,reverse,mud,footprints,drivingLights,rearLights}}
 }

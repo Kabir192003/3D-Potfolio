@@ -2,9 +2,11 @@
 
 [Drive the highlands](https://kabir192003.github.io/3D-Potfolio/) · [Start Copper Ridge](https://kabir192003.github.io/3D-Potfolio/?trail=run) · [Explore without a timer](https://kabir192003.github.io/3D-Potfolio/?trail=explore)
 
-Drive a 4×4 across the original valley and eight connected districts. Open the map with **M** to set a waypoint, travel to one of 52 stops or enter a rally. Climb High Tor from Granite Gate, take the north face downhill or race from coast to crest.
+An open-world driving game for laptops and desktops: a highland valley, eight country districts and Hoshimi City. Race seven rivals, hit speed traps, link drifts and near misses into skill chains, and spend the credits on your cars. Everything runs in the browser from one file.
 
-Open the **Garage** (G) to choose between five cars. Each has its own engine, gearbox, weight, suspension and tyres:
+The **home screen** leads to the festival (races and stunts), the garage, the world map, your driver profile and the settings.
+
+Choose between five cars in the **Garage** (G). Each has its own engine, gearbox, weight, suspension and tyres:
 
 | Car | 0–100 km/h | Top speed | Drive |
 | --- | --- | --- | --- |
@@ -14,17 +16,21 @@ Open the **Garage** (G) to choose between five cars. Each has its own engine, ge
 | Lamborghini Huracán EVO | 2.8 s | 325 km/h | All wheels |
 | Mini Cooper S | 6.9 s | 233 km/h | Front |
 
-The times are measured in the game. Shift selects sport mode with launch control, and B pulls the handbrake. The Mini has its own 3D body; the other three named cars drive in the Highland’s body until theirs is added. Bodies are made from openly licensed models with `tools/cars/convert.py` (Blender) and credited in the garage and in `licenses/cars.txt`. Car names belong to their makers, who have no part in this project.
+The times are measured in the game. The garage has twelve kinds of upgrade, nineteen tuning sliders, and paint, finish, wheel and window colours. Parts and sliders change the figures the physics runs on, so a change in the garage is a change on the road. The Mini has its own 3D body; the other three named cars drive in the Highland’s body until theirs is added. Bodies are made from openly licensed models with `tools/cars/convert.py` (Blender) and credited in the garage and in `licenses/cars.txt`. Car names belong to their makers, who have no part in this project.
 
 Try the practice yard to knock over cones, split crates and scatter tyre stacks. Hard impacts also break the timber rails and striped markers beside country roads. Use **Esc → Restore world** to put them back.
 
-**Rear chase** is the default view. Drag to rotate and use the wheel to zoom. Your angle stays relative to the truck through corners and is saved in this browser. Press **C** or the right stick to centre it. Press **Esc** for Orbit, Overview, time of day and graphics. Adaptive adjusts resolution to maintain smooth motion. Press **F** to see frame rate and render scale. Use **P** to save an in-game photo.
+**Chase** is the default view. It pulls back under power, dives under braking and widens with speed. Drag to rotate and use the wheel to zoom. Press **C** or the right stick to centre it. The settings offer Orbit and Overview, graphics quality, motion blur, time of day, the driving line, rival skill and sound levels. Press **F** to see the frame rate and **P** to save a photo.
 
-## Racing and progression
+## Events
 
-Open **Map → Rallies & speed traps** for eight district rallies, a hill climb, a descent, Coast to crest, five country sprints and eight speed traps. Try Skylark hairpins for the tightest turns or South Light for a longer run. The local map turns with the truck. Follow the blue arrows to the numbered amber gate and the checkered flag. Click the minimap to cycle through three scales.
+- **Races.** Sixteen events: road, dirt, street and drag races, and a tour of the whole map. Drive into a ring of light and press **Enter**, or start from the festival screen. Seven rivals drive cars matched to yours on the same physics figures. Four skill levels change the pay.
+- **Speed traps, speed zones and drift zones** give up to three stars each.
+- **Skill chains.** Drifts, near misses, jumps and speed add up while you keep going. A crash loses the chain.
+- **Rewind.** Hold **T** to run time back after a mistake, in a race too.
+- **Time trials.** Country rallies, a hill climb and the Copper Ridge trail, against the clock.
 
-Select the **LV** badge to view your distance, discoveries, race records and paint shop. New stops earn 50 XP, speed targets earn 100 XP and finishes earn 200 XP or 250 XP for a rally personal best. Clean jumps, power slides, sprints and practice-yard smash hits also earn XP. Copper pearl, Glacier and Midnight unlock at levels 2, 4 and 7. Progress is saved in this browser.
+Races and stunts pay credits and XP. Levels pay credits and unlock paint. Progress is saved in this browser.
 
 ## Copper Ridge
 
@@ -46,34 +52,32 @@ Open `dist/index.html` in a browser. This file bundles the game, physics, fonts 
 
 ## Controls
 
-Open **Controls and settings** for the driving guide. To use an Xbox or PlayStation controller, focus the game and press a button. The browser must support the standard Gamepad API mapping. Vibration is optional and depends on the device and browser.
+To use an Xbox or PlayStation controller, focus the game and press a button. The browser must support the standard Gamepad API mapping.
 
 | Action | Keyboard or mouse | Xbox / PlayStation |
 | --- | --- | --- |
 | Steer | Left and right or A and D | Left stick |
 | Accelerate | Up or W | RT / R2 |
 | Brake, then reverse | Down or S | LT / L2 |
-| Handbrake | B | B / Circle |
+| Handbrake | Space or B | B / Circle |
 | Sport mode and launch control | Shift | RB / R1 |
-| Jump | Space | X / Square |
-| Select or visit | Enter | A / Cross |
-| Reset or recover | R | Y / Triangle |
-| Open map | M | View / Share |
-| Open garage | G | |
-| Open menu | Esc | Menu / Options |
-| Toggle music | N | Press left stick |
-| Auxiliary roof lights (on, full beam, off) | L | |
+| Rewind (hold) | T | Y / Triangle |
+| Select, start a race | Enter | A / Cross |
+| Jump | J | X / Square |
+| Back to the road or the last gate | R | |
+| Menu | Esc | Menu / Options |
+| Map | M | View / Share |
+| Garage | G | |
+| Roof lights (on, full beam, off) | L | |
 | Horn | H | LB / L1 |
-| Adjust chase or orbit | Drag, scroll or pinch | Right stick |
-| Centre chase camera | C | Press right stick |
-| Show frame rate | F | |
-| Change minimap scale | Click the minimap | |
+| Music | N | Press left stick |
+| Look around | Drag, scroll | Right stick |
+| Centre the camera | C | Press right stick |
+| Frame rate, photo | F, P | |
 
-On a phone, hold it in landscape and tilt it like a steering wheel. Use the right pedal to accelerate (press higher for more throttle) and the left pedal to brake, then reverse. The Tilt button switches the gyroscope off and brings back an on-screen stick. iPhones ask for motion permission the first time you press a pedal.
+In menus, move with the arrow keys or the D-pad and change tabs with Q and E or the shoulder buttons.
 
 Add `?at=x,z` to the address to start at a world position.
-
-Use the D-pad to move through menus and B or Circle to go back. Press P on a keyboard to save a photo. Touch controls remain available on small screens.
 
 ## Editing the game
 
@@ -81,7 +85,9 @@ The simulation uses a fixed 90 Hz time step, a Rapier rigid body, four independe
 
 - Edit `src/mainland.js` for highland roads, `src/backcountry.js` for scenery, `src/content.js` for the driving guide, `src/land.js` for terrain and stops, `src/world.js` and `src/exhibits.js` for landmarks, `src/cars.js` for the data of each car, `src/drivetrain.js` for engine, gearbox, brakes and tyres, and `src/motor.js` for suspension and body.
 - Run `node drive-test.js` to check camera persistence, driver rewards, collision streaming, acceleration, brake response and breakable props.
-- Run `node performance-test.js` to measure 0–60 mph, the quarter mile, top speed, stopping distance and skidpad grip of every car against published road tests.
+- Run `node performance-test.js` to measure 0–60 mph, the quarter mile, top speed, stopping distance and skidpad grip of every car against published road tests. They are met on a test pad; the roads of the game have more grip.
+- Run `node race-test.js` to drive whole races against rivals, compare a stock and an upgraded car, and check rewind, stunts, skill chains and the shop.
+- Edit `src/series.js` for races, `src/stunts.js` for traps and zones, `src/tuning.js` for upgrades and sliders, `src/race.js` for rivals, `src/play.js` for the rules that tie them together, and `src/menu.js`, `src/hud.js` and `src/showroom.js` for the screens and the garage.
 - Run `node opentest.js` to check road access, tyre surfaces and computer-driven passes through all five country sprints.
 - Run `node sim.js` to test suspension, steering, coasting, parking positions and grass recovery.
 - Run `node water-test.js` to cross three bridges in both directions and traverse the lagoon in normal and sport mode.

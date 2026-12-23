@@ -1,0 +1,169 @@
+// Upgrades and set-up. Every part and slider changes the same SI figures the
+// physics runs on (see cars.js), so a change in the garage is a change on the road.
+import {cars,surfaces,G} from './cars.js'
+import {Drivetrain} from './drivetrain.js'
+const {min,max,abs,round,sqrt,PI}=Math,clamp=(v,a,b)=>min(b,max(a,v)),mix=(a,b,t)=>a+(b-a)*t
+const scale=(list,k)=>list.map(v=>v*k)
+
+// Parts. Each level lists its name, price in credits and what it does to the car.
+const torque=(c,f)=>{c.torque=c.torque.map(([rpm,nm])=>[rpm,nm*f(rpm/c.redline)])}
+export const parts={
+ engine:{name:'Engine',group:'Power',about:'Forged internals, camshafts and valves. More torque and a higher rev limit.',levels:[
+  ['Street cams',9000,c=>rev(c,1.03,1.07)],['Sport internals',21000,c=>rev(c,1.06,1.15)],['Race build',42000,c=>rev(c,1.1,1.25)]]},
+ intake:{name:'Intake and exhaust',group:'Power',about:'Moves more air at high revs and saves a little weight.',levels:[
+  ['Street',5000,c=>{torque(c,r=>1+.05*r);c.mass-=6}],['Sport',12000,c=>{torque(c,r=>1.01+.09*r);c.mass-=11}],['Race',24000,c=>{torque(c,r=>1.02+.14*r);c.mass-=18}]]},
+ boost:{name:'Turbocharger',group:'Power',about:'A bigger compressor. Strong in the mid range, slower to build pressure.',levels:[
+  ['Stage 1',15000,c=>boost(c,.12,.05)],['Stage 2',32000,c=>boost(c,.24,.12)],['Stage 3',60000,c=>boost(c,.4,.22)]]},
+ tyres:{name:'Tyre compound',group:'Grip',about:'The biggest change to grip. Choose for the surface you race on.',choice:true,levels:[
+  ['Sport',8000,c=>rubber(c,1.06,1)],['Semi-slick',19000,c=>rubber(c,1.13,.92)],['Slick',38000,c=>rubber(c,1.22,.8)],
+  ['Rally',12000,c=>rubber(c,.98,1.26)],['Off-road',12000,c=>rubber(c,.91,1.45)]]},
+ brakes:{name:'Brakes',group:'Grip',about:'Larger discs and harder pads. Shorter stops, lighter wheels.',levels:[
+  ['Street pads',4000,c=>{c.brakes*=1.07;c.grip[0]*=1.015}],['Sport discs',10000,c=>{c.brakes*=1.15;c.grip[0]*=1.03}],['Carbon ceramic',26000,c=>{c.brakes*=1.25;c.grip[0]*=1.05;c.mass-=20;c.wheelInertia*=.9}]]},
+ suspension:{name:'Suspension',group:'Handling',about:'Springs and dampers. Lower and stiffer for asphalt, or long travel for rough ground.',choice:true,levels:[
+  ['Sport',7000,c=>springs(c,1.14,.8,.018,1.015)],['Race',20000,c=>springs(c,1.32,.6,.034,1.035)],['Rally',18000,c=>springs(c,1.05,.85,-.02,.995,1.3,1.1)],['Off-road',14000,c=>springs(c,.9,1.05,-.05,.98,1.7,1.16)]]},
+ bars:{name:'Anti-roll bars',group:'Handling',about:'Less body roll, so the tyres stay flat on the road in corners.',levels:[
+  ['Sport',4000,c=>{c.lean*=.84;c.grip[1]*=1.01}],['Race',10000,c=>{c.lean*=.68;c.grip[1]*=1.022}]]},
+ weight:{name:'Weight reduction',group:'Handling',about:'A stripped cabin and lighter panels help everywhere.',levels:[
+  ['Street',7000,c=>lighten(c,.96)],['Sport',18000,c=>lighten(c,.915)],['Race',40000,c=>lighten(c,.86)]]},
+ gearbox:{name:'Gearbox',group:'Drivetrain',about:'Quicker shifts and less loss on the way to the wheels.',levels:[
+  ['Street',5000,c=>{c.shift*=.75;c.efficiency+=.008}],['Sport',12000,c=>{c.shift*=.5;c.efficiency+=.016}],['Race',27000,c=>{c.shift=min(.05,c.shift*.3);c.efficiency+=.025}]]},
+ differential:{name:'Differential',group:'Drivetrain',about:'Sends drive to the wheel that can use it.',levels:[
+  ['Sport',6000,c=>{c.lock=max(c.lock,.5)}],['Race',14000,c=>{c.lock=max(c.lock,.68)}]]},
+ drive:{name:'Drive conversion',group:'Drivetrain',about:'Change which wheels are driven.',choice:true,levels:[
+  ['Rear-wheel drive',30000,c=>{c.mass-=c.split>0&&c.split<1?45:0;c.split=0}],['All-wheel drive',36000,c=>{c.mass+=c.split>0&&c.split<1?0:48;if(!(c.split>0&&c.split<1))c.split=.38}]]},
+ aero:{name:'Aerodynamics',group:'Handling',about:'Splitter and rear wing. Grip that grows with speed, at a small cost in top speed.',levels:[
+  ['Street kit',8000,c=>wing(c,.22,.03)],['Race kit',22000,c=>wing(c,.55,.075)]]}
+}
+function rev(c,redline,power){c.redline*=redline;c.torque=c.torque.map(([rpm,nm],i,a)=>[rpm*mix(1,redline,i/(a.length-1)),nm*mix(1,power,(i/(a.length-1))**.8)])}
+function boost(c,gain,lag){torque(c,r=>1+gain*sqrt(clamp((r-.12)/.4,0,1)));c.lag=c.lag+lag;c.spool=max(.25,min(c.spool,.8)-gain*.2);c.mass+=12}
+function rubber(c,road,loose){c.grip=scale(c.grip,road);c.loose*=loose;c.peak=road>1.1?scale(c.peak,.94):c.peak}
+function springs(c,ride,lean,lower,grip,travel=1,loose=1){c.ride=scale(c.ride,ride);c.lean*=lean;c.lower=(c.lower||0)+lower;c.grip[1]*=grip;c.travel=scale(c.travel,travel);c.loose*=loose;c.cg-=lower}
+function lighten(c,k){c.mass*=k;c.cg*=mix(1,k,.35)}
+function wing(c,force,drag){c.lift-=force;c.drag+=drag}
+
+// Sliders: value from -1 to 1 (0 is how the car left the factory), except where a unit is given.
+export const sliders=[
+ {id:'pressF',group:'Tyres',name:'Front pressure',unit:v=>(2.2+.7*v).toFixed(2)+' bar',hint:'Lower grips better on loose ground. Higher rolls easier.'},
+ {id:'pressR',group:'Tyres',name:'Rear pressure',unit:v=>(2.2+.7*v).toFixed(2)+' bar'},
+ {id:'final',group:'Gearing',name:'Final drive',unit:(v,c)=>(c.final*(1+.35*v)).toFixed(2),low:'Top speed',high:'Acceleration',hint:'Shorter gearing accelerates harder and tops out sooner.'},
+ {id:'spread',group:'Gearing',name:'Gear spacing',unit:v=>v===0?'Standard':(v>0?'+':'')+round(v*100)+'%',low:'Close',high:'Wide'},
+ {id:'camberF',group:'Alignment',name:'Front camber',unit:v=>(-1.2-1.8*v).toFixed(1)+'°',hint:'A little more negative camber helps mid-corner. Too much costs braking.'},
+ {id:'camberR',group:'Alignment',name:'Rear camber',unit:v=>(-1.0-1.8*v).toFixed(1)+'°'},
+ {id:'toe',group:'Alignment',name:'Front toe',unit:v=>(-.3*v).toFixed(2)+'°',low:'Stable',high:'Quick turn-in'},
+ {id:'barF',group:'Anti-roll bars',name:'Front bar',unit:v=>round(20+16*v)+' N/mm',low:'Soft',high:'Stiff',hint:'A stiffer front bar understeers, a stiffer rear bar oversteers.'},
+ {id:'barR',group:'Anti-roll bars',name:'Rear bar',unit:v=>round(20+16*v)+' N/mm',low:'Soft',high:'Stiff'},
+ {id:'springF',group:'Springs',name:'Front springs',unit:(v,c)=>(c.ride[0]*(1+.3*v)).toFixed(2)+' Hz',low:'Soft',high:'Stiff'},
+ {id:'springR',group:'Springs',name:'Rear springs',unit:(v,c)=>(c.ride[1]*(1+.3*v)).toFixed(2)+' Hz',low:'Soft',high:'Stiff'},
+ {id:'height',group:'Springs',name:'Ride height',unit:v=>(v>0?'+':'')+round(v*45)+' mm',low:'Low',high:'High',hint:'Lower corners flatter. Higher clears rocks and kerbs.'},
+ {id:'bump',group:'Damping',name:'Bump',unit:v=>round(50+40*v)+'%',low:'Soft',high:'Stiff'},
+ {id:'rebound',group:'Damping',name:'Rebound',unit:v=>round(50+40*v)+'%',low:'Soft',high:'Stiff'},
+ {id:'balance',group:'Brakes',name:'Brake balance',unit:(v,c)=>round((c.bias+.12*v)*100)+'% front',low:'Rear',high:'Front'},
+ {id:'pressure',group:'Brakes',name:'Brake pressure',unit:v=>round(100+30*v)+'%',low:'Light',high:'Strong'},
+ {id:'lock',group:'Differential',name:'Lock',unit:(v,c)=>round(clamp(c.lock+.3*v,.05,.95)*100)+'%',low:'Open',high:'Locked',hint:'More lock drives harder out of corners and slides more easily.'},
+ {id:'split',group:'Differential',name:'Drive to the front',unit:(v,c)=>round(clamp(c.split+.28*v,.08,.7)*100)+'%',low:'Rear',high:'Front',when:c=>c.split>0&&c.split<1},
+ {id:'wing',group:'Aero',name:'Downforce',unit:(v,c)=>round(-(c.lift*(1+.6*v))*.5*1.2*55.6**2/G)+' kg at 200 km/h',low:'Speed',high:'Grip',when:c=>c.lift<-.1}
+]
+const copy=c=>({...c,torque:c.torque.map(t=>[...t]),gears:[...c.gears],grip:[...c.grip],peak:[...c.peak],ride:[...c.ride],damp:[...c.damp],travel:[...c.travel]})
+export const empty=()=>({parts:{},tune:{}})
+export function fitted(id,{parts:has={}}=empty()){
+ const c=copy(cars[id])
+ for(const [k,p] of Object.entries(parts)){const l=has[k]|0;if(l>0&&p.levels[l-1])p.levels[l-1][2](c)}
+ c.limit=c.torque===cars[id].torque?c.limit:c.limit*(1+clamp((peakPower(c)/peakPower(cars[id])-1)*.42,0,.3))
+ return c
+}
+// The car as the physics sees it: factory figures, then parts, then sliders.
+export function tuned(id,setup=empty()){
+ const c=fitted(id,setup),t=k=>clamp(+setup.tune?.[k]||0,-1,1)
+ if(!Object.values(setup.tune||{}).some(v=>v))return c
+ const hold=[1,1]
+ // Pressure: a gentle optimum near the factory figure on the road, lower on loose ground.
+ for(const [i,k] of [[1,'pressF'],[0,'pressR']]){const p=t(k);hold[i]*=1+.012*p-.035*p*p;c.loose*=1-.03*p;c.drag*=1-.004*p}
+ for(const [i,k] of [[1,'camberF'],[0,'camberR']]){const a=t(k);hold[i]*=1+.022*a-.03*a*a;c.grip[0]*=1-.012*max(0,a)}
+ c.steer*=1+.08*t('toe');hold[1]*=1+.014*t('toe');hold[0]*=1-.006*t('toe')
+ c.final*=1+.35*t('final')
+ const g=c.gears,mid=(g.length-1)/2;c.gears=g.map((r,i)=>r*(1-.16*t('spread')*(i-mid)/mid))
+ c.lean*=1-.16*(t('barF')+t('barR'));c.bar=clamp(c.bar+.13*(t('barF')-t('barR')),.15,.85)
+ hold[1]*=1-.012*t('barF');hold[0]*=1-.012*t('barR')
+ c.ride[0]*=1+.3*t('springF');c.ride[1]*=1+.3*t('springR')
+ c.lower=(c.lower||0)-.045*t('height');c.cg+=.045*t('height')
+ c.damp[0]*=1+.5*t('bump');c.damp[1]*=1+.4*t('rebound')
+ c.bias=clamp(c.bias+.12*t('balance'),.4,.85);c.brakes*=1+.3*t('pressure')
+ c.lock=clamp(c.lock+.3*t('lock'),.05,.95);if(c.split>0&&c.split<1)c.split=clamp(c.split+.28*t('split'),.08,.7)
+ if(c.lift<-.1){const w=t('wing');c.drag*=1+.07*w;c.lift*=1+.6*w}
+ c.hold=hold;return c
+}
+export const peakPower=c=>max(...c.torque.map(([rpm,nm])=>rpm*PI/30*nm))/745.7
+export const peakTorque=c=>max(...c.torque.map(t=>t[1]))
+
+// Predicts the figures of a set-up with the same drivetrain model on a flat, dry road.
+export function simulate(c,kind='asphalt'){
+ const d=new Drivetrain(c),h=1/90,r={},s=surfaces[kind],grip=s.grip<1?min(1,s.grip*c.loose):s.grip
+ let v=0,x=0,ax=0;d.reset(0)
+ const loads=()=>{
+  const lift=-.5*1.2*c.lift*v*v,shift=c.mass*ax*c.cg/c.base
+  return [1-c.front,c.front].map((w,f)=>max(0,(c.mass*G+lift)*w+(f?-shift:shift))/2)
+ }
+ for(let i=0;i<90*70;i++){
+  const w=loads(),wheels=[0,1,2,3].map(k=>({load:w[k%2],vx:v,vy:0,kind,grip}))
+  const f=d.step(h,wheels,{gas:1,sport:true,speed:v}).reduce((a,o)=>a+o.fx,0)-.5*1.2*c.drag*v*v-c.mass*G*s.roll
+  ax+=(f/c.mass-ax)*.3;v=max(0,v+f/c.mass*h);x+=v*h
+  if(!r.zero&&v>=100/3.6)r.zero=(i+1)*h
+  if(!r.quarter&&x>=402.34){r.quarter=(i+1)*h;r.trap=v*3.6}
+  if(i%450===0){if(r.quarter&&v-(r.was??-9)<.12)break;r.was=v}
+ }
+ r.top=v*3.6;delete r.was
+ // 100 km/h to rest, and the steady corner speed on a 60 m radius.
+ const stop=min(c.brakes,c.grip[0]*grip*.985);r.stop=(100/3.6)**2/(2*stop*G)
+ r.lateral=cornering(c,sqrt(60*G*c.grip[1]),kind)
+ r.power=peakPower(c);r.torque=peakTorque(c);return r
+}
+// Sideways grip in g at a speed in m/s, with the weight that moves to the outside wheels.
+export function cornering(c,v=20,kind='asphalt'){
+ const s=surfaces[kind],grip=s.grip<1?min(1,s.grip*c.loose):s.grip,hold=c.hold?(c.hold[0]+c.hold[1])/2-abs(c.hold[0]-c.hold[1])*.35:1
+ const base=c.grip[1]*grip*hold,moved=min(1,base*2*c.cg/c.track)
+ return base*(1-.09*moved*moved)*(1-.5*1.2*c.lift*v*v/(c.mass*G))
+}
+export const classes=[['D',0],['C',420],['B',520],['A',630],['S',740],['X',860]]
+export const classOf=pi=>classes.findLast(k=>pi>=k[1])[0]
+// One number for how fast a car is, from acceleration, top speed, braking and cornering.
+export function rating(r){
+ const launch=clamp((11-r.zero)/9,0,1.05),speed=clamp((r.top-140)/300,0,1.1),grip=clamp((r.lateral-.7)/1.15,0,1.1),stop=clamp((62-r.stop)/40,0,1.05),power=clamp((17-r.quarter)/9,0,1.1)
+ return round(clamp(110+1000*(.2*launch+.23*power+.2*speed+.24*grip+.1*stop),100,999))
+}
+// What the bars in the garage show, each from 0 to 10.
+export const bars=r=>[
+ ['Speed',clamp((r.top-120)/30,0,10)],['Acceleration',clamp((12-r.zero)/1,0,10)],['Braking',clamp((64-r.stop)/3.7,0,10)],['Handling',clamp((r.lateral-.62)/.1,0,10)]]
+
+// Saved garage: parts, sliders and looks per car, plus the credits to spend.
+const key='coastal.garage.v1'
+export class Garage{
+ constructor(){
+  this.credits=60000;this.own={};this.setup={};this.look={}
+  try{
+   const d=JSON.parse(localStorage.getItem(key))||{}
+   if(Number.isFinite(d.credits)&&d.credits>=0)this.credits=round(d.credits)
+   for(const id of Object.keys(cars)){
+    const s=d.setup?.[id],p={},t={}
+    for(const k of Object.keys(parts)){const v=s?.parts?.[k];if(Number.isInteger(v)&&v>=0&&v<=parts[k].levels.length)p[k]=v}
+    for(const {id:k} of sliders){const v=s?.tune?.[k];if(Number.isFinite(v))t[k]=clamp(v,-1,1)}
+    this.setup[id]={parts:p,tune:t}
+    this.own[id]=new Set(Array.isArray(d.own?.[id])?d.own[id].filter(v=>/^\w+\.\d$/.test(v)):[])
+    if(d.look?.[id]&&typeof d.look[id]==='object')this.look[id]=d.look[id]
+   }
+  }catch{}
+  for(const id of Object.keys(cars)){this.setup[id]??=empty();this.own[id]??=new Set();this.look[id]??={}}
+ }
+ save(){try{localStorage.setItem(key,JSON.stringify({credits:this.credits,own:Object.fromEntries(Object.entries(this.own).map(([k,v])=>[k,[...v]])),setup:this.setup,look:this.look}))}catch{}}
+ earn(n){this.credits+=round(n);this.save()}
+ spec(id){return tuned(id,this.setup[id])}
+ price(id,part,level){return !level||this.own[id].has(part+'.'+level)?0:parts[part].levels[level-1][1]}
+ // Buys the part when it is new, then fits it. Level 0 refits the factory part.
+ fit(id,part,level){
+  const cost=this.price(id,part,level);if(cost>this.credits)return false
+  this.credits-=cost;if(level)this.own[id].add(part+'.'+level)
+  this.setup[id].parts[part]=level;this.save();return true
+ }
+ preview(id,part,level){const s=this.setup[id];return tuned(id,{parts:{...s.parts,[part]:level},tune:s.tune})}
+ set(id,slider,v){this.setup[id].tune[slider]=clamp(round(v*100)/100,-1,1);this.save()}
+ clearTune(id){this.setup[id].tune={};this.save()}
+}

@@ -1,5 +1,4 @@
 import * as T from 'three'
-import {cameras} from './events.js'
 import {height} from './land.js'
 
 export function raceMarkers(scene){
@@ -35,7 +34,6 @@ export function raceMarkers(scene){
    }
   }
  }
- for(const p of cameras)create(0x24d6ff,false)(p)
  const show=create(0xffad23,true)
  show(null)
  return {show}

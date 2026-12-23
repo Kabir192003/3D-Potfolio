@@ -20,7 +20,7 @@ const UNIT=86/2650,REST=.8
 export const stance={reach:axle*size,track:1.092*gauge}
 export const wheelPositions=[[-axle,-1.092],[axle,-1.092],[-axle,1.092],[axle,1.092]]
 export class Motor{
- constructor(car='highland'){
+ constructor(car='highland',spec=null){
  let w=this.world=new R.World(V(0,-20,0));w.timestep=dt
  // A continuous submerged shelf keeps all four tyre rays supported in the ocean.
  w.createCollider(R.ColliderDesc.cuboid((bounds.maxX-bounds.minX)/2+20,.6,(bounds.maxZ-bounds.minZ)/2+20).setTranslation((bounds.maxX+bounds.minX)/2,FORD-.6,(bounds.minZ+bounds.maxZ)/2))
@@ -28,7 +28,7 @@ export class Motor{
  for(const [vertices,indices] of terrain){
   const end=vertices.length
   grid.register((vertices[0]+vertices[end-3])/2,(vertices[2]+vertices[end-1])/2,
-    ()=>w.createCollider(R.ColliderDesc.trimesh(vertices,indices).setFriction(.76)))
+    ()=>w.createCollider(R.ColliderDesc.trimesh(vertices,indices).setFriction(.76).setCollisionGroups(0x0001ffff)))
  }
  this.hulls=new Map()
  for(const {points,type} of trailBodies){
@@ -46,16 +46,17 @@ export class Motor{
  return {g,b,pos,type}
  })
  let b=this.body=w.createRigidBody(R.RigidBodyDesc.dynamic().setAngularDamping(.35).setCanSleep(false).setCcdEnabled(true).setGravityScale(G/20))
- this.setCar(car,true)
+ this.setCar(car,true,spec)
  this.impacts=new Impacts(w,this.movers,b)
  this.impacts.adopt(b,this.spec.size)
  this.before=V();this.oldQ=new T.Quaternion();this.oldHeights=[];this.oldSpin=0;this.oldTurn=0
  this.clock=0;this.reset(0);w.updateSceneQueries()
  }
  // Swap the vehicle: hull, weight, balance, springs and drivetrain.
- setCar(id,first=false){
- const c=this.spec=cars[id]||cars.highland,b=this.body,[long,wide,tall]=c.size
- this.car=cars[id]?id:'highland';this.drive=new Drivetrain(c)
+ setCar(id,first=false,spec=null){
+ // A tuned spec has the same shape as the factory one. Lowering drops the body over its wheels.
+ const c=this.spec=spec||cars[id]||cars.highland,b=this.body,[long,wide,tall]=c.size
+ this.car=cars[id]?id:'highland';this.rest=REST-(c.lower||0);this.drive=new Drivetrain(c)
  while(b.numColliders())this.world.removeCollider(b.collider(0),false)
  // Heights are measured from the body origin, which rides .8 m above the road.
  const hull=(x,low,high,l,w,r)=>this.world.createCollider(R.ColliderDesc.roundCuboid(l/2-r,(high-low)/2-r,w/2-r,r).setDensity(0).setFriction(.19).setRestitution(.12).setTranslation(x,(high+low)/2-REST,0),b)
@@ -77,6 +78,9 @@ export class Motor{
  const wanted=c.mass*G*c.cg/(c.lean*Math.PI/180),own=(this.springs[0].k+this.springs[1].k)*c.track**2/2
  const extra=max(0,wanted-own)/c.track**2
  this.bars=[extra*(1-c.bar),extra*c.bar]
+ // A tall car would tip before its tyres slide. Its suspension carries part of the side
+ // force higher up, as far as needed to keep it on four wheels at the limit of grip.
+ this.prop=max(0,1-c.track/2/c.cg/1.45)*c.cg
  if(first)return
  this.impacts.adopt(b,c.size)
  this.reset()
@@ -88,18 +92,18 @@ export class Motor{
  this.stuck=false;this.bog=0;this.silt=0
  this.drive.reset()
  // Start on top of whatever lies under the car, such as a rock step, instead of inside it.
- const level=roadHeight(s.x,s.z),[long,wide]=this.spec.size;let rest=level
+ const level=s.y!=null?groundBelow(s.x,s.z,s.y+1):roadHeight(s.x,s.z),[long,wide]=this.spec.size;let rest=level
  for(const [u,w] of [...this.anchors,[0,0],[long*.45,0],[-long*.45,0],[long*.25,0],[-long*.25,0],...[-1,1].flatMap(k=>[-.42,-.2,0,.2,.42].map(f=>[long*f,k*wide*.3]))]){
  const x=s.x+u*Math.cos(s.yaw)+w*Math.sin(s.yaw),z=s.z-u*Math.sin(s.yaw)+w*Math.cos(s.yaw)
  const hit=this.world.castRay(new R.Ray(V(x,level+1.5,z),V(0,-1,0)),2,true,undefined,0x00010001,undefined,b)
  if(hit&&hit.toi>.2)rest=max(rest,level+1.5-hit.toi)
  }
- b.setTranslation(V(s.x,.83+min(rest,level+.9),s.z),true)
+ b.setTranslation(V(s.x,this.rest+.03+min(rest,level+.9),s.z),true)
  b.setRotation(new T.Quaternion().setFromAxisAngle(V(0,1,0),s.yaw),true)
  b.setLinvel(V(),true);b.setAngvel(V(),true)
  this.signal=this.phase=this.depth=this.submerged=this.turn=this.cooldown=this.speed=this.spin=this.upset=this.bonk=this.slip=this.coyote=this.throttle=this.queue=0
  this.brakeAmt=this.pitch=this.pitchV=this.roll=this.rollV=this.ax=this.ay=this.lastSpeed=0;this.steer=this.oldSteer=0;this.spins=[0,0,0,0];this.oldSpins=[0,0,0,0];this.surface='dirt';this.dirt=0;this.sliding=0;this.contacts=[];this.roughness=0
- this.heights=[-.18,-.18,-.18,-.18];this.water=this.road=this.ground=this.jumping=false;this.remember()
+ this.heights=Array(4).fill(radius-this.rest);this.water=this.road=this.ground=this.jumping=false;this.remember()
  }
  remember(){
  this.before.copy(this.body.translation());this.oldQ.copy(this.body.rotation())
@@ -182,7 +186,7 @@ export class Motor{
  gap+=silt*(.062+this.bog*.32)
  const point=origin.clone().addScaledVector(dir,hit.toi),arm=point.clone().sub(com),at=ang.clone().cross(arm).add(vel)
  // Linear spring with a progressive bump stop, softer damping in bump than in rebound.
- const squash=min(REST-gap,c.travel[0]+.16),rate=at.dot(up),over=max(0,squash-c.travel[0])
+ const squash=min(this.rest-gap,c.travel[0]+.16),rate=at.dot(up),over=max(0,squash-c.travel[0])
  let load=spring.load+spring.k*squash+over*over*spring.k*28-rate*(rate>0?spring.rebound:spring.bump)*(1+over*6)
  let n=V().copy(hit.normal);if(n.y<0)n.negate()
  n.lerp(up,.3).normalize()
@@ -222,7 +226,7 @@ export class Motor{
  // Direction in which the front axle travels. Beyond the best slip angle more lock only scrubs.
  const heading=Math.atan2((yawRate*c.base*(1-c.front)-this.slip)*(v<0?0:1),max(s,1.5)),bite=c.peak[1]*slack*.98+max(0,1-s/7)*c.steer
  const aim=clamp(turn?clamp(turn*c.steer,heading-bite*abs(turn),heading+bite*abs(turn)):v>3?-drift*.9*clamp((abs(drift)-.05)*12,0,1):0,-c.steer,c.steer)
- const wind=(turn?3.4:4.4)*dt;this.steer+=clamp(aim-this.steer,-wind,wind);this.turn=clamp(this.steer/.48,-1.2,1.2)
+ const wind=(turn?5.6:7)*dt;this.steer+=clamp(aim-this.steer,-wind,wind);this.turn=clamp(this.steer/.48,-1.2,1.2)
  this.throttle+=(gas-this.throttle)*(1-Math.exp(-(gas?64:59)*dt))
  let signal=abs(turn)>.14?Math.sign(turn):0
  this.phase=signal===this.signal?(this.phase+dt)%.62:0;this.signal=signal
@@ -249,7 +253,8 @@ export class Motor{
  if(deep>0){fx*=max(.05,1-.2*deep-.9*this.bog);rolling+=k.load*(deep*(.09+.12*max(0,1-s/11)+spin*spin*.1)+this.bog*.3)/G/c.mass}
  rolling+=k.load*surface.roll/G/c.mass
  const load=k.n.clone().multiplyScalar(k.load)
- b.applyImpulseAtPoint(load.addScaledVector(k.along,fx).addScaledVector(k.across,fy).multiplyScalar(UNIT*dt),k.point,true)
+ b.applyImpulseAtPoint(load.addScaledVector(k.along,fx).multiplyScalar(UNIT*dt),k.point,true)
+ b.applyImpulseAtPoint(k.across.clone().multiplyScalar(fy*UNIT*dt),k.point.clone().addScaledVector(up,this.prop),true)
  }
  // Air drag, downforce and rolling resistance.
  const air=.5*1.2*vel.length(),resist=min(s/dt*.5,rolling*G)*Math.sign(v)
@@ -259,10 +264,11 @@ export class Motor{
  this.sliding=this.ground?clamp((max(...[0,1,2,3].map(i=>abs(this.drive.wheel[i])*c.tyre-abs(wheels[i].vx)))-.6)/6,0,1)*(gas?1:0):0
  this.skid=max(...this.drive.slide)
  if(this.ground){
- // Stability control brakes single wheels to keep the car on the line the driver asks for.
+ // Stability control brakes single wheels to keep the car on the line the driver asks
+ // for. The same system turns the nose in as soon as the wheel moves.
  const limit=muy*G*.98/max(s,2),ask=clamp(v*this.steer/(c.base+.0022*v*v),-limit,limit)
  const wrong=yawRate-ask,loose=Math.sign(wrong)===Math.sign(yawRate)&&abs(yawRate)>abs(ask)
- if(s>4&&!brake&&abs(wrong)>.06){const most=muy*G*M*c.track*(boost?.05:.2);b.applyTorqueImpulse(up.clone().multiplyScalar(clamp(-wrong*this.yawInertia*(loose?7:2.4),-most,most)*dt),true)}
+ if(s>4&&!brake&&abs(wrong)>.06){const most=muy*G*M*c.track*(loose?boost?.05:.2:.34);b.applyTorqueImpulse(up.clone().multiplyScalar(clamp(-wrong*this.yawInertia*(loose?7:8),-most,most)*dt),true)}
  // Hold the car on a slope once it has stopped.
  if(!gas&&s<.6&&abs(this.slip)<.6){
  const down=V(0,-G,0).addScaledVector(up,G*up.y),still=vel.clone().addScaledVector(up,-vel.dot(up))

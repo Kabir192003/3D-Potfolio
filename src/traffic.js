@@ -94,7 +94,8 @@ export class Traffic{
  // One physics step. The player is a box of 4.8 by 2.2 metres.
  step(dt){
   const p=this.motor.body.translation(),v=this.motor.body.linvel()
-  if(metroShore(p.x,p.z)<-420){for(const s of this.pool)if(s.car)this.free(s.car);this.away=true;return}
+ // Off during races.
+  if(this.off||metroShore(p.x,p.z)<-420){for(const s of this.pool)if(s.car)this.free(s.car);this.away=true;return}
   this.away=false
   const speed=hypot(v.x,v.z),tick=this.tick=(this.tick??0)+1
   for(const c of this.cars){

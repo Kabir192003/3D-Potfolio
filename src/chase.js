@@ -2,15 +2,16 @@ import {Vector3,MathUtils} from 'three'
 const {cos,sin,atan2,exp}=Math
 const {clamp,smoothstep}=MathUtils
 const forward=new Vector3()
-export const lens=aspect=>50+16*(1-smoothstep(aspect,.44,1.05))
+export const lens=aspect=>57+12*(1-smoothstep(aspect,.44,1.05))
 export const alpha=(hz,dt)=>1-exp(-hz*Math.max(0,dt))
 
 // Roll-free reference frame. Only the horizontal projection of the nose
 // determines yaw, even when reversing. Filter road pitch separately from
-// suspension travel. There are no speed-dependent FOV or boom changes.
+// suspension travel. The camera has weight: the car pulls away from it under
+// power, comes closer under braking and swings wide of it in a corner.
 export class RearCamera {
  constructor(){
-  this.angle=0;this.y=0;this.pitch=.118;this.arm=8.2;this.rise=1.12
+  this.angle=0;this.y=0;this.pitch=.108;this.arm=6.9;this.rise=1.02;this.push=this.sway=0
   this.reset()
   try{
    const p=JSON.parse(localStorage.getItem('coastal.chase.v1'))
@@ -18,7 +19,7 @@ export class RearCamera {
   }catch{}
  }
  // Follow distance and eye level for a car of this size.
- fit([long,,tall]){this.arm=8.2+(long-4.8)*.9;this.rise=1.12+(tall-2)*.55}
+ fit([long,,tall]){this.arm=6.9+(long-4.8)*.9;this.rise=1.02+(tall-2)*.55}
  reset(){this.yaw=0;this.tilt=0;this.zoom=1}
  adjust(yaw,pitch,scale=1){
   this.yaw=(this.yaw+yaw)%(2*Math.PI)
@@ -28,23 +29,25 @@ export class RearCamera {
  save(){
   try{localStorage.setItem('coastal.chase.v1',JSON.stringify({yaw:this.yaw,pitch:this.tilt,zoom:this.zoom}))}catch{}
  }
- update(camera,focus,truck,ground,dt,snap=false){
+ // ax and ay: acceleration forwards and to the left, in m/s².
+ update(camera,focus,truck,ground,dt,snap=false,{ax=0,ay=0}={}){
   const pos=truck.position
   forward.set(1,0,0).applyQuaternion(truck.quaternion)
   const target=atan2(-forward.x,-forward.z)
   const turn=target-this.angle
   if(snap)this.angle=target
-  else if(forward.x**2+forward.z**2>.08)this.angle+=atan2(sin(turn),cos(turn))*alpha(11.9,dt)
+  else if(forward.x**2+forward.z**2>.08)this.angle+=atan2(sin(turn),cos(turn))*alpha(8.2,dt)
   const yaw=this.angle+this.yaw,x=sin(yaw),z=cos(yaw)
   const behind=ground(pos.x+12*x,pos.z+12*z)
   const road=ground(pos.x,pos.z)
-  const tilt=.118+clamp(atan2(behind-road,12),-.07,.203)
+  const near=v=>snap?0:v;this.push+=(near(clamp(ax*(ax>0?.085:.06),-.65,.95))-this.push)*alpha(4.2,dt);this.sway+=(near(clamp(ay,-14,14))-this.sway)*alpha(5,dt)
+  const tilt=.108+clamp(atan2(behind-road,12),-.07,.203)
   this.pitch=snap?tilt:this.pitch+(tilt-this.pitch)*alpha(3.9,dt)
   this.y=snap?pos.y:this.y+(pos.y-this.y)*alpha(13,dt)
   // Eye level sits a little above the roof of a life-size car, close enough
   // that kerbs, doors and trees keep their real scale around it.
   const h=this.y+this.rise
-  const arm=this.arm*this.zoom
+  const arm=(this.arm+this.push)*this.zoom
   let pitch=clamp(this.pitch+this.tilt,.07,1.31)
   // A low user-set angle can look through a cut bank on the mountain.
   // Lift only enough to clear the terrain and retain the saved angle.
@@ -55,8 +58,9 @@ export class RearCamera {
   }
   focus.set(pos.x,h,pos.z)
   camera.position.set(pos.x+x*arm*cos(pitch),h+arm*sin(pitch),pos.z+z*arm*cos(pitch))
-  camera.lookAt(focus)
-  return yaw
+  // Squat, dive and roll of the view, by a degree or two.
+  focus.y+=this.push*.1;camera.lookAt(focus);if(this.sway)camera.rotateZ(this.sway*.0024)
+  focus.y=h;return yaw
  }
 }
 
