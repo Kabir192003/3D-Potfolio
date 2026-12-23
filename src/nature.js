@@ -161,7 +161,7 @@ const terrace=(x,z)=>abs(x+32.6)<11.5&&abs(z-61)<5.4
 export function tree(x,z,size=1,kind=1,base){
  // Keep the grandstand and its view of the start line open.
  if(terrace(x,z))z-=9;
- [x,z]=settle(x,z,.35*size,.35*size,0,.95+1.3*size)
+ [x,z]=settle(x,z,.35*size,.35*size,0,.95+1.55*size)
  // Full-grown: cherries reach 7 m and the broadleaves and pines 10 m.
  const y=base??height(x,z),s=size*1.25
  const sakura=kind===2||kind===6||kind===7
@@ -546,7 +546,7 @@ export class Meadow{
   const pts=q.m.geometry.attributes.position.array
   for(let k=0;k<q.size;k++){
    const x=pts[k*18+6],z=pts[k*18+8],dx=x-p.x,dz=z-p.z
-   if(abs(dx*f.x+dz*f.z)>axle*size+.25||abs(abs(dx*f.z-dz*f.x)-1.092*gauge)>.37)continue
+   if(abs(dx*f.x+dz*f.z)>axle*size+.25||abs(abs(dx*f.z-dz*f.x)-1.092*gauge)>.31)continue
    let blade=q.cuts.get(k)
    if(!blade){
     blade={x,z,index:k*6,chunk:q,down:-Infinity}
