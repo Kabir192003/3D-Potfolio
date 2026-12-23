@@ -47,7 +47,8 @@ function nearest(x,z,count,max,y){
 export function route(ax,az,bx,bz,ay=null,by=null){
  if(!nodes)build()
  const S=nodes.length,G=S+1,dist=new Float64Array(S+2).fill(Infinity),prev=new Int32Array(S+2).fill(-1),done=new Uint8Array(S+2)
- const extra=new Map([[S,nearest(ax,az,4,90,ay)],[G,nearest(bx,bz,4,90,by)]])
+ // A goal in open country is reached from the closest road.
+ const goal=nearest(bx,bz,4,90,by),extra=new Map([[S,nearest(ax,az,4,90,ay)],[G,goal.length?goal:nearest(bx,bz,2,420,by)]])
  const goalLinks=new Map(extra.get(G).map(([i,d])=>[i,d]))
  if(!extra.get(S).length||!goalLinks.size)return straight(ax,az,bx,bz)
  const h=(i)=>i===G?0:i===S?hypot(ax-bx,az-bz):hypot(nodes[i][0]-bx,nodes[i][1]-bz)

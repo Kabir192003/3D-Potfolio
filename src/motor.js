@@ -85,6 +85,11 @@ export class Motor{
  this.impacts.adopt(b,c.size)
  this.reset()
  }
+ // Is there room for the car to stand here, clear of trees, rocks, walls and other cars?
+ free(x,z,yaw){
+  this.grid.sync(x,z);this.world.updateSceneQueries();const [long,wide]=this.spec.size
+  return !this.world.intersectionWithShape(V(x,height(x,z)+1.3,z),new T.Quaternion().setFromAxisAngle(V(0,1,0),yaw),new R.Cuboid(long/2+.4,.6,wide/2+.4),undefined,0x00010001,undefined,this.body)
+ }
  reset(i=this.last,s=stops[i]){
  this.grid.sync(s.x,s.z);this.world.updateSceneQueries()
  this.last=i;let b=this.body

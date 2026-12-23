@@ -22,6 +22,8 @@ import {Wardrobe,bodied} from './bodies.js'
 import {Traffic} from './traffic.js'
 import {bounds,places} from './land.js'
 import {landEdge,landNames,placeInfo} from './open.js'
+import {inPlay} from './surfaces.js'
+import {metroShore} from './metromap.js'
 import {route as planRoute} from './nav.js'
 import {stops,V,clamp,sin,cos,PI,TAU,height,min,max,abs,hypot} from './land.js'
 import {buildWorld,gates,links,floatBuoys} from './world.js'
@@ -40,7 +42,7 @@ import {Play,prize} from './play.js'
 import {Showroom,applyLook} from './showroom.js'
 import {races,startOf} from './series.js'
 import {stunts} from './stunts.js'
-import {paintMap,onRoad,runUp} from './atlas.js'
+import {paintMap,nearRoad,onRoad,runUp} from './atlas.js'
 const $=s=>document.querySelector(s),cnv=$('#world'),panel=$('#panel'),load=$('#load')
 const hud=new Hud($('#hud')),prompt=$('#prompt'),race=$('#race')
 const {minX:X0,maxX:X1,minZ:Z0,maxZ:Z1}=bounds
@@ -187,6 +189,18 @@ async function start(){
  mini.onclick=()=>{miniZoom=(miniZoom+1)%3;lastMap=-2}
  const placeYaw=p=>{const r=planRoute(p.x,p.z,0,2).points,n=r[1]||[p.x+1,p.z];return Math.atan2(-(n[1]-p.z),n[0]-p.x)}
  function jumpTo(p){leaveAll();lastPlace=p;relocate(p)}
+ // Where to set the car down for a spot chosen on the map: on the road when one is close or the
+ // spot is among buildings, else on the nearest dry, level and clear ground.
+ function landing(x,z){
+  const {line,i,d}=nearRoad(x,z),road=()=>onRoad(x,z),town=metroShore(x,z)>0||hypot(x-749,z+394)<210
+  if(d<9||town)return road()
+  for(let r=0;r<44;r+=4)for(let k=0,n=max(1,r*1.5|0);k<n;k++){
+   const u=x+r*Math.cos(k/n*2*Math.PI),v=z+r*Math.sin(k/n*2*Math.PI),h=height(u,v)
+   if(h<.35||!inPlay(u,v)||abs(height(u+2.6,v)-height(u-2.6,v))>1.3||abs(height(u,v+2.6)-height(u,v-2.6))>1.3)continue
+   const q=line.a[i],yaw=Math.atan2(-(q.z-v),q.x-u);if(motor.free(u,v,yaw))return {x:u,z:v,yaw}
+  }
+  return road()
+ }
  function relocate(p){settle();motor.reset(motor.last,{x:p.x,z:p.z,y:p.y,yaw:p.yaw??placeYaw(p)});moved=true;angle=0;elevation=.583;zoom=1;toRoad()}
  function updateNav(pos,time){
   const r=play.race;mini.hidden=run.active
@@ -236,11 +250,10 @@ async function start(){
   shot:n=>room?.look(n),
   fit(part,level){const ok=garage.fit(motor.car,part,level);if(ok){dirty=true;play.wallet()}return ok},
   tune(k,v){garage.set(motor.car,k,v);dirty=true},untune(){garage.clearTune(motor.car);dirty=true},
-  async choose(id){motor.setCar(id,false,garage.spec(id));const p=held;motor.reset(motor.last,p);dirty=true;await dress()},
+  async choose(id){const p=stand();motor.setCar(id,false,garage.spec(id));motor.reset(motor.last,p);dirty=true;await dress()},
   look(k,v){const l=garage.look[motor.car];if(k==='reset')garage.look[motor.car]={};else l[k]=k==='finish'?v:+v;garage.save();repaint()},
   finishes:()=>'<div class="swatches">'+finishes.map(([n,c,rallies,stamps,rank],i)=>{const ok=trip.unlocked(i),why=ok?n:n+': '+[rallies&&rallies+' time trials',stamps&&stamps+' places found',rank&&'level '+rank].filter(Boolean).join(', ');return '<button style="--c:#'+c.toString(16).padStart(6,'0')+'" title="'+why+'" aria-label="'+why+'" data-do="look:paint='+c+'"'+(ok?'':' disabled')+'></button>'}).join('')+'</div>',
   trials:()=>Array.from({length:eventCount},(_,i)=>{let r;try{r=eventRoute(i,stops)}catch{}return r?'<button class="card" style="--c:#9fb3bf;min-height:104px" data-do="trial:'+i+'"><h3>'+r.name.replace(' rally','')+'</h3><p>'+(trip.records[i]?'Best '+clock(trip.records[i]):'No time yet')+'</p></button>':''}).join('')+'<button class="card" style="--c:#9fb3bf;min-height:104px" data-do="lap:5"><h3>West Head lap</h3><p>'+(isFinite(lap.best)?'Best '+clock(lap.best):'No time yet')+'</p></button><button class="card" style="--c:#9fb3bf;min-height:104px" data-do="lap:'+trailStop+'"><h3>Copper Ridge trail</h3><p>'+(isFinite(run.best)?'Best '+clock(run.best):'No time yet')+'</p></button>',
-  places:()=>[...places.map((p,i)=>[p.name,p,landNames[p.land]||p.place||'Open world']),...stops.map(s=>[s.place,s,s.name])].map(([n,p,a])=>'<button class="line" data-do="show:'+p.x.toFixed(1)+','+p.z.toFixed(1)+'"><h3>'+n+'</h3><p>'+(a===n?'':a)+'</p></button>').join(''),
   chart(){const p=stand();return {backing,starts:races.map(r=>({race:r,...startOf(r.id)})),stunts,car:{x:p.x,z:p.z,turn:-p.yaw},dest,plan,stars:s=>play.stunts.stars(s),won:id=>play.book.best[id]?.place}},
   set(k,v){
    if(k==='level')play.options.level=+v
@@ -256,13 +269,20 @@ async function start(){
   travel(id){const s=stunts.find(s=>s.id===id);dark(async()=>{jumpTo(runUp(s,s.type==='trap'?230:90));setDest(s.name,s.x,s.z);hud.show(s.name,'Follow the route to the posts',2400)})},
   visit(k){const [type,i]=enter(k);dark(async()=>{if(type==='stop')jump(i);else{jumpTo(places[i]);note(places[i].name)}})},
   read(k){const [type,i]=enter(k);if(type==='stop')read(i);else readPlace(i)},
-  pin(m){aim(m.name,m.x,m.z)},clear(){endRally();menu.show('map')},
+  // Straight to whatever was chosen on the map, or a route to it.
+  go(m){
+   if(m.type==='stunt')return this.travel(m.id)
+   if(m.type==='stop'||m.type==='place')return this.visit(m.type+'='+m.i)
+   dark(async()=>{if(m.type==='race'){const s=startOf(m.id);jumpTo(onRoad(s.x,s.z,s.y,s.yaw))}else jumpTo(landing(m.x,m.z));note(m.name)})
+  },
+  pin(m){const p=m.type==='pin'?landing(m.x,m.z):m,at=motor.body.translation();motor.grid.sync(at.x,at.z);aim(m.name,p.x,p.z)},
+  near(m){let best,d=1e9;for(const [n,q] of [...places.map(p=>[p.name,p]),...stops.map(s=>[s.place,s])]){const k=hypot(q.x-m.x,q.z-m.z);if(k<d){d=k;best=n}}return d<70?best:'Near '+best},
+  away(m){const p=stand(),r=planRoute(p.x,p.z,m.x,m.z);return r.connected?r.length:hypot(m.x-p.x,m.z-p.z)},
+  clear(){endRally();menu.show('map')},
   photo(){toRoad();setTimeout(photo,60)},restore(){motor.restoreProps();meadow.restore();note('The world is back in one piece');toRoad()},centre(){rear.reset();rear.save();snap=true;angle=0;elevation=.583;zoom=1;toRoad()}
  }
- // Where the car stood when the garage opened.
- let held=null
  menu=new Menu($('#menu'),game)
- const open=(tab,opt)=>{if(starting||play.race.countdown>0&&play.race.active&&tab!=='home')return;clear();held=stand();menu.show(tab,opt)}
+ const open=(tab,opt)=>{if(starting||play.race.countdown>0&&play.race.active&&tab!=='home')return;clear();menu.show(tab,opt)}
  // Drag anywhere beside the panels to turn the car in the garage.
  let grab=null
  $('#menu').addEventListener('pointerdown',e=>{if(menu.tab==='garage'&&!e.target.closest('button,input,.shelf,.sheet')){grab=[e.clientX,e.clientY];$('#menu').setPointerCapture(e.pointerId)}})
@@ -330,7 +350,7 @@ async function start(){
    else if(k==='KeyQ'||k==='KeyE'){e.preventDefault();menu.turn(k==='KeyQ'?-1:1)}
    else if(k==='Escape'||k==='Backspace'||k==='KeyM'&&menu.tab==='map'||k==='KeyG'&&menu.tab==='garage'){e.preventDefault();if(!e.repeat)menu.back()}
    else if(enterKey&&e.repeat)e.preventDefault()
-   else if(enterKey&&!menu.el.contains(document.activeElement)){e.preventDefault();menu.focus()}
+   else if(enterKey&&!menu.el.contains(document.activeElement)){e.preventDefault();if(menu.tab==='garage')toRoad();else menu.focus()}
    return
   }
   if(tabNav&&(enterKey||k==='Space')&&e.target?.closest?.('button'))return

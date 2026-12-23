@@ -30,7 +30,7 @@ const icon={home:'M3 11l9-8 9 8M5 10v10h14V10',map:'M2 5l6-3 8 3 6-3v17l-6 3-8-3
 export class Menu{
  constructor(el,game){
   this.el=el;this.game=game;this.tab='home';this.kind='road';this.race='rowan';this.bay='cars';this.part=null;this.filter={races:true,stunts:true,places:true};this.first=true
-  el.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(!b||b.disabled||b.type==='range')return;const [f,...a]=b.dataset.do.split(':');this.act(f,a.join(':'))})
+  el.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(!b||b.disabled||b.type==='range')return;const [f,...a]=b.dataset.do.split(':');this.act(f,a.join(':'),!e.detail)})
   el.addEventListener('input',e=>{const b=e.target;if(b.type!=='range')return;b.style.setProperty('--at',(b.value-b.min)/(b.max-b.min)*100+'%');const [f,a]=b.dataset.do.split(':');this.slide(f,a,+b.value,b)})
   const hint=e=>{const b=e.target.closest?.('[data-peek]');if(b)this.peek(b.dataset.peek)};el.addEventListener('focusin',hint);el.addEventListener('pointerover',hint)
   el.addEventListener('pointerdown',()=>document.body.classList.remove('keys'))
@@ -46,7 +46,7 @@ export class Menu{
  focus(sel){const b=(sel&&this.el.querySelector(sel))||this.el.querySelector('[data-first]')||this.el.querySelector('.page [data-do]:not(:disabled)');b?.focus({preventScroll:true})}
  render(keep){
   const g=this.game,{career,garage}=g,own=keep&&document.activeElement?.dataset?.do,scroll=keep?[...this.el.querySelectorAll('.page,.shelf,.cards,.side')].map(o=>o.scrollTop):null
-  this.el.className='menu '+({home:'view',garage:'garage'}[this.tab]||'')
+  this.el.className='menu '+({home:'view',garage:'garage',map:'chart'}[this.tab]||'')
   const result=this.tab==='result'
   this.el.innerHTML='<header><div class="brand">Coastal <i>Drive</i></div>'+(result?'':'<nav aria-label="Menu"><kbd>Q</kbd>'+this.tabs.map(([k,n])=>'<button class="tab" data-do="tab:'+k+'"'+(k===this.tab?' aria-current="page"':'')+' tabindex="-1">'+n+'</button>').join('')+'<kbd>E</kbd></nav>')+'<div class="money"><span class="chip">Level '+career.level+'</span><span class="chip"><em>'+credits(garage.credits)+'</em></span></div></header><div class="page">'+this[this.tab]()+'</div><footer>'+(this.hints||[['↑↓←→','Move'],['Enter','Select'],['Esc',this.first?'':'Back to the road']]).filter(h=>h[1]).map(([k,t])=>'<span><kbd>'+k+'</kbd>'+t+'</span>').join('')+'</footer>'
   for(const r of this.el.querySelectorAll('input[type=range]'))r.style.setProperty('--at',(r.value-r.min)/(r.max-r.min)*100+'%')
@@ -103,26 +103,44 @@ export class Menu{
    shelf='<div class="group">Colour</div>'+sw('paint',palette,l.paint??c.paint??0xe43415)+'<div class="group">Finish</div>'+row('finish',Object.entries(coats).map(([k,v])=>[v.name,k]),l.finish||'gloss')+
     (g.skin.accent?'<div class="group">Roof, mirrors and stripes</div>'+sw('accent',palette,l.accent??b0.accent):'')+'<div class="group">Wheels</div>'+sw('rim',rims,l.rim??b0.rim??0x939698)+(g.skin.caliper?'<div class="group">Brake calipers</div>'+sw('caliper',palette,l.caliper??b0.caliper??0xb01218):'')+(g.skin.glass?.transparent?'<div class="group">Window tint</div>'+row('tint',tints,l.tint??.5):'')+'<div class="group">Earned colours</div>'+g.finishes()+'<button class="act" data-do="look:reset=1">Factory look</button>'
   }
-  this.hints=[['↑↓','Move'],['Enter','Select'],['Drag','Turn the car'],['Esc',b==='upgrades'&&this.part?'Back':'Close']]
+  this.hints=[['↑↓','Move'],['Enter',b==='cars'?'Choose, then drive':'Select'],['Drag','Turn the car'],['Esc',b==='upgrades'&&this.part?'Back':'Close']]
   return '<div class="work"><div class="shelf"><div class="sub" role="tablist">'+[['cars','Cars'],['upgrades','Upgrades'],['tuning','Tuning'],['paint','Paint']].map(([k,n])=>'<button data-do="bay:'+k+'"'+press(k===b)+'>'+n+'</button>').join('')+'</div>'+shelf+'</div><div></div><div class="sheet">'+this.sheet(spec)+'</div></div>'
  }
  sheet(spec,next){
   const g=this.game,c=cars[g.car],a=figures(spec),b=next?figures(next):a,one=bars(a),two=bars(b)
   const change=(x,y,unit,digits=0,less=false)=>{const d=y-x,p=y.toFixed(digits).replace(/\B(?=(\d{3})+(?!\d))/g,',');return p+unit+(abs(d)>=.5*10**-digits?' <span class="'+((d>0)!==less?'up':'down')+'" style="color:'+((d>0)!==less?'var(--mint)':'#ff8d70')+'">'+(d>0?'▲':'▼')+'</span>':'')}
-  return '<div><h2>'+c.name+'</h2><p>'+badge(b.pi)+'</p></div><div class="bars">'+two.map(([n,v],i)=>{const u=one[i][1],lo=min(u,v)*10,hi=max(u,v)*10;return '<div><span>'+n+'</span><b>'+v.toFixed(1)+'</b><i style="--a:'+lo.toFixed(1)+'%;--b:'+hi.toFixed(1)+'%;--d:'+(v>=u?'var(--mint)':'var(--hot)')+'"></i></div>'}).join('')+'</div><dl class="facts">'+fact('Power',change(a.power,b.power,' hp'))+fact('Torque',change(a.torque,b.torque,' Nm'))+fact('Weight',change(spec.mass,(next||spec).mass,' kg',0,true))+fact('Top speed',change(a.top,b.top,' km/h'))+fact('0 to 100',change(a.zero,b.zero,' s',1,true))+fact('100 to 0',change(a.stop,b.stop,' m',1,true))+fact('Cornering',change(a.lateral,b.lateral,' g',2))+fact('Drive',(next||spec).split===1?'Front':(next||spec).split===0?'Rear':'All wheels')+'</dl><button class="act" data-do="rev">Rev the engine</button>'+(c.credit&&g.bodied.has(g.car)?'<p class="credit">3D model: '+c.credit+'</p>':'')
+  return '<div><h2>'+c.name+'</h2><p>'+badge(b.pi)+'</p></div><div class="bars">'+two.map(([n,v],i)=>{const u=one[i][1],lo=min(u,v)*10,hi=max(u,v)*10;return '<div><span>'+n+'</span><b>'+v.toFixed(1)+'</b><i style="--a:'+lo.toFixed(1)+'%;--b:'+hi.toFixed(1)+'%;--d:'+(v>=u?'var(--mint)':'var(--hot)')+'"></i></div>'}).join('')+'</div><dl class="facts">'+fact('Power',change(a.power,b.power,' hp'))+fact('Torque',change(a.torque,b.torque,' Nm'))+fact('Weight',change(spec.mass,(next||spec).mass,' kg',0,true))+fact('Top speed',change(a.top,b.top,' km/h'))+fact('0 to 100',change(a.zero,b.zero,' s',1,true))+fact('100 to 0',change(a.stop,b.stop,' m',1,true))+fact('Cornering',change(a.lateral,b.lateral,' g',2))+fact('Drive',(next||spec).split===1?'Front':(next||spec).split===0?'Rear':'All wheels')+'</dl><button class="act main" data-do="drive">Drive</button><button class="act" data-do="rev">Rev the engine</button>'+(c.credit&&g.bodied.has(g.car)?'<p class="credit">3D model: '+c.credit+'</p>':'')
  }
  peek(key){if(this.tab!=='garage'||!this.part||key===this.peeked)return;this.peeked=key;const [p,l]=key.split('.'),g=this.game,s=this.el.querySelector('.sheet');if(s)s.innerHTML=this.sheet(g.garage.spec(g.car),g.garage.preview(g.car,p,+l))}
+ // The map fills the screen. What was clicked opens in a card beside it.
  map(){
-  const f=this.filter;this.hints=[['Drag','Move'],['Scroll','Zoom'],['Click','Choose'],['Esc','Close']]
-  return '<div class="atlas"><canvas id="atlas" aria-label="World map" tabindex="0"></canvas><div class="side"><div class="pick">'+[['races','Races'],['stunts','Stunts'],['places','Places']].map(([k,n])=>'<button data-do="filter:'+k+'"'+press(f[k])+'>'+n+'</button>').join('')+'</div><div id="spot">'+this.spot()+'</div><div class="group">Places</div><div class="places">'+this.game.places()+'</div></div></div>'
+  const f=this.filter,held=this.game.dest;this.hints=[['Drag','Move'],['Scroll','Zoom'],['Click','Choose any spot'],['Esc','Close']]
+  return '<canvas id="atlas" aria-label="World map. Arrow keys move it, Enter chooses the spot in the middle." tabindex="0" data-first></canvas><div class="over pick">'+[['races','Races'],['stunts','Stunts'],['places','Places']].map(([k,n])=>'<button data-do="filter:'+k+'"'+press(f[k])+'>'+n+'</button>').join('')+(held?'<button class="end" data-do="clear">End the route to '+held.name+'</button>':'')+'</div><div id="spot" class="spot" hidden></div>'
  }
- spot(){
-  const m=this.mark,g=this.game;if(!m)return '<div class="info"><h2>World map</h2><p>Choose a marker to race, drive there or set a route. Click open land to pin a spot.</p>'+(g.dest?'<button class="act" data-do="clear">Clear the route</button>':'')+'</div>'
-  if(m.type==='race'){const r=races.find(r=>r.id===m.id);return '<div class="info" style="--c:'+kinds[r.kind].colour+'">'+outline(r.id)+'<h2>'+r.name+'</h2><p>'+kinds[r.kind].name+' race, '+km(lengthOf(r))+'</p><button class="act main" data-do="event:'+r.id+'">See the race</button><button class="act" data-do="route:'+r.id+'">Set a route</button></div>'}
-  if(m.type==='stunt'){const s=g.stuntList.find(s=>s.id===m.id);return '<div class="info" style="--c:'+types[s.type].colour+'"><h2>'+s.name+'</h2><p>'+types[s.type].name+' '+stars(g.stunts.stars(s))+'</p><button class="act main" data-do="travel:'+s.id+'">Go there</button><button class="act" data-do="routeStunt:'+s.id+'">Set a route</button></div>'}
-  return '<div class="info"><h2>'+m.name+'</h2>'+(m.type==='pin'?'':'<button class="act main" data-do="visit:'+m.type+'='+m.i+'">Go there</button><button class="act" data-do="read:'+m.type+'='+m.i+'">About this place</button>')+'<button class="act'+(m.type==='pin'?' main':'')+'" data-do="pin">Set a route</button></div>'
+ spot(m){
+  const g=this.game,go='<div class="pair"><button class="act main" data-do="go">Go there</button><button class="act" data-do="pin">Drive there</button></div>',far='<p>'+km(g.away(m))+' away</p>'
+  if(m.type==='race'){const r=races.find(r=>r.id===m.id);return '<div class="info" style="--c:'+kinds[r.kind].colour+'"><h2>'+r.name+'</h2><p>'+kinds[r.kind].name+' race, '+km(lengthOf(r))+'</p>'+go+'<button class="act" data-do="event:'+r.id+'">See the race</button></div>'}
+  if(m.type==='stunt'){const s=g.stuntList.find(s=>s.id===m.id);return '<div class="info" style="--c:'+types[s.type].colour+'"><h2>'+s.name+'</h2><p>'+types[s.type].name+' '+stars(g.stunts.stars(s))+'</p>'+go+'</div>'}
+  return '<div class="info"><h2>'+m.name+'</h2>'+far+go+(m.type==='pin'?'':'<button class="act" data-do="read:'+m.type+'='+m.i+'">About this place</button>')+'</div>'
  }
- openAtlas(){const g=this.game,c=this.el.querySelector('#atlas'),old=this.atlas;this.atlas=new WorldMap(c,{...g.chart(),filter:this.filter});if(old){this.atlas.x=old.x;this.atlas.z=old.z;this.atlas.scale=old.scale;this.atlas.draw()}this.atlas.onPick=m=>{this.mark=m;this.el.querySelector('#spot').innerHTML=this.spot();this.game.sound.move()}}
+ openAtlas(){
+  const g=this.game,c=this.el.querySelector('#atlas'),box=this.el.querySelector('#spot'),old=this.atlas,map=this.atlas=new WorldMap(c,{...g.chart(),filter:this.filter})
+  if(old){map.x=old.x;map.z=old.z;map.scale=old.scale}
+  // Keep the card next to its spot, on whichever side has room.
+  map.onDraw=()=>{
+   if(box.hidden)return
+   const [x,y]=map.at(map.mark.x,map.mark.z),w=box.offsetWidth,h=box.offsetHeight,left=x+30+w>map.w-20?x-30-w:x+30
+   box.style.transform='translate('+round(max(20,min(map.w-w-20,left)))+'px,'+round(max(84,min(map.h-h-70,y-h/2)))+'px)'
+  }
+  map.onPick=m=>{
+   if(m.type==='pin')m.name=g.near(m)
+   this.mark=m;box.innerHTML=this.spot(m);box.hidden=false;g.sound.move()
+   if(document.body.classList.contains('keys'))box.querySelector('.act').focus({preventScroll:true})
+  }
+  if(this.mark)map.pick(this.mark);else map.draw()
+ }
+ // Closes the card and hands the arrow keys back to the map.
+ unpick(){if(!this.mark)return false;this.mark=this.atlas.mark=null;const box=this.el.querySelector('#spot');box.hidden=true;box.innerHTML='';this.el.querySelector('#atlas').focus({preventScroll:true});this.atlas.draw();return true}
  driver(){
   const g=this.game,{career}=g,[lo,hi]=g.span()
   return '<h2 style="font-size:2.6rem;margin-bottom:12px">Level '+career.level+'</h2><div class="meter" style="max-width:640px"><i style="width:'+((career.xp-lo)/(hi-lo)*100).toFixed(1)+'%"></i></div><p style="margin:9px 0 24px">'+(hi-career.xp).toLocaleString('en-GB')+' XP to level '+(career.level+1)+', worth '+credits(g.prize(career.level+1))+'</p><div class="stat">'+[[g.book.wins+' / '+races.length,'Races won'],[g.stunts.total+' / '+g.stuntList.length*3,'Stunt stars'],[(career.metres/1000).toFixed(1)+' km','Driven'],[g.trip.visited.size,'Places found'],[Object.keys(g.trip.records).length,'Time trials finished'],[g.bestChain().toLocaleString('en-GB'),'Best skill chain']].map(([a,b])=>'<div><b>'+a+'</b><span>'+b+'</span></div>').join('')+'</div>'
@@ -137,7 +155,8 @@ export class Menu{
   return '<div class="result"><div><p>'+e.name+'</p><div class="place">'+nth(r.place)+'</div><div class="pay"><div><b>'+clock(r.time)+'</b><p>'+(r.faster?(r.first?'First finish':'Your best time'):'Your time')+'</p></div><div><b>+'+credits(r.pay)+'</b><p>'+levels[r.level][0]+' rivals</p></div><div><b>+'+r.xp+' XP</b><p>Level '+this.game.career.level+'</p></div></div><div class="pick"><button class="act main" data-do="drive" data-first>Continue</button><button class="act" data-do="start:'+e.id+'">Race again</button><button class="act" data-do="tab:races">All races</button></div></div><table class="table"><tbody>'+r.rows.map((q,i)=>'<tr class="'+(q.you?'you':'')+'" style="--c:'+hex(q.colour??0xff5427)+'"><td>'+(i+1)+'</td><td>'+q.name+'</td><td>'+(q.you?cars[this.game.car].name:cars[q.car].name)+'</td><td>'+clock(q.time)+'</td></tr>').join('')+'</tbody></table></div>'
  }
  // ---- actions ----
- act(f,a){
+ // keyed: chosen with the keyboard or gamepad instead of the mouse.
+ act(f,a,keyed){
   const g=this.game,s=g.sound;this.hints=null;this.peeked=null
   if(f==='tab'){this.part=null;if(a==='map')this.mark=null;s.move();return this.show(a)}
   if(f==='kind'){this.kind=a;s.move();this.render(true);return}
@@ -150,12 +169,13 @@ export class Menu{
   if(f==='fit'){const l=+a,cost=g.garage.price(g.car,this.part,l),ok=g.fit(this.part,l);if(!ok)s.back();else if(cost)s.buy();else s.accept();this.render(true);return}
   if(f==='group'){this.group=a||null;s.move();this.render(true);return}
   if(f==='rev'){s.listen(g.car);return}
-  if(f==='car'){if(a!==g.car){s.accept();s.listen(a);g.choose(a).then(()=>this.open&&this.tab==='garage'&&this.render(true))}return}
+  // Enter chooses a car. Enter again takes it out on the road, from where the last one stood.
+  if(f==='car'){if(a!==g.car){s.accept();s.listen(a);g.choose(a).then(()=>this.open&&this.tab==='garage'&&this.render(true))}else if(keyed){s.accept();g.drive()}return}
   if(f==='untune'){g.untune();s.accept();this.render(true);return}
   if(f==='look'){const [k,v]=a.split('=');g.look(k,v);s.move();if(k==='rim'||k==='caliper')g.shot('wheel');else g.shot('all');this.render(true);return}
   if(f==='filter'){this.filter[a]=!this.filter[a];s.move();this.render(true);return}
   if(f==='set'){const [k,v]=a.split('=');g.set(k,v);s.move();this.render(true);return}
-  if(f==='show'){const [x,z]=a.split(',').map(Number);const m=this.atlas?.marks().find(m=>abs(m.x-x)<.6&&abs(m.z-z)<.6);this.atlas?.go(x,z,.9);if(m)this.atlas.onPick(m);return}
+  if(f==='go'){s.accept();return g.go(this.mark)}
   if(f==='pin'){s.accept();return g.pin(this.mark)}
   s.accept();g[f]?.(a)
  }
@@ -183,6 +203,7 @@ export class Menu{
  turn(n){if(this.tab==='result')return;const {tabs}=this,i=tabs.findIndex(t=>t[0]===this.tab);this.act('tab',tabs[(i+n+tabs.length)%tabs.length][0])}
  back(){
   if(this.tab==='garage'&&this.part)return this.act('part','')
+  if(this.tab==='map'&&this.unpick())return this.game.sound.back()
   this.game.sound.back();if(this.tab==='result'||!this.first)return this.game.drive()
   if(this.tab!=='home')this.show('home')
  }
