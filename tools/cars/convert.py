@@ -108,10 +108,10 @@ def put(name,tri):
     if len(tri[0]): groups.setdefault(name,[]).append([a.astype('f4') for a in tri])
 class Tools: pass
 kit=Tools();kit.np=np;kit.bpy=bpy;kit.soup=soup;kit.islands=islands;kit.cut=cut;kit.put=put;kit.sample=sample;kit.seam=seam
-frame=plan.build(kit)          # {'scale','origin':(x,y,z of the road point midway between the axles),'axes'}
+frame=load('table').run(kit,plan) if hasattr(plan,'table') else plan.build(kit)          # {'scale','origin':(x,y,z of the road point midway between the axles),'axes'}
 A=np.array(frame['axes'],'f4') # rows: model directions of game x (forward), y (up), z (right)
 s=frame['scale'];O=np.array(frame['origin'],'f4');hub=frame.get('hub')
-head={'groups':[],'credit':plan.credit};blob=b''
+head={'groups':[],'credit':plan.credit,**frame.get('head',{})};blob=b''
 flip=np.linalg.det(A)<0
 parts={}
 for name,list_ in groups.items():

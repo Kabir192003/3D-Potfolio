@@ -8,6 +8,7 @@
 // asphalt. ride: [front, rear] spring frequency in Hz. travel: [bump, droop].
 // belly: height of the hull over the road, between the wheels. lean: body roll in degrees at 1 g. bar: share of the roll stiffness in front.
 import {roster} from './roster.js'
+import {credits} from './credits.js'
 const g63=[[800,300],[1000,420],[1500,620],[2000,790],[2500,850],[3500,850],[4500,800],[5500,740],[6000,684],[6500,610],[7000,500]]
 export const cars={
  highland:{
@@ -22,7 +23,7 @@ export const cars={
  g63:{
   group:'suv',name:'Mercedes-AMG G 63',kind:'Performance SUV',about:'Twin-turbo 4.0 litre V8, 577 hp, all-wheel drive.',
   sheet:{zero:4.2,power:577,weight:2650},
-  mass:2730,front:.54,cg:.80,base:2.89,track:1.638,size:[4.87,1.98,1.97],belly:.40,tyre:.396,wheelInertia:2.4,
+  mass:2730,front:.54,cg:.80,base:2.89,track:1.638,paint:0x17191c,body:{accent:0x17191c,rim:0x2b2d30,caliper:0xb01218,tread:'sport',pipes:[[-.35,-.42,.98]]},size:[4.87,1.98,1.97],belly:.40,tyre:.396,wheelInertia:2.4,
   torque:g63,idle:700,redline:6800,launch:2600,inertia:.28,spool:.22,lag:.35,
   gears:[5.35,3.24,2.25,1.64,1.21,1,.87,.72,.60],reverse:4.8,final:3.27,shift:.12,efficiency:.87,split:.40,converter:1,lock:.35,
   drag:1.77,lift:0,limit:220,grip:[1.06,.96],peak:[.10,.135],loose:1,brakes:1.4,bias:.62,
@@ -31,7 +32,7 @@ export const cars={
  raptor:{
   group:'suv',name:'Ford F-150 Raptor',kind:'Pickup truck',about:'Twin-turbo 3.5 litre V6, 450 hp, long-travel desert suspension.',
   sheet:{zero:5.8,power:450,weight:2660},
-  mass:2740,front:.57,cg:.80,base:3.693,track:1.869,size:[5.91,2.2,2.03],belly:.46,tyre:.436,wheelInertia:3.1,
+  mass:2740,front:.57,cg:.80,base:3.693,track:1.869,paint:0x174a94,body:{rim:0x26282b,caliper:0xa3141a,tread:'terrain',pipes:[[-3.0,-.42,.72]]},size:[5.91,2.2,2.03],belly:.46,tyre:.436,wheelInertia:3.1,
   torque:[[800,280],[1000,350],[1500,500],[2000,610],[2500,670],[3000,691],[3500,685],[4000,665],[5000,610],[5850,548],[6200,470]],
   idle:650,redline:6050,launch:2400,inertia:.24,spool:.45,lag:.42,
   gears:[4.696,2.985,2.146,1.769,1.52,1.275,1,.854,.689,.636],reverse:4.866,final:4.10,shift:.18,efficiency:.87,split:.32,converter:1.75,lock:.3,
@@ -41,7 +42,7 @@ export const cars={
  huracan:{
   group:'super',name:'Lamborghini Huracán EVO',kind:'Supercar',about:'Naturally aspirated 5.2 litre V10, 640 PS at 8,000 rpm, all-wheel drive.',
   sheet:{zero:2.8,power:631,weight:1560},
-  mass:1640,front:.43,cg:.45,base:2.62,track:1.644,size:[4.52,1.93,1.17],belly:.25,tyre:.3455,wheelInertia:1.5,
+  mass:1640,front:.43,cg:.45,base:2.62,track:1.644,paint:0x74b516,body:{rim:0x1d1e20,tread:'sport',pipes:[[-2.05,-.42,.42]]},size:[4.52,1.93,1.17],belly:.25,tyre:.3455,wheelInertia:1.5,
   torque:[[1000,290],[2000,385],[3000,440],[4000,490],[5000,540],[6000,585],[6500,600],[7000,595],[8000,561],[8500,520],[8700,480]],
   idle:900,redline:8650,launch:4600,inertia:.16,spool:1,lag:.05,
   // Overall ratios of the DL800 gearbox: 15.332, 10.193, 7.40, 5.58, 4.39, 3.48, 2.57.
@@ -52,7 +53,7 @@ export const cars={
  mini:{
   group:'hatch',name:'Mini Cooper S',kind:'Hot hatch',about:'Turbocharged 2.0 litre four, 189 hp, front-wheel drive.',
   sheet:{zero:6.9,power:189,weight:1250},
-  mass:1330,front:.62,cg:.54,base:2.495,track:1.493,paint:0xc4161c,credit:'Mini Cooper S by <a href="https://sketchfab.com/3d-models/b262744901a04cda823f17289d1a4847" target="_blank" rel="noopener">cenobyte</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, repainted and simplified',
+  mass:1330,front:.62,cg:.54,base:2.495,track:1.493,paint:0xc4161c,
   body:{accent:0xf2f0ea,pipes:[[-1.83,-.48,.055]],rim:0xc2c5c8,plates:[[-1.735,-.055,.5,.11,-.05,-1],[1.935,-.337,.44,.095,-.05,1]]},size:[3.85,1.73,1.41],belly:.29,tyre:.308,wheelInertia:.95,
   torque:[[800,130],[1000,185],[1250,280],[4600,280],[5000,269],[6000,224],[6500,185]],
   idle:750,redline:6400,launch:2200,inertia:.17,spool:.35,lag:.5,
@@ -66,6 +67,7 @@ export const groups={hyper:'Hypercars',super:'Supercars',gt:'Grand tourers',spor
 // The page offers a car of the wider garage once its body has been built. Tests see them all.
 const built=typeof __BODIES__==='undefined'?null:new Set(__BODIES__)
 for(const [id,c] of Object.entries(roster))if(!built||built.has(id))cars[id]=c
+for(const id in cars)if(credits[id])cars[id].credit=credits[id]
 export const G=9.81
 // The published road tests are met on the test pad, at 1. The roads of the game
 // are fresh race asphalt with more bite. Slack widens the slip at which loose ground gives its best grip.

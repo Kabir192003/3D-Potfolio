@@ -51,7 +51,7 @@ export class Showroom{
   edges.forEach(([x,z,a],i)=>tubes.setMatrixAt(i,m.makeRotationY(a).setPosition(x,H-.32,z)));tubes.frustumCulled=false;stage.add(tubes)
   // Light: one key with a shadow, two soft fills and the glow of the room.
   const spot=(x,y,z,power,colour,shadow)=>{const l=new T.SpotLight(colour,power,24,.92,.9,1.3);l.position.set(x,y,z);l.target.position.set(0,.4,0);stage.add(l,l.target);if(shadow){l.castShadow=true;l.shadow.mapSize.set(2048,2048);l.shadow.radius=5;l.shadow.bias=-.0004;l.shadow.normalBias=.03;l.shadow.camera.near=1;l.shadow.camera.far=12}return l}
-  spot(.6,H-.35,.5,70,0xf6f9ff,true);spot(4.2,H-.5,4.4,52,0xfff0dd);spot(-4.4,H-.5,3.6,44,0xe2efff);spot(-3,H-.6,-4.2,36,0xffd9b8)
+  spot(.6,H-.35,.5,70,0xf6f9ff,true);spot(4.2,H-.5,4.4,52,0xf4f3f2);spot(-4.4,H-.5,3.6,44,0xe2efff);spot(-3,H-.6,-4.2,36,0xffeadb)
   stage.add(new T.HemisphereLight(0xdce8f5,0x3a332c,.85))
   // Polished concrete.
   this.mirror=new T.WebGLRenderTarget(8,8,{type:T.HalfFloatType,samples:2})
@@ -73,7 +73,7 @@ export class Showroom{
   // Painted bay under the car.
   const line=std(0xe8a33a,.7),mark=(w,d,x,z)=>{const o=new T.Mesh(new T.PlaneGeometry(w,d),line);o.rotation.x=-PI/2;o.position.set(x,.004,z);o.receiveShadow=true;scene.add(o)}
   for(const s of [-1,1]){mark(6.6,.07,0,s*1.75);mark(.07,.8,-3.3,s*1.38);mark(.07,.8,3.3,s*1.38)}
-  this.camera=new T.PerspectiveCamera(36,1,.1,60);this.turn=0;this.lift=0;this.zoom=1;this.now=null;this.shot='all';this.time=0;this.left=0
+  this.camera=new T.PerspectiveCamera(36,1,.1,60);this.turn=0;this.lift=0;this.zoom=1;this.now=null;this.shot='all';this.time=0;this.left=0;this.free=0
   this.eye=new T.CubeCamera(.1,30,new T.WebGLCubeRenderTarget(512,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}));this.eye.position.set(0,1.1,0);scene.add(this.eye)
  }
  // Moves the car in, or back to the road.
@@ -81,7 +81,7 @@ export class Showroom{
   this.rig=rig;this.home=rig.car.parent;this.old=probe.value;this.pose=[rig.car.position.clone(),rig.car.quaternion.clone()]
   this.stage.add(rig.car);rig.car.visible=false;this.floor.visible=true
   if(!this.lit){this.eye.update(renderer,this.scene);this.lit=true}
-  rig.car.visible=true;this.now=null;this.turn=0;this.lift=0;this.zoom=1;this.on=true
+  rig.car.visible=true;this.now=null;this.fitted=false;this.turn=0;this.lift=0;this.zoom=1;this.on=true
  }
  close(){
   if(!this.on)return;this.on=false;const {rig}=this;this.home.add(rig.car);rig.car.position.copy(this.pose[0]);rig.car.quaternion.copy(this.pose[1]);probe.value=this.old
@@ -94,11 +94,15 @@ export class Showroom{
   const {rig,camera}=this,rest=REST-(spec.lower||0),l=rig.layout;this.time+=dt
   rig.car.position.set(0,rest,0);rig.car.quaternion.identity()
   for(const [i,w] of rig.wheels.entries()){const y=(-rest-l.seat)/l.size+l.tyre,turn=i%2&&(this.shot==='wheel'||this.shot==='front'||this.shot==='all')?.32:0;w.position.y=y;w.rotation.set(0,turn,0);if(rig.hubs){rig.hubs[i].position.y=y;rig.hubs[i].rotation.y=turn}}
-  for(const o of rig.lights)o.visible=false;for(const o of rig.signals)o.indicator.visible=false;for(const o of rig.extras.reverse)o.visible=false
+  for(const o of [...rig.lights,...rig.extras.flames||[]])o.visible=false;for(const o of rig.signals)o.indicator.visible=false;for(const o of rig.extras.reverse)o.visible=false
   this.light.indoors();rig.extras.drivingLights.color.set(0xfff2de).multiplyScalar(1.7);rig.extras.rearLights.color.set(0xff1606).multiplyScalar(1.1)
   const s=shots[this.shot],[L,W]=cars[spec.id]?.size||spec.size,want=[s.at[0]*L,s.at[1],s.at[2]*W,s.d*(.62+.38*L/4.8)*this.zoom,s.a+this.turn+sin(this.time*.16)*.07,s.h+this.lift]
   if(!this.now)this.now=[...want];else{const k=1-exp(-4.2*dt);want.forEach((v,i)=>this.now[i]+=(v-this.now[i])*k)}
-  const [x,y,z,d,a,h]=this.now;camera.position.set(max(-X+.4,min(X-.4,x+cos(a)*d)),max(.28,min(H-.6,h)),max(-Z+.4,min(Z-.4,z+sin(a)*d)));camera.aspect=width/height;camera.setViewOffset(width,height,-this.left*width/2,0,width,height);camera.lookAt(x,y,z);camera.updateProjectionMatrix();camera.updateMatrixWorld()
+  const [x,y,z,d,a,h]=this.now;camera.position.set(max(-X+.4,min(X-.4,x+cos(a)*d)),max(.28,min(H-.6,h)),max(-Z+.4,min(Z-.4,z+sin(a)*d)));camera.aspect=width/height
+  // Whole-car views shrink to fit between the menu and the figures.
+  const across=(L*Math.abs(sin(a))+W*Math.abs(cos(a)))*height/(2*d*Math.tan(camera.fov*PI/360)),fits=['all','side','top','low'].includes(this.shot)&&this.free?Math.max(.6,min(1,this.free*width/across)):1
+  camera.zoom+=((fits-camera.zoom)*(this.fitted?1-exp(-5*dt):1));this.fitted=true
+  camera.setViewOffset(width,height,-this.left*width/2,0,width,height);camera.lookAt(x,y,z);camera.updateProjectionMatrix();camera.updateMatrixWorld()
   probe.value=this.eye.renderTarget.texture;hasProbe.value=true;air.moonlight.value=.55;air.radiance.value.setRGB(.4,.4,.42)
  }
  reflect(renderer,camera,w,h){

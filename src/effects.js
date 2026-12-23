@@ -331,6 +331,6 @@ export function effects(car,shaderWater=false){
  a=a.filter(v=>v.life>0)
  }
  // Move the exhausts to the current body.
- const wear=({layout:{pipes,flame}})=>tails.forEach((q,i)=>{q.position.set(...pipes[i]);q.scale.setScalar(flame)})
+ const wear=({layout:{pipes,flame},extras})=>(extras.flames=tails).forEach((q,i)=>{q.position.set(...pipes[i]);q.scale.setScalar(flame)})
  return {update,splash,wear,clear:()=>{wake.clear();haze.clear();stir=when=0;a=[];last=[null,null];[...marks,...ripples].forEach(q=>q.visible=false)}}
 }

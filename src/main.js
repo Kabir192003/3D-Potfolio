@@ -488,7 +488,7 @@ async function start(){
    sound.draw(motor,{muted:true})
    if(!document.hidden&&menu.open&&menu.tab==='garage'&&room?.on){
     if(padState.look||padState.tilt)room.drag(padState.look*9,padState.tilt*6)
-    room.left=(440-330)/innerWidth*(innerWidth>1080?1:3);room.update(delta,garage.spec(motor.car),innerWidth,innerHeight);graphics.drawRoom(room,room.camera)
+    room.left=(440-330)/innerWidth*(innerWidth>1080?1:3);room.free=innerWidth>1080?(innerWidth-440-330-50)/innerWidth:.6;room.update(delta,garage.spec(motor.car),innerWidth,innerHeight);graphics.drawRoom(room,room.camera)
    }
    return
   }

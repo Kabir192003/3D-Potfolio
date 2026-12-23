@@ -15,14 +15,15 @@ for(const id of Object.keys(files)){
  const c=cars[id];assert(c&&bodied.has(id),id+' is not a car');assert(c.credit,id+' has no credit')
  const {data}=await wardrobe.load(id),author=data.credit.match(/ by (.+), CC/)[1]
  assert(notices.includes(author)&&c.credit.includes(author),id+': author missing from the notices')
- let tris=0;const box=new T.Box3()
+ let tris=0,wide=0;const box=new T.Box3()
  for(const [name,g] of Object.entries(data.parts)){
   tris+=g.index.count/3
   const p=g.attributes.position.array,n=g.attributes.normal
   assert(p.every(Number.isFinite)&&Math.max(...g.index.array.slice(0,9e4))<n.count,id+' '+name+' is damaged')
-  if(!name.startsWith('wheel.')&&!['whip','accent','chrome','gloss'].includes(name))box.union(g.boundingBox)
+  if(name.startsWith('wheel.')||['whip','accent','chrome','gloss'].includes(name))continue
+  box.union(g.boundingBox);for(let i=0;i<p.length;i+=3)if(p[i+1]+.8<c.size[2]*.45)wide=Math.max(wide,Math.abs(p[i+2])*2)
  }
- near(box.max.x-box.min.x,c.size[0],.2,id+' length');near(box.max.z-box.min.z,c.size[1],.16,id+' width')
+ near(box.max.x-box.min.x,c.size[0],.2,id+' length');near(wide,c.size[1],.14,id+' width')
  const tyre=data.parts['wheel.tyre'].boundingBox
  near((tyre.max.y-tyre.min.y)/2,c.tyre,.02,id+' tyre radius')
  // Worn on the road, all four tyres touch the ground and the credits, lamps and shadows are in place.

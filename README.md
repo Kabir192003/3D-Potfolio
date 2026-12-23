@@ -18,7 +18,7 @@ Choose between five cars in the **Garage** (G). Each has its own engine, gearbox
 
 The times are measured in the game. The garage has twelve kinds of upgrade, nineteen tuning sliders, and paint, finish, wheel and window colours. Parts and sliders change the figures the physics runs on, so a change in the garage is a change on the road.
 
-Specifications for 27 more cars are in `src/roster.js`, from a 1968 Mini Cooper S to a McLaren Senna. A car joins the garage, sorted by class, once its 3D body is in `models/`. The Mini has its own body; the other three named cars drive in the Highland’s until theirs is added.
+Specifications for 27 more cars are in `src/roster.js`, from a 1968 Mini Cooper S to a McLaren Senna. A car joins the garage, sorted by class, once its 3D body is in `models/`. The Mini, G 63, Raptor and Huracán have theirs.
 
 Every car also has its own engine sound. `src/engine.js` builds it from the layout of the real engine: number of cylinders, firing order, exhaust, turbo or supercharger, and gearbox. The sounds are generated, not recorded. Press **Rev the engine** in the garage to hear one. Bodies are made from openly licensed models with `tools/cars/convert.py` (Blender) and credited in the garage and in `licenses/cars.txt`. Car names belong to their makers, who have no part in this project.
 

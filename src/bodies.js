@@ -42,7 +42,9 @@ async function unpack(raw){
   at+=m*3;geo.setIndex(new T.BufferAttribute(ix,1));geo.computeBoundingSphere();geo.computeBoundingBox()
   parts[g.name]=geo
  }
- return {parts,credit:head.credit}
+ // Tyres turned by the converter share one tread picture: line their shoulders up with it.
+ if(head.tread){const u=parts['wheel.tyre'].attributes.uv,[a,b]=head.tread;for(let i=0;i<u.count;i++){const v=u.getY(i);u.setY(i,v<a?v/a*.3:v>b?.7+(v-b)/(1-b)*.3:.3+(v-a)/(b-a)*.4)}}
+ return {parts,credit:head.credit,plates:head.plates,turned:!!head.tread,slim:head.slim||1}
 }
 
 // Clay, sand or snow collects on the lower flanks and behind the wheels.
@@ -53,6 +55,8 @@ function soiled(mat,mud,key){
   old.call(mat,s,r);Object.assign(s.uniforms,mud.uniforms)
   s.vertexShader='varying vec3 hullPoint;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n hullPoint=position;')
   s.fragmentShader='varying vec3 hullPoint;uniform float mudAmount,mudLine;uniform vec3 mudColour;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   // Seen from inside, a panel is dark trim.
+   if(!gl_FrontFacing)diffuseColor.rgb=vec3(.012);
    float grit=fract(sin(dot(floor(hullPoint*61.),vec3(12.9898,78.233,37.719)))*43758.5453)*.55+
     fract(sin(dot(floor(hullPoint*19.),vec3(39.346,11.135,83.155)))*24634.6345)*.45;
    float caked=mudAmount*smoothstep(mudLine,-.62,hullPoint.y+grit*.34-.17)*smoothstep(.12,.5,grit+mudAmount*.45);
@@ -84,6 +88,37 @@ function rubber(){
  }
  return new T.MeshStandardMaterial({color:tread?0xb9babd:0x1a1b1d,map:tread,bumpMap:tread,bumpScale:3,roughness:.88,side:T.DoubleSide})
 }
+// Point lights cast no shadows, so the tail lamps would shine through the bumper onto the tyres: wheels skip pure red light.
+const skipRed=T.ShaderChunk.lights_fragment_begin.replace('getPointLightInfo( pointLight, geometryPosition, directLight );',m=>m+'\n\t\tif(directLight.color.g<directLight.color.r*.2)directLight.color=vec3(0.);')
+function shielded(mat){
+ const before=mat.onBeforeCompile,key=mat.customProgramCacheKey()
+ mat.onBeforeCompile=function(s,r){before.call(this,s,r);s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_begin>',skipRed)}
+ mat.customProgramCacheKey=()=>'shielded-'+key
+}
+// Tread and sidewall, drawn from a height function: high rubber is worn grey, grooves are dark.
+const treads={}
+function treadOf(kind){
+ if(treads[kind])return treads[kind]
+ const W=256,H=512,data=new Uint8Array(W*H*4),fract=x=>x-Math.floor(x),step=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
+ const gap=(x,w)=>step(w*.55,w,Math.abs(x)),rows={road:[-.62,-.21,.21,.62],sport:[-.5,0,.5],terrain:[]}[kind]
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const u=x/W,v=y/H,t=(v-.5)/.2,edge=Math.abs(t);let h
+  if(edge>1.02){ // sidewall: moulded rings, and ribs under the shoulder
+   const d=(edge-1)/1.5;h=.62+.1*step(.1,.13,d)*(1-step(.2,.23,d))+.05*Math.sin(d*90)*step(.34,.4,d)*(1-step(.62,.68,d))-.12*(1-gap(d-.74,.02))
+   if(d<(kind==='terrain'?.3:.1))h-=(kind==='terrain'?.42:.2)*(1-gap(fract(u*(kind==='terrain'?4:10))-.5,.12))
+  }else if(kind==='terrain'){ // staggered blocks with stepped edges
+   const row=Math.floor((t+1.02)*2.45),across=fract((t+1.02)*2.45)-.5,along=fract(u*4+row*.5+.12*Math.sin(across*6))-.5
+   h=Math.min(step(.5,.38,Math.abs(across)),step(.5,.37,Math.abs(along)));h*=.88+.12*gap(fract(along*4+across)-.5,.12)
+  }else{
+   h=1;for(const r of rows)h=Math.min(h,gap(t-r,kind==='road'?.075:.095))
+   const s=Math.sign(t)||1,shoulder=edge>.64,lines=shoulder?6:kind==='road'?9:4,lean=shoulder?.25:1.1
+   h=Math.min(h,.45+.55*gap(fract(u*lines+t*s*lean)-.5,shoulder?.1:.075)+(kind==='sport'&&!shoulder&&edge<.16?.55:0));h=Math.min(1,h)*(1-.12*step(.9,1.02,edge))
+  }
+  const grain=((x*7919^y*104729)*2654435761>>>24)/255,c=22+h*24+grain*5,i=(y*W+x)*4;data[i]=c;data[i+1]=c;data[i+2]=c+1;data[i+3]=255
+ }
+ const map=new T.DataTexture(data,W,H);map.wrapS=T.RepeatWrapping;map.repeat.set(12,1);map.colorSpace=T.SRGBColorSpace;map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;map.generateMipmaps=true;map.anisotropy=8;map.needsUpdate=true
+ return treads[kind]=map
+}
 const midpoint=(geo,side,pick)=>{ // middle of the pieces on one side of the car
  const p=geo.attributes.position,box=new T.Box3(),v=new T.Vector3()
  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);if(v.z*side>0&&(!pick||pick(v)))box.expandByPoint(v)}
@@ -95,7 +130,7 @@ const half=(geo,keep)=>{ // the triangles whose corners all pass the test
  const g=new T.BufferGeometry();g.attributes=geo.attributes;g.setIndex(out);g.boundingSphere=geo.boundingSphere;return g
 }
 
-function build(id,{parts},rig){
+function build(id,{parts,plates,turned,slim},rig){
  const c=cars[id],look=c.body||{},root=new T.Group(),body=group(root)
  const mudColour=new T.Color(0x925332),uniforms={mudAmount:{value:0},mudColour:{value:mudColour},mudLine:{value:look.mudLine??.12}}
  const mud={visible:false,material:{color:mudColour,get opacity(){return uniforms.mudAmount.value},set opacity(v){uniforms.mudAmount.value=v}}}
@@ -119,7 +154,7 @@ function build(id,{parts},rig){
  // Beams, glows and indicators sit on the model's own lamps.
  const front=v=>v.x>0,rear=v=>v.x<0
  const head=look.head||(parts.lamp?midpoint(parts.lamp,1,front):null)?.toArray()||[box.max.x-.1,-.1,box.max.z*.7]
- const tail=look.tail||(parts.red?midpoint(parts.red,1,v=>v.x<0&&v.y>-.25):null)?.toArray()||[box.min.x,-.05,box.max.z*.7]
+ const tail=look.tail||(parts.red?midpoint(parts.red,1,v=>v.x<0&&v.y>-.25&&v.z>box.max.z*.45):null)?.toArray()||[box.min.x,-.05,box.max.z*.7]
  for(const s of [-1,1]){
   lights.push(glow(body,tail[0]-.12,tail[1],s*tail[2],.95,0xff1700))
   reverse.push(glow(body,tail[0]-.1,tail[1]-.14,s*(tail[2]-.06),.42,0xf4f8ff))
@@ -135,7 +170,7 @@ function build(id,{parts},rig){
   }
  }
  // Number plates.
- for(const [x,y,w,h,tilt,face] of look.plates||[]){
+ for(const [x,y,w,h,tilt,face] of look.plates||plates||[]){
   const at=group(body,x,y,0);at.rotation.set(0,face*Math.PI/2,0);const holder=group(at);holder.rotation.x=tilt
   label(holder,'CD 19',0,0,0,w,h,'#17181d','#f4f3ec',.74)
  }
@@ -147,8 +182,8 @@ function build(id,{parts},rig){
   const lean=group(whip);lean.rotation.z=-.13;lean.add(m)
  }
  // One modelled wheel, turned round for the left side. The caliper steers but does not spin.
- const wheelMats={'wheel.tyre':rubber(),'wheel.rim':steel(look.rim??0xb9bdc1),'wheel.dark':steel(0x2a2c2f),'wheel.disc':steel(0x7d8084),'wheel.caliper':vehicleFinish(look.caliper??0xb01218,'paint')}
- for(const m of Object.values(wheelMats))m.side=T.DoubleSide
+ const wheelMats={'wheel.tyre':turned?new T.MeshStandardMaterial({map:treadOf(look.tread||'road'),bumpMap:treadOf(look.tread||'road'),bumpScale:5,roughness:.9}):rubber(),'wheel.rim':steel(look.rim??0xb9bdc1),'wheel.dark':steel(0x2a2c2f),'wheel.disc':steel(0x7d8084),'wheel.caliper':vehicleFinish(look.caliper??0xb01218,'paint')}
+ for(const m of Object.values(wheelMats)){m.side=T.DoubleSide;shielded(m)}
  const wheels=[],hubs=[]
  for(const [i,[x,z]] of [[-1,-1],[1,-1],[-1,1],[1,1]].entries()){
   const wheel=group(root,x*c.base/2,-REST+c.tyre,z*c.track/2),hub=group(root,wheel.position.x,wheel.position.y,wheel.position.z)
@@ -156,6 +191,8 @@ function build(id,{parts},rig){
    if(!parts[name])continue
    const m=put(name==='wheel.caliper'?hub:wheel,parts[name],mat)
    if(z<0)m.scale.z=-1
+   // Many sports cars have narrower wheels in front. The outer face stays where it is.
+   if(slim!==1&&x>0){m.scale.z*=slim;m.position.z=Math.sign(z)*(1-slim)*.14}
    if(look.wheel&&name!=='wheel.caliper')m.scale.multiplyScalar(look.wheel)
   }
   wheels.push(wheel);hubs.push(hub)
@@ -163,7 +200,8 @@ function build(id,{parts},rig){
  const [long,wide]=c.size,ratio=c.tyre/.457
  const pipes=(look.pipes||[[box.min.x,-.42,.4]]).flatMap(p=>[-1,1].map(s=>[p[0],p[1],s*p[2]])).slice(0,2)
  return {chassis:root,body,wheels,hubs,lights,signals,aux:{lens:basic(0xffcc66)},
-  layout:{size:1,seat:0,gauge:1,tyre:c.tyre,top:-REST+c.tyre+c.travel[0]+.02,head,tail,aux:null,pipes,flame:look.flame??.55,
+  // The red light hangs behind the bumper: nothing blocks it, so any closer it would shine on the tyres.
+  layout:{size:1,seat:0,gauge:1,tyre:c.tyre,top:-REST+c.tyre+c.travel[0]+.02,head,tail:[Math.min(tail[0],box.min.x)-.42,tail[1],tail[2]*.85],aux:null,pipes,flame:look.flame??.55,
    shade:[long/4.8*size,wide/2.12*gauge],patch:[size*ratio,gauge*ratio]},
   skin:{paint,accent:finishes.accent,rim:wheelMats['wheel.rim'],caliper:wheelMats['wheel.caliper'],glass:finishes.glass},
   extras:{paint,whip,struts:[],reverse,mud,footprints:rig.extras.footprints,drivingLights,rearLights}}
