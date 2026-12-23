@@ -74,27 +74,49 @@ export const scanGLSL=`
  // Beds of rock dip gently across the whole map, so ledges line up from one cliff to the next.
  const vec3 DIP=vec3(.085,1.,-.055);
  // A cliff: walls and blocks of 10 to 20 m, broken up by a second layer at 45 m, and crisp stone close by.
- // beds: 0 blocky, 1 in layers. range: metres to the viewer. gx, gy: steps of at from one pixel to the next.
+ // Each spot is seen along the nearest of sixteen directions, upright or leaning back with the slope, so
+ // nothing is stretched. beds: 0 blocky, 1 in layers. range: metres to the viewer. gx, gy: steps of at per pixel.
  Rock cliffRock(vec3 at,vec3 n,vec3 gx,vec3 gy,float beds,float range){
   Rock r=Rock(vec3(0.),vec3(0.),0.,0.,0.);
-  vec2 w=pow(abs(n.xz)+.0001,vec2(5.));w/=w.x+w.y;w=smoothstep(.12,.88,w);w/=w.x+w.y;
-  float near=1.-smoothstep(24.,58.,range);
-  for(int k=0;k<2;k++){
-   float part=k==0?w.x:w.y;if(part<.004)continue;
-   vec3 u=k==0?vec3(0.,0.,1.):vec3(1.,0.,0.);
-   vec2 q=vec2(dot(at,u),dot(at,DIP)),qx=vec2(dot(gx,u),dot(gx,DIP)),qy=vec2(dot(gy,u),dot(gy,DIP));
-   if(k==1)q+=vec2(37.,0.);
+  vec2 odd=textureLod(noiseMap,at.xz*.0031+at.y*.0023,0.).rg-.5;
+  float turn=atan(n.z,n.x)*1.2732395+odd.x*.36,way=floor(turn),lean=1.-smoothstep(.33,.43,n.y+odd.y*.10);
+  float next=smoothstep(.38,.62,turn-way),near=1.-smoothstep(24.,58.,range),mid=1.-smoothstep(420.,700.,range);
+  for(int k=0;k<4;k++){
+   float part=((k&1)==0?1.-next:next)*(k<2?lean:1.-lean);if(part<.006)continue;
+   float a=(way+float(k&1))*.7853982;vec3 d=vec3(cos(a),0.,sin(a)),u=vec3(-d.z,0.,d.x),v=k<2?DIP:DIP*.7071-d*.7071;
+   vec2 q=vec2(dot(at,u),dot(at,v)),qx=vec2(dot(gx,u),dot(gx,v)),qy=vec2(dot(gy,u),dot(gy,v));
+   q.x+=17.3*mod(way+float(k&1)+8.,8.);
    // Which rock stands here changes every few dozen metres.
-   float kind=textureLod(noiseMap,q/vec2(9000.,6200.)+.13,0.).g;
+   float kind=textureLod(noiseMap,at.xz*.00023+vec2(at.y*.00031,.13),0.).g+odd.y*.05;
    float layer=kind+beds*.75>.62?BEDS:kind>.42?BLOCK:WALL,size=layer==BEDS?8.5:layer==BLOCK?10.5:14.;
-   Scan s=scanFree(layer,q/size,qx/size,qy/size,.42);
-   Scan b=scanAt(layer==BEDS?BEDS:BLOCK,q/43.+.21,qx/43.,qy/43.);
-   s.tone*=mix(vec3(1.),b.tone,.55);s.tilt+=b.tilt*.75;s.open*=mix(1.,b.open,.7);
-   if(near>.004){
-    Scan d=scanAt(FACE,q/2.3,qx/2.3,qy/2.3);
-    s.tone*=mix(vec3(1.),d.tone,.75*near);s.tilt+=d.tilt*.9*near;s.open*=mix(1.,d.open,.8*near);s.high+=(d.high-.5)*.22*near;
+   Scan s=scanAt(layer==BEDS?BEDS:BLOCK,q/43.+.21,qx/43.,qy/43.);
+   s.tone=mix(vec3(1.),s.tone,.55);s.tilt*=.75;s.open=mix(1.,s.open,.7);
+   if(mid>.004){
+    Scan b=scanFree(layer,q/size,qx/size,qy/size,.42);
+    s.tone*=mix(vec3(1.),b.tone,mid);s.tilt+=b.tilt*mid;s.open*=mix(1.,b.open,mid);s.high=mix(s.high,b.high,mid);s.rough=mix(s.rough,b.rough,mid);
    }
-   lay(r,s,part,u,DIP);
+   if(near>.004){
+    Scan d_=scanAt(FACE,q/2.3,qx/2.3,qy/2.3);
+    // Close up the wide shapes are blurred, so the fine stone takes over.
+    float hand=1.-smoothstep(5.,18.,range);
+    s.tilt=s.tilt*(1.-.35*hand)+d_.tilt*(.9+.5*hand)*near;s.tone*=mix(vec3(1.),d_.tone,(.75+.35*hand)*near);s.open*=mix(1.,d_.open,.9*near);s.high+=(d_.high-.5)*.22*near;
+   }
+   lay(r,s,part,u,v);
+  }
+  return r;
+ }
+ // Loose rocks and boulders, seen from the three main sides.
+ Rock looseRock(vec3 at,vec3 n,vec3 gx,vec3 gy,float range){
+  Rock r=Rock(vec3(0.),vec3(0.),0.,0.,0.);
+  vec3 w=pow(abs(n)+.0001,vec3(6.));w/=w.x+w.y+w.z;w=smoothstep(.14,.8,w);w/=w.x+w.y+w.z;
+  float near=1.-smoothstep(50.,110.,range);
+  for(int k=0;k<3;k++){
+   float part=k==0?w.x:k==1?w.y:w.z;if(part<.006)continue;
+   vec3 u=k==0?vec3(0.,0.,1.):vec3(1.,0.,0.),v=k==1?vec3(0.,0.,-1.):vec3(0.,1.,0.);
+   vec2 q=vec2(dot(at,u),dot(at,v)),qx=vec2(dot(gx,u),dot(gx,v)),qy=vec2(dot(gy,u),dot(gy,v));
+   Scan s=scanAt(BLOCK,q/5.7,qx/5.7,qy/5.7);s.tilt*=.7;
+   if(near>.004){Scan d_=scanAt(FACE,q/1.7+.4,qx/1.7,qy/1.7);s.tone*=mix(vec3(1.),d_.tone,near);s.tilt+=d_.tilt*near;s.open*=mix(1.,d_.open,near);}
+   lay(r,s,part,u,v);
   }
   return r;
  }
@@ -116,11 +138,11 @@ export const outcropGLSL=`
   Rock r=cliffRock(at,up,gx,gy,lies.x,range);
   r.grade+=vec3(crag.tilt.x,0.,-crag.tilt.y)*.7*(1.-steep);
   vec3 n=bend(up,r.grade);
-  cliff=smoothstep(.40,.60,rocky+(r.high-.5)*.42);
-  // Turf and snow settle on the ledges, soil in the cracks of gentler rock.
-  float ledge=smoothstep(.60,.84,n.y)*max(soilC.a*.9,snow);
-  cliff*=1.-ledge*mix(.95,.6,steep);
-  tone=rockC.rgb*r.tone*.92;
+  // Turf and snow settle on the ledges, soil in the cracks of gentler rock. The edge stays crisp.
+  float ledge=smoothstep(.58,.86,n.y)*max(soilC.a*.8,snow);
+  cliff=smoothstep(.44,.56,rocky+(r.high-.5)*.42-ledge*mix(.95,.30,steep));
+  if(cliff<.004)return;
+  tone=rockC.rgb*r.tone*1.04;
   // Beds of different colour run through layered rock, strongest in the red country.
   float layer=dot(at,DIP),dl=max(abs(dot(gx,DIP)),abs(dot(gy,DIP))),red=smoothstep(.02,.32,rockC.r-rockC.g);
   if(lies.x>.1){
@@ -136,7 +158,7 @@ export const outcropGLSL=`
   tone*=1.-.58*wet;
   // Lichen and moss keep to the damp side away from the sun and to the tops.
   float shade=smoothstep(-.5,.8,dot(up.xz,vec2(.66,.75))),cover=textureLod(noiseMap,at.xz*.00061+at.y*.0009,0.).g;
-  float green=lies.z*(1.-snow)*smoothstep(.30,.62,cover*.62+shade*.30+.16*n.y+.12*(r.high-.5));
+  float green=min(1.,lies.z*1.15)*(1.-snow)*smoothstep(.30,.62,cover*.62+shade*.30+.16*n.y+.12*(r.high-.5)+.16*(lies.z-.45));
   if(green>.01){
    float near=1.-smoothstep(60.,130.,range);vec3 coat=vec3(1.);float patch_=.5;
    if(near>.01){
@@ -152,16 +174,16 @@ export const outcropGLSL=`
 // Open ground away from the road: turf, leaf litter, sand, gravel and rubble. Stands inside the road shader and
 // sets soil, bareTone, turfTone and turfShare there. groundGrade and groundOpen go on to the light.
 export const openGround=`
- float grown=(1.-lane.z)*(1.-cliff)*(1.-waterline)*smoothstep(.07,.6,soilPos.y);
+ float grown=(1.-lane.z)*(1.-waterline)*smoothstep(.07,.6,soilPos.y);
  // Further off, the scans have faded into their mean, so they can be left out.
- float fine=(1.-smoothstep(80.,150.,range))*(1.-cliff*.98);
+ float fine=(1.-smoothstep(80.,150.,range))*step(cliff,.995);
  vec2 flatP=vec2(p.x,-p.y),flatX=vec2(stepX.x,-stepX.z),flatY=vec2(stepY.x,-stepY.z);
  float broad=textureLod(noiseMap,p*.00052+.5,0.).g,middle=textureLod(noiseMap,p*.0017+.2,0.).b;
  Scan grass_=Scan(vec3(1.),.5,vec2(0.),1.,.9),bare_=grass_;
  float dune=(1.-bioSoil.a)*smoothstep(.45,.6,bioSoil.r)*(1.-snow);
  float turfShare=smoothstep(.12,.52,bioSoil.a*1.12-.40*(.55*broad+.3*middle+.3*clod.z-.36));
  // Rubble at the foot of the cliffs and where the ground is thin on a slope.
- float rubble=(1.-snow)*(1.-dune*.7)*smoothstep(.30,.66,lies.w*1.1+.55*(1.-slopeN.y)+.5*(middle-.5)+.3*(broad-.5));
+ float rubble=(1.-snow)*(1.-dune*.7)*smoothstep(.34,.66,lies.w*1.05+.55*(1.-slopeN.y)+.6*(middle-.5)+.4*(broad-.5)-.20*bioSoil.a);
  float leaves=lies.y*(1.-snow)*smoothstep(.40,.62,.6*broad+.4*middle+.16*(lies.y-.5));
  if(fine>.004&&lane.z<.995&&snow<.99){
   if(turfShare*(1.-rubble)>.01)grass_=scanFree(TURF,flatP/2.1,flatX/2.1,flatY/2.1,.4);
@@ -185,16 +207,18 @@ export const openGround=`
  vec3 turfTone=mix(grassBase*turfAtPlace(p),mix(vec3(.135,.092,.050),vec3(.275,.125,.045),smoothstep(.5,1.,lies.y))*grass_.tone,leaves*.82);
  float earthy=.12*dot(bare_.tone,vec3(.3,.6,.1)),loose=.84+.22*broad+.12*cloud.x;
  vec3 bareTone=bioSoil.rgb*loose*bare_.tone;
- vec3 rubbleTone=mix(bioRock.rgb,bioSoil.rgb*.8,.30*(1.-bioSoil.a))*bare_.tone*.92;
+ // Stones in green country lie in dark earth, in dry country in sand.
+ vec3 rubbleTone=mix(bioRock.rgb*.86,mix(bioSoil.rgb*.8,vec3(.085,.062,.040),bioSoil.a),mix(.30,.46*(1.-smoothstep(.45,.75,bare_.high)),bioSoil.a))*bare_.tone;
  bareTone=mix(bareTone,rubbleTone,(1.-dune)*(1.-turfShare)*smoothstep(.45,.70,.5*middle+.5*broad)*.45);
  float rough_=smoothstep(.3,.7,rubble+.35*(bare_.high-.5));
  vec3 openTone=mix(mix(bareTone,turfTone,turfShare),rubbleTone,rough_);
  float asTurf=turfShare*(1.-rough_);
  groundGrade=vec3(1.,0.,0.)*mix(bare_.tilt.x,grass_.tilt.x,asTurf)+vec3(0.,0.,-1.)*mix(bare_.tilt.y,grass_.tilt.y,asTurf);
- groundGrade*=fine*(1.-snow)*(1.-lane.z*.35)*(1.-cliff);groundOpen=mix(1.,mix(bare_.open,grass_.open,asTurf),fine*(1.-snow)*(1.-cliff));
+ groundGrade*=fine*(1.-snow)*(1.-lane.z*.35);groundOpen=mix(1.,mix(bare_.open,grass_.open,asTurf),fine*(1.-snow));
  // Beaches, tracks and worn patches keep their own colour and take the grain of the scans.
  soil*=mix(vec3(1.),bare_.tone,(1.-grown)*(1.-cliff)*(1.-basin)*.85);
  soil=mix(soil,openTone,grown*.95);
+ soil=mix(soil,stoneTone,cliff);
 `
 // Fresh snow: soft drifts with a fine crust.
 export const snowGround=`

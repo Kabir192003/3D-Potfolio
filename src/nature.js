@@ -98,7 +98,6 @@ export function ground(){
  float cliff,stoneOpen,stoneRough,groundOpen=1.;vec3 stoneTone,stoneGrade,groundGrade=vec3(0.);
  outcrop(soilPos,slopeN,stepX,stepY,range,bioSoil,bioRock,lies,snow,cliff,stoneTone,stoneGrade,stoneOpen,stoneRough);
  cliff*=smoothstep(3.,5.4,dist);
- soil=mix(soil,stoneTone,cliff);
  ${laneSurface}
  // Two scrolling interference fields concentrate sunlight on the shallow bed.
  float ca=sin(9.*p.x+sin(7.*p.y+time)+time*.71)+sin(11.*p.y+sin(4.4*p.x-time*.71));
@@ -117,8 +116,10 @@ export function ground(){
  if(dot(relief,relief)>.000001)normal=normalize(mat3(viewMatrix)*bend(inverseTransformDirection(normal,viewMatrix),relief));
  `).replace('#include <aomap_fragment>',`
  // Cracks and hollows see less of the sky, and part of them lies out of the sun.
- float openAll=mix(groundOpen,stoneOpen,cliff)*(1.-tar)+tar;
- reflectedLight.indirectDiffuse*=openAll;reflectedLight.indirectSpecular*=openAll;reflectedLight.directDiffuse*=mix(1.,openAll,.6);reflectedLight.directSpecular*=openAll;
+ float openAll=mix(mix(groundOpen,.16+.84*stoneOpen,cliff),1.,tar);
+ reflectedLight.indirectDiffuse*=openAll;reflectedLight.indirectSpecular*=openAll;// Where the sun only grazes a slope, its bumps must not flare up.
+ float graze=mix(1.,smoothstep(-.03,.24,dot(slopeN,solar)),cliff);
+ reflectedLight.directDiffuse*=mix(1.,openAll,.6)*graze;reflectedLight.directSpecular*=openAll*graze;
  `).replace('#include <opaque_fragment>',`
  vec3 nWorld=inverseTransformDirection(normal,viewMatrix);
  vec3 ray=reflect(normalize(soilPos-cameraPosition),nWorld);
