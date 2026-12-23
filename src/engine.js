@@ -65,7 +65,7 @@ class Engine extends AudioWorkletProcessor{
    let a=0,b=0,intake=0
    for(let c=0;c<n;c++){
     let p=this.phase-s.fire[c];if(p<0)p+=1
-    if(p<this.at[c]){const calm=1-Math.min(1,this.rpm/2600);this.amp[c]=this.trim[c]*(1+(Math.random()-.5)*(s.rough*2+(1-load)*.2+calm*s.lope));if(this.kick>.02){this.amp[c]*=1+this.kick*1.7;this.kick*=.72}}
+    if(p<this.at[c]){const calm=1-Math.min(1,this.rpm/2600);this.amp[c]=this.trim[c]*(1+(Math.random()-.5)*(s.rough*2+(1-load)*.2+calm*s.lope));if(this.kick>.02){this.amp[c]*=1+this.kick*1.7;this.kick*=.72}this.rap=.65+Math.random()*.5}
     this.at[c]=p
     if(p<width*3.2){
      // Blow-down: a steep pressure front, then the pipe pulls back.
@@ -86,9 +86,16 @@ class Engine extends AudioWorkletProcessor{
    for(const f of this.tones)raw+=this.ring(f,raw)
    raw+=this.ring(this.air,(intake-n*.1)*(.25+this.n*.4))*s.intake[1]*load*Math.min(1.2,this.rpm/4200)
    let v=Math.tanh(raw*(.95+1.5*load*s.tone))
-   this.hp=.9955*(this.hp+v-this.hx);this.hx=v
+   this.hp=(s.calm?.989:.9955)*(this.hp+v-this.hx);this.hx=v
    const cut=Math.min(.9,.07+s.bright*.13+this.rpm/9000*.62*(.35+.65*load)*s.bright);this.lp+=(this.hp-this.lp)*cut;this.lp2+=(this.lp-this.lp2)*Math.min(.95,cut*1.7)
    y=this.lp2*(.5+.5*Math.max(load,dead?.5:0,this.bang>.1?.7:0))
+   // An everyday engine: the silencers swallow the pulses, which leaves a soft hum at the
+   // firing rate, air rushing in and, in a diesel, a light clatter from the block.
+   if(s.calm){
+    const q=this.phase*n*TAU,k=s.calm*(.3+.7*load)*(.55+.45*Math.min(1,this.rpm/2600))
+    y=y*(1-s.calm*.86)+(Math.sin(q)*.15+Math.sin(q*2+.7)*.062+Math.sin(q*.5+.3)*.02+Math.sin(q*3+1.1)*.022*load)*k+this.n*(.006+.022*load)*Math.min(1,this.rpm/3400)
+    this.tap=(this.tap||0)+1380*dt;y+=(this.rap||0)*(Math.sin(this.tap*TAU)*.5+noise*.6)*s.rattle*.016*(1-.45*load);this.rap*=1-dt*460
+   }
    // Forced induction, transmission whine and valve gear.
    const boost=this.boost
    if(s.turbo){this.whine+=(1500+boost*7400+this.rpm*.32)*dt;y+=(Math.sin(this.whine*TAU)*.011+this.n*.026*load)*boost*boost*s.turbo}
@@ -128,16 +135,17 @@ const layouts={
 // pipe: echo time of each side in seconds. box: the same for the silencer. mute: how much goes through it.
 // form: the tones the exhaust favours as [Hz, strength, sharpness]. intake: [Hz, strength].
 // blower: supercharger whine as [turns times lobes per engine turn, strength]. gear: [Hz per m/s, strength].
+// calm: how well the car is silenced, from open pipes (0) to a family car (1). rattle: diesel clatter.
 // clunk: how hard the gears meet. cut: how long the spark is off in an upshift. crack: the bang that follows. limiter: cuts per second.
-const base={width:1,echo:.55,box:.0118,mute:.4,uneven:.05,rough:.05,lope:.12,tone:.6,bright:.8,intake:[420,.1],turbo:0,valve:0,flutter:0,crackle:.2,cut:.06,crack:.5,limiter:19,ticks:1,clunk:.35,gain:1}
+const base={width:1,echo:.55,box:.0118,mute:.4,uneven:.05,rough:.05,lope:.12,tone:.6,bright:.8,intake:[420,.1],turbo:0,valve:0,flutter:0,crackle:.2,cut:.06,crack:.5,limiter:19,ticks:1,clunk:.35,calm:0,rattle:0,gain:1}
 const voice=(layout,own)=>({...base,...layouts[layout],...own})
 export const voices={
  highland:voice('cross',{pipe:[.0068,.0079],form:[[96,.9,1.4],[290,.5,1.6],[900,.22,1.4]],tone:.62,rough:.08,bright:.62,turbo:.45,crackle:.35,cut:.1,crack:.45,clunk:0.5,gain:0.66}),
  g63:voice('cross',{pipe:[.0056,.0065],form:[[104,1.1,1.5],[318,.62,1.8],[980,.3,1.5]],tone:.82,rough:.08,bright:.72,mute:.28,turbo:.4,crackle:.85,cut:.1,crack:.8,clunk:0.4,gain:0.6}),
- // Direct injection makes diesels knock: rough, muted firing with plenty of valve gear and turbo.
- fortuner:voice('four',{pipe:[.0092,.0092],form:[[74,1,1.4],[222,.5,1.6],[610,.22,1.5]],tone:.4,bright:.36,mute:.66,turbo:.75,rough:.2,ticks:3.2,crackle:0,cut:.16,crack:.1,clunk:.4,gain:.95}),
- hilux:voice('four',{pipe:[.0099,.0099],form:[[70,1,1.4],[210,.55,1.6],[580,.26,1.5]],tone:.46,bright:.4,mute:.6,turbo:.85,rough:.22,ticks:3.6,crackle:0,cut:.16,crack:.1,clunk:.45,gain:.95}),
- everest:voice('six',{pipe:[.0088,.0091],form:[[82,.95,1.5],[246,.5,1.6],[700,.2,1.4]],tone:.42,bright:.38,mute:.64,turbo:.7,rough:.13,ticks:2.6,crackle:0,cut:.13,crack:.1,clunk:.36,gain:.92}),
- ranger:voice('six',{pipe:[.0096,.0099],form:[[78,1,1.5],[234,.55,1.6],[670,.24,1.4]],tone:.48,bright:.42,mute:.58,turbo:.8,rough:.15,ticks:2.9,crackle:0,cut:.13,crack:.12,clunk:.4,gain:.92}),
+ // Diesels with an automatic gearbox: hushed, with a faint clatter when idling and no gap between gears.
+ fortuner:voice('four',{pipe:[.0092,.0092],form:[[96,.7,1.1],[222,.35,1.3]],tone:.1,bright:.2,mute:.92,turbo:.3,rough:.05,lope:.03,ticks:.8,crackle:0,cut:0,crack:0,clunk:.05,calm:.92,rattle:1,gain:.8}),
+ hilux:voice('four',{pipe:[.0099,.0099],form:[[92,.75,1.1],[210,.4,1.3]],tone:.14,bright:.24,mute:.88,turbo:.38,rough:.06,lope:.03,ticks:1,crackle:0,cut:0,crack:0,clunk:.07,calm:.85,rattle:1.3,gain:.86}),
+ everest:voice('six',{pipe:[.0088,.0091],form:[[104,.65,1.1],[246,.32,1.3]],tone:.1,bright:.2,mute:.92,turbo:.28,rough:.03,lope:.02,ticks:.6,crackle:0,cut:0,crack:0,clunk:.04,calm:.92,rattle:.7,gain:.8}),
+ ranger:voice('six',{pipe:[.0096,.0099],form:[[98,.7,1.1],[234,.36,1.3]],tone:.14,bright:.24,mute:.88,turbo:.34,rough:.04,lope:.02,ticks:.8,crackle:0,cut:0,crack:0,clunk:.06,calm:.86,rattle:.9,gain:.86}),
  hondae:{electric:true,fire:[0],bank:[0],pipe:[.004,.004],form:[],intake:[400,0],uneven:0,box:.01,gain:1.5}
 }

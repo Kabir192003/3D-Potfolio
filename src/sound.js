@@ -41,7 +41,7 @@ export class Sound{
   }
   if(this.solo){this.solo=0;if(this.own.id!==m.car)this.car(m.car);this.lit=-9}
   to(this.out.gain,muted?0:L.master,.08);if(muted)return
-  const d=m.drive,v=abs(m.speed),load=clamp(d.throttle*(d.shifting>0?.12:1),0,1)
+  const d=m.drive,v=abs(m.speed),load=clamp(d.throttle*(d.shifting>0?(voices[m.car]?.calm?.7:.12):1),0,1)
   if(d.gear!==this.gear){if(d.gear>0&&this.gear>0)this.own.n.port.postMessage({shift:d.gear>this.gear?1:-1,rpm:d.rpm});this.gear=d.gear}
   const cold=load<.1&&v<2?this.wake(t,m.spec):null
   this.own.n.port.postMessage({redline:m.spec.redline,speed:v,back:d.gear<0,boost:clamp(d.air,0,1),...(cold||{rpm:max(d.rpm,m.spec.idle),load})})
