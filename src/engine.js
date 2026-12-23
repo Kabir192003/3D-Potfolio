@@ -21,7 +21,7 @@ class Engine extends AudioWorkletProcessor{
   // The silencer: four chambers that feed each other. Many soft echoes, no single ringing tone.
   this.box=s.box.map(ms=>new Float32Array(Math.max(8,Math.round(ms*.001*sampleRate))));this.bi=[0,0,0,0];this.bd=[0,0,0,0]
   this.modes=s.modes.map(([hz,q])=>{const w=TAU*hz/sampleRate,a=Math.sin(w)/2/q,k=1+a;return {b:a/k,c:-2*Math.cos(w)/k,d:(1-a)/k,x1:0,x2:0,y1:0,y2:0}})
-  this.a1=this.a2=this.b1=this.b2=this.la=this.lb=this.hl=this.hr=this.l1=this.l2=this.r1=this.r2=this.rap=this.air=this.air2=this.wander=this.sway=0
+  this.a1=this.a2=this.b1=this.b2=this.la=this.lb=this.hl=this.hr=this.l1=this.l2=this.r1=this.r2=this.rap=this.air=this.air2=this.wander=this.sway=this.fan=this.spin=0
  }
  ring(f,x){const y=f.b*(x-f.x2)-f.c*f.y1-f.d*f.y2;f.x2=f.x1;f.x1=x;f.y2=f.y1;f.y1=y;return y}
  shift(way,rpm){
@@ -49,6 +49,8 @@ class Engine extends AudioWorkletProcessor{
    // White noise, and two softer kinds of it.
    const noise=Math.random()*2-1;this.n+=(noise-this.n)*.35;this.n2+=(noise-this.n2)*.06;this.n3+=(noise-this.n3)*.012
    const hz=this.rpm/60,load=this.load
+   // 1 while the engine idles, 0 once it is working: at rest the silencers blend the puffs into a murmur.
+   const rest=Math.min(1,Math.max(0,1-(this.rpm-850)/1000))
    let y=0
    if(s.electric){
     // Permanent magnet motors: the pole passing note, its overtones, the reduction gear and the inverter.
@@ -72,7 +74,7 @@ class Engine extends AudioWorkletProcessor{
      if(s.bank[c]){this.b1+=a;this.b2+=a}else{this.a1+=a;this.a2+=a}
      this.jit[c]=Math.random()*s.jitter
      // Combustion itself knocks on the block. A diesel does so most when it idles.
-     this.rap+=(.35+Math.random()*Math.random()*1.5)*(dead?.2:1)
+     this.rap+=(.7+Math.random()*.5)*(dead?.2:1)
     }
     // The piston then pushes the rest out, and half a turn later draws fresh air in.
     let e=p<0?p+1:p;if(e<.25){const v=Math.sin(e*4*Math.PI)*this.trim[c];if(s.bank[c])flowB+=v;else flowA+=v}else if(e<.5)draw+=Math.sin((e-.25)*4*Math.PI)
@@ -88,15 +90,15 @@ class Engine extends AudioWorkletProcessor{
    const pa=this.pa[i]=a-this.la*s.echo,pb=this.pb[i]=b-this.lb*s.echo,mix=pa*s.sides[0]+pb*s.sides[1]
    const x=this.box,q=this.bi,d=this.bd,o0=x[0][q[0]],o1=x[1][q[1]],o2=x[2][q[2]],o3=x[3][q[3]]
    d[0]+=(o0-d[0])*damp;d[1]+=(o1-d[1])*damp;d[2]+=(o2-d[2])*damp;d[3]+=(o3-d[3])*damp
-   const half=(d[0]+d[1]+d[2]+d[3])*.5,f=s.stay
+   const half=(d[0]+d[1]+d[2]+d[3])*.5,f=s.stay+(s.murmur-s.stay)*rest
    x[0][q[0]]=mix+f*(d[0]-half);x[1][q[1]]=mix+f*(d[1]-half);x[2][q[2]]=pa*s.sides[0]*1.2+f*(d[2]-half);x[3][q[3]]=pb*s.sides[1]*1.2+f*(d[3]-half)
    for(let c=0;c<4;c++)if(++q[c]>=x[c].length)q[c]=0
-   const open=s.open,hum=o0*.5+(o1-o2)*.16
+   const open=s.open*(1-.75*rest),hum=o0*.5+(o1-o2)*.16
    let l=mix*open+(hum+o2*.12)*(1-open),r=mix*open+(hum-o3*.12)*(1-open)
    // Only changes in the flow are heard, and the body and the air take the edge off them.
-   const hp=s.low;this.hl+=(l-this.hl)*hp;this.hr+=(r-this.hr)*hp;l-=this.hl;r-=this.hr
+   const hp=s.low*(1+s.lift*rest);this.hl+=(l-this.hl)*hp;this.hr+=(r-this.hr)*hp;l-=this.hl;r-=this.hr
    if(s.grit){const w=s.grit*(.3+.7*load);l=Math.tanh(l*(1+w))/(1+w*.5);r=Math.tanh(r*(1+w))/(1+w*.5)}
-   const cut=s.dark[0]+(s.dark[1]-s.dark[0])*(.35*revs+.65*load*(.4+.6*revs))
+   const cut=s.dark[0]*(1+s.air*rest)+(s.dark[1]-s.dark[0])*(.35*revs+.65*load*(.4+.6*revs))
    this.l1+=(l-this.l1)*cut;this.l2+=(this.l1-this.l2)*cut;this.r1+=(r-this.r1)*cut;this.r2+=(this.r1-this.r2)*cut
    const strong=(s.idle+(1-s.idle)*Math.pow(load,.8))*(.72+.28*revs)*(1+this.wander)
    l=this.l2*strong;r=this.r2*strong
@@ -105,6 +107,8 @@ class Engine extends AudioWorkletProcessor{
     const hit=this.rap*noise;let m=0;for(const f of this.modes)m+=this.ring(f,hit)
     y+=m*s.tick*(1-.55*load)*(.6+.4*revs)
    }
+   // Fan, belts and pumps: a steady soft rush under everything.
+   this.fan+=(this.n2-this.n3-this.fan)*.07;y+=this.fan*s.fan*(.55+.45*revs)
    // Air drawn in and pushed by the turbo: a soft rush without a clear note.
    this.air+=(this.n-this.air)*s.breath[0];this.air2+=(this.air-this.air2)*.02
    y+=(this.air-this.air2)*s.breath[1]*(.25+.75*load)*load*(.25+.75*revs)*(.65+.35*draw/(n*.16))
@@ -112,7 +116,8 @@ class Engine extends AudioWorkletProcessor{
    if(this.clunk>.004){this.thump+=dt;const w=this.clunk;y+=Math.sin(this.thump*TAU*(52+30*Math.exp(-this.thump*60)))*.16*w*Math.exp(-this.thump*26);if(this.thump>.3)this.clunk=0}
    // Reverse gears are cut straight, so they howl.
    if(g.back)y+=Math.sin((this.knock+=g.speed*118*dt)*TAU)*.012*Math.min(1,g.speed/4)
-   if(g.crank){this.crank+=(172+26*Math.sin(this.time*52))*dt;l*=.5;r*=.5;y+=((this.crank%1)-.5)*.04+this.n*.03}
+   // The starter motor: a soft whirr that labours each time a cylinder is squeezed.
+   if(g.crank){this.crank+=(118+14*Math.sin(this.spin*TAU))*dt;this.spin+=8.5*dt;const c=this.crank*TAU,w=.55+.45*Math.sin(this.spin*TAU);l*=.25;r*=.25;y=y*.3+(Math.sin(c)*.35+Math.sin(c*2+.4)*.3+Math.sin(c*5)*.12+this.fan*9)*.03*w*s.whirr}
    L[k]=(l+y)*s.gain;if(R!==L)R[k]=(r+y)*s.gain
   }
   return true
@@ -132,23 +137,24 @@ const layouts={
 // flow behind it. pipe: echo time of each side in s. echo: how much returns. sides: how loud each side is.
 // box: length of the four chambers of the silencer in ms. stay, damp: how long they sound and how bright.
 // open: how much goes straight through. dark: how much of the treble gets out, at idle and flat out. low: bass cut.
-// tick: how much is heard of the block, with its own tones in modes [Hz, sharpness] and snap. breath: [brightness, loudness]
-// of the intake. idle: loudness at idle compared to full throttle. grit: overtones under load. clunk: how hard
+// tick: how much is heard of the block, with its own tones in modes [Hz, sharpness] and snap. fan: the steady rush around it.
+// murmur: how long the silencer sounds at idle. lift, air: less bass and more treble at idle. breath: [brightness, loudness] of the intake.
+// idle: loudness at idle compared to full throttle. grit: overtones under load. clunk: how hard
 // the gears meet. cut: how long the spark is off in an upshift. crack: the bang that follows. limiter: cuts per second.
 const base={pulse:[.5,3.2],puff:[.3,1],push:.12,echo:.45,sides:[.5,.5],box:[5.1,7.3,9.7,12.1],stay:.62,damp:.3,open:.15,dark:[.05,.2],low:.006,hiss:.12,uneven:.06,rough:.08,jitter:.004,
- tick:0,modes:[],snap:.95,breath:[.2,.1],idle:.3,grit:0,turbo:0,crackle:0,cut:0,crack:0,limiter:14,clunk:.05,gain:1}
+ tick:0,modes:[],snap:.997,fan:.1,murmur:.8,lift:1,air:.5,whirr:1,breath:[.2,.1],idle:.3,grit:0,turbo:0,crackle:0,cut:0,crack:0,limiter:14,clunk:.05,gain:1}
 const voice=(layout,own)=>({...base,...layouts[layout],...own})
 // A family diesel: long pipes, big silencers. A low, soft growl when it pulls, a faint clatter when it idles.
-const block=[[640,3],[1080,3.5],[1720,4],[2650,4]]
-const diesel=(layout,own)=>voice(layout,{pulse:[.9,4.6],puff:[.34,1],push:.2,echo:.16,box:[6.7,9.1,12.7,16.3],stay:.36,damp:.2,open:.42,dark:[.034,.085],low:.004,hiss:.2,tick:.2,modes:block,snap:.962,breath:[.09,.2],idle:.62,turbo:.5,...own})
+const block=[[420,1.1],[820,1.3],[1500,1.2]]
+const diesel=(layout,own)=>voice(layout,{pulse:[.9,4.6],puff:[.34,1],push:.2,echo:.16,box:[6.7,9.1,12.7,16.3],stay:.36,damp:.2,open:.42,dark:[.034,.085],low:.004,hiss:.2,tick:.026,modes:block,snap:.9965,fan:.13,murmur:.84,lift:2.2,air:.6,breath:[.09,.2],idle:.62,turbo:.5,...own})
 const v8=own=>voice('cross',{pulse:[.45,3.4],puff:[.36,1],push:.16,pipe:[.0061,.0074],echo:.36,sides:[.6,.44],box:[4.3,6.1,8.9,11.3],stay:.5,damp:.4,open:.5,dark:[.055,.26],low:.0045,hiss:.16,uneven:.1,rough:.1,jitter:.005,
- tick:.05,modes:[[2300,3],[4100,4]],snap:.93,breath:[.16,.16],idle:.72,grit:1.1,turbo:.4,crackle:.45,cut:.07,crack:.35,clunk:.2,...own})
+ tick:.012,modes:[[900,1.2],[2300,1.4]],snap:.996,fan:.07,murmur:.76,lift:3.4,air:1.1,breath:[.16,.16],idle:.72,grit:1.1,turbo:.4,crackle:.45,cut:.07,crack:.35,clunk:.2,...own})
 export const voices={
  highland:v8({pipe:[.0068,.0079],crackle:.2,gain:.9}),
  g63:v8({gain:1.05}),
  fortuner:diesel('four',{pipe:[.0092,.0092],gain:.86}),
- hilux:diesel('four',{pipe:[.0101,.0101],box:[7.1,9.9,13.1,17.3],tick:.26,gain:.84}),
- everest:diesel('six',{pipe:[.0088,.0091],tick:.12,rough:.06,gain:.92}),
- ranger:diesel('six',{pipe:[.0096,.0099],box:[6.3,9.5,12.1,17.9],tick:.15,gain:.92}),
+ hilux:diesel('four',{pipe:[.0101,.0101],box:[7.1,9.9,13.1,17.3],tick:.031,gain:.84}),
+ everest:diesel('six',{pipe:[.0088,.0091],tick:.02,rough:.06,gain:.92}),
+ ranger:diesel('six',{pipe:[.0096,.0099],box:[6.3,9.5,12.1,17.9],tick:.024,gain:.92}),
  hondae:{electric:true,fire:[0],bank:[0],gain:.17}
 }
