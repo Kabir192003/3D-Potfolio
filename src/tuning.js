@@ -9,10 +9,11 @@ const scale=(list,k)=>list.map(v=>v*k)
 const torque=(c,f)=>{c.torque=c.torque.map(([rpm,nm])=>[rpm,nm*f(rpm/c.redline)])}
 export const parts={
  engine:{name:'Engine',group:'Power',about:'Forged internals, camshafts and valves. More torque and a higher rev limit.',levels:[
-  ['Street cams',9000,c=>rev(c,1.03,1.07)],['Sport internals',21000,c=>rev(c,1.06,1.15)],['Race build',42000,c=>rev(c,1.1,1.25)]]},
- intake:{name:'Intake and exhaust',group:'Power',about:'Moves more air at high revs and saves a little weight.',levels:[
+  ['Street cams',9000,c=>rev(c,1.03,1.07)],['Sport internals',21000,c=>rev(c,1.06,1.15)],['Race build',42000,c=>rev(c,1.1,1.25)]],
+  ev:{name:'Motor',about:'More current and stronger magnets. More torque and a higher top speed of the motor.',levels:['Street map','Sport inverter','Race windings']}},
+ intake:{name:'Intake and exhaust',group:'Power',when:c=>!c.electric,about:'Moves more air at high revs and saves a little weight.',levels:[
   ['Street',5000,c=>{torque(c,r=>1+.05*r);c.mass-=6}],['Sport',12000,c=>{torque(c,r=>1.01+.09*r);c.mass-=11}],['Race',24000,c=>{torque(c,r=>1.02+.14*r);c.mass-=18}]]},
- boost:{name:'Turbocharger',group:'Power',about:'A bigger compressor. Strong in the mid range, slower to build pressure.',levels:[
+ boost:{name:'Turbocharger',group:'Power',when:c=>!c.electric,about:'A bigger compressor. Strong in the mid range, slower to build pressure.',levels:[
   ['Stage 1',15000,c=>boost(c,.12,.05)],['Stage 2',32000,c=>boost(c,.24,.12)],['Stage 3',60000,c=>boost(c,.4,.22)]]},
  tyres:{name:'Tyre compound',group:'Grip',about:'The biggest change to grip. Choose for the surface you race on.',choice:true,levels:[
   ['Sport',8000,c=>rubber(c,1.06,1)],['Semi-slick',19000,c=>rubber(c,1.13,.92)],['Slick',38000,c=>rubber(c,1.22,.8)],
@@ -26,7 +27,8 @@ export const parts={
  weight:{name:'Weight reduction',group:'Handling',about:'A stripped cabin and lighter panels help everywhere.',levels:[
   ['Street',7000,c=>lighten(c,.96)],['Sport',18000,c=>lighten(c,.915)],['Race',40000,c=>lighten(c,.86)]]},
  gearbox:{name:'Gearbox',group:'Drivetrain',about:'Quicker shifts and less loss on the way to the wheels.',levels:[
-  ['Street',5000,c=>{c.shift*=.75;c.efficiency+=.008}],['Sport',12000,c=>{c.shift*=.5;c.efficiency+=.016}],['Race',27000,c=>{c.shift=min(.05,c.shift*.3);c.efficiency+=.025}]]},
+  ['Street',5000,c=>{c.shift*=.75;c.efficiency+=.008}],['Sport',12000,c=>{c.shift*=.5;c.efficiency+=.016}],['Race',27000,c=>{c.shift=min(.05,c.shift*.3);c.efficiency+=.025}]],
+  ev:{name:'Reduction gear',about:'Less loss on the way from the motor to the wheels.'}},
  differential:{name:'Differential',group:'Drivetrain',about:'Sends drive to the wheel that can use it.',levels:[
   ['Sport',6000,c=>{c.lock=max(c.lock,.5)}],['Race',14000,c=>{c.lock=max(c.lock,.68)}]]},
  drive:{name:'Drive conversion',group:'Drivetrain',about:'Change which wheels are driven.',choice:true,levels:[
@@ -34,6 +36,8 @@ export const parts={
  aero:{name:'Aerodynamics',group:'Handling',about:'Splitter and rear wing. Grip that grows with speed, at a small cost in top speed.',levels:[
   ['Street kit',8000,c=>wing(c,.22,.03)],['Race kit',22000,c=>wing(c,.55,.075)]]}
 }
+// The parts a car can take, with the words that suit it.
+export const partsOf=c=>Object.fromEntries(Object.entries(parts).filter(([,p])=>!p.when||p.when(c)).map(([k,p])=>[k,c.electric&&p.ev?{...p,...p.ev,levels:p.levels.map((l,i)=>[p.ev.levels?.[i]??l[0],...l.slice(1)])}:p]))
 function rev(c,redline,power){c.redline*=redline;c.torque=c.torque.map(([rpm,nm],i,a)=>[rpm*mix(1,redline,i/(a.length-1)),nm*mix(1,power,(i/(a.length-1))**.8)])}
 function boost(c,gain,lag){torque(c,r=>1+gain*sqrt(clamp((r-.12)/.4,0,1)));c.lag=c.lag+lag;c.spool=max(.25,min(c.spool,.8)-gain*.2);c.mass+=12}
 function rubber(c,road,loose){c.grip=scale(c.grip,road);c.loose*=loose;c.peak=road>1.1?scale(c.peak,.94):c.peak}
@@ -46,7 +50,7 @@ export const sliders=[
  {id:'pressF',group:'Tyres',name:'Front pressure',unit:v=>(2.2+.7*v).toFixed(2)+' bar',hint:'Lower grips better on loose ground. Higher rolls easier.'},
  {id:'pressR',group:'Tyres',name:'Rear pressure',unit:v=>(2.2+.7*v).toFixed(2)+' bar'},
  {id:'final',group:'Gearing',name:'Final drive',unit:(v,c)=>(c.final*(1+.35*v)).toFixed(2),low:'Top speed',high:'Acceleration',hint:'Shorter gearing accelerates harder and tops out sooner.'},
- {id:'spread',group:'Gearing',name:'Gear spacing',unit:v=>v===0?'Standard':(v>0?'+':'')+round(v*100)+'%',low:'Close',high:'Wide'},
+ {id:'spread',group:'Gearing',name:'Gear spacing',unit:v=>v===0?'Standard':(v>0?'+':'')+round(v*100)+'%',low:'Close',high:'Wide',when:c=>c.gears.length>1},
  {id:'camberF',group:'Alignment',name:'Front camber',unit:v=>(-1.2-1.8*v).toFixed(1)+'°',hint:'A little more negative camber helps mid-corner. Too much costs braking.'},
  {id:'camberR',group:'Alignment',name:'Rear camber',unit:v=>(-1.0-1.8*v).toFixed(1)+'°'},
  {id:'toe',group:'Alignment',name:'Front toe',unit:v=>(-.3*v).toFixed(2)+'°',low:'Stable',high:'Quick turn-in'},
@@ -67,7 +71,7 @@ const copy=c=>({...c,torque:c.torque.map(t=>[...t]),gears:[...c.gears],grip:[...
 export const empty=()=>({parts:{},tune:{}})
 export function fitted(id,{parts:has={}}=empty()){
  const c=copy(cars[id])
- for(const [k,p] of Object.entries(parts)){const l=has[k]|0;if(l>0&&p.levels[l-1])p.levels[l-1][2](c)}
+ for(const [k,p] of Object.entries(parts)){const l=has[k]|0;if(l>0&&p.levels[l-1]&&(!p.when||p.when(c)))p.levels[l-1][2](c)}
  c.limit=c.torque===cars[id].torque?c.limit:c.limit*(1+clamp((peakPower(c)/peakPower(cars[id])-1)*.42,0,.3))
  return c
 }

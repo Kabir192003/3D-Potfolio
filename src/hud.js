@@ -40,7 +40,7 @@ export class Hud{
  }
  drive(m,speed,{hand=false,aux=0}={}){
   const d=m.drive,v=speed*3.6,rev=min(d.rpm,this.top),hot=d.rpm>this.redline*.955
-  this.text('#digits',String(round(this.miles?v*.621371:v)));this.text('#gear',d.gear<0?'R':speed<.4&&!m.throttle?'N':String(d.gear))
+  this.text('#digits',String(round(this.miles?v*.621371:v)));this.text('#gear',d.gear<0?'R':speed<.4&&!m.throttle?'N':m.spec.electric?'D':String(d.gear))
   const a=round((FROM+SWEEP*max(.004,rev/this.top))*2)/2
   if(this.last.rev!==a||this.last.hot!==hot){this.last.rev=a;this.last.hot=hot;const t=this.$('#tach');t.setAttribute('d',arc(R,FROM,a));t.style.stroke=hot?'#ff5427':'#f2f5f6';this.$('#gauge').classList.toggle('red',hot)}
   const lamp=(k,on)=>{if(this.last[k]!==on){this.last[k]=on;this.$('[data-lamp='+k+']').classList.toggle('on',on)}}

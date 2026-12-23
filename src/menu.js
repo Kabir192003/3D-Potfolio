@@ -1,7 +1,7 @@
 // Menus: home, races, garage, map, driver and settings, and the screens before
 // and after a race. Works with mouse, keyboard and gamepad.
 import {cars,groups,garage as choices} from './cars.js'
-import {parts,sliders,simulate,rating,classOf,classes,bars,fitted,empty} from './tuning.js'
+import {partsOf,sliders,simulate,rating,classOf,classes,bars,fitted,empty} from './tuning.js'
 import {races,kinds,track,lengthOf} from './series.js'
 import {types} from './stunts.js'
 import {levels} from './race.js'
@@ -87,7 +87,7 @@ export class Menu{
    for(const q of have)if(!this.group||this.group===q)shelf+=(this.group?'':'<div class="group">'+groups[q]+'</div>')+all.filter(o=>o.v.group===q).sort((x,y)=>x.f.pi-y.f.pi).map(({k,v,f})=>'<button class="line" data-do="car:'+k+'"'+press(k===id)+(k===id?' data-first':'')+'><h3>'+v.name+'</h3>'+badge(f.pi)+'<p>'+v.kind+', '+round(f.power)+' hp'+'</p></button>').join('')
   }
   if(b==='upgrades'){
-   const now=garage.setup[id].parts
+   const now=garage.setup[id].parts,parts=partsOf(cars[id])
    if(this.part){
     const p=parts[this.part],on=now[this.part]|0,base=figures(spec).pi
     shelf='<button class="line" data-do="part:"><h3>← '+p.name+'</h3><p>'+p.about+'</p></button>'+[['Factory',0],...p.levels].map(([n],i)=>{const cost=garage.price(id,this.part,i),pi=figures(garage.preview(id,this.part,i)).pi,d=pi-base;return '<button class="line" data-peek="'+this.part+'.'+i+'" data-do="fit:'+i+'"'+press(i===on)+(i===on?' data-first':'')+'><h3>'+n+'</h3><span class="cost">'+(i===on?'Fitted':cost?credits(cost):'Owned')+'</span><p>'+(i===on?'On the car now':'<span class="'+(d>0?'up':d<0?'down':'')+'">'+(d>0?'+':'')+d+' performance</span>'+(cost>garage.credits?', not enough credits':''))+'</p></button>'}).join('')

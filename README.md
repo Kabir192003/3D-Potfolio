@@ -15,6 +15,7 @@ Choose between five cars in the **Garage** (G). Each has its own engine, gearbox
 | Ford Everest Sport | 9.8 s | 180 km/h | All wheels |
 | Ford Ranger Sport V6 | 9.7 s | 180 km/h | All wheels |
 | Toyota Hilux Revo Prerunner | 10.2 s | 195 km/h | Rear |
+| Honda e Advance | 8.3 s | 145 km/h | Rear, electric |
 
 The times are measured in the game. The garage has twelve kinds of upgrade, nineteen tuning sliders, and paint, finish, wheel and window colours. Parts and sliders change the figures the physics runs on, so a change in the garage is a change on the road.
 

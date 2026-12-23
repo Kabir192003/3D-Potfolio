@@ -18,7 +18,9 @@ export const published={
  fortuner:{hundred:[9.79,.07],top:[180,.02]},
  hilux:{hundred:[9.8,.07],top:[195,.03]},
  ranger:{hundred:[9.79,.07],top:[180,.02]},
- everest:{hundred:[9.8,.08],top:[180,.02]}
+ everest:{hundred:[9.8,.08],top:[180,.02]},
+ // Honda e Advance: the maker's figures, as listed by EV Database.
+ hondae:{hundred:[8.3,.07],top:[145,.02]}
 }
 const m=new Motor(),MPH=.44704
 m.pad='pad'

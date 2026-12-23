@@ -213,6 +213,7 @@ export function effects(car,shaderWater=false){
  for(let j=0;j<34;j++)puff(p.x+rand(-1,1),WATER+.06,p.z+rand(-1,1),pick([0xefffff,0x93f4fa,0xbfffea]),'foam',1+min(1,abs(v.y)*.12))
  ripple(p.x,p.z)
  }
+ let piped=true
  let tails=[-1,1].map(s=>{
  let base=group(car)
  let m=mesh(base,new T.CylinderGeometry(.075,.011,1,8),basic(0xffb37f),-.5,0,0)
@@ -242,7 +243,7 @@ export function effects(car,shaderWater=false){
  q.a.needsUpdate=true;q.obj.material.opacity=sin(v*PI)*.57
  }
  // In sport mode a flame flickers from the exhaust on each upshift.
- for(let q of tails){q.visible=state.boost&&state.gas>.6&&m.drive.shifting>0;q.scale.x=.54+speed*.058+.18*sin(42*t)}
+ for(let q of tails){q.visible=piped&&state.boost&&state.gas>.6&&m.drive.shifting>0;q.scale.x=.54+speed*.058+.18*sin(42*t)}
  if(trail){
  for(let s of [-1,1]){
  let r=V(-m.spec.base/2,-.68,s*m.spec.track/2).applyQuaternion(car.quaternion).add(p),i=s<0?0:1
@@ -331,6 +332,6 @@ export function effects(car,shaderWater=false){
  a=a.filter(v=>v.life>0)
  }
  // Move the exhausts to the current body.
- const wear=({layout:{pipes,flame},extras})=>(extras.flames=tails).forEach((q,i)=>{q.position.set(...pipes[i]);q.scale.setScalar(flame)})
+ const wear=({layout:{pipes,flame},extras})=>(piped=pipes.length>0,extras.flames=tails).forEach((q,i)=>{if(piped)q.position.set(...pipes[i]);q.scale.setScalar(flame)})
  return {update,splash,wear,clear:()=>{wake.clear();haze.clear();stir=when=0;a=[];last=[null,null];[...marks,...ripples].forEach(q=>q.visible=false)}}
 }

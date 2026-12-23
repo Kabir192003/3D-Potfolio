@@ -139,5 +139,5 @@ export const voices={
  hilux:voice('four',{pipe:[.0099,.0099],form:[[70,1,1.4],[210,.55,1.6],[580,.26,1.5]],tone:.46,bright:.4,mute:.6,turbo:.85,rough:.22,ticks:3.6,crackle:0,cut:.16,crack:.1,clunk:.45,gain:.95}),
  everest:voice('six',{pipe:[.0088,.0091],form:[[82,.95,1.5],[246,.5,1.6],[700,.2,1.4]],tone:.42,bright:.38,mute:.64,turbo:.7,rough:.13,ticks:2.6,crackle:0,cut:.13,crack:.1,clunk:.36,gain:.92}),
  ranger:voice('six',{pipe:[.0096,.0099],form:[[78,1,1.5],[234,.55,1.6],[670,.24,1.4]],tone:.48,bright:.42,mute:.58,turbo:.8,rough:.15,ticks:2.9,crackle:0,cut:.13,crack:.12,clunk:.4,gain:.92}),
- plaid:{electric:true,fire:[0],bank:[0],pipe:[.004,.004],form:[],intake:[400,0],uneven:0,box:.01,gain:1.9}
+ hondae:{electric:true,fire:[0],bank:[0],pipe:[.004,.004],form:[],intake:[400,0],uneven:0,box:.01,gain:1.5}
 }
