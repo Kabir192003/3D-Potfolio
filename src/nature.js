@@ -34,7 +34,8 @@ export function ground(){
  vec4 sand=texture2D(noiseMap,p*.157);
  float grain=.53*cloud.x+.28*clod.y+.13*grit.y+.06*sand.w;
  float dist=lane.x+.36*(cloud.y-.5)+.19*(clod.y-.5)+.12*(grit.w-.5);
- float track=abs(dist-1.08);
+ // Two pairs of wheel tracks on a wide trail, one on a narrow one.
+ float track=min(abs(dist+.35),abs(dist-1.25));
  float rut=1.-smoothstep(.07,.24+.53*clod.z,track);
  float lip=1.-smoothstep(.015,.23,abs(track-.43));
  float outer=smoothstep(1.7,3.8,dist);

@@ -1,5 +1,5 @@
 import valley from './valley.json' with {type:'json'}
-import {roads,outposts,outside,transition,approachDistance,coast,relief,villageFootprint} from './mainland.js'
+import {roads,outposts,outside,transition,approachDistance,coast,relief,villageFootprint,register,PAVED,TRAIL} from './mainland.js'
 import {nearest,route,sector,terrainY,softness,siltDepth} from './trail.js'
 import {metroShore,metro,deckAt} from './metromap.js'
 import * as T from 'three'
@@ -44,18 +44,22 @@ function line(points,n,loop=false){
 export const track=line([[-50,70],[-25,70],[-12,81],[-12,102],[-32,118],[-33,146],[-53,154],[-81,146],[-89,125],[-82,111],[-59,111],[-48,107],[-46,98],[-52,91],[-75,91],[-87,83],[-85,73],[-72,69]],310,true)
 export const mountain=line([[126,75],[157,43],[198,25],[224,42],[249,40],[266,75],[246,99],[251,134],[213,150],[184,123],[148,122],[128,101]],480,true)
 const walks=[line([[-44,2],[0,2],[32,2],[60,8],[64,28],[92,54],[126,75]],166),line([[-5,1],[-8,16],[-23,30],[-43,45],[-49,70]],94),line([[-34,30],[25,30],[63,28]],98),line([[24,2],[25,30],[18,56],[47,77]],110),line([[26,30],[18,56],[3,80],[-11,91]],80),line([[-22,17],[16,17],[26,12]],48),line([[-30,149],[4,143],[39,137],[85,115],[127,101]],180),line([[110,64],[88,88],[85,115],[105,150],[153,122]],157),line([[51,77],[86,88]],38),line([[1,83],[4,143]],60)]
-const index=new Map(),key=(x,z)=>Math.floor(x/10)*1000+Math.floor(z/10)
+const index=new Map(),SQUARE=12,key=(x,z)=>Math.floor(x/SQUARE)*1000+Math.floor(z/SQUARE)
 export const roadLines=[]
-// Core streets, through-roads and the switchbacks are paved. Preserve
-// the farm runs and backcountry sprints as unsealed alternatives.
-for(const [i,line] of roads.entries())line.paved??=(i<33&&![5,6,9,12,17,21,25,27,32].includes(i))||i>=54&&i<58
+// Half of the driven width of a road in the old valley: the racing track with its
+// kerbs, two paved lanes with their edge lines, or an unsealed trail.
+export const laneHalf=(n,paved)=>n===0?5.86:paved?PAVED:TRAIL
+// Core streets, through-roads and the switchbacks are paved. The farm runs and
+// backcountry sprints are the unsealed alternatives.
 function addToIndex(n,a){
  const paved=a.paved??[0,1,2,3,4,5,6,8,9].includes(n)
- roadLines.push({n,a,paved,half:a.half,deck:a.deck,metro:a.metro&&!a.spur})
+ roadLines.push({n,a,paved,half:a.half,deck:a.deck,metro:a.metro&&!a.spur,highway:a.highway})
  for(let j=1;j<a.length;j++){
  let p=a[j-1],dx=a[j].x-p.x,dz=a[j].z-p.z,d=dx*dx+dz*dz
- let s={x:p.x,z:p.z,dx,dz,d,n,paved,half:a.half,deck:a.deck&&(a[j-1].z>1046)}
- for(let k=-1;k<=1;k++)for(let l=-1;l<=1;l++){let i=key(p.x+k*10,p.z+l*10);if(!index.has(i))index.set(i,[]);index.get(i).push(s)}
+ // half: from the middle to the edge. extra: how much wider than the lanes the scenery was made for.
+ const half=a.half||p.half||laneHalf(n,paved),extra=p.extra||0
+ let s={line:a,x:p.x,z:p.z,dx,dz,d,n,paved,half,extra,wider:(a[j].extra||0)-extra,deck:a.deck&&(a[j-1].z>1046)}
+ register(index,s,10+max(half-3.95,extra,extra+s.wider),SQUARE,key)
  }
 }
 for(let [n,a] of [track,mountain,...walks,line([[105,150],[108,165],[108,195]],46),route].entries())addToIndex(n,a)
@@ -64,23 +68,32 @@ export function onAsphalt(x,z){
  const list=index.get(key(x,z))
  if(list)for(const q of list){
   if(!q.paved)continue
-  const dx=x-q.x,dz=z-q.z,f=clamp((dx*q.dx+dz*q.dz)/q.d,0,1)
-  if((dx-f*q.dx)**2+(dz-f*q.dz)**2<(q.half?q.half*q.half:q.n===0?26.83:14.44))return true
+  const dx=x-q.x,dz=z-q.z,f=clamp((dx*q.dx+dz*q.dz)/q.d,0,1),edge=q.n===0?5.18:q.half+f*q.wider-.15
+  if((dx-f*q.dx)**2+(dz-f*q.dz)**2<edge*edge)return true
  }
  return false
 }
+// Metres from the edge of the nearest road other than skip, below zero on it. Knows of
+// roads up to six metres away.
+export function roadGap(x,z,skip=null,sealed=false){
+ let best=99
+ for(const q of index.get(key(x,z))||[]){
+  if(q.line===skip||q.deck||sealed&&!q.paved)continue
+  const a=x-q.x,b=z-q.z,f=clamp((a*q.dx+b*q.dz)/q.d,0,1);best=min(best,hypot(a-q.dx*f,b-q.dz*f)-q.half-f*q.wider)
+ }
+ return best
+}
+// Distance to the middle of the nearest road, less what that road has gained in width,
+// so it falls below zero in the middle of a wide one.
 export function distance(x,z,kind=-1){
- let list=index.get(key(x,z)),best=144
+ let list=index.get(key(x,z)),best=12
  if(list)for(let q of list){
  if(kind>=0&&q.n!==kind)continue
  if(survey&&q.n>=100)continue
- let a=x-q.x,b=z-q.z,f=clamp((a*q.dx+b*q.dz)/q.d,0,1)
- best=min(best,(a-q.dx*f)**2+(b-q.dz*f)**2)
- }return sqrt(best)
+ let a=x-q.x,b=z-q.z,f=clamp((a*q.dx+b*q.dz)/q.d,0,1),d=(a-q.dx*f)**2+(b-q.dz*f)**2,e=q.extra+f*q.wider
+ if(best+e>0&&d<(best+e)**2)best=sqrt(d)-e
+ }return best
 }
-// Half of the driven width of a road: the racing track with its kerbs, two paved
-// lanes with their edge lines, or an unsealed trail.
-export const laneHalf=(n,paved)=>n===0?5.86:paved?3.95:2.95
 // Metres of free ground between a point and the edge of the nearest driving lane.
 // Negative inside a lane. Always uses every road, also while the original valley
 // scenery is being surveyed, so nothing can be left standing in a newer road.
@@ -89,7 +102,7 @@ export function room(x,z){
  if(list)for(const q of list){
  if(q.deck)continue
  const a=x-q.x,b=z-q.z,f=clamp((a*q.dx+b*q.dz)/q.d,0,1)
- best=min(best,hypot(a-q.dx*f,b-q.dz*f)-(q.half||laneHalf(q.n,q.paved)))
+ best=min(best,hypot(a-q.dx*f,b-q.dz*f)-q.half-f*q.wider)
  }
  return best
 }
@@ -115,21 +128,21 @@ export function settle(x,z,w=.5,d=.5,r=0,pad=.7){
  }
  return [x,z]
 }
-// Push a point sideways until it is at least `gap` metres from the centre line of every
-// road, so scenery never stands in the drive path or crowds its edge.
+// Push a point sideways until its distance() to every road is at least `gap` metres, so
+// scenery never stands in the drive path or crowds its edge.
 export function clear(x,z,gap){
  for(let pass=0;pass<4;pass++){
  const list=index.get(key(x,z));if(!list)break
- let best=gap*gap,bx=0,bz=0,hit=false
+ let best=gap,bx=0,bz=0,wide=0,hit=false
  for(const q of list){
  if(survey&&q.n>=100)continue
- const a=x-q.x,b=z-q.z,f=clamp((a*q.dx+b*q.dz)/q.d,0,1),px=q.x+q.dx*f,pz=q.z+q.dz*f,d=(x-px)**2+(z-pz)**2
- if(d<best){best=d;bx=px;bz=pz;hit=true}
+ const a=x-q.x,b=z-q.z,f=clamp((a*q.dx+b*q.dz)/q.d,0,1),px=q.x+q.dx*f,pz=q.z+q.dz*f,e=q.extra+f*q.wider,d=hypot(x-px,z-pz)-e
+ if(d<best){best=d;bx=px;bz=pz;wide=e;hit=true}
  }
  if(!hit)break
  let dx=x-bx,dz=z-bz,len=Math.hypot(dx,dz)
  if(len<.01){dx=-list[0].dz;dz=list[0].dx;len=Math.hypot(dx,dz)||1}
- x=bx+dx/len*(gap+.05);z=bz+dz/len*(gap+.05)
+ x=bx+dx/len*(gap+wide+.05);z=bz+dz/len*(gap+wide+.05)
  }
  // Where two roads meet one push can land in the other road. Search outwards for open ground.
  if(distance(x,z)<gap-.1){

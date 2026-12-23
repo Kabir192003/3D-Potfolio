@@ -133,6 +133,7 @@ road([[266,75],[298,75],[323,89],[349,67]])
 road([[104,296],[104,322],[96,345],j(6,0)])
 
 uplands(course,road)
+const country=roads.length
 // The town streets come last, so the numbering of the older roads is stable.
 road(ring,true).paved=true
 for(const line of streets)road(line).paved=true
@@ -157,6 +158,34 @@ for(const {points,half,loop} of cityGrid){
   const line=road(spur);line.paved=line.metro=line.spur=true
  }
 }
+// Coast Highway: two lanes each way. It leaves the city over the east bridge, runs
+// round the whole country between the districts and comes back to the west bridge, so
+// together with the expressway it is one endless loop.
+export const highway=road([
+ [464,1034],[462,1008],[463,950],[462,880],[445,800],[424,715],[441,664],[500,641],[590,652],[690,648],
+ [770,612],[806,535],[806,440],[814,330],[803,215],[800,100],[789,-10],[797,-110],[786,-196],[735,-262],
+ [660,-306],[575,-352],[470,-374],[350,-380],[215,-372],[90,-388],[-40,-381],[-170,-392],[-320,-390],[-460,-396],
+ [-565,-388],[-622,-335],[-634,-240],[-622,-120],[-606,10],[-618,130],[-612,250],[-598,360],[-604,470],[-594,570],
+ [-530,633],[-420,640],[-290,636],[-150,652],[-40,662],[42,704],[94,784],[126,872],[156,955],[170,1006],[172,1029]
+])
+highway.paved=highway.highway=true
+// Half the width of the tarmac or gravel at every point. A country road has two full
+// lanes and a hard strip, a trail two cars side by side, the highway two carriageways.
+// extra is what a road has gained over the lanes the scenery was laid out for; every
+// distance to a road is measured from there, so verges, trees and banks move with it.
+export const PAVED=3.95,TRAIL=2.95,HIGHWAY=11.4
+for(const [i,line] of roads.entries()){
+ if(line.metro)continue
+ line.paved??=(i<33&&![5,6,9,12,17,21,25,27,32].includes(i))||i>=54&&i<58
+ const lane=line.paved?PAVED:TRAIL,gain=line.highway?HIGHWAY-lane:i>=country?0:line.paved?1.75:1.45
+ for(const [k,p] of line.entries()){
+  // Roads narrow where they enter the old valley, the highway where it meets a bridge.
+  const far=max(-120-p.x,p.x-300,-35-p.z,p.z-315)
+  p.extra=gain*smooth(far,0,45)
+  if(line.highway)p.extra=DECKHALF+.05-lane+(HIGHWAY-DECKHALF-.05)*smooth(min(k,line.length-1-k)*1.85,8,90)
+  p.half=lane+p.extra
+ }
+}
 for(const [name,u,v,yaw,side,about] of [
  [metro.name,0,-30,1,13,'The scramble crossing in the heart of the city. Towers and neon all around, the expressway two blocks west and east.'],
  ['Old Hoshimi',-492,490,1,8.2,'Tiled roofs, narrow lanes and power lines. The five-storey pagoda stands one block north-east.'],
@@ -174,31 +203,45 @@ export function region(x,z){
  }
  return area
 }
-const grid=new Map(),cell=(x,z)=>floor(x/14)*1000+floor(z/14)
-const passCells=new Map()
-function register(map,seg,r){
- const {x,z}=seg
- for(let u=-r;u<=r;u++)for(let v=-r;v<=r;v++){
-  const key=cell(x+u*14,z+v*14)
-  if(!map.has(key))map.set(key,[])
-  map.get(key).push(seg)
+// Road pieces by map square. A square lists every piece that comes within reach of it.
+const SQUARE=14
+const cell=(x,z)=>floor(x/SQUARE)*1000+floor(z/SQUARE)
+export function register(map,seg,reach,size=SQUARE,key=cell){
+ const {x,z,dx,dz}=seg,l=dx*dx+dz*dz||1,far=reach+size*.7072
+ for(let u=floor((min(x,x+dx)-reach)/size);u<=floor((max(x,x+dx)+reach)/size);u++)for(let v=floor((min(z,z+dz)-reach)/size);v<=floor((max(z,z+dz)+reach)/size);v++){
+  const a=(u+.5)*size-x,b=(v+.5)*size-z,t=clamp((a*dx+b*dz)/l,0,1);if((a-t*dx)**2+(b-t*dz)**2>far*far)continue
+  const k=key(a+x,b+z);if(!map.has(k))map.set(k,[]);map.get(k).push(seg)
  }
 }
+const grid=new Map(),passCells=new Map(),highCells=new Map(),BANK=30
 for(const line of roads)if(!line.metro||line.spur)for(let i=1;i<line.length;i++){
- const a=line[i-1],b=line[i],dx=b.x-a.x,dz=b.z-a.z
- const seg={x:a.x,z:a.z,y:a.y,dy:b.y-a.y,dx,dz,inv:1/(dx*dx+dz*dz)}
- register(grid,seg,1)
- if(a.y>.01||b.y>.01)register(passCells,seg,2)
+ const a=line[i-1],b=line[i],dx=b.x-a.x,dz=b.z-a.z,extra=a.extra||0
+ const seg={x:a.x,z:a.z,a,b,y:a.y,dy:b.y-a.y,dx,dz,inv:1/(dx*dx+dz*dz),extra,wider:(b.extra||0)-extra}
+ register(grid,seg,12+max(extra,extra+seg.wider))
+ if(line.highway)register(highCells,seg,BANK+HIGHWAY)
+ else if(a.y>.01||b.y>.01)register(passCells,seg,22)
 }
+// Distance to the nearest road, less what that road has gained in width.
 export function approachDistance(x,z){
  const list=grid.get(cell(x,z))
  if(!list)return 12
- let best=144
+ let best=12
  for(const s of list){
-  const u=x-s.x,v=z-s.z,t=clamp((u*s.dx+v*s.dz)*s.inv,0,1)
-  best=min(best,(u-t*s.dx)**2+(v-t*s.dz)**2)
+  const u=x-s.x,v=z-s.z,t=clamp((u*s.dx+v*s.dz)*s.inv,0,1),d=(u-t*s.dx)**2+(v-t*s.dz)**2,e=s.extra+t*s.wider
+  if(best+e>0&&d<(best+e)**2)best=Math.sqrt(d)-e
  }
- return Math.sqrt(best)
+ return best
+}
+// The highway is level from edge to edge and rises gently. The country falls or climbs
+// to it over a grassy bank.
+function graded(x,z,base){
+ const list=highCells.get(cell(x,z));if(!list||highway.level!==true)return base
+ let best=1e9,y=0,half=0
+ for(const s of list){
+  const u=x-s.x,v=z-s.z,t=clamp((u*s.dx+v*s.dz)*s.inv,0,1),d=(u-t*s.dx)**2+(v-t*s.dz)**2
+  if(d<best){best=d;y=s.a.y+t*(s.b.y-s.a.y);half=s.a.half+t*(s.b.half-s.a.half)}
+ }
+ return y+(base-y)*smooth(Math.sqrt(best)-half,1.4,BANK)
 }
 function hollow(x,z,a,b,w,h){
  const u=(x-a)/w,v=(z-b)/h
@@ -400,7 +443,7 @@ export function relief(x,z,d,s){
  const form=blend>.2?landform(x,z,s)*blend:0
  const hills=max(0,form+line+rough*(.7+min(line/24,1.35))*smooth(max(-120-x,x-300,-35-z,z-315),0,28))
  const shoreFade=smooth(s,0,27)
- const top=transition(x,z,d,s,hills*(shoreFade+(1-shoreFade)*(1-smooth(d,5,12))))
+ const top=graded(x,z,transition(x,z,d,s,hills*(shoreFade+(1-shoreFade)*(1-smooth(d,5,12)))))
  if(z<985||z>1130)return top
  // Keep the ground below the approach of the bridges.
  const k=z>1020?deckAt(x,z):null,below=k&&k.gap<9&&d>4.5?min(top,k.y-.22-.6*smooth(d,4.5,12)+5*smooth(k.gap,1.5,9)):top
@@ -409,4 +452,12 @@ export function relief(x,z,d,s){
  // then drops away under the span.
  const met=below+(q.y-.03-below)*(1-smooth(q.gap,.6,24))*smooth(q.r,-7,0)*(1-smooth(q.r,14,30))
  return met+(min(met,below,q.y-.43)-met)*smooth(q.r,9,13)*(1-smooth(q.gap,.5,1.6))
+}
+// Survey the highway: the ground it crosses, smoothed until no slope is steeper than
+// about one in eighteen and no crest unsettles a fast car.
+{
+ const n=highway.length,ends=[BRIDGE[1],BRIDGE[0]]
+ let y=highway.map((p,i)=>i<14?ends[0]:i>n-15?ends[1]:max(3.4,relief(p.x,p.z,0,30)))
+ for(let k=0;k<420;k++){const o=y;y=o.map((v,i)=>i<8?ends[0]:i>n-9?ends[1]:(o[i-1]+2*v+o[i+1])/4+.04*(o[max(0,i-4)]+o[min(n-1,i+4)]-2*v))}
+ highway.forEach((p,i)=>{p.y=y[i]});highway.level=true
 }
