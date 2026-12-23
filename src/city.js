@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {sampleLand,distance,solid,room} from './land.js'
+import {sampleLand,solid,room,roomFor} from './land.js'
 import {scene} from './art.js'
 import {Masonry,villageMaterial,windowBay,awning,door,signOf} from './village-models.js'
 import {city,blocks,plaza,precinct,ring,streets,cityPoint,cityLocal,townGround} from './citymap.js'
@@ -240,6 +240,8 @@ export function buildCity(reserve,plant){
  const model=spec=>{const k=JSON.stringify(spec);if(!cache.has(k))cache.set(k,[casa(spec),casa(spec,true)]);return cache.get(k)}
  let lastPaint=-1,shopNo=0
  function erect(q,spec,x,z,r,lift=0){
+  // The ring road rounds the corners of the outer blocks. Leave those open.
+  if(roomFor(x,z,spec.w,D,r)<.9)return
   const m=model(spec),c=cos(r),s=sin(r)
   let low=1e9,high=-1e9
   for(const a of [-.5,0,.5])for(const b of [-.5,0,.5]){const y=sampleLand(x+c*a*spec.w+s*b*D,z-s*a*spec.w+c*b*D);low=min(low,y);high=max(high,y)}
@@ -385,11 +387,12 @@ const inside=(b,x,z,pad)=>{const c=cos(b.r),s=sin(b.r),u=x-b.x,v=z-b.z;return ab
 function slab(q,u0,u1,v0,v1){
  const nu=max(1,round((u1-u0)/3)),nv=max(1,round((v1-v0)/3)),at=(i,j,h)=>{const [x,z]=cityPoint(u0+(u1-u0)*i/nu,v0+(v1-v0)*j/nv);return [x,sampleLand(x,z)+h,z]}
  const su=(u1-u0)/nu,sv=(v1-v0)/nv
+ const dry=(i,j)=>{const p=at(i,j,0);return room(p[0],p[2])>.15}
  for(const g of [q.near,q.far]){
-  for(let j=0;j<nv;j++)for(let i=0;i<nu;i++)g.quad(0xb9a88f,PAVING,at(i,j+1,.12),at(i+1,j+1,.12),at(i+1,j,.12),at(i,j,.12),su,-sv,i*su,-j*sv)
+  for(let j=0;j<nv;j++)for(let i=0;i<nu;i++)if(dry(i,j)&&dry(i+1,j)&&dry(i,j+1)&&dry(i+1,j+1))g.quad(0xb9a88f,PAVING,at(i,j+1,.12),at(i+1,j+1,.12),at(i+1,j,.12),at(i,j,.12),su,-sv,i*su,-j*sv)
   const kerb=(a,b,c,d)=>g.quad(0x9c8f7d,ASHLAR,a,b,c,d,3,.4)
-  for(let i=0;i<nu;i++){kerb(at(i,nv,-.3),at(i+1,nv,-.3),at(i+1,nv,.12),at(i,nv,.12));kerb(at(i+1,0,-.3),at(i,0,-.3),at(i,0,.12),at(i+1,0,.12))}
-  for(let j=0;j<nv;j++){kerb(at(nu,j+1,-.3),at(nu,j,-.3),at(nu,j,.12),at(nu,j+1,.12));kerb(at(0,j,-.3),at(0,j+1,-.3),at(0,j+1,.12),at(0,j,.12))}
+  for(let i=0;i<nu;i++)if(dry(i,0)&&dry(i+1,0)&&dry(i,nv)&&dry(i+1,nv)){kerb(at(i,nv,-.3),at(i+1,nv,-.3),at(i+1,nv,.12),at(i,nv,.12));kerb(at(i+1,0,-.3),at(i,0,-.3),at(i,0,.12),at(i+1,0,.12))}
+  for(let j=0;j<nv;j++)if(dry(0,j)&&dry(0,j+1)&&dry(nu,j)&&dry(nu,j+1)){kerb(at(nu,j+1,-.3),at(nu,j,-.3),at(nu,j,.12),at(nu,j+1,.12));kerb(at(0,j,-.3),at(0,j+1,-.3),at(0,j+1,.12),at(0,j,.12))}
  }
 }
 export function cityView(pos){

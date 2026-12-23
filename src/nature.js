@@ -12,7 +12,7 @@ import {climate,climateGLSL} from './climate.js'
 import {ground as country,biomeAt} from './biomes.js'
 import {air,skyGLSL} from './sky.js'
 import {seaMaterial} from './water.js'
-import {axle} from './motor.js'
+import {axle,size,gauge} from './motor.js'
 import * as T from 'three'
 import {sampleLand,V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,solid,groundGeometry,approach,stops,green,shore,clamp,distance,WATER,smooth,room,settle} from './land.js'
 import {scene,batch,box,cyl,mesh,rock,beam,group,wood,ink,cream,red,animations,mat,blob} from './art.js'
@@ -162,14 +162,15 @@ export function tree(x,z,size=1,kind=1,base){
  // Keep the grandstand and its view of the start line open.
  if(terrace(x,z))z-=9;
  [x,z]=settle(x,z,.35*size,.35*size,0,.95+1.3*size)
- const y=base??height(x,z),s=size
+ // Full-grown: cherries reach 7 m and the broadleaves and pines 10 m.
+ const y=base??height(x,z),s=size*1.25
  const sakura=kind===2||kind===6||kind===7
  if(sakura)cherries.push({x,y,z,s})
  occupied.push([x,z])
  plantFar(kind?[0,0,2,3,4,0,2,2][kind]:5,x,y,z,s*(kind?1:.86),1,VALLEY)
  const limbs=detailed&&kind?new Branches(x,y,z,s):null
  if(!limbs)finish(cyl(batch,0x73523c,x,y+1.34*s,z,.17*s,2.83*s,9,.087*s),4)
- solid(x,y,z,.35*s,3.55*s,.35*s)
+ solid(x,y,z,.35*size,3.55*s,.35*size)
  if(!kind){
  if(detailed){
  pine(x,y,z,s)
@@ -545,7 +546,7 @@ export class Meadow{
   const pts=q.m.geometry.attributes.position.array
   for(let k=0;k<q.size;k++){
    const x=pts[k*18+6],z=pts[k*18+8],dx=x-p.x,dz=z-p.z
-   if(abs(dx*f.x+dz*f.z)>axle+.3||abs(abs(dx*f.z-dz*f.x)-.94)>.415)continue
+   if(abs(dx*f.x+dz*f.z)>axle*size+.25||abs(abs(dx*f.z-dz*f.x)-1.092*gauge)>.37)continue
    let blade=q.cuts.get(k)
    if(!blade){
     blade={x,z,index:k*6,chunk:q,down:-Infinity}

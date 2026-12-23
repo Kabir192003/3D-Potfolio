@@ -10,7 +10,7 @@ export const alpha=(hz,dt)=>1-exp(-hz*Math.max(0,dt))
 // suspension travel. There are no speed-dependent FOV or boom changes.
 export class RearCamera {
  constructor(){
-  this.angle=0;this.y=0;this.pitch=.150
+  this.angle=0;this.y=0;this.pitch=.118
   this.reset()
   try{
    const p=JSON.parse(localStorage.getItem('coastal.chase.v1'))
@@ -36,11 +36,13 @@ export class RearCamera {
   const yaw=this.angle+this.yaw,x=sin(yaw),z=cos(yaw)
   const behind=ground(pos.x+12*x,pos.z+12*z)
   const road=ground(pos.x,pos.z)
-  const tilt=.150+clamp(atan2(behind-road,12),-.07,.203)
+  const tilt=.118+clamp(atan2(behind-road,12),-.07,.203)
   this.pitch=snap?tilt:this.pitch+(tilt-this.pitch)*alpha(3.9,dt)
   this.y=snap?pos.y:this.y+(pos.y-this.y)*alpha(13,dt)
-  const h=this.y+1.52
-  const arm=10.6*this.zoom
+  // Eye level sits a little above the roof of a life-size car, close enough
+  // that kerbs, doors and trees keep their real scale around it.
+  const h=this.y+1.12
+  const arm=8.2*this.zoom
   let pitch=clamp(this.pitch+this.tilt,.07,1.31)
   // A low user-set angle can look through a cut bank on the mountain.
   // Lift only enough to clear the terrain and retain the saved angle.
@@ -83,7 +85,7 @@ export function clearView(scene,camera,truck){
       float u=dot(rearPoint-rearFocus,delta)/max(dot(delta,delta),.001);
       if(u>.093&&u<1.1){
        float edge=distance(rearPoint,rearFocus+delta*u);
-       float fade=smoothstep(.78,1.,u)+1.-smoothstep(1.62,2.77,edge);
+       float fade=smoothstep(.78,1.,u)+1.-smoothstep(1.35,2.3,edge);
        float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
        if(fade>noise)discard;
       }
@@ -95,7 +97,7 @@ export function clearView(scene,camera,truck){
  }
  scene.traverse(patch)
  scene.addEventListener('childadded',e=>e.child.traverse(patch))
- return on=>{active.value=on?1:0;eye.value.copy(camera.position);focus.value.copy(truck.position);focus.value.y+=.46}
+ return on=>{active.value=on?1:0;eye.value.copy(camera.position);focus.value.copy(truck.position);focus.value.y+=.3}
 }
 
 export function preferences(){

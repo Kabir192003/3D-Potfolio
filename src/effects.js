@@ -1,5 +1,5 @@
 import {wake} from './waves.js'
-import {axle,extension} from './motor.js'
+import {axle,extension,size,gauge,seat} from './motor.js'
 import * as T from 'three'
 import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,clamp,smooth,tide,WATER,visibleHeight,onBridge} from './land.js'
 import {scene,mesh,group,lights,windows,beacons,glow,basic,cream} from './art.js'
@@ -125,7 +125,7 @@ export class Daylight {
 export function contactShadows({car,shade,wheels,extras},road){
  for(const [i,w] of wheels.entries()){
   const patch=extras.footprints[i]
-  const c=patch.position.copy(w.position).applyQuaternion(car.quaternion).add(car.position)
+  const c=patch.position.set(w.position.x*size,w.position.y*size+seat,w.position.z*gauge).applyQuaternion(car.quaternion).add(car.position)
   const base=visibleHeight(c.x,c.z)
   patch.material.opacity=.93*(1-smooth(c.y-base,.65,1.2))
   patch.visible=base>WATER&&patch.material.opacity>.01
@@ -161,7 +161,7 @@ export function effects(car,shaderWater=false){
  ripple(p.x,p.z)
  }
  let tails=[-1,1].map(s=>{
- let base=group(car,-2-extension,.11,s*.72)
+ let base=group(car,(-2-extension)*size,.11*size+seat,s*.72*gauge);base.scale.setScalar(size)
  let m=mesh(base,new T.CylinderGeometry(.075,.011,1,8),basic(0xffb37f),-.5,0,0)
  m.rotation.z=-PI/2;glow(base,-.15,0,0,1.36,0xff1837);return base
  })
@@ -190,7 +190,7 @@ export function effects(car,shaderWater=false){
  for(let q of tails){q.visible=state.boost&&state.gas>0&&speed>4;q.scale.x=.54+speed*.058+.18*sin(42*t)}
  if(trail){
  for(let s of [-1,1]){
- let r=V(-axle,-.68,s*1.092).applyQuaternion(car.quaternion).add(p),i=s<0?0:1
+ let r=V(-axle*size,-.68,s*1.092*gauge).applyQuaternion(car.quaternion).add(p),i=s<0?0:1
  const kind=m.contacts.find(c=>c.i===i*2)?.kind
  const slush=kind==='slush',wet=slush||kind==='mud'
  r.y=visibleHeight(r.x,r.z)+.065

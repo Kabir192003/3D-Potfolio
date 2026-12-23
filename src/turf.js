@@ -8,7 +8,7 @@ import {air} from './sky.js'
 import {shelter} from './materials.js'
 import {scene} from './art.js'
 import {detailLayer} from './detail.js'
-import {axle} from './motor.js'
+import {axle,size,gauge} from './motor.js'
 
 // Real blades instead of painted tufts. The ground around the camera is kept in
 // a small scrolling map (height, cover, length), so the GPU can root hundreds of
@@ -228,7 +228,8 @@ export class Turf{
   if(!ground||this.i===undefined)return 0
   const p=car.position,f=V(1,0,0).applyQuaternion(car.quaternion)
   let hits=0
-  const r=ceil((axle+.6)/mark),ci=Math.round(p.x/mark),cj=Math.round(p.z/mark)
+  const reach=axle*size,track=1.092*gauge
+  const r=ceil((reach+.6)/mark),ci=Math.round(p.x/mark),cj=Math.round(p.z/mark)
   if(this.mi!==undefined&&(abs(ci-this.mi)>M/2||abs(cj-this.mj)>M/2))this.marks.fill(-1e4)
   // Cells that wrap around to a new place start out untouched.
   else if(this.mi!==undefined)for(let b=0;b<M;b++)for(const [now,was,row] of [[ci,this.mi,false],[cj,this.mj,true]]){
@@ -238,7 +239,7 @@ export class Turf{
   this.mi=ci;this.mj=cj
   for(let j=cj-r;j<=cj+r;j++)for(let i=ci-r;i<=ci+r;i++){
    const x=i*mark+mark/2,z=j*mark+mark/2,dx=x-p.x,dz=z-p.z
-   if(abs(dx*f.x+dz*f.z)>axle+.3||abs(abs(dx*f.z-dz*f.x)-.94)>.24)continue
+   if(abs(dx*f.x+dz*f.z)>reach+.25||abs(abs(dx*f.z-dz*f.x)-track)>.2)continue
    const k=wrap(j,M)*M+wrap(i,M),g=this.data[4*(wrap(Math.round(z/cell),N)*N+wrap(Math.round(x/cell),N))+1]
    if(t-this.marks[k]>14&&g>.15)hits++
    this.marks[k]=t

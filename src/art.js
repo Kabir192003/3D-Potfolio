@@ -7,7 +7,7 @@ import {FontLoader} from 'three/addons/loaders/FontLoader.js'
 import {TextGeometry} from 'three/addons/geometries/TextGeometry.js'
 import letters from 'three/examples/fonts/helvetiker_bold.typeface.json' with {type:'json'}
 import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,solid,props,settle} from './land.js'
-import {wheelPositions,axle,extension} from './motor.js'
+import {wheelPositions,axle,extension,size,gauge,tread,seat} from './motor.js'
 export const scene=new T.Scene(),batch=new T.Group(),animations=[],lights=[],windows=[],beacons=[V(-11.15,4.92,-4.249)],ink=0x20343c,red=0xff4121,cream=0xe9e0c9,wood=0x8a6647,teal=0x12514e
 scene.background=new T.Color(0xffdfaa);scene.fog=new T.Fog(0xffdfaa,51,108)
 const unit=new T.BoxGeometry(),stone=new T.DodecahedronGeometry(1,0),mats=new Map(),font=new FontLoader().parse(letters)
@@ -100,22 +100,23 @@ export function sign(){
 }
 export function lamp(x,z,small=false){
  [x,z]=settle(x,z,.32,.32,0,.62)
- let y=height(x,z),g=group(batch,x,y,z),h=small?1.12:3.1
- cyl(g,ink,0,.24,0,.26,.48,8,.17);cyl(g,ink,0,h*.48,0,.096,h*.95,8,.065)
- box(g,ink,0,h-.3,0,.55,.09,.55);box(g,ink,0,h+.3,0,.62,.09,.62)
- for(let a of [-1,1])for(let b of [-1,1])box(g,ink,a*.22,h,b*.22,.05,.67,.05)
- cyl(g,ink,0,h+.47,0,.53,.27,4,.09).rotation.y=PI/4;cyl(g,0xf3973b,0,h+.64,0,.062,.13)
- let bulb=box(scene,basic(0xffda76),x,h+y,z,.405,.58,.405),halo=glow(scene,x,h+y,z+.16,3.8,0xff9439),pool=blob(scene,x,y+.075,z,6,6,.1,0xff8627)
+ let y=height(x,z),h=small?1.12:3.5,g=group(batch,x,y,z),k=small?.5:.62,head=group(g,0,h,0);head.scale.setScalar(k)
+ cyl(g,ink,0,.2,0,small?.1:.19,.4,8,small?.07:.11);cyl(g,ink,0,h*.48,0,small?.05:.075,h*.95,8,small?.04:.05)
+ box(head,ink,0,-.3,0,.55,.09,.55);box(head,ink,0,.3,0,.62,.09,.62)
+ for(let a of [-1,1])for(let b of [-1,1])box(head,ink,a*.22,0,b*.22,.05,.67,.05)
+ cyl(head,ink,0,.47,0,.53,.27,4,.09).rotation.y=PI/4;cyl(head,0xf3973b,0,.64,0,.062,.13)
+ let bulb=box(scene,basic(0xffda76),x,h+y,z,.405*k,.58*k,.405*k),halo=glow(scene,x,h+y,z+.16*k,small?2:3,0xff9439),pool=blob(scene,x,y+.075,z,6,6,.1,0xff8627)
  pool.material.blending=T.AdditiveBlending;lights.push({bulb,halo,pool,pos:bulb.position})
  solid(x,y,z,.32,h+.4,.32)
 }
 export function crate(x,z,n=1,cone=false){
- const w=cone?.58:1.04,h=cone?.92:1.04
+ const w=cone?.47:1.04,h=cone?.74:1.04
  ;[x,z]=settle(x,z,w,w,0,.5)
  const y=height(x,z)
  for(let i=0;i<n;i++){
- let g=group(scene,x,y+h*(i+.5)+.02,z)
+ let outer=group(scene,x,y+h*(i+.5)+.02,z),g=cone?group(outer):outer
  if(cone){
+ g.scale.setScalar(.8)
  box(g,ink,0,-.415,0,.59,.09,.59)
  for(let j=0;j<4;j++)cyl(g,j===2?cream:red,0,-.27+j*.2,0,.256-j*.05,.2,9,.206-j*.05)
  }else{
@@ -126,7 +127,7 @@ export function crate(x,z,n=1,cone=false){
  for(let a of [-1,1])for(let b of [-1,1])box(v,0x75463b,a*.427,b*.427,.539,.068,.068,.018)
  }for(let j=-2;j<3;j++)box(g,0xc96b31,j*.195,.506,0,.18,.04,.94)
  }
- compact(g);props.push([g,w,h,cone?1.05:6.7,cone?'cone':'crate'])
+ compact(outer);props.push([outer,w,h,cone?1.05:6.7,cone?'cone':'crate'])
  }
 }
 // Combine rigid, opaque parts in object coordinates without merging steering,
@@ -199,11 +200,13 @@ function tyre(w,s){
  compact(w);joinFinish(w,alloy)
 }
 export function buildCar(){
- const car=group(scene),body=group(car),wheels=[],lights=[],signals=[]
+ const car=group(scene),chassis=group(car,0,seat,0),body=group(chassis),wheels=[],lights=[],signals=[]
  const paint=vehicleFinish(0xe43415,'paint'),shadow=0x85151a,glass=vehicleFinish(0x0e2131,'glass')
- const shade=blob(scene,0,.05,0,7.6+2*extension,5.15,.85,0x151219),reverse=[],struts=[],splatter=group(car)
+ const shade=blob(scene,0,.05,0,7.6+2*extension,5.15,.85,0x151219),reverse=[],struts=[],splatter=group(chassis)
+ chassis.scale.set(size,size,gauge);shade.scale.set(size,gauge,1)
  const footprints=wheelPositions.map(()=>{
   const patch=blob(scene,0,0,0,1.88,1.49,.9,0x08070b)
+  patch.scale.set(size,gauge,1)
   patch.material.polygonOffset=true
   patch.material.polygonOffsetFactor=-1
   patch.material.polygonOffsetUnits=-2
@@ -341,7 +344,7 @@ export function buildCar(){
  }
  // Spare wheel, bed rack, intake, winch, tow line and flexible radio whip.
  const spare=group(rear,-2.286,.882,0);spare.rotation.y=-PI/2
- tyre(spare,1)
+ tyre(spare,1);spare.scale.setScalar(.86)
  for(let x of [-1.484-extension,-.893-extension,.54+extension])box(body,trim,x,1.796,0,.085,.081,1.66)
  cyl(rear,0xba7c41,-1.211,1.84,0,.155,1.42,24).rotation.x=PI/2
  for(let s of [-1,1]){
@@ -360,7 +363,7 @@ export function buildCar(){
  box(nose,rubber,2.32,.109,0,.024,.155,.699)
  for(let i=-4;i<=4;i++)box(nose,0xac9f8c,2.338,.109,.068*i,.026,.116,.039)
  label(rear,'CD 19',-2.281,.119,0,.608,.197,'#191a26','#ffb438').rotation.y=-PI/2
- const whip=group(car,-1.556-extension,1.831,-.8)
+ const whip=group(chassis,-1.556-extension,1.831,-.8)
  cyl(whip,rubber,0,.395,0,.018,.79,6)
  cyl(whip,brass,0,.82,0,.028,.091,6)
  compact(body)
@@ -369,9 +372,9 @@ export function buildCar(){
  const mud=splatter.children[0]
  mud.material=mud.material.clone();mud.material.transparent=true;mud.castShadow=false
  for(let [x,z] of wheelPositions){
- const w=group(car,x,-.16,z)
+ const w=group(chassis,x,-.16,z);w.scale.setScalar(tread)
  tyre(w,Math.sign(z));wheels.push(w)
- struts.push(cyl(car,brass,x,0,z*.755,.088,1,7))
+ struts.push(cyl(chassis,brass,x,0,z*.755,.088,1,7))
  }
- return {car,body,shade,wheels,lights,signals,aux:{lens:auxLens},extras:{paint,whip,struts,reverse,mud,footprints,drivingLights,rearLights}}
+ return {car,chassis,body,shade,wheels,lights,signals,aux:{lens:auxLens},extras:{paint,whip,struts,reverse,mud,footprints,drivingLights,rearLights}}
 }
