@@ -1,10 +1,10 @@
 // The garage: choosing a car, its data sheet, and the dial that matches it.
-import {cars} from './cars.js'
+import {cars,garage} from './cars.js'
 const key='coastal.car.v1'
 export const savedCar=(asked)=>{
- if(cars[asked])return asked
- try{const id=localStorage.getItem(key);if(cars[id])return id}catch{}
- return 'highland'
+ if(garage.includes(asked))return asked
+ try{const id=localStorage.getItem(key);if(garage.includes(id))return id}catch{}
+ return 'g63'
 }
 export const saveCar=id=>{try{localStorage.setItem(key,id)}catch{}}
 const drive=c=>c.split===1?'Front':c.split===0?'Rear':'All wheels'

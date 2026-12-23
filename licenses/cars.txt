@@ -1,8 +1,10 @@
 Car models, simplified, regrouped and repainted for this game.
 Used under the Creative Commons Attribution 4.0 International licence.
 https://creativecommons.org/licenses/by/4.0/
-"Mini Cooper S" by cenobyte, also the tyre texture | https://sketchfab.com/3d-models/b262744901a04cda823f17289d1a4847
+Tyre texture from "Mini Cooper S" by cenobyte | https://sketchfab.com/3d-models/b262744901a04cda823f17289d1a4847
 "Mercedes G-class 2018" by Burak Ozkan (arquitectoos) | https://sketchfab.com/3d-models/d3ae2fdd64d143ecb0b6e92b5be682e6
-"PICKUP FORD RAPTOR R" by Akashi (akashi.3d) | https://sketchfab.com/3d-models/4488b718abbb43c793b19ff30d3f703a
-"Lamborghini Huracan Evo" by Ricardo_PG (RickPG001) | https://sketchfab.com/3d-models/f72666fc65d548798482044124286642
+"Toyota Fortuner 2021" by Asadawut.Kaewma | https://sketchfab.com/3d-models/a70b997f11b7482e9affbf318a508f85
+"Ford Everest Sport 2023" by Asadawut.Kaewma | https://sketchfab.com/3d-models/c37bec0353a94f90a3acbe09ceb3aecf
+"Ford Ranger Next-Gen 2023 Sport" by Asadawut.Kaewma | https://sketchfab.com/3d-models/e93ac097ee9a46a4a9decca9aceed03c
+"Toyota Hilux Revo Prerunner 2021" by Asadawut.Kaewma | https://sketchfab.com/3d-models/04ae6d8e07e84f55a9e1d7e3261be171
 The vehicle names and shapes belong to their makers. This game is not affiliated with or endorsed by them.

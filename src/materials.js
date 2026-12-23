@@ -161,7 +161,9 @@ const reflections=`uniform samplerCube probe;uniform bool hasProbe;uniform vec3 
   }else if(run<60.)ray=at+R*run-probeAt;
   // Close to the car the road lies in its shadow.
   shade=mix(.16,1.,smoothstep(.0,1.7,run*length(R.xz)));
-  return (blur<.01?textureCube(probe,ray).rgb:textureLod(probe,ray,blur).rgb)*shade;
+  // Where the surface bends quickly, one pixel shows a wide part of the surroundings.
+  float spread=log2(1.+90.*max(length(dFdx(R)),length(dFdy(R))));
+  return textureLod(probe,ray,max(blur,spread-.6)).rgb*shade;
  }
 `
 export function vehicleFinish(color,kind){
@@ -179,7 +181,9 @@ export function vehicleFinish(color,kind){
  mat.customProgramCacheKey=()=>kind
  mat.onBeforeCompile=s=>{
   Object.assign(s.uniforms,air,{probe,hasProbe},mirrorSpace,look)
-  s.fragmentShader=skyGLSL+reflections+(look?'uniform float gloss,mirror,flipping,haze;uniform vec3 flip;':'')+'\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+  // Very small triangles would otherwise take their direction from beside themselves and sparkle.
+  s.vertexShader=s.vertexShader.replace('#include <normal_pars_vertex>','centroid varying vec3 vNormal;')
+  s.fragmentShader=skyGLSL+reflections+(look?'uniform float gloss,mirror,flipping,haze;uniform vec3 flip;':'')+'\n'+s.fragmentShader.replace('#include <normal_pars_fragment>','centroid varying vec3 vNormal;').replace('#include <opaque_fragment>',`
    vec3 eye=normalize(vViewPosition);
    float facing=clamp(dot(eye,normal),0.,1.),slant=1.-facing;
    vec3 R=inverseTransformDirection(reflect(-eye,normal),viewMatrix),N=inverseTransformDirection(normal,viewMatrix);

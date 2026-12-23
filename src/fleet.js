@@ -43,7 +43,7 @@ export class Fleet{
  constructor(wardrobe){this.wardrobe=wardrobe;this.models=new Map();this.glows=[];this.shades=[]}
  // Bodies are converted on demand, before the countdown.
  async ready(ids){
-  for(const id of new Set(ids))if(!this.models.has(id)){const look=await this.wardrobe.load(id);if(!this.models.has(id))this.models.set(id,new Model(id,look))}
+  for(const id of new Set(ids))if(!this.models.has(id)){const look=await this.wardrobe.load(id,true);if(!this.models.has(id))this.models.set(id,new Model(id,look))}
  }
  hide(){if(this.hidden)return;this.hidden=true;for(const m of this.models.values())for(const k of m.all){k.o.count=0;k.o.visible=false}for(const g of [...this.glows,...this.shades])g.visible=false}
  draw(rivals,eye,extras,night){

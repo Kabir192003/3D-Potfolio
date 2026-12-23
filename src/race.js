@@ -101,7 +101,7 @@ export class Race{
   else{const back=floor((this.count)/2);i=clamp(Math.round(((back-floor(k/2))*ROW+(1-k%2)*ROW/2+4)/t.step),1,t.count-2);side=(k%2?1:-1)*min(1.75,t.mid[i].half-1.3)}
   const m=t.mid[i];return {x:m.x-m.tz*side,z:m.z+m.tx*side,yaw:atan2(-m.tz,m.tx),i,side,name:e.name}
  }
- start(id,spec,level=1,car='highland',models=['highland','mini'],seed=Date.now()%997){
+ start(id,spec,level=1,car='highland',models=['highland'],seed=Date.now()%997){
   this.stop()
   const e=this.event=races.find(r=>r.id===id);this.track=track(id);this.level=level;this.skill=levels[level][1];this.spec=spec;this.seed=seed
   this.pace=pace(this.track,spec,1);this.count=(e.field??7)+1;this.models=models

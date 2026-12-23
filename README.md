@@ -10,15 +10,15 @@ Choose between five cars in the **Garage** (G). Each has its own engine, gearbox
 
 | Car | 0–100 km/h | Top speed | Drive |
 | --- | --- | --- | --- |
-| Highland 19 (house car, G 63 class) | 4.6 s | 220 km/h | All wheels |
 | Mercedes-AMG G 63 | 4.2 s | 220 km/h | All wheels |
-| Ford F-150 Raptor | 5.8 s | 193 km/h | All wheels |
-| Lamborghini Huracán EVO | 2.8 s | 325 km/h | All wheels |
-| Mini Cooper S | 6.9 s | 233 km/h | Front |
+| Toyota Fortuner 2.8 | 9.8 s | 180 km/h | All wheels |
+| Ford Everest Sport | 9.8 s | 180 km/h | All wheels |
+| Ford Ranger Sport V6 | 9.7 s | 180 km/h | All wheels |
+| Toyota Hilux Revo Prerunner | 10.2 s | 195 km/h | Rear |
 
 The times are measured in the game. The garage has twelve kinds of upgrade, nineteen tuning sliders, and paint, finish, wheel and window colours. Parts and sliders change the figures the physics runs on, so a change in the garage is a change on the road.
 
-Specifications for 27 more cars are in `src/roster.js`, from a 1968 Mini Cooper S to a McLaren Senna. A car joins the garage, sorted by class, once its 3D body is in `models/`. The Mini, G 63, Raptor and Huracán have theirs.
+Each body comes in two versions: the full model for the car you drive (`models/`) and a light copy for rivals, shadows and low graphics settings (`models/lite/`).
 
 Every car also has its own engine sound. `src/engine.js` builds it from the layout of the real engine: number of cylinders, firing order, exhaust, turbo or supercharger, and gearbox. The sounds are generated, not recorded. Press **Rev the engine** in the garage to hear one. Bodies are made from openly licensed models with `tools/cars/convert.py` (Blender) and credited in the garage and in `licenses/cars.txt`. Car names belong to their makers, who have no part in this project.
 

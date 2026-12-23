@@ -1,7 +1,7 @@
 // The garage: a workshop with a honeycomb of light over the car, a polished
 // floor that mirrors it, and a camera that moves to the part being worked on.
 import * as T from 'three'
-import {label} from './art.js'
+import {blob,label} from './art.js'
 import {probe,hasProbe,coat,mirrorSpace} from './materials.js'
 import {air} from './sky.js'
 import {cars} from './cars.js'
@@ -69,6 +69,8 @@ export class Showroom{
     outgoingLight+=image/9.*mix(.13,.62,pow(1.-facing,2.4));
     #include <opaque_fragment>`)
   }
+  // Little light gets under a car: a soft dark patch below it, darkest where the tyres stand.
+  this.under=[blob(scene,0,.006,0,1,1,.8,0),...[0,1,2,3].map(()=>blob(scene,0,.008,0,.75,.42,.95,0))]
   const floor=this.floor=new T.Mesh(new T.PlaneGeometry(X*2,Z*2),ground);floor.rotation.x=-PI/2;floor.receiveShadow=true;scene.add(floor)
   // Painted bay under the car.
   const line=std(0xe8a33a,.7),mark=(w,d,x,z)=>{const o=new T.Mesh(new T.PlaneGeometry(w,d),line);o.rotation.x=-PI/2;o.position.set(x,.004,z);o.receiveShadow=true;scene.add(o)}
@@ -103,6 +105,7 @@ export class Showroom{
   for(const o of [...rig.lights,...rig.extras.flames||[]])o.visible=false;for(const o of rig.signals)o.indicator.visible=false;for(const o of rig.extras.reverse)o.visible=false
   this.light.indoors();rig.extras.drivingLights.color.set(0xfff2de).multiplyScalar(1.7);rig.extras.rearLights.color.set(0xff1606).multiplyScalar(1.1)
   const s=shots[this.shot],[L,W]=cars[spec.id]?.size||spec.size,want=[s.at[0]*L,s.at[1],s.at[2]*W,s.d*(.62+.38*L/4.8)*this.zoom,s.a+this.turn+sin(this.time*.16)*.07,s.h+this.lift]
+  this.under[0].scale.set(L*1.18,W*1.3,1);for(const [i,w] of rig.wheels.entries())this.under[i+1].position.set(w.position.x,.008,w.position.z)
   if(!this.now)this.now=[...want];else{const k=1-exp(-4.2*dt);want.forEach((v,i)=>this.now[i]+=(v-this.now[i])*k)}
   const [x,y,z,d,a,h]=this.now;camera.position.set(max(-X+.4,min(X-.4,x+cos(a)*d)),max(.28,min(H-.6,h)),max(-Z+.4,min(Z-.4,z+sin(a)*d)));camera.aspect=width/height
   // Whole-car views shrink to fit between the menu and the figures.

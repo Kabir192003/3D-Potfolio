@@ -1,10 +1,11 @@
 # Turn a downloaded car model into the compact body file the game embeds.
-#   Blender -b --factory-startup --python tools/cars/convert.py -- mini path/to/model.glb models/mini.car
+#   Blender -b --factory-startup --python tools/cars/convert.py -- fortuner path/to/model.glb models/fortuner.car
+# Add `lite` for the light version that rivals wear, kept in models/lite.
 # Sorts every piece into a finish (paint, glass, chrome …), scales the car to
 # its real wheelbase, and writes quantised triangles about the body origin.
 import bpy,sys,json,struct,zlib,importlib.util,os
 import numpy as np
-car,src,out=sys.argv[sys.argv.index('--')+1:][:3]
+car,src,out,*lite=sys.argv[sys.argv.index('--')+1:]
 here=os.path.dirname(os.path.abspath(__file__))
 def load(name):
     s=importlib.util.spec_from_file_location(name,os.path.join(here,name+'.py'));m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
@@ -17,8 +18,11 @@ def picture(mat):
     for n in (mat.node_tree.nodes if mat and mat.use_nodes else []):
         if n.type=='TEX_IMAGE' and n.image and any(l.to_socket.name=='Base Color' for o in n.outputs for l in o.links): return n.image
 images={}
-def sample(mat,uv):
-    im=picture(mat)
+def gloss(mat):
+    for n in (mat.node_tree.nodes if mat and mat.use_nodes else []):
+        if n.type=='TEX_IMAGE' and n.image and any(l.to_node.type in ('SEPARATE_COLOR','SEPRGB') for o in n.outputs for l in o.links): return n.image
+def sample(mat,uv,rough=0): # rough: the picture that holds the roughness in green, instead of the colours
+    im=gloss(mat) if rough else picture(mat)
     if im is None:
         base=[.5,.5,.5]
         for n in (mat.node_tree.nodes if mat and mat.use_nodes else []):
@@ -107,7 +111,7 @@ groups={}
 def put(name,tri):
     if len(tri[0]): groups.setdefault(name,[]).append([a.astype('f4') for a in tri])
 class Tools: pass
-kit=Tools();kit.np=np;kit.bpy=bpy;kit.soup=soup;kit.islands=islands;kit.cut=cut;kit.put=put;kit.sample=sample;kit.seam=seam
+kit=Tools();kit.np=np;kit.bpy=bpy;kit.soup=soup;kit.islands=islands;kit.cut=cut;kit.put=put;kit.sample=sample;kit.seam=seam;kit.lite=bool(lite)
 frame=load('table').run(kit,plan) if hasattr(plan,'table') else plan.build(kit)          # {'scale','origin':(x,y,z of the road point midway between the axles),'axes'}
 A=np.array(frame['axes'],'f4') # rows: model directions of game x (forward), y (up), z (right)
 s=frame['scale'];O=np.array(frame['origin'],'f4');hub=frame.get('hub')

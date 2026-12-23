@@ -27,7 +27,7 @@ export function pilot(race,m,care=.86){
 }
 function drive(id,spec,level,limit=420){
  motor.setCar('highland',false,spec)
- const race=new Race(motor),grid=race.start(id,spec,level,'highland',['highland','mini'],11);let result=null,far=0,still=0,resets=0;race.onFinish=r=>result=r
+ const race=new Race(motor),grid=race.start(id,spec,level,'highland',['highland','g63'],11);let result=null,far=0,still=0,resets=0;race.onFinish=r=>result=r
  motor.reset(motor.last,{...grid,y:race.track.mid[grid.i].y})
  for(let k=0;k<limit*90&&!result;k++){
   const go=race.countdown<=0;motor.step(go?pilot(race,motor):{gas:0,turn:0,brake:true,boost:false,jump:false})
@@ -57,9 +57,9 @@ const tests={
  },
  // The shop: money, ownership and saving.
  garage(){
-  const g=new Garage();assert.equal(g.credits,60000);const cost=g.price('mini','engine',1);assert(cost>0);assert(g.fit('mini','engine',1));assert.equal(g.credits,60000-cost);assert.equal(g.price('mini','engine',1),0);assert(g.fit('mini','engine',0)&&g.fit('mini','engine',1));assert.equal(g.credits,60000-cost)
-  g.credits=10;assert(!g.fit('mini','boost',2),'no credit, no part');g.set('mini','springF',.4);const h=new Garage();assert.equal(h.setup.mini.tune.springF,.4);assert.equal(h.setup.mini.parts.engine,1)
-  store.set('coastal.garage.v1','{"credits":-4,"setup":{"mini":{"parts":{"engine":99},"tune":{"springF":"x"}}}}');const b=new Garage();assert.equal(b.credits,60000);assert.equal(b.setup.mini.parts.engine??0,0)
+  const g=new Garage();assert.equal(g.credits,60000);const cost=g.price('g63','engine',1);assert(cost>0);assert(g.fit('g63','engine',1));assert.equal(g.credits,60000-cost);assert.equal(g.price('g63','engine',1),0);assert(g.fit('g63','engine',0)&&g.fit('g63','engine',1));assert.equal(g.credits,60000-cost)
+  g.credits=10;assert(!g.fit('g63','boost',2),'no credit, no part');g.set('g63','springF',.4);const h=new Garage();assert.equal(h.setup.g63.tune.springF,.4);assert.equal(h.setup.g63.parts.engine,1)
+  store.set('coastal.garage.v1','{"credits":-4,"setup":{"g63":{"parts":{"engine":99},"tune":{"springF":"x"}}}}');const b=new Garage();assert.equal(b.credits,60000);assert.equal(b.setup.g63.parts.engine??0,0)
   // Every slider at both ends still gives a car that can be driven.
   for(const s of sliders)for(const v of [-1,1]){const c=tuned('highland',{parts:{},tune:{[s.id]:v}});assert(Object.values(c).every(q=>typeof q!=='number'||Number.isFinite(q)),s.id);assert(rating(simulate(c))>100,s.id)}
   const book=new RaceBook();assert.deepEqual(book.record({event:races[0],place:3,time:90}),{first:true,faster:true});book.record({event:races[0],place:1,time:95});assert.deepEqual(new RaceBook().best[races[0].id],{place:1,time:90})
@@ -72,14 +72,14 @@ const tests={
  },
  // Rewinding gives back the place, the speed and the race clock.
  rewind(){
-  motor.setCar('highland',false,tuned('highland',empty()));const race=new Race(motor),grid=race.start('neon',motor.spec,1,'highland',['mini'],5);motor.reset(motor.last,{...grid,y:3});const back=new Rewind(motor,race),log=[]
+  motor.setCar('highland',false,tuned('highland',empty()));const race=new Race(motor),grid=race.start('neon',motor.spec,1,'highland',['g63'],5);motor.reset(motor.last,{...grid,y:3});const back=new Rewind(motor,race),log=[]
   for(let k=0;k<12*90;k++){const go=race.countdown<=0;motor.step(go?pilot(race,motor):{gas:0,turn:0,brake:true});race.step(dt,motor.body.translation(),motor.body.linvel());back.record(dt);log.push({x:motor.body.translation().x,t:race.time})}
   assert(back.start());for(let k=0;k<40;k++)back.play(1/60);back.stop();const x=motor.body.translation().x,i=log.reduce((b,q,k)=>abs(q.x-x)<abs(log[b].x-x)?k:b,0)
   assert(race.time<log.at(-1).t-1,'the clock went back');assert(abs(log[i].t-race.time)<.2,'clock and place agree');const v=motor.speed;for(let k=0;k<45;k++)motor.step({gas:1,turn:0,brake:false});assert(motor.speed>v-1,'drives on');race.stop()
  },
  // A stunt is measured where it stands, a drift chain pays out and a crash loses it.
  stunts(){
-  const s=prepareStunts().find(s=>s.name==='Harbour Avenue'),st=new Stunts();let got=null;st.onResult=r=>got=r;motor.setCar('huracan',false);const p=runUp(s,230);motor.reset(0,p);for(let k=0;k<30*90&&!got;k++){motor.step({gas:1,turn:0,brake:false});st.step(motor,dt)}assert(got&&got.value>100,'trap measured '+JSON.stringify(got?.value));assert.equal(new Stunts().best[s.id],got.value)
+  const s=prepareStunts().find(s=>s.name==='Harbour Avenue'),st=new Stunts();let got=null;st.onResult=r=>got=r;motor.setCar('g63',false);const p=runUp(s,230);motor.reset(0,p);for(let k=0;k<30*90&&!got;k++){motor.step({gas:1,turn:0,brake:false});st.step(motor,dt)}assert(got&&got.value>100,'trap measured '+JSON.stringify(got?.value));assert.equal(new Stunts().best[s.id],got.value)
   const k=new Skills();let bank=0,lost=0;k.onBank=n=>bank=n;k.onLost=n=>lost=n;const car={speed:20,slip:9,ground:true,bonk:0,stuck:false,water:false,body:{translation:()=>({x:0,y:0,z:0})}}
   for(let i=0;i<120;i++)k.step(car,1/90);car.slip=0;for(let i=0;i<400;i++)k.step(car,1/90);assert(bank>150,'banked '+bank);car.slip=9;for(let i=0;i<120;i++)k.step(car,1/90);car.slip=0;for(let i=0;i<60;i++)k.step(car,1/90);car.bonk=6;k.step(car,1/90);assert(lost>0&&!k.score)
  }

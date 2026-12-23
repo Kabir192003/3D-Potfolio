@@ -1,6 +1,6 @@
 // Menus: home, races, garage, map, driver and settings, and the screens before
 // and after a race. Works with mouse, keyboard and gamepad.
-import {cars,groups} from './cars.js'
+import {cars,groups,garage as choices} from './cars.js'
 import {parts,sliders,simulate,rating,classOf,classes,bars,fitted,empty} from './tuning.js'
 import {races,kinds,track,lengthOf} from './series.js'
 import {types} from './stunts.js'
@@ -82,9 +82,9 @@ export class Menu{
   const g=this.game,{garage}=g,id=g.car,c=cars[id],spec=garage.spec(id),b=this.bay;let shelf=''
   if(b==='cars'){
    // Sorted by class, slowest first. The chips show one class at a time.
-   const all=Object.entries(cars).map(([k,v])=>({k,v,f:figures(garage.spec(k))})),have=Object.keys(groups).filter(q=>all.some(o=>o.v.group===q));if(!have.includes(this.group))this.group=null
+   const all=choices.map(k=>({k,v:cars[k],f:figures(garage.spec(k))})),have=Object.keys(groups).filter(q=>all.some(o=>o.v.group===q));if(!have.includes(this.group))this.group=null
    if(have.length>1)shelf='<div class="pick">'+[['','All'],...have.map(q=>[q,groups[q]])].map(([q,n])=>'<button data-do="group:'+q+'"'+press((this.group||'')===q)+'>'+n+'</button>').join('')+'</div>'
-   for(const q of have)if(!this.group||this.group===q)shelf+=(this.group?'':'<div class="group">'+groups[q]+'</div>')+all.filter(o=>o.v.group===q).sort((x,y)=>x.f.pi-y.f.pi).map(({k,v,f})=>'<button class="line" data-do="car:'+k+'"'+press(k===id)+(k===id?' data-first':'')+'><h3>'+v.name+'</h3>'+badge(f.pi)+'<p>'+v.kind+', '+round(f.power)+' hp'+(g.bodied.has(k)?'':'. Uses the Highland body until its own model is added')+'</p></button>').join('')
+   for(const q of have)if(!this.group||this.group===q)shelf+=(this.group?'':'<div class="group">'+groups[q]+'</div>')+all.filter(o=>o.v.group===q).sort((x,y)=>x.f.pi-y.f.pi).map(({k,v,f})=>'<button class="line" data-do="car:'+k+'"'+press(k===id)+(k===id?' data-first':'')+'><h3>'+v.name+'</h3>'+badge(f.pi)+'<p>'+v.kind+', '+round(f.power)+' hp'+'</p></button>').join('')
   }
   if(b==='upgrades'){
    const now=garage.setup[id].parts

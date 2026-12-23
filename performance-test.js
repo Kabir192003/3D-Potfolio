@@ -7,47 +7,18 @@ import {cars} from './src/cars.js'
 await ready
 terrain.length=0
 terrain.push([new Float32Array([-130,0,-60,-130,0,200,300,0,200,300,0,-60]),new Uint32Array([0,1,2,2,3,0])])
-// Edmunds: G 63 (2025 and 2021), Cooper S F56 (2015). Car and Driver: Raptor
-// (2021). DragTimes, Wheels and Auto Zeitung: Huracán EVO. Top speeds are the makers'.
+// Edmunds: G 63 (2025 and 2021). Top speeds are the makers'.
 // [target, allowed difference as a share]. Braking in metres, from the speed in mph.
 export const published={
  g63:{sixty:[4.15,.06],quarter:[12.45,.04],trap:[108.5,.05],top:[220,.02],stop:[60,35.8,.07],pad:[.81,.07]},
- raptor:{sixty:[5.2,.06],quarter:[13.9,.04],trap:[98,.05],top:[193,.02],stop:[70,65.2,.07],pad:[.69,.07]},
- huracan:{sixty:[2.68,.07],quarter:[10.6,.04],trap:[130,.05],top:[325,.02],stop:[62.14,30.7,.07]},
- mini:{sixty:[6.8,.06],quarter:[14.6,.05],top:[233,.02],stop:[60,30.8,.07],pad:[.92,.07]},
  highland:{},
- // Porsche 918 Spyder, McLaren Senna and 570S, 911 Turbo S, R8, SL 63, Polestar 1,
- // M4, Challenger, Civic, Defender, Plaid: Car and Driver. P1: Autocar and Motor
- // Trend. F8: Motor Trend. GT500, Charger, Plaid braking: Edmunds. GT S, M3:
- // MotorWeek. Astra: auto motor und sport, Auto Bild. The three without
- // independent tests (Sián, Centenario, Lykan) are held to the makers' figures.
- spyder918:{sixty:[2.2,.08],quarter:[9.8,.04],trap:[146,.05],top:[345,.02]},
- p1:{sixty:[2.65,.08],quarter:[9.9,.04],trap:[148.5,.05],top:[350,.02]},
- senna:{sixty:[2.8,.08],quarter:[10.05,.04],trap:[147,.05],top:[335,.03],stop:[70,37.4,.07]},
- sian:{hundred:[2.8,.08],top:[350,.02]},
- centenario:{hundred:[2.8,.08],top:[350,.02]},
- lykan:{hundred:[2.85,.1],top:[385,.03]},
- f8:{sixty:[2.85,.07],quarter:[10.35,.04],trap:[139.3,.05],top:[340,.02],stop:[60,29.9,.07],pad:[1.06,.07]},
- m570s:{sixty:[2.7,.08],quarter:[10.7,.04],trap:[133.5,.05],top:[328,.02],stop:[70,43.9,.07],pad:[1.05,.07]},
- r8:{quarter:[10.8,.04],trap:[129.5,.05],top:[330,.02]},
- turbos:{sixty:[2.2,.1],quarter:[10.1,.04],trap:[137,.05],top:[330,.02],stop:[70,42.4,.07],pad:[1.1,.07]},
- amggt:{sixty:[3.5,.07],quarter:[11.55,.04],trap:[125,.05],top:[310,.02],stop:[62.14,32,.07]},
- vantage:{sixty:[3.45,.07],quarter:[11.8,.04],top:[314,.02]},
- granturismo:{sixty:[4.8,.07],quarter:[12.9,.04],top:[295,.02]},
- sl63:{sixty:[3.05,.07],quarter:[11.22,.04],trap:[125,.05],top:[315,.02],stop:[70,45.7,.07],pad:[1.04,.07]},
- polestar1:{sixty:[3.75,.07],quarter:[11.95,.04],trap:[120,.05],top:[250,.02]},
- m3e46:{sixty:[5,.07],quarter:[13.6,.04],trap:[107,.05],top:[250,.02],stop:[60,34,.07],pad:[.88,.07]},
- m4:{sixty:[3.93,.07],quarter:[12.08,.04],trap:[118.7,.05],top:[250,.02]},
- rx7:{sixty:[5.4,.08],quarter:[13.9,.04],top:[251,.03]},
- gt500:{sixty:[3.5,.08],quarter:[11.3,.05],trap:[130.7,.05],top:[290,.02],stop:[60,29.9,.07],pad:[1.17,.07]},
- hellcat:{sixty:[3.6,.08],quarter:[11.7,.05],trap:[126,.05],top:[320,.02],stop:[70,48.5,.07],pad:[.92,.07]},
- charger:{sixty:[4.5,.08],quarter:[12.8,.04],trap:[110.3,.05],top:[282,.02],stop:[60,34.1,.07],pad:[.86,.07]},
- typer:{sixty:[4.9,.08],quarter:[13.5,.04],trap:[108,.05],top:[272,.02],stop:[70,43.3,.07],pad:[1.02,.07]},
- astra:{hundred:[6.2,.07],top:[250,.02],stop:[62.14,35.7,.07]},
- cooper68:{sixty:[10.8,.08],top:[156,.02]},
- rrsport:{sixty:[4.75,.07],top:[250,.02]},
- defender:{sixty:[6.3,.07],quarter:[14.8,.04],trap:[94,.05],top:[191,.02],stop:[70,62.2,.07],pad:[.7,.07]},
- plaid:{sixty:[2.1,.09],quarter:[9.4,.04],trap:[151,.05],top:[262,.02],stop:[60,32.9,.07],pad:[1.06,.07]}
+ // Fortuner: Auto. (South Africa). Ranger V6: The Citizen. Hilux: between the two 2.8
+ // versions tested by HeadLight Magazine, 8.95 s for the low 4x2 and 10.35 s for the 4x4.
+ // Everest: no test found, so held near the Ranger with the same engine.
+ fortuner:{hundred:[9.79,.07],top:[180,.02]},
+ hilux:{hundred:[9.8,.07],top:[195,.03]},
+ ranger:{hundred:[9.79,.07],top:[180,.02]},
+ everest:{hundred:[9.8,.08],top:[180,.02]}
 }
 const m=new Motor(),MPH=.44704
 m.pad='pad'

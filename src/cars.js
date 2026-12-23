@@ -29,45 +29,15 @@ export const cars={
   drag:1.77,lift:0,limit:220,grip:[1.06,.96],peak:[.10,.135],loose:1,brakes:1.4,bias:.62,
   ride:[1.6,1.7],damp:[.36,.6],travel:[.11,.13],lean:4.9,bar:.57,steer:.52
  },
- raptor:{
-  group:'suv',name:'Ford F-150 Raptor',kind:'Pickup truck',about:'Twin-turbo 3.5 litre V6, 450 hp, long-travel desert suspension.',
-  sheet:{zero:5.8,power:450,weight:2660},
-  mass:2740,front:.57,cg:.80,base:3.693,track:1.869,paint:0x174a94,body:{rim:0x26282b,caliper:0xa3141a,tread:'terrain',pipes:[[-3.0,-.42,.72]]},size:[5.91,2.2,2.03],belly:.46,tyre:.436,wheelInertia:3.1,
-  torque:[[800,280],[1000,350],[1500,500],[2000,610],[2500,670],[3000,691],[3500,685],[4000,665],[5000,610],[5850,548],[6200,470]],
-  idle:650,redline:6050,launch:2400,inertia:.24,spool:.45,lag:.42,
-  gears:[4.696,2.985,2.146,1.769,1.52,1.275,1,.854,.689,.636],reverse:4.866,final:4.10,shift:.18,efficiency:.87,split:.32,converter:1.75,lock:.3,
-  drag:1.75,lift:0,limit:193,grip:[.755,.82],peak:[.13,.17],loose:1.2,brakes:1.15,bias:.62,
-  ride:[1.25,1.35],damp:[.32,.52],travel:[.24,.2],lean:6.4,bar:.58,steer:.56
- },
- huracan:{
-  group:'super',name:'Lamborghini Huracán EVO',kind:'Supercar',about:'Naturally aspirated 5.2 litre V10, 640 PS at 8,000 rpm, all-wheel drive.',
-  sheet:{zero:2.8,power:631,weight:1560},
-  mass:1640,front:.43,cg:.45,base:2.62,track:1.644,paint:0x5fa80e,body:{rim:0x1d1e20,tread:'sport',pipes:[[-2.05,-.42,.42]]},size:[4.52,1.93,1.17],belly:.25,tyre:.3455,wheelInertia:1.5,
-  torque:[[1000,290],[2000,385],[3000,440],[4000,490],[5000,540],[6000,585],[6500,600],[7000,595],[8000,561],[8500,520],[8700,480]],
-  idle:900,redline:8650,launch:4600,inertia:.16,spool:1,lag:.05,
-  // Overall ratios of the DL800 gearbox: 15.332, 10.193, 7.40, 5.58, 4.39, 3.48, 2.57.
-  gears:[15.332,10.193,7.404,5.579,4.394,3.482,2.572],reverse:14.2,final:1,shift:.05,efficiency:.89,split:.36,converter:1,lock:.45,
-  drag:.84,lift:-.42,limit:325,grip:[1.27,1.2],peak:[.10,.10],loose:.8,brakes:1.8,bias:.56,
-  ride:[2.3,2.5],damp:[.42,.7],travel:[.075,.07],lean:1.7,bar:.50,steer:.55
- },
- mini:{
-  group:'hatch',name:'Mini Cooper S',kind:'Hot hatch',about:'Turbocharged 2.0 litre four, 189 hp, front-wheel drive.',
-  sheet:{zero:6.9,power:189,weight:1250},
-  mass:1330,front:.62,cg:.54,base:2.495,track:1.493,paint:0xc4161c,
-  body:{accent:0xf2f0ea,pipes:[[-1.83,-.48,.055]],rim:0xc2c5c8,plates:[[-1.735,-.055,.5,.11,-.05,-1],[1.935,-.337,.44,.095,-.05,1]]},size:[3.85,1.73,1.41],belly:.29,tyre:.308,wheelInertia:.95,
-  torque:[[800,130],[1000,185],[1250,280],[4600,280],[5000,269],[6000,224],[6500,185]],
-  idle:750,redline:6400,launch:2200,inertia:.17,spool:.35,lag:.5,
-  gears:[4.459,2.508,1.556,1.142,.851,.672],reverse:3.185,final:3.502,shift:.2,efficiency:.83,split:1,converter:1.12,lock:.18,
-  drag:.66,lift:0,limit:233,grip:[1.2,1.08],peak:[.10,.115],loose:.88,brakes:1.5,bias:.68,
-  ride:[1.9,2.0],damp:[.38,.62],travel:[.09,.1],lean:3.4,bar:.44,steer:.55
- }
 }
 // The classes of the garage, in order.
-export const groups={hyper:'Hypercars',super:'Supercars',gt:'Grand tourers',sport:'Sports cars',muscle:'Muscle cars',hatch:'Hot hatches',suv:'SUVs and pickups'}
+export const groups={suv:'SUVs',pickup:'Pickups'}
 // The page offers a car of the wider garage once its body has been built. Tests see them all.
 const built=typeof __BODIES__==='undefined'?null:new Set(__BODIES__)
 for(const [id,c] of Object.entries(roster))if(!built||built.has(id))cars[id]=c
 for(const id in cars)if(credits[id])cars[id].credit=credits[id]
+// What the garage offers. The Highland is only the stand-in when a body fails to load.
+export const garage=Object.keys(cars).filter(id=>id!=='highland')
 export const G=9.81
 // The published road tests are met on the test pad, at 1. The roads of the game
 // are fresh race asphalt with more bite. Slack widens the slip at which loose ground gives its best grip.

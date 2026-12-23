@@ -4,28 +4,41 @@
 #   real    wheelbase, tyre radius, width without mirrors and height of the real car in metres
 #   table   {material or 'obj:start of object name': finish}. A finish is a group name,
 #           'drop', (group, colour), or a list of (test(x,y,z), finish) tried in order.
+#           A function of (red, green, blue, roughness) picks the finish by colour, for models
+#           that keep many finishes in one small picture.
 #           Tests get metres: x forward from the middle of the wheelbase, y up from the road, z right.
 #   only    optional test(object name, low corner, high corner) in model units: pieces to use
 #   axle    'front' or 'rear': which right-hand wheel to copy (use one that is not steered)
 #   cabin   True builds seats and a dashboard for models without an interior
+#   hollow  True drops every triangle that cannot be seen from outside, looking through the windows
+#   detail  {finish or (finish, colour): how much more or less of the triangles it gets}
+#   disc    radius of the brake discs, for models whose discs are missing or plain
 import math,json
 import numpy as np
 BLACK=(.022,.023,.026);DARK=(.05,.052,.056)
 weight={'paint':2.6,'accent':2,'gloss':1.2,'chrome':1,'satin':1,'glass':1.5,'matte':1,'lens':1,'taillens':1,'lamp':.9,'red':.9,'amber':.8,'whip':1}
 
-def run(k,plan,budget=62000):
-    bpy=k.bpy;import mathutils;from mathutils.bvhtree import BVHTree
+# Most triangles of the light body, of the full one outside and inside, and of one full rim.
+LITE,SKIN,INSIDE,RIM=56000,900000,220000,45000
+def run(k,plan):
+    bpy=k.bpy;import mathutils;from mathutils.bvhtree import BVHTree;Vec=mathutils.Vector;bary=mathutils.geometry.barycentric_transform;lite=k.lite
     f={'-y':(0,-1,0),'+y':(0,1,0),'-x':(-1,0,0),'+x':(1,0,0)}[plan.front];A=np.array([f,(0,0,1),np.cross(f,(0,0,1))],'f4')
     base,tyre,width,height=plan.real;only=getattr(plan,'only',None);table=plan.table
     soups=[]
     for o in [o for o in bpy.context.scene.objects if o.type=='MESH']:
         corners=np.array([list(o.matrix_world@mathutils.Vector(c)) for c in o.bound_box])
         if only and not only(o.name,corners.min(0),corners.max(0)): continue
-        p,q,_,slot,mats=k.soup(o)
+        p,q,uv,slot,mats=k.soup(o)
         for i in range(max(1,len(mats))):
             m=slot==i;name=mats[i].name if i<len(mats) and mats[i] else '-'
             if not m.any(): continue
             key=next((t for t in table if t.startswith('obj:') and o.name.startswith(t[4:])),name)
+            if key in table and callable(table[key]):
+                rule=table[key];tone=np.round(np.concatenate([k.sample(mats[i],uv[m].mean(1)),k.sample(mats[i],uv[m].mean(1),1)[:,1:2]],1),2)
+                kinds,which=np.unique(tone,axis=0,return_inverse=True);which=which.ravel()
+                for n,t in enumerate(kinds.tolist()):
+                    g=rule(*t);key='packed:'+str(g);table[key]=g;w=which==n;soups.append((key,p[m][w]@A.T,q[m][w]@A.T))
+                continue
             if key not in table: print('NOT IN TABLE',name,o.name,int(m.sum()));continue
             soups.append((key,p[m]@A.T,q[m]@A.T))
     has=lambda rule,g:rule==g or isinstance(rule,tuple) and rule[0]==g or isinstance(rule,list) and any(has(r,g) for _,r in rule)
@@ -44,6 +57,8 @@ def run(k,plan,budget=62000):
     pick=c[1 if getattr(plan,'axle','front')=='front' else 0,1]
     # Tyre size: the outermost points round the hub, near its middle.
     d=rubber-pick;r=np.hypot(d[:,0],d[:,1])*scale;near=(r<tyre*1.25)&(abs(d[:,2])*scale<.22);R=float(np.percentile(r[near],99.7))
+    # The hub is the middle of the tyre, so the game's track is the real one.
+    for a in c: v=rubber[np.hypot(rubber[:,0]-c[a][0],rubber[:,1]-c[a][1])*scale<tyre*1.1];v=v[(v[:,2]>midz)==(a[1]==1)];c[a][2]=np.percentile(v[:,2],[.5,99.5]).mean()
     # The road lies one real tyre radius below the hubs, so the wheels sit where the game puts them.
     O=np.array([hubx,pick[1]-tyre/scale,midz],'f4')
     # Width and height are matched to the real car too. The width is taken low down, below the mirrors.
@@ -82,6 +97,7 @@ def run(k,plan,budget=62000):
                     e=C-(a-O)*scale;far&=~((np.hypot(e[:,0],e[:,1])<R*1.06)&(abs(e[:,2])<.3))
                 if far.any(): out.setdefault(('matte',BLACK),[]).append((P[far],q[far]))
             else: out.setdefault((g,col),[]).append((P[m],q[m]))
+    if getattr(plan,'hollow',False): hollow(out,wheel,hub,[(a-O)*scale for a in c.values()],np)
     def thin(P,Q,n,even=0):
         # Weld, collapse to n triangles, then take the shading from the nearest point of the original.
         v,ix=np.unique(np.round(P.reshape(-1,3)*2e4).astype('i8'),axis=0,return_inverse=True);v=v/2e4;t=ix.reshape(-1,3)
@@ -95,15 +111,29 @@ def run(k,plan,budget=62000):
         bpy.data.objects.remove(o)
         if even: co,tr=evenly(co,tr,even,tree,np)
         N=co[tr];fn=np.cross(N[:,1]-N[:,0],N[:,2]-N[:,0]);good=np.linalg.norm(fn,axis=1)>1e-12;N=N[good];fn=fn[good];fn/=np.linalg.norm(fn,axis=1,keepdims=True)
-        mid=N.mean(1,keepdims=True);at=(N*.94+mid*.06).reshape(-1,3);S=np.empty((len(at),3),'f4')
-        E1=P[:,1]-P[:,0];E2=P[:,2]-P[:,0]
-        for i,point in enumerate(at.tolist()):
-            loc,_,j,_=tree.find_nearest(point);w=np.array(loc,'f4')-P[j,0];a,b=E1[j],E2[j];aa,ab,bb,wa,wb=a@a,a@b,b@b,w@a,w@b;den=aa*bb-ab*ab
-            if den<1e-20: S[i]=Q[j,0];continue
-            u=(bb*wa-ab*wb)/den;v_=(aa*wb-ab*wa)/den;S[i]=Q[j,0]*(1-u-v_)+Q[j,1]*u+Q[j,2]*v_
-        S=S.reshape(-1,3,3);S/=np.maximum(np.linalg.norm(S,axis=2,keepdims=True),1e-9)
+        # A sliver's own direction means little, so it goes by the faces around it.
+        e=np.stack([N[:,1]-N[:,0],N[:,2]-N[:,1],N[:,0]-N[:,2]],1);big=np.linalg.norm(np.cross(e[:,0],e[:,1]),axis=1);thinness=big/np.maximum(np.linalg.norm(e,axis=2).max(1),1e-9)
+        _,at=np.unique(np.round(N.reshape(-1,3)*2e4).astype('i8'),axis=0,return_inverse=True);at=at.ravel();sum_=np.stack([np.bincount(at,np.repeat(fn[:,i]*big,3)) for i in range(3)],1)
+        near=sum_[at].reshape(-1,3,3).sum(1);near/=np.maximum(np.linalg.norm(near,axis=1,keepdims=True),1e-9);face=np.where((thinness<.003)[:,None],near,fn)
+        mid=N.mean(1,keepdims=True);at=(N*.94+mid*.06).reshape(-1,3)
+        def normal(loc,j): return bary(loc,*map(Vec,P[j]),*map(Vec,Q[j])).normalized()
+        def work(first,last):
+            part=np.empty((last-first,3),'f4');ways=face[first//3:(last+2)//3].tolist()
+            for i,point in enumerate(at[first:last].tolist()):
+                loc,_,j,far=tree.find_nearest(point);n=normal(loc,j);f=Vec(ways[i//3]);fit=abs(n@f)
+                # At the edge of a panel the folded metal behind it can be nearer than the panel. Take the surface that faces the same way.
+                if fit<.8:
+                    best=far+.02*(1-fit)
+                    for loc,_,j,d in tree.find_nearest_range(point,far+.01):
+                        if d>=best: continue
+                        m=normal(loc,j);score=d+.02*(1-abs(m@f))
+                        if score<best: best=score;n=m
+                part[i]=n
+            return part
+        S=shared(len(at),work,np)
+        S=S.reshape(-1,3,3)
         # Panels have two sides close together: keep the side this face looks to.
-        turn=(S*fn[:,None]).sum(2);S=np.where((turn<-.2)[...,None],-S,S);S=np.where((abs(turn)<.2)[...,None],fn[:,None]*np.sign(turn+1e-9)[...,None],S)
+        turn=(S*face[:,None]).sum(2);S=np.where((turn<-.2)[...,None],-S,S);S=np.where((abs(turn)<.2)[...,None],face[:,None]*np.sign(turn+1e-9)[...,None],S)
         N=N.astype('f4');S=share_normals(N,S.astype('f4'),np);return N,polish(N,S,np) if even else S
     def sheet(P,cell=.012,close=3):
         # A mesh grille becomes one smooth panel in its place, and the game draws the holes.
@@ -126,25 +156,33 @@ def run(k,plan,budget=62000):
         keep=(ys%step==0)&(xs%step==0);ys,xs=ys[keep],xs[keep];V=lambda y,x:np.stack([z[y,x]*side-.004*side,lo[0]+(y+.5)*cell,lo[1]+(x+.5)*cell],1)
         a,b,c_,d=V(ys,xs),V(ys,xs+step),V(ys+step,xs+step),V(ys+step,xs);T=np.concatenate([np.stack([a,b,c_],1),np.stack([a,c_,d],1)]).astype('f4')
         n_=np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0]);n_/=np.maximum(np.linalg.norm(n_,axis=1,keepdims=True),1e-9);n_*=np.sign(n_[:,:1]*side+1e-9);return T,np.repeat(n_[:,None],3,1)
-    count={g:sum(len(p) for p,_ in l) for g,l in out.items() if g[0]!='grille'};share={g:min(n,1e9)**.62*weight.get(g[0],1)*getattr(plan,'detail',{}).get(g[0],1) for g,n in count.items()}
-    # Parts that already have fewer triangles than their share leave the rest to the others.
-    quota={};left=getattr(plan,'budget',budget);todo=dict(share)
-    while todo:
-        total=sum(todo.values());full=[g for g in todo if count[g]<=left*todo[g]/total]
-        if not full: quota.update({g:int(left*v/total) for g,v in todo.items()});break
-        for g in full: quota[g]=count[g];left-=count[g];del todo[g]
+    # The full body keeps the model's own triangles and shading outside, and simplifies the cabin and underside
+    # if they are very heavy. The light one, for rivals and shadows, is simplified throughout.
+    count={g:sum(len(p) for p,_ in l) for g,l in out.items() if g[0]!='grille'};detail=getattr(plan,'detail',{})
+    share={g:n**.62*weight.get(g[0],1)*detail.get(g,detail.get(g[0],1)) for g,n in count.items()};quota={}
+    for inside in (False,True):
+        todo={g:v for g,v in share.items() if lite or (g[0]=='matte')==inside};left=LITE if lite else INSIDE if inside else SKIN
+        if lite and inside: break
+        while todo: # parts with fewer triangles than their share leave the rest to the others
+            total=sum(todo.values());full=[g for g in todo if count[g]<=left*todo[g]/total]
+            if not full: quota.update({g:int(left*v/total) for g,v in todo.items()});break
+            for g in full: quota[g]=count[g];left-=count[g];del todo[g]
+    print('QUOTA',{str(g):[count[g],quota[g]] for g in quota})
     put=lambda g,P,Q,col=BLACK,U=None:k.put(g,[P,Q,np.zeros((len(P),3,2),'f4') if U is None else U,np.broadcast_to(np.array(col,'f4'),P.shape).copy()])
     for (g,col),l in sorted(out.items(),key=lambda x:str(x[0])):
         P=np.concatenate([a for a,_ in l]);Q=np.concatenate([b for _,b in l])
         if g=='grille':
             for part in split(P,np): put('grille',*sheet(part))
-        else: put(g,*thin(P,Q,quota[g,col],{'paint':.075,'accent':.075,'gloss':.09,'glass':.11}.get(g,0)),col)
+        else: put(g,*thin(P,Q,quota[g,col],{'paint':.075,'accent':.075,'gloss':.09,'glass':.11}.get(g,0) if lite else 0),col)
     for g,l in wheel.items():
         P=np.concatenate([a for a,_ in l]);Q=np.concatenate([b for _,b in l])
         if g=='wheel.tyre': *t,tread=lathe(P,R,tyre,lip,np);put(g,*t);continue
         P=P*tyre/R
         if g=='wheel.disc': put(g,*disc(P,np));continue
-        put(g,*thin(P,Q,{'wheel.rim':getattr(plan,'rim',5200),'wheel.caliper':500}.get(g,900)))
+        put(g,*thin(P,Q,({'wheel.rim':3200,'wheel.caliper':300} if lite else {'wheel.rim':RIM,'wheel.caliper':6000}).get(g,500 if lite else 12000)))
+    if getattr(plan,'disc',0):
+        at=np.median(np.concatenate([p for p,_ in wheel['wheel.caliper']]).reshape(-1,3)[:,2])*tyre/R if 'wheel.caliper' in wheel else -.05
+        a=np.linspace(0,2*np.pi,40);ring=np.stack([np.cos(a)*plan.disc,np.sin(a)*plan.disc,np.full(40,at)],1).astype('f4');put('wheel.disc',*disc(ring[None,:39].reshape(-1,3,3),np))
     if getattr(plan,'cabin',False): cabin(k,out,put,base*.5,np)
     # Where the model carries its number plates, for the game's own.
     plates=[]
@@ -154,6 +192,64 @@ def run(k,plan,budget=62000):
         plates.append([round(float(x),4) for x in ((hi[0] if s>0 else lo[0])+s*.006,(lo[1]+hi[1])/2-.8,min(hi[2]-lo[2],.52),min(hi[1]-lo[1],.16),-max(-.6,min(.6,tilt)),s)])
     print('PLATES',plates)
     return {'scale':1,'origin':(0,0,0),'hub':(0,0,0),'axes':np.eye(3),'head':{'plates':plates,'tread':tread,'slim':getattr(plan,'slim',1)}}
+
+# Drops what cannot be seen from outside. Points spread over every surface are drawn into depth pictures
+# from all round the car, with the glass left out. Small cells stay when any point in or next to them shows.
+def hollow(out,wheel,hub,hubs,np,step=.011,cell=.03):
+    rng=np.random.default_rng(1);pts=[];own=[];n=0;order=[]
+    clear={'glass','lens','taillens'};items=[(g,i,p) for g,l in out.items() for i,(p,_) in enumerate(l)]
+    for g,i,p in items:
+        area=np.linalg.norm(np.cross(p[:,1]-p[:,0],p[:,2]-p[:,0]),axis=1)/2;m=np.maximum(1,np.ceil(area/step**2)).astype(int);t=np.repeat(np.arange(len(p)),m)
+        u,v=rng.random((2,len(t)));f=u+v>1;u[f],v[f]=1-u[f],1-v[f];q=p[t,0]+(p[t,1]-p[t,0])*u[:,None]+(p[t,2]-p[t,0])*v[:,None]
+        order.append((g,i,n,len(p)));pts.append(q.astype('f4'));own.append(t+n);n+=len(p)
+    for g,l in wheel.items(): # the wheels hide things too
+        for h in hubs: pts+=[(p.reshape(-1,3)*[1,1,np.sign(h[2])]+h).astype('f4') for p,_ in l];own+=[np.full(len(p)*3,-1) for p,_ in l]
+    blind=np.zeros(n,bool)
+    for g,i,a,m in order: blind[a:a+m]=g[0] in clear
+    P=np.concatenate(pts);own=np.concatenate(own);solid=(own<0)|~blind[own];P=P[solid];own=own[solid];seen=np.zeros(n,bool);seen|=blind
+    for up in (-14,3,14,28,50,82):
+        for a in np.arange(0,360,15 if up<50 else 45 if up<80 else 180)+up:
+            az,el=np.radians(a),np.radians(up);d=np.array([np.cos(az)*np.cos(el),np.sin(el),np.sin(az)*np.cos(el)]);r=np.cross(d,[0,1,0]);r/=np.linalg.norm(r);w=np.cross(r,d)
+            x,y,z=(P@r.astype('f4')),(P@w.astype('f4')),(P@d.astype('f4'));px=step*1.5;ix=((x-x.min())/px).astype(int);iy=((y-y.min())/px).astype(int);W=ix.max()+1;k=iy*W+ix
+            top=np.full(W*(iy.max()+1),-99.,'f4');np.maximum.at(top,k,z);hit=own[z>top[k]-.012];seen[hit[hit>=0]]=True
+    gone=kept=0;around=np.array([(x,y,z) for x in (-1,0,1) for y in (-1,0,1) for z in (-1,0,1)]);code=lambda c:c[:,0]*1000000+c[:,1]*1000+c[:,2]
+    for g,i,a,m in order:
+        p,q=out[g][i];c=np.floor(p.mean(1)/cell).astype(int)+500;s=np.unique(c[seen[a:a+m]],axis=0)
+        # Neighbouring cells stay too, so no torn edge comes into view. Small pieces stay or go whole.
+        keep=np.isin(code(c),np.unique(code((s[:,None]+around).reshape(-1,3)))) if len(s) else np.zeros(m,bool);part=pieces(p,np);n=part.max()+1
+        lo=np.full((n,3),9.);hi=-lo;np.minimum.at(lo,part,p.min(1));np.maximum.at(hi,part,p.max(1));small=(hi-lo).max(1)<.3;share=np.bincount(part,seen[a:a+m],n)/np.maximum(np.bincount(part,minlength=n),1)
+        keep=np.where(small[part],share[part]>.06,keep);out[g][i]=(p[keep],q[keep]);gone+=int((~keep).sum());kept+=int(keep.sum())
+    for g in list(out):
+        out[g]=[t for t in out[g] if len(t[0])]
+        if not out[g]: del out[g]
+    print('HOLLOW kept',kept,'dropped',gone)
+
+# Splits slow work on many points between processes: work(first,last) returns that part of the result.
+def shared(n,work,np,most=6):
+    import os,tempfile
+    if n<30000: return work(0,n)
+    step=-(-n//most//3)*3;jobs=[]
+    for first in range(0,n,step):
+        path=tempfile.mktemp('.npy');pid=os.fork()
+        if not pid:
+            try: np.save(path,work(first,min(n,first+step)));os._exit(0)
+            except BaseException as e: print(e);os._exit(1)
+        jobs.append((pid,path))
+    out=[]
+    for pid,path in jobs:
+        assert os.waitpid(pid,0)[1]==0;out.append(np.load(path));os.remove(path)
+    return np.concatenate(out)
+
+# Numbers the connected pieces of a triangle soup.
+def pieces(P,np):
+    _,v=np.unique(np.round(P.reshape(-1,3)*2e4).astype('i8'),axis=0,return_inverse=True);v=v.ravel().reshape(-1,3);n=v.max()+1;low=np.arange(n)
+    while True:
+        m=low[v].min(1);new=low.copy()
+        for i in range(3): np.minimum.at(new,v[:,i],m);np.minimum.at(new,low[v[:,i]],m)
+        new=new[new]
+        if (new==low).all(): break
+        low=new
+    return np.unique(low[v[:,0]],return_inverse=True)[1].ravel()
 
 # Splits every edge longer than `size` and puts the new points on the original surface. Smooth panels
 # shrink to a few large triangles when simplified, and reflections would zigzag across those.

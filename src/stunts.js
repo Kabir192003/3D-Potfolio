@@ -1,7 +1,7 @@
 // Speed traps, speed zones and drift zones along the roads, each with three stars.
 import {districts,pass} from './mainland.js'
 import {course,pace,locate} from './raceline.js'
-import {cars} from './cars.js'
+import {tuned,parts} from './tuning.js'
 import {metro,decks} from './metromap.js'
 const {hypot,round,max,min,abs,atan2,PI,floor}=Math
 const mid=a=>a.map(p=>({x:p.x,z:p.z}))
@@ -20,7 +20,8 @@ export const stunts=[]
 let ready=false
 export function prepareStunts(){
  if(ready)return stunts;ready=true
- const quick=cars.huracan
+ // Goals are set by a G 63 with every part fitted.
+ const quick=tuned('g63',{parts:Object.fromEntries(Object.entries(parts).map(([k,p])=>[k,p.levels.length])),tune:{}})
  // Every district has a trap where its road is fastest.
  districts.forEach((d,i)=>{
   const t=course(d.line,{closed:true}),p=pace(t,quick);let k=0;for(let j=60;j<t.count-60;j++)if(p.v[j]>p.v[k]||k<60)k=j

@@ -72,7 +72,7 @@ async function start(){
  // The first finish leaves each car in its own factory colour.
  const factory=()=>trip.finish||!cars[motor.car].paint?finishes[trip.finish][1]:cars[motor.car].paint
  const repaint=()=>applyLook(rig,motor.car,garage.look[motor.car],factory())
- const dress=async()=>{if(await wardrobe.wear(motor.car)){light.wear(rig);fx.wear(rig);rear.fit(cars[wardrobe.on].size)}repaint()}
+ const dress=async()=>{await wardrobe.wear(motor.car,()=>{light.wear(rig);fx.wear(rig);rear.fit(cars[wardrobe.on].size);repaint()});repaint()}
  motor.setCar(motor.car,false,garage.spec(motor.car));await dress()
  const markers=raceMarkers(scene)
  const cut=clearView(scene,camera,rig.car)
@@ -98,6 +98,7 @@ async function start(){
   camera.updateProjectionMatrix();renderer.setPixelRatio(quality?min(ultra?2:1.45,devicePixelRatio,Math.sqrt((ultra?7200000:2850000)/(innerWidth*innerHeight)))*scale:.82);renderer.setSize(innerWidth,innerHeight,false)
   renderer.shadowMap.enabled=quality
   graphics?.resize(quality,ultra?0:budget.tier)
+  const full=quality&&(ultra||budget.tier<2);if(wardrobe.full!==full){wardrobe.full=full;dress()}
   if(menu?.atlas){menu.atlas.size();menu.atlas.draw()}
  }
  let menu=null
