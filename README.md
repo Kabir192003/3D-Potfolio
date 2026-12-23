@@ -4,7 +4,19 @@
 
 Drive a 4×4 across the original valley and eight connected districts. Open the map with **M** to set a waypoint, travel to one of 52 stops or enter a rally. Climb High Tor from Granite Gate, take the north face downhill or race from coast to crest.
 
-The SUV reaches 120 km/h on a dry road, or 150 km/h with Shift. Try the practice yard to knock over cones, split crates and scatter tyre stacks. Hard impacts also break the timber rails and striped markers beside country roads. Use **Esc → Restore world** to put them back.
+Open the **Garage** (G) to choose between five cars. Each has its own engine, gearbox, weight, suspension and tyres:
+
+| Car | 0–100 km/h | Top speed | Drive |
+| --- | --- | --- | --- |
+| Highland 19 (house car, G 63 class) | 4.6 s | 220 km/h | All wheels |
+| Mercedes-AMG G 63 | 4.2 s | 220 km/h | All wheels |
+| Ford F-150 Raptor | 5.8 s | 193 km/h | All wheels |
+| Lamborghini Huracán EVO | 2.8 s | 325 km/h | All wheels |
+| Mini Cooper S | 6.9 s | 233 km/h | Front |
+
+The times are measured in the game. Shift selects sport mode with launch control, and B pulls the handbrake. The four named cars drive in the Highland’s body until they have 3D bodies of their own. Car names belong to their makers, who have no part in this project.
+
+Try the practice yard to knock over cones, split crates and scatter tyre stacks. Hard impacts also break the timber rails and striped markers beside country roads. Use **Esc → Restore world** to put them back.
 
 **Rear chase** is the default view. Drag to rotate and use the wheel to zoom. Your angle stays relative to the truck through corners and is saved in this browser. Press **C** or the right stick to centre it. Press **Esc** for Orbit, Overview, time of day and graphics. Adaptive adjusts resolution to maintain smooth motion. Press **F** to see frame rate and render scale. Use **P** to save an in-game photo.
 
@@ -42,11 +54,12 @@ Open **Controls and settings** for the driving guide. To use an Xbox or PlayStat
 | Accelerate | Up or W | RT / R2 |
 | Brake, then reverse | Down or S | LT / L2 |
 | Handbrake | B | B / Circle |
-| Boost | Shift | RB / R1 |
+| Sport mode and launch control | Shift | RB / R1 |
 | Jump | Space | X / Square |
 | Select or visit | Enter | A / Cross |
 | Reset or recover | R | Y / Triangle |
 | Open map | M | View / Share |
+| Open garage | G | |
 | Open menu | Esc | Menu / Options |
 | Toggle music | N | Press left stick |
 | Auxiliary roof lights (on, full beam, off) | L | |
@@ -66,11 +79,12 @@ Use the D-pad to move through menus and B or Circle to go back. Press P on a key
 
 The simulation uses a fixed 90 Hz time step, a Rapier rigid body, four independent wheel rays and a triangle mesh shared with the terrain renderer. Three.js renders the scene on WebGL 2. A lower frame rate CPU path supports browsers without WebGL. The time trial saves the best time in browser storage.
 
-- Edit `src/mainland.js` for highland roads, `src/backcountry.js` for scenery, `src/content.js` for the driving guide, `src/land.js` for terrain and stops, `src/world.js` and `src/exhibits.js` for landmarks, and `src/motor.js` for handling.
+- Edit `src/mainland.js` for highland roads, `src/backcountry.js` for scenery, `src/content.js` for the driving guide, `src/land.js` for terrain and stops, `src/world.js` and `src/exhibits.js` for landmarks, `src/cars.js` for the data of each car, `src/drivetrain.js` for engine, gearbox, brakes and tyres, and `src/motor.js` for suspension and body.
 - Run `node drive-test.js` to check camera persistence, driver rewards, collision streaming, acceleration, brake response and breakable props.
+- Run `node performance-test.js` to measure 0–60 mph, the quarter mile, top speed, stopping distance and skidpad grip of every car against published road tests.
 - Run `node opentest.js` to check road access, tyre surfaces and computer-driven passes through all five country sprints.
 - Run `node sim.js` to test suspension, steering, coasting, parking positions and grass recovery.
-- Run `node water-test.js` to cross three bridges in both directions and traverse the lagoon with and without boost.
+- Run `node water-test.js` to cross three bridges in both directions and traverse the lagoon in normal and sport mode.
 - Run `node laptest.js` for a complete computer-controlled lap. Use `node check.js` for extra driving diagnostics.
 - Edit `src/trail.js` for the shared trail profile, gates and timing, `src/ridge.js` for course scenery and `src/pad.js` for controller inputs.
 - Run `node trailtest.js` to drive all 17 sectors, check the approach from Copper Strand, test recovery and verify practice spawns.

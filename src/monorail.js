@@ -86,7 +86,8 @@ function trains(){
  for(const m of [ends,mids]){m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.userData.unfaded=true;scene.add(m)}
  const list=[{s:stops[0],v:0,wait:3,to:0},{s:(stops[1]+stops[2])/2,v:12,wait:0,to:2}],M=new T.Matrix4(),q=new T.Quaternion(),up=new T.Vector3(0,1,0),one=new T.Vector3(1,1,1),p=new T.Vector3()
  let last=0
- moving.push({x:metro.x,z:metro.z+356,reach:1500,step(time){
+ // Placed on the track straight away: unplaced instances would sit at the world origin.
+ const run={x:metro.x,z:metro.z+356,reach:1500,step(time){
   const dt=min(.1,max(0,time-last));last=time
   for(const [n,t] of list.entries()){
    const o=list[1-n],gap=((o.s-t.s)%len+len)%len-CAR*CARS-30
@@ -98,5 +99,6 @@ function trains(){
    }
   }
   ends.instanceMatrix.needsUpdate=mids.instanceMatrix.needsUpdate=true
- }})
+ }}
+ run.step(0);moving.push(run)
 }

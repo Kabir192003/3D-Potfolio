@@ -1,5 +1,6 @@
 import {wake} from './waves.js'
 import {axle,extension,size,gauge,seat} from './motor.js'
+import {Haze,dusty} from './haze.js'
 import * as T from 'three'
 import {metroShore} from './metromap.js'
 import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,clamp,smooth,tide,WATER,visibleHeight,groundBelow,onBridge} from './land.js'
@@ -167,9 +168,11 @@ export function contactShadows({car,shade,wheels,extras},road){
   }
  }
 }
+const speedOf=m=>abs(m.speed)
 export function effects(car,shaderWater=false){
  const pool=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshLambertMaterial(),210)
  scene.add(pool);pool.frustumCulled=false;pool.count=0;pool.setColorAt(0,color(cream))
+ const haze=new Haze()
  let a=[],o=new T.Object3D(),col=new T.Color(),ripples=[],marks=[],last=[null,null],when=0,stir=0
  // Simple rings are only needed by the software renderer.
  const ring=shaderWater?null:new T.RingGeometry(.947,1,42)
@@ -203,8 +206,9 @@ export function effects(car,shaderWater=false){
  let obj=new T.Line(g,new T.LineBasicMaterial({transparent:true,opacity:.43,depthWrite:false,color:0xfff9d6}))
  obj.frustumCulled=false;scene.add(obj);return {a,obj,age:-j*2.38,x:0,z:0}
  })
- function update(m,dt,t,hits,state){
- let p=car.position,speed=abs(m.speed),trail=m.ground&&(speed>1.3||m.silt>.26&&m.sliding>.24),sliding=state.brake||abs(m.slip)>2.35
+ function update(m,dt,t,hits,state,camera){
+ const paved=m.surface==='asphalt',smoking=m.ground&&m.skid>1.45&&(speedOf(m)>1.5||m.sliding>.1)
+ let p=car.position,speed=abs(m.speed),trail=m.ground&&(speed>1.3||m.silt>.26&&m.sliding>.24),sliding=state.brake&&speed>1||abs(m.slip)>2.35||m.skid>1.45
  wake.step(p,t,speed,m.water)
  for(let q of winds){
  q.age+=dt
@@ -219,7 +223,8 @@ export function effects(car,shaderWater=false){
  }
  q.a.needsUpdate=true;q.obj.material.opacity=sin(v*PI)*.57
  }
- for(let q of tails){q.visible=state.boost&&state.gas>0&&speed>4;q.scale.x=.54+speed*.058+.18*sin(42*t)}
+ // In sport mode a flame flickers from the exhaust on each upshift.
+ for(let q of tails){q.visible=state.boost&&state.gas>.6&&m.drive.shifting>0;q.scale.x=.54+speed*.058+.18*sin(42*t)}
  if(trail){
  for(let s of [-1,1]){
  let r=V(-axle*size,-.68,s*1.092*gauge).applyQuaternion(car.quaternion).add(p),i=s<0?0:1
@@ -239,22 +244,34 @@ export function effects(car,shaderWater=false){
   droplet.s*=.39+amount*.38
  }
  if(s===1)stir=t+.09
- }else if(!m.water&&t>when&&(!m.road||sliding)){
- if(wet||kind==='gravel'||kind==='rocks'){
+ }else if(!m.water&&t>when){
+ if(wet||!paved&&(kind==='gravel'||kind==='rocks')&&speed>3&&Math.random()<.4){
  const f=V(1,0,0).applyQuaternion(car.quaternion)
  const scatter=wet?(slush?[0xcbac83,0x8e7155,0xa48a71]:[0x5a321f,0x763a24,0x9a5634]):[0x776259,0xa08069,0xb69168]
  for(let j=0;j<(wet?5:1)&&a.length<208;j++){
  puff(r.x,r.y,r.z,pick(scatter),'clay',wet?1.38:.74)
- const b=a[a.length-1],yaw=rand(.72,2.4)*s
+ const b=a[a.length-1];b.s*=wet?.6:.42
+ const yaw=rand(.72,2.4)*s
  const fling=m.speed+(slush?m.sliding*state.gas*9:0)
  b.dx+=-f.x*fling*.38-f.z*yaw;b.dz+=-f.z*fling*.38+f.x*yaw
  if(wet)b.s*=1.33
  }
  }
- if(!wet)puff(r.x,r.y,r.z,hits?pick([0xb4e356,0x73ad28,0xffd865]):m.road?0xadb5bc:0xfad091,hits?'grass':'dust')
+ if(hits&&!wet&&Math.random()<.5){puff(r.x,r.y,r.z,pick([0xb4e356,0x73ad28,0xffd865]),'grass');a[a.length-1].s*=.6}
+ // Sliding rubber smokes on tarmac. Loose ground is thrown up as dust, more with speed.
+ const push=V(1,0,0).applyQuaternion(car.quaternion)
+ if(paved){
+  // Enough puffs to close the gaps between two frames at any speed.
+  const v=m.body.linvel(),gap=min(.07,t-when+.03),n=smoking?Math.ceil(clamp(speed*gap/.42,1,4)):0
+  for(let k=0;k<n;k++)haze.add(r.x-v.x*gap*k/n,r.y+.05,r.z-v.z*gap*k/n,{color:0xe6e8ec,size:.75,grow:2.4,rise:.7,life:1.8,density:clamp((m.skid-1.2)*.12,.05,.24),vx:push.x*m.speed*.22,vz:push.z*m.speed*.22})
+ }
+ else if(!wet){
+  const [tone,thick]=dusty[kind||m.surface]||dusty.dirt,amount=clamp((speed-3)/16,0,1)+(sliding?.35:0)+m.sliding*.5
+  if(amount>.03&&Math.random()<.35+amount)haze.add(r.x,r.y+.05,r.z,{color:tone,size:.5+.3*amount,grow:1.5+1.6*amount,rise:.45+.7*amount,life:1.1+1.1*min(1,amount),density:thick*min(1.15,amount),vx:push.x*m.speed*.22,vz:push.z*m.speed*.22})
+ }
  if(s===1)when=t+.03
  }
- if(!m.water&&!onBridge(r.x,r.z,.12)&&(sliding||speed>10||kind||m.dirt>.2)){
+ if(!m.water&&!onBridge(r.x,r.z,.12)&&(sliding||!paved||m.dirt>.2)){
  let prev=last[i],len=prev?r.distanceTo(prev):0
  if(len>.255&&len<2){
  let q=marks.find(q=>!q.visible)
@@ -270,10 +287,10 @@ export function effects(car,shaderWater=false){
  for(let k=0;k<4;k++){
  const u=(k%2?1:-1)*(.5*len+.018),v=(k<2?1:-1)*width
  const x=dx*u-dz*v,z=dz*u+dx*v
- vertices.setXYZ(k,x,groundBelow(x+q.position.x,z+q.position.z,p.y)-q.position.y+(m.road?.075:.03),z)
+ vertices.setXYZ(k,x,groundBelow(x+q.position.x,z+q.position.z,p.y)-q.position.y+(paved?.075:.03),z)
  }
  vertices.needsUpdate=true;q.material.side=T.DoubleSide
- q.visible=true;q.life=1;q.density=wet?.54:sliding?.41:m.dirt>.2?.33:.167
+ q.visible=true;q.life=1;q.density=wet?.54:sliding?paved?.5:.41:m.dirt>.2?.33:.167;q.material.color.setHex(paved&&m.dirt<.2?0x101014:0x39251a)
  q.fade=wet?.071:.2
  }
  if(!prev||len>.255)last[i]=r
@@ -291,8 +308,9 @@ export function effects(car,shaderWater=false){
  o.position.set(v.x,v.y,v.z);o.scale.set(s,v.kind==='grass'?s*.31:s,s);o.rotation.set(v.life*6.4,v.x,v.z);o.updateMatrix()
  pool.setMatrixAt(count,o.matrix);pool.setColorAt(count,col.setHex(v.c));count++
  }
+ if(camera)haze.update(dt,camera)
  pool.count=count;pool.instanceMatrix.needsUpdate=true;pool.instanceColor.needsUpdate=true
  a=a.filter(v=>v.life>0)
  }
- return {update,splash,clear:()=>{wake.clear();stir=when=0;a=[];last=[null,null];[...marks,...ripples].forEach(q=>q.visible=false)}}
+ return {update,splash,clear:()=>{wake.clear();haze.clear();stir=when=0;a=[];last=[null,null];[...marks,...ripples].forEach(q=>q.visible=false)}}
 }

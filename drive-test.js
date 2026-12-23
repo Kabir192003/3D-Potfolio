@@ -56,26 +56,28 @@ terrain.push([new Float32Array([-100,0,45,-100,0,95,300,0,95,300,0,45]),new Uint
 const m=new Motor()
 for(const boost of [false,true]){
  m.reset(5)
- let kph=0,max=0,launchTime=0
- for(let i=0;i<540;i++){
+ let kph=0,launchTime=0
+ for(let i=0;i<620;i++){
   const p=m.body.translation()
   if(p.x>-26)m.body.setTranslation(V(-45,p.y,p.z),true)
   m.step({gas:+(i>60),boost})
-  kph=m.speed*3.6;max=Math.max(kph,max)
+  kph=m.speed*3.6
   if(!launchTime&&kph>=100)launchTime=(i-60)*dt
  }
- console.log('boost',boost,'speed',kph,'peak',max)
- assert(Math.abs(kph-(boost?150:120))<.5)
- assert(launchTime>0&&launchTime<1)
- if(!boost)for(const mode of [{brake:true},{gas:-1}]){
-  m.body.setTranslation(V(-45,.85,70),true)
-  m.body.setLinvel(V(120/3.6,0,0),true)
-  let ticks=0
-  while(m.body.linvel().x>.5&&ticks<90){m.step(mode);ticks++}
-  console.log('0–100 km/h',launchTime,'120–0 km/h',mode,ticks*dt,'seconds',45+m.body.translation().x,'m')
-  assert(ticks<45)
- }
+ console.log('sport',boost,'0–100 km/h',launchTime.toFixed(2),'s, after 6.2 s',kph.toFixed(1),'km/h')
+ // The house car is a V8 off-roader. Published figures of the others are in performance-test.js.
+ assert(launchTime>4&&launchTime<5.8&&kph>105&&kph<140)
 }
+const stopping=mode=>{
+ m.reset(5);for(let i=0;i<60;i++)m.step()
+ m.body.setTranslation(V(-45,.8,70),true)
+ m.body.setLinvel(V(100/3.6,0,0),true);m.drive.reset(100/3.6);m.drive.gear=4
+ let ticks=0,metres=0
+ while(m.body.linvel().x>.5&&ticks<900){m.step(mode);metres+=m.body.linvel().x*dt;ticks++;const p=m.body.translation();if(p.x>-26)m.body.setTranslation(V(-45,p.y,p.z),true)}
+ console.log('100–0 km/h',mode,(ticks*dt).toFixed(2),'s',metres.toFixed(1),'m');return metres
+}
+const pedal=stopping({gas:-1}),handbrake=stopping({brake:true})
+assert(pedal>34&&pedal<46&&handbrake>pedal&&handbrake<110)
 // A glancing push should move a cone without breaking it. A fast direct
 // impact should produce real rigid bodies and never leave an invisible box.
 const scene=new Group()
@@ -88,7 +90,7 @@ for(const [type,width,h,mass] of [['cone',.58,.92,1.05],['crate',1.04,1.04,6.7],
   car.reset(5)
   for(let i=0;i<60;i++)car.step()
   car.body.setLinvel(V(speed,0,0),true)
-  for(let i=0;i<60&&g.visible;i++)car.step({gas:speed>10?1:.1})
+  for(let i=0;i<100&&g.visible;i++)car.step({gas:speed>10?1:.1})
  }
  run(4)
  assert(g.visible&&car.movers[0].b.translation().x>-38.95)
@@ -108,7 +110,7 @@ for(const [type,width,h,mass] of [['cone',.58,.92,1.05],['crate',1.04,1.04,6.7],
 const stake={},fence={}
 verge(stake,8,-40,0,69,0);verge(fence,10,-39,0,71,0)
 m.reset(5)
-for(let i=0;i<80;i++)m.step({gas:1})
+for(let i=0;i<150;i++)m.step({gas:1})
 assert(stake.broken&&fence.broken)
 m.restoreProps()
 assert(!stake.broken&&!fence.broken)

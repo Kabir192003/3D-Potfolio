@@ -1,0 +1,66 @@
+// Measures every car on a flat test pad and compares it with published road
+// tests. Usage: node performance-test.js [car]
+import assert from 'node:assert/strict'
+import {Motor,ready,dt} from './src/motor.js'
+import {terrain,V} from './src/land.js'
+import {cars} from './src/cars.js'
+await ready
+terrain.length=0
+terrain.push([new Float32Array([-130,0,-60,-130,0,200,300,0,200,300,0,-60]),new Uint32Array([0,1,2,2,3,0])])
+// Edmunds: G 63 (2025 and 2021), Cooper S F56 (2015). Car and Driver: Raptor
+// (2021). DragTimes, Wheels and Auto Zeitung: Huracán EVO. Top speeds are the makers'.
+// [target, allowed difference as a share]. Braking in metres, from the speed in mph.
+export const published={
+ g63:{sixty:[4.15,.06],quarter:[12.45,.04],trap:[108.5,.05],top:[220,.02],stop:[60,35.8,.07],pad:[.81,.07]},
+ raptor:{sixty:[5.2,.06],quarter:[13.9,.04],trap:[98,.05],top:[193,.02],stop:[70,65.2,.07],pad:[.69,.07]},
+ huracan:{sixty:[2.68,.07],quarter:[10.6,.04],trap:[130,.05],top:[325,.02],stop:[62.14,30.7,.07]},
+ mini:{sixty:[6.8,.06],quarter:[14.6,.05],top:[233,.02],stop:[60,30.8,.07],pad:[.92,.07]},
+ highland:{}
+}
+const m=new Motor(),MPH=.44704
+m.pad='asphalt'
+// The pad is short, so the car is carried back while its motion continues.
+const home=()=>{const p=m.body.translation();if(p.x>0)m.body.setTranslation(V(p.x-60,p.y,p.z),true);if(p.x<-60)m.body.setTranslation(V(p.x+60,p.y,p.z),true);if(p.z>100)m.body.setTranslation(V(p.x,p.y,p.z-40),true);if(p.z<60)m.body.setTranslation(V(p.x,p.y,p.z+40),true)}
+const start=()=>{m.reset(0,{x:-45,z:70,yaw:0});for(let i=0;i<120;i++)m.step()}
+const rolling=v=>{start();m.body.setLinvel(V(v,0,0),true);m.drive.reset(v);const c=m.spec;m.drive.gear=c.gears.findIndex((g,i)=>v/c.tyre*m.drive.ratio(i+1)*9.55<c.redline*.8)+1||c.gears.length;for(let i=0;i<20;i++){m.step({gas:.3});home()}}
+export function measure(id){
+ m.setCar(id);const r={}
+ // Launch with the best start each car has, timed after one foot of rollout.
+ start();let x=0,t=0,go=false,pitch=0,gears=[]
+ for(let i=0;i<90*95;i++){
+  m.step({gas:1,boost:true});home();const v=m.speed;x+=v*dt;if(go)t+=dt
+  if(!go&&x>.3048)go=true
+  if(!r.sixty&&v>=60*MPH)r.sixty=t
+  if(!r.hundred&&v>=100/3.6)r.hundred=t
+  if(!r.quarter&&x>=402.34+.3048){r.quarter=t;r.trap=v/MPH}
+  if(gears.at(-1)!==m.drive.gear)gears.push(m.drive.gear)
+  r.top=Math.max(r.top||0,v*3.6)
+  if(r.quarter&&i%450===0){if(Math.abs(r.last-v)<.05)break;r.last=v}
+ }
+ delete r.last;r.gears=gears.join('')
+ const [mph=60,...rest]=published[id].stop||[]
+ for(const [name,from] of [['stop',mph*MPH],['stop100',100/3.6]]){
+  rolling(from+1);x=0;let on=false
+  for(let i=0;i<900&&m.speed>.15;i++){m.step({gas:-1});home();if(m.speed<=from)on=true;if(on)x+=Math.max(0,m.speed)*dt}
+  r[name]=x
+ }
+ // Held at the limit of the front tyres on a 200 ft circle (30.48 m radius).
+ rolling(10);let side=0,lean=0,gas=.4
+ for(let i=0;i<90*24;i++){
+  const v=m.speed,w=Math.max(.01,m.body.angvel().y),radius=v/w
+  gas=Math.max(0,Math.min(.8,gas+(30.48-radius)*.0012-(m.speed-(m.was??v))*.9));m.was=v
+  m.step({turn:1,gas});home()
+  if(i>90*14){side+=v*w/9.81/(90*10-1);lean=Math.max(lean,Math.abs(Math.asin(V(0,0,1).applyQuaternion(m.body.rotation()).y))*57.3);r.radius=(r.radius||0)+radius/(90*10-1)}
+ }
+ r.pad=side;r.lean=lean
+ return r
+}
+const only=process.argv[2],bad=[]
+for(const id of Object.keys(cars)){
+ if(only&&only!==id)continue
+ const r=measure(id),goal=published[id]
+ console.log(cars[id].name.padEnd(26),Object.entries(r).map(([k,v])=>k+' '+(typeof v==='number'?v.toFixed(2):v)+(goal[k]?' ('+goal[k].at(-2)+')':'')).join(' · '))
+ for(const [k,g] of Object.entries(goal)){const [want,by]=g.slice(-2);if(Math.abs(r[k]-want)>want*by)bad.push(cars[id].name+' '+k+' '+r[k].toFixed(2)+' instead of '+want)}
+}
+for(const b of bad)console.log(b)
+assert.equal(bad.length,0,bad.length+' figures miss the published road tests')

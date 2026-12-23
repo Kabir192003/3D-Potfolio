@@ -26,6 +26,8 @@ import {route as planRoute} from './nav.js'
 import {stops,V,track,mountain,bridges,clamp,sin,cos,PI,TAU,height,shore,distance,green,min,max,abs,hypot} from './land.js'
 import {buildWorld,gates,links,floatBuoys} from './world.js'
 import {ready,Motor,dt} from './motor.js'
+import {cars} from './cars.js'
+import {Dial,garageCards,savedCar,saveCar} from './garage.js'
 import {Meadow,setDetail} from './nature.js'
 import {Turf} from './turf.js'
 import {Music} from './music.js'
@@ -145,7 +147,7 @@ async function start(){
  buildWorld()
  const pad=new Pad(),run=new StageRun()
  let padState={},lastFlag=-2,practice=null
- let rig=buildCar(),motor=new Motor(),meadow=renderer.isWebGLRenderer?new Turf():new Meadow(),light=new Daylight(rig),fx=effects(rig.car,!!renderer.isWebGLRenderer),sound=new Music(),lap=new Lap(),traffic=new Traffic(motor)
+ let rig=buildCar(),motor=new Motor(savedCar(new URLSearchParams(location.search).get('car'))),meadow=renderer.isWebGLRenderer?new Turf():new Meadow(),light=new Daylight(rig),fx=effects(rig.car,!!renderer.isWebGLRenderer),sound=new Music(),lap=new Lap(),traffic=new Traffic(motor)
  rig.extras.paint.color.set(finishes[trip.finish][1])
  const markers=raceMarkers(scene)
  const cut=clearView(scene,camera,rig.car)
@@ -153,6 +155,8 @@ async function start(){
  if(renderer.isWebGLRenderer)buildHorizon(renderer,{value:rig.car.position})
  const graphics=renderer.isWebGLRenderer?new CoastalRenderer(renderer,scene,camera):null
  if(graphics)graphics.turf=meadow
+ // Cars with a 3D body of their own. The others borrow the Highland's.
+ const bodies=new Set(['highland']),dial=new Dial($);dial.fit(motor.spec)
  const draw=()=>graphics?graphics.draw():renderer.render(scene,camera)
  const budget=new FrameBudget()
  const options=new URLSearchParams(location.search)
@@ -195,6 +199,13 @@ async function start(){
  function garage(){
   return '<article><h2>Truck paint</h2><p>Earn new paint at levels 2, 4 and 7 or finish different rallies. Collect 52 stamps for Sea glass or all '+(places.length+stops.length)+' for Peregrine silver.</p><div class="switches">'+finishes.map(([name,color,level,stamps,rank],id)=>'<button data-paint="'+id+'" aria-pressed="'+(id===trip.finish)+'" '+(trip.unlocked(id)?'':'disabled')+'><i class="swatch" style="background:#'+color.toString(16).padStart(6,'0')+'"></i>'+name+(trip.unlocked(id)?'':' · '+(rank?'Level '+rank:stamps?stamps+' stamps':level+(level===1?' rally':' rallies')))+'</button>').join('')+'</div></article>'
  }
+ function showGarage(){clear();show('Garage','<p>Every car has its own engine, gearbox, weight, suspension and tyres, set to published road tests.</p>'+garageCards(motor.car,bodies)+garage(),true,'Coastal Drive  /  Garage')}
+ // Change cars where you stand, facing the same way.
+ function chooseCar(id){
+ const p=motor.body.translation(),f=V(1,0,0).applyQuaternion(motor.body.rotation()),stop=motor.last
+ endRally();motor.setCar(id);motor.reset(stop,{x:p.x,z:p.z,yaw:Math.atan2(-f.z,f.x)})
+ saveCar(id);dial.fit(motor.spec);meadow.prev=null;fx.clear();snap=true;kick=0;clear();panel.close();note(cars[id].name)
+ }
  function read(i){
  if(i>=stops.length)return readPlace(i-stops.length)
  if(i<0||!stories[i])return
@@ -210,9 +221,9 @@ async function start(){
  function map(){clear();show('Coastal Drive','<div class="mapgrid"><div><button data-events>Rallies &amp; speed traps  →</button><button id="trial" data-read="19">Copper Ridge · Off-road trail →</button><canvas id="chart" width="1900" height="1400" aria-label="World map"></canvas><p>White roads are paved. Ochre tracks are unsealed. Gold markers show villages. Select a stop or tap the map to plan a drive.</p>'+(dest?'<button data-clear-dest class="plain">Clear destination</button>':'')+'</div><div>'+list()+placeList()+'</div></div>',true,'Highland Rally  /  World map');chart(rig.car)}
  function help(){
  clear()
- const rows=[['Drive and steer','WASD / arrows'],['Brake and slide','B'],['Boost','Shift'],['Jump','Space'],['Read nearby stop','Enter'],['Map','M'],['Reset or recover','R'],['Settings','Esc'],['Play or pause music','N'],['Auxiliary roof lights','L · on / full beam / off'],['Horn','H'],['Chase and orbit','Drag · Scroll'],['Centre chase camera','C · R3'],['Save photo','P'],['Frame rate','F']]
+ const rows=[['Drive and steer','WASD / arrows'],['Handbrake','B'],['Sport mode and launch control','Shift'],['Garage','G'],['Jump','Space'],['Read nearby stop','Enter'],['Map','M'],['Reset or recover','R'],['Settings','Esc'],['Play or pause music','N'],['Auxiliary roof lights','L · on / full beam / off'],['Horn','H'],['Chase and orbit','Drag · Scroll'],['Centre chase camera','C · R3'],['Save photo','P'],['Frame rate','F']]
  show('Settings','<h2>Camera</h2><div class="switches">'+['Orbit','Rear chase','Overview'].map((v,i)=>'<button data-view="'+i+'" aria-pressed="'+(view===i)+'">'+v+'</button>').join('')+'</div><h2>Graphics</h2><div class="switches">'+['ultra','adaptive','low'].map(q=>'<button data-quality="'+q+'" aria-pressed="'+(quality?(ultra?q==='ultra':q==='adaptive'):q==='low')+'">'+q.toUpperCase()+'</button>').join('')+'</div><h2>Light</h2><div class="switches">'+['auto','day','dusk','night'].map(v=>'<button data-mode="'+v+'" aria-pressed="'+(v===light.mode)+'">'+v[0].toUpperCase()+v.slice(1)+'</button>').join('')+'</div><p>Auto cycles through a full day in just over three minutes.</p>'+rows.map(a=>'<div class="row">'+a[0]+'<b>'+a[1]+'</b></div>').join('')+'<article><h2>Xbox &amp; PlayStation</h2><p>Connect a controller, then press any button. '+(pad.current?(pad.ps?'PlayStation':'Xbox-style')+' controller connected.':'Use a browser with standard gamepad support.')+'</p>'+
- [['Steer · Look','Left · Right stick'],['Accelerate','RT / R2'],['Brake then reverse','LT / L2'],['Handbrake · Back','B / ○'],['Select · Open stop','A / ×'],['Jump','X / □'],['Boost','RB / R1'],['Horn','LB / L1'],['Reset or recover','Y / △'],['Map','View / Share'],['Settings','Menu / Options'],['Music · Centre view','L3 · R3'],['Navigate menu','D-pad']].map(([a,b])=>'<div class="row padkey">'+a+'<b>'+b+'</b></div>').join('')+'</article><div class="switches"><button data-camera>Reset view</button><button data-home>Return home</button><button data-reset>Reset car</button><button data-restore>Restore world</button><button data-shot>Save photo</button></div><small>Coastal Drive · Highland Rally</small>')
+ [['Steer · Look','Left · Right stick'],['Accelerate','RT / R2'],['Brake then reverse','LT / L2'],['Handbrake · Back','B / ○'],['Select · Open stop','A / ×'],['Jump','X / □'],['Sport mode','RB / R1'],['Horn','LB / L1'],['Reset or recover','Y / △'],['Map','View / Share'],['Settings','Menu / Options'],['Music · Centre view','L3 · R3'],['Navigate menu','D-pad']].map(([a,b])=>'<div class="row padkey">'+a+'<b>'+b+'</b></div>').join('')+'</article><div class="switches"><button data-camera>Reset view</button><button data-home>Return home</button><button data-reset>Reset car</button><button data-restore>Restore world</button><button data-shot>Save photo</button></div><small>Coastal Drive · Highland Rally</small>')
  }
  function photo(){draw();cnv.toBlob(b=>{if(!b)return;let a=document.createElement('a');a.download='Coastal-Drive.png';a.href=URL.createObjectURL(b);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)})}
  function toggle(){
@@ -242,7 +253,7 @@ async function start(){
   const best=cameras.filter((c,i)=>traps.best[i]>=c.goal).length
   show('Driver level '+career.level,'<p>'+career.xp+' XP · '+(threshold(career.level+1)-career.xp)+' XP to level '+(career.level+1)+'</p><div class="row">Distance<b>'+(career.metres/1000).toFixed(2)+' km</b></div><div class="row">Discoveries<b>'+trip.visited.size+' / '+(places.length+stops.length)+'</b></div><div class="row">Rallies completed<b>'+records+' / '+eventCount+'</b></div><div class="row">Speed targets<b>'+best+' / '+cameras.length+'</b></div><h2>Driving skills</h2><p>Earn 50 XP for a new stop, 100 XP for each speed target and 200 XP for a finish or 250 XP for a rally personal best. Link clean jumps, power slides and 110 m sprints over 86 km/h for bonus XP.</p><button data-events>Race calendar →</button>'+garage())
  }
- $('#career').onclick=driver
+ $('#career').onclick=driver;$('#garage').onclick=showGarage
  career.onAward=(name,points,levelUp)=>{
   progress()
   const reward=levelUp&&finishes.find(f=>f[4]===career.level)
@@ -337,6 +348,8 @@ async function start(){
  if(!b){if(e.target===panel)panel.close();return}
  let d=b.dataset
  if('events'in d)showEvents()
+ if('garage'in d)showGarage()
+ if('car'in d)chooseCar(d.car)
  if('rally'in d)rally(+d.rally)
  if('trap'in d){const p=cameras[+d.trap];onPick(p.name+' · '+p.goal+' km/h',p.x,p.z)}
  if('view'in d){view=+d.view;prefs.save(view);snap=true;zoom=1;elevation=.583;resize();panel.close()}
@@ -426,6 +439,7 @@ async function start(){
  if(k==='KeyR')resetCar()
  if(k==='KeyC'&&view===1){rear.reset();rear.save();snap=true}
  if(k==='KeyM')map()
+ if(k==='KeyG'&&!e.repeat){e.preventDefault();showGarage()}
  if(k==='KeyN')toggle()
  if(k==='KeyL')cycleAux()
  if(k==='KeyH')sound.horn()
@@ -520,7 +534,6 @@ async function start(){
   clearTimeout(wheelTimer);wheelTimer=setTimeout(()=>rear.save(),250);return
  }
  if(view!==0)return;zoom=clamp(zoom*Math.exp(e.deltaY*.001),.47,1.63)}
- $('#ticks').innerHTML=Array.from({length:37},(_,i)=>'<path d="M60 7V'+(i%4?12:17)+'" stroke="'+(i>28?'#ff643c':'#fff8df')+'" stroke-width="'+(i%4?1.35:2.4)+'" transform="rotate('+(i*7.5-135)+' 60 60)"/>').join('')
  function padAction(action){
  if(action==='connected'){note('Controller connected');document.body.classList.add('pad');return}
  if(action==='disconnected'){clear();document.body.classList.remove('pad');note('Controller disconnected');return}
@@ -614,7 +627,7 @@ async function start(){
  if(panel.open)break}
  t=motor.clock
  if(state.gas||state.jump)moved=true
- const braking=state.brake||state.gas*motor.speed<0
+ const braking=motor.brakeAmt>.2
  motor.draw(rig,braking,snap?1:acc/dt)
  traffic.draw(vista?V(vista[0],0,vista[2]):rig.car.position,camera)
  contactShadows(rig,motor.road)
@@ -622,9 +635,7 @@ async function start(){
  updateNav(pos,t)
  const speed=hypot(v.x,v.z),under=(x,z)=>groundBelow(x,z,pos.y),h=max(0,under(pos.x,pos.z))
 
- const digits=$('#digits'),kph=String(Math.round(speed*3.6))
- if(digits.textContent!==kph)digits.textContent=kph
- $('#needle').setAttribute('transform','rotate('+(min(270,speed*6.48)-135)+' 60 60)')
+ dial.draw(speed,motor)
 
  if(view===1){
   angle=rear.update(camera,follow,rig.car,under,delta,snap)
@@ -658,7 +669,7 @@ async function start(){
  for(let q=1.3;q<len;q+=1.3)hits+=meadow.tick({position:previous.clone().lerp(pos,q/len),quaternion:rig.car.quaternion},true,t)
  }
  hits+=meadow.tick(rig.car,motor.ground&&!motor.water,t);meadow.prev=pos.clone()
- floatBuoys(rig.car,t,delta);fx.update(motor,delta,t,hits,state)
+ floatBuoys(rig.car,t,delta);fx.update(motor,delta,t,hits,state,camera)
  renderer.t=t;light.step(t,follow,braking,pos)
  for(let fn of animations)fn(t,delta)
  let next=-1,closest=7.45

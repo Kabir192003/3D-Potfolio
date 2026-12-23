@@ -136,6 +136,8 @@ export class Traffic{
   for(const c of this.cars){
    const d=hypot(c.x-eye.x,c.z-eye.z);if(d>NEAR)continue
    if(camera&&d>45&&!cone.intersectsSphere(ball.set(spot.set(c.x,c.y+1.5,c.z),7)))continue
+   // A vehicle that queues up behind the player must not stand in front of the camera.
+   if(camera&&d<16&&blocks(c,camera.position,eye))continue
    if(c.loose){const b=c.slot.b,t=b.translation(),q=b.rotation(),h=.34+(c.v.H-.34)/2;spin.set(q.x,q.y,q.z,q.w);spot.set(0,-h,0).applyQuaternion(spin).add(t)}
    else{spot.set(c.x,c.y+.01,c.z);turn(c)}
    const f=this.fleet.get(c.v);f.setMatrixAt(f.count++,view.compose(spot,spin,one))
@@ -144,5 +146,20 @@ export class Traffic{
  }
 }
 const view=new T.Matrix4(),cone=new T.Frustum(),ball=new T.Sphere(),spot=new T.Vector3(),one=new T.Vector3(1,1,1)
+// Does the line of sight from the camera to the player pass through this vehicle?
+function blocks(c,from,to){
+ const p=c.loose?c.slot.b.translation():c,cs=Math.cos(c.yaw),sn=Math.sin(c.yaw),low=c.loose?p.y-c.v.H/2-.2:c.y
+ const local=q=>{const x=q.x-p.x,z=q.z-p.z;return [x*cs-z*sn,q.y-low-c.v.H/2,x*sn+z*cs]}
+ const a=local(from),b=local(to),reach=[c.v.L/2+.5,c.v.H/2+.35,c.v.W/2+.5]
+ let near=0,far=.8
+ for(let i=0;i<3;i++){
+  const step=b[i]-a[i]
+  if(Math.abs(step)<1e-6){if(Math.abs(a[i])>reach[i])return false;continue}
+  const u=(-reach[i]-a[i])/step,v=(reach[i]-a[i])/step
+  near=max(near,Math.min(u,v));far=Math.min(far,max(u,v))
+  if(near>far)return false
+ }
+ return true
+}
 const euler=new T.Euler(0,0,0,'YXZ'),spin=new T.Quaternion()
 function turn(c){euler.set(0,c.yaw,c.tilt);return spin.setFromEuler(euler)}

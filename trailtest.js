@@ -23,7 +23,13 @@ for(let j=0;j<90*160&&race.active;j++){
  }
  const target=point(q.m+4.4,line),dx=target.x-p.x,dz=target.z-p.z
  const yaw=Math.atan2(f.z*dx-f.x*dz,f.x*dx+f.z*dz)
- m.step({gas:m.speed<8.5?1:0,turn:clamp(yaw*1.9,-1,1)})
+ // Look ahead and slow down for the tight bends, as a driver would.
+ let pace=8.5
+ for(let k=2;k<=14;k+=3){
+  const a=point(q.m+k-2.5),b=point(q.m+k),c=point(q.m+k+2.5),turnBy=Math.atan2((b.x-a.x)*(c.z-b.z)-(b.z-a.z)*(c.x-b.x),(b.x-a.x)*(c.x-b.x)+(b.z-a.z)*(c.z-b.z))
+  pace=Math.min(pace,Math.max(3,Math.sqrt(4/Math.max(.01,Math.abs(turnBy)/2.5)+2*3*Math.max(0,k-4))))
+ }
+ m.step({gas:m.speed<pace?1:m.speed>pace+1?-.6:0,turn:clamp(yaw*1.9,-1,1)})
  race.update(m.body.translation(),m.body.linvel(),dt)
  drift=Math.max(drift,q.d)
  if(m.water)water++
@@ -74,7 +80,7 @@ for(const s of stages.filter(g=>g.type==='slush')){
  for(let i=0;i<90;i++)m.step({gas:1,boost:true,jump:i%20===0,turn:1})
  assert(m.stuck&&fixed.distanceTo(m.body.translation())<.01&&m.spin!==spin)
  m.reset(trailStop,s)
- for(let i=0;i<60;i++)m.step({gas:1})
- assert(!m.stuck&&m.bog===0&&m.speed>4)
+ for(let i=0;i<130;i++)m.step({gas:1})
+ assert(!m.stuck&&m.bog===0&&m.speed>4,s.name+' '+m.speed)
  console.log(s.name,'immobilisation and reset passed')
 }

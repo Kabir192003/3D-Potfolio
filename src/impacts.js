@@ -38,7 +38,7 @@ export class Impacts{
   this.queue=new R.EventQueue(true)
   this.byId=new Map()
   this.truck=new Set()
-  for(let i=0;i<car.numColliders();i++)this.truck.add(car.collider(i).handle)
+  this.adopt(car)
   for(const mover of movers){
    const collider=mover.b.collider(0)
    collider.setActiveEvents(R.ActiveEvents.COLLISION_EVENTS)
@@ -56,6 +56,8 @@ export class Impacts{
    return m
   })
  }
+ // Follow the colliders of the current car.
+ adopt(car,[long,wide]=[4.8,2.12]){this.half=long/2+.26;this.wide=wide/2+.11;this.truck.clear();for(let i=0;i<car.numColliders();i++)this.truck.add(car.collider(i).handle)}
  retire(i){
   this.world.removeRigidBody(this.active[i].body)
   this.active.splice(i,1)
@@ -126,8 +128,8 @@ export class Impacts{
     const a=delta.dot(front),b=delta.dot(side),rail=kind===10
     // Project the whole rail onto the two chassis axes, including its ends.
     const u=Math.cos(yaw),v=-Math.sin(yaw)
-    if(Math.abs(a)>2.66+(rail?1.07*Math.abs(u*front.x+v*front.z):0)||
-       Math.abs(b)>1.17+(rail?1.07*Math.abs(u*side.x+v*side.z):0))continue
+    if(Math.abs(a)>this.half+(rail?1.07*Math.abs(u*front.x+v*front.z):0)||
+       Math.abs(b)>this.wide+(rail?1.07*Math.abs(u*side.x+v*side.z):0))continue
     if(rail&&Math.abs(delta.x*v-delta.z*u)>2.56*Math.abs(front.x*v-front.z*u)+1.15*Math.abs(side.x*v-side.z*u)+.08)continue
     item.broken=true;item.refresh?.();this.damaged.push(item)
     this.burst(rail?'fence':'stake',V(x,y,z),rotation.setFromAxisAngle(axis,yaw),vel,speed,t)

@@ -1,0 +1,98 @@
+// Engine, gearbox, differentials, brakes and four tyres in SI units.
+import {surfaces} from './cars.js'
+const {abs,min,max,sign,sqrt,atan,sin,exp,hypot,PI}=Math
+const clamp=(v,a,b)=>min(b,max(a,v)),RPM=30/PI
+// Tyre curve with its peak at a normalised slip of 1, falling to .76 in a full slide.
+const C=1.45,B=Math.tan(PI/2/C)
+const curve=s=>sin(C*atan(B*s))
+const SUB=4,CREEP=2.6
+export class Drivetrain{
+ constructor(spec){this.spec=spec;this.reset()}
+ reset(speed=0){
+  this.wheel=[0,0,0,0].map(()=>speed/this.spec.tyre)
+  this.gear=1;this.rpm=this.spec.idle;this.shifting=this.hold=0;this.air=0;this.throttle=this.pedal=0
+  this.slide=[0,0,0,0];this.clutch=0
+ }
+ torqueAt(rpm){
+  const t=this.spec.torque;if(rpm<=t[0][0])return t[0][1]*max(.4,rpm/t[0][0])
+  for(let i=1;i<t.length;i++)if(rpm<=t[i][0]){const [a,b]=t[i-1],[c,d]=t[i];return b+(d-b)*(rpm-a)/(c-a)}
+  return 0
+ }
+ ratio(k=this.gear){const c=this.spec;return k<0?-c.reverse*c.final:c.gears[k-1]*c.final}
+ // Pull at the wheels in a given gear, used to choose the best one.
+ pull(k,axle){const r=this.ratio(k),rpm=abs(axle*r)*RPM;return rpm>this.spec.redline?0:this.torqueAt(max(rpm,this.spec.idle*1.6))*r}
+ shiftGear(dt,speed,axle,gas,reverse){
+  const c=this.spec;this.hold-=dt;this.shifting=max(0,this.shifting-dt)
+  if(reverse){if(speed<.8)this.gear=-1;return}
+  if(this.gear<0){this.gear=1;return}
+  if(this.shifting>0||this.hold>0)return
+  const road=max(speed,0)/c.tyre,rpm=road*this.ratio()*RPM
+  const up=c.redline*(gas>.85?.985:.38+.45*gas)
+  // On full throttle a gear is held to the limiter while it still pulls harder than the next.
+  const revs=max(rpm,gas>.5?axle*this.ratio()*RPM*.97:0)
+  if(this.gear<c.gears.length&&revs>up&&rpm>up*.72&&(gas<=.85||revs>c.redline*1.004||this.pull(this.gear,min(road,c.redline/RPM/this.ratio()))<this.pull(this.gear+1,road)*1.12)){this.gear++;this.shifting=c.shift;this.hold=c.shift+.22;return}
+  if(this.gear>1){
+   const lower=road*this.ratio(this.gear-1)*RPM
+   // Kick down when a lower gear pulls harder. Otherwise drop as the revs fall.
+   if(gas>.6?lower<c.redline*.88&&this.pull(this.gear-1,road)>this.pull(this.gear,road)*1.06:rpm<c.idle*1.75){this.gear--;this.shifting=c.shift*.8;this.hold=c.shift+.18}
+  }
+ }
+ // wheels: {load,vx,vy,kind,grip,soft} for each corner, load 0 when it hangs in the air.
+ // Returns the force along and across each tyre.
+ step(dt,wheels,{gas=0,brake=0,hand=false,sport=false,speed=0,reverse=false}){
+  const c=this.spec,w=this.wheel,R=c.tyre
+  this.throttle+=(gas-this.throttle)*(1-exp(-(gas>this.throttle?14:22)*dt))
+  this.pedal+=(brake-this.pedal)*(1-exp(-(brake>this.pedal?16:28)*dt))
+  const share=[(1-c.split)/2,c.split/2,(1-c.split)/2,c.split/2]
+  const axle=share.reduce((a,s,i)=>a+s*w[i],0)
+  this.shiftGear(dt,speed,axle,gas,reverse)
+  const ratio=this.ratio(),locked=axle*ratio*RPM
+  // A slipping clutch or converter lets the engine rev ahead of the wheels at a start.
+  const stall=c.idle+(c.launch-c.idle)*this.throttle*(sport?1.15:1),want=max(c.idle,locked,stall)
+  this.rpm+=(min(want,c.redline*1.02)-this.rpm)*(1-exp(-(locked>stall?60:18)*dt))
+  this.clutch=clamp(locked/max(this.rpm,1),0,1)
+  const multiply=1+(c.converter-1)*clamp(1-this.clutch/.86,0,1)
+  // Turbochargers need time to build pressure. The base torque is there at once.
+  this.air+=(this.throttle-this.air)*(1-exp(-dt/(this.throttle>this.air?c.lag*(sport?.4:1):.12)))
+  const fill=c.spool+(1-c.spool)*clamp(this.air/max(this.throttle,.05),0,1)
+  let engine=this.torqueAt(this.rpm)*this.throttle*fill*multiply
+  if(locked>c.redline)engine*=clamp(1-(locked-c.redline)/220,0,1)
+  engine*=clamp((c.limit/3.6+.1-speed)/.5,0,1)*(reverse?clamp((11+speed)/2,0,1):1)
+  const cut=this.shifting>0?(c.shift<.08?.82:.42):1
+  // Engine braking on a closed throttle.
+  const coast=(1-this.throttle)*(.045+.05*this.rpm/c.redline)*c.torque.reduce((a,t)=>max(a,t[1]),0)*clamp(abs(locked)/c.idle-.6,0,1)
+  let drive=hand?0:(engine*cut-coast*sign(axle*ratio||1))*ratio*c.efficiency
+  const peak=c.mass*9.81*R*c.brakes*this.pedal
+  const out=wheels.map(()=>({fx:0,fy:0,slide:0}))
+  const h=dt/SUB
+  for(let n=0;n<SUB;n++){
+   // Limited-slip differentials across each axle and between the axles.
+   const front=(w[1]+w[3])/2,rear=(w[0]+w[2])/2,stiff=c.lock*c.mass*R*.9
+   const centre=c.split>0&&c.split<1?clamp((rear-front)*stiff*.5,-stiff,stiff):0
+   for(let i=0;i<4;i++){
+    const q=wheels[i],f=i%2,mate=w[i^2]
+    const s=surfaces[q.kind]||surfaces.asphalt,kp=c.peak[0]*s.slack,ap=c.peak[1]*s.slack
+    const drives=share[i]>0,cross=drives?clamp((mate-w[i])*stiff*.35,-stiff*.5,stiff*.5):0
+    const torque=drive*share[i]+cross+(f?centre:-centre)*.5
+    const inertia=c.wheelInertia+(hand?0:share[i]*c.inertia*ratio*ratio*(this.clutch>.97?1:.25))
+    const brakes=peak*(f?c.bias:1-c.bias)/2+(hand&&!f?c.mass*9.81*R*.6:0)
+    const base=max(abs(q.vx),CREEP),slip=(w[i]*R-q.vx)/base/kp,side=q.vy/base/ap,both=hypot(slip,side)
+    const load=q.load,mux=c.grip[0]*q.grip,muy=c.grip[1]*q.grip
+    // Heavily loaded rubber gives a little less for each newton.
+    const usual=c.mass*9.81*(f?c.front:1-c.front)/2,worn=clamp(1-.09*(load/usual-1),.72,1.1)
+    const k=both>1e-6?curve(both)/both:B*C
+    const fx=mux*worn*load*k*slip,rise=mux*worn*load*k/kp*R/base
+    let next=w[i]+h*(torque-R*fx)/(inertia+h*R*max(rise,0))
+    const bite=h*brakes/(inertia+h*R*max(rise,0));next=sign(next)*max(0,abs(next)-bite)
+    // Anti-lock brakes and traction control hold the tyre near its best slip.
+    if(this.pedal>.02&&!(hand&&!f)&&abs(q.vx)>1.2&&load>0){const floor=q.vx/R*(1-kp*1.02);next=q.vx>0?max(next,floor):min(next,floor)}
+    if(gas>0&&drives&&load>0){const top=kp*(sport?(q.kind==='asphalt'?1.25:2.6):1.1)*max(abs(q.vx),CREEP)/R*sign(ratio);next=ratio>0?min(next,max(q.vx/R+top,0)):max(next,min(q.vx/R+top,0))}
+    w[i]=next
+    const slip2=(next*R-q.vx)/base/kp,both2=hypot(slip2,side),k2=both2>1e-6?curve(both2)/both2:B*C
+    out[i].fx+=mux*worn*load*k2*slip2/SUB;out[i].fy-=muy*worn*load*k2*side/SUB;out[i].slide=both2
+   }
+  }
+  for(let i=0;i<4;i++)this.slide[i]=wheels[i].load>0&&hypot(wheels[i].vx,wheels[i].vy)+abs(w[i]*R)>1.5?out[i].slide:0
+  return out
+ }
+}
