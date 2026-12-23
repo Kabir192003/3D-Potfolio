@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {sampleLand,bounds,V} from './land.js'
 import {urban} from './plots.js'
-import {biomeAt} from './biomes.js'
+import {biomeAt,snowCover,fieldAt,BLOOM} from './biomes.js'
 import {townGround} from './citymap.js'
 import {climate,climateGLSL} from './climate.js'
 import {air} from './sky.js'
@@ -173,6 +173,10 @@ export class Turf{
   if(g<.12||verge<4.05||d[k]<-.32||urban(x,z)||townGround(x,z)>.86||z>1180){d[k+1]=0;d[k+2]=.4;return}
   const w=biomeAt(x,z);let c=0,t=0
   for(let n=0;n<w.length;n++)if(w[n]>.004){c+=w[n]*cover[n];t+=w[n]*tall[n]}
+  // Snow lies over the grass on high ground; a few stems still poke through.
+  if(d[k]>44)c*=1-.93*snowCover(x,z,d[k],w)
+  // Crop rows are weeded: short, thin grass between the plants.
+  if(w[BLOOM]>.62&&verge>7.6){const f=fieldAt(x,z);if(f&&!f.path){c*=.40;t*=.30}}
   // Mown verges, then rough grass, then open meadow.
   d[k+1]=c*smooth(g,.12,.6)*smooth(verge,4.05,4.7);d[k+2]=t*(.42+.58*smooth(verge,4.4,7.6))
  }

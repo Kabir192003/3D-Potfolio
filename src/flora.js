@@ -185,7 +185,7 @@ function broadleaf(g,spec,far,full,merged,cards){
 // Returns the parts of one plant: a merged wooden part and its foliage.
 export function flora(kind,far,full,merged){
  const g=new T.Group(),rnd=random(kind*3571+17),leaves=new Fronds(far)
- const done=(cell=true)=>[merged(g),...(full&&cell&&leaves.ix.length?[leaves.part(flora.fronds??=frondMaterial())]:[])]
+ const done=(cell=true)=>[merged(g),...(full&&cell&&leaves.ix.length?[leaves.part(kind===LAVENDER||kind===ROSE?flora.low??=frondMaterial():flora.fronds??=frondMaterial())]:[])]
  if(kind===PALM){
   const line=[V(0,-.4,0),V(.10,.7,0),V(.34,2.5,.05),V(.72,4.6,.10),V(1.02,6.35,.12)]
   finish(mesh(g,tube(line,[.33,.225,.165,.14,.125],far?6:10),0x83735f),4)
@@ -279,12 +279,47 @@ export function flora(kind,far,full,merged){
   for(let i=0;i<6;i++)beam(g,0x5b4a36,V(0,-.05,0),V(.36*cos(i*1.05),.42,.36*sin(i*1.05)),.012)
   return full?[merged(g),{geometry:leafCloud(cloud,far?8:kind===DRYBUSH?17:26),material:leafMaterial(),leaves:true}]:[merged(g)]
  }
- if(kind===LAVENDER||kind===MARIGOLD||kind===ROSE){
-  const flower={[LAVENDER]:[0x7a5fb0,0x9277c6],[MARIGOLD]:[0xe08a1c,0xf0ac2e],[ROSE]:[0xb8325a,0xd4577c]}[kind],cloud=[]
-  for(let i=0;i<4;i++)cloud.push([(i-1.5)*.42,.16,0,.27,0x55682f,false,true])
-  for(let i=0;i<7;i++)cloud.push([(i-3)*.24,.40+.03*sin(i*5),.09*sin(i*2.4),.20,flower[i%2],true,true])
-  finish(mesh(g,new T.IcosahedronGeometry(.05,0),0x4a5a2a,0,0,0),2)
-  return full?[merged(g),{geometry:leafCloud(cloud,far?6:15),material:leafMaterial(),leaves:true}]:[merged(g)]
+ // Crops. Each plant is a set of real stems and heads rather than a round bush.
+ if(kind===LAVENDER){
+  finish(mesh(g,new T.IcosahedronGeometry(.06,0),0x47402c,0,0,0),2)
+  for(let j=0;j<16;j++){const a=j*2.39996;leaves.add([.30*cos(a)*(j%3)/2,.0,.62*sin(a*1.7)],a,{length:.20+.12*rnd(),width:.075,rise:.36,droop:.12,cell:3,fold:.1,segs:2,from:0x4f5e3c,to:0x7f8f68})}
+  const n=far?18:44
+  for(let j=0;j<n;j++){
+   const a=j*2.39996,q=Math.sqrt((j+.5)/n),x=.34*q*cos(a),z=.70*q*sin(a),lean=.10+.20*q,h=.50+.16*rnd(),w=far?.05:.022
+   leaves.add([x,.12,z],a,{length:lean,width:w,rise:h,droop:.02,cell:3,fold:.05,segs:1,from:0x5d6f45,to:0x6f7d5c})
+   leaves.add([x+cos(a)*lean*.86,.12+h*.94,z+sin(a)*lean*.86],a+1,{length:.05,width:far?.18:.10,rise:.24+.08*rnd(),droop:0,cell:3,fold:.5,segs:2,from:0x6450a8,to:rnd()<.4?0xb7a8ec:0x927dd6})
+  }
+  return done()
+ }
+ if(kind===MARIGOLD){
+  // Sunflowers, all facing the morning.
+  for(let k=0;k<(far?2:3);k++){
+   const x=(k-1)*.12+.1*rnd(),z=(k-1)*.48+.1*rnd(),h=1.25+.40*rnd(),turn=.4*(rnd()-.5)
+   finish(cyl(g,0x5f7434,x,h/2,z,.021,h,far?3:5,.015),0)
+   for(let j=0;j<(far?4:7);j++){const t=j/7;leaves.add([x,.24+t*(h-.42),z],j*2.39996+k,{length:.30+.12*sin(t*3),width:.24,rise:.16,droop:.24,cell:2,fold:.25,segs:2,from:0x47612a,to:0x6b8738})}
+   const c=cos(turn),s=sin(turn),disc=cyl(g,0x3d2614,x+.05*c,h+.03,z+.05*s,.105,.035,far?6:10);disc.rotation.set(0,-turn,-1.12)
+   finish(disc,2)
+   // Petals stand around the tilted disc; build them flat, then turn the ring.
+   const m=far?7:13,first=leaves.p.length
+   for(let j=0;j<m;j++)leaves.add([.085*cos(j*TAU/m),0,.085*sin(j*TAU/m)],j*TAU/m,{length:.19,width:far?.19:.108,rise:.04,droop:.03,cell:3,fold:.1,segs:2,from:0xe89a10,to:0xffd42a})
+   for(let i=first;i<leaves.p.length;i+=3)for(const list of [leaves.p,leaves.n]){
+    const u=list[i],v=list[i+1],w=list[i+2],cu=cos(-1.12),su=sin(-1.12),a=u*cu-v*su,b=u*su+v*cu,off=list===leaves.p
+    list[i]=a*c-w*s+(off?x+.06*c:0);list[i+1]=b+(off?h+.04:0);list[i+2]=a*s+w*c+(off?z+.06*s:0)
+   }
+  }
+  return done()
+ }
+ if(kind===ROSE){
+  finish(mesh(g,new T.IcosahedronGeometry(.06,0),0x47402c,0,0,0),2)
+  // Tulips in mixed reds and pinks, planted close.
+  const tones=[[0xa81f2c,0xd8434a],[0xc23a62,0xe88aa4],[0xb42a22,0xe0632f],[0xd0a05a,0xf0dcae]],n=far?12:24
+  for(let j=0;j<n;j++){
+   const x=((j%4)-1.5)*.23+.08*rnd(),z=(Math.floor(j/4)-(n/8-.5))*(far?.48:.24)+.06*rnd(),h=.42+.11*rnd(),a=rnd()*TAU,[from,to]=tones[Math.floor(rnd()*3.4)]
+   leaves.add([x,0,z],a,{length:.02,width:far?.03:.014,rise:h,droop:0,cell:3,fold:0,segs:1,from:0x5a7a3a,to:0x6f9148})
+   for(let k=0;k<(far?1:2);k++)leaves.add([x,0,z],a+k*2.6,{length:.13,width:.062,rise:.30,droop:.07,cell:3,fold:.45,segs:2,from:0x4d7440,to:0x7a9c66})
+   for(let k=0;k<(far?2:4);k++)leaves.add([x,h-.01,z],a+k*TAU/(far?2:4),{length:.040,width:far?.17:.105,rise:.135,droop:0,cell:3,fold:-.6,segs:2,from,to})
+  }
+  return done()
  }
  // Rocks. Snow and dust settle on the upper faces.
  const tone={6:[0x77746c,0x85807a,0x67655f],[REDROCK]:[0x9c5330,0xad6440,0x8a4527],[SNOWROCK]:[0x64686c,0x72767a,0x585c60],[SCREE]:[0x8f8876,0x7d776a,0x99917f]}[kind]

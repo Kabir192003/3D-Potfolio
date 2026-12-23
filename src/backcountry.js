@@ -16,7 +16,7 @@ import {plantFar,models} from './forest.js'
 import {townGround} from './citymap.js'
 import {buildCity,cityView,cityStats} from './city.js'
 import {buildMetro,metroView,metroStats} from './metro.js'
-import {biomeKind,openness,fieldAt,COAST,CANYON,DUNES,SNOW,JUNGLE,TROPIC,BLOOM,AUTUMN,SAVANNA} from './biomes.js'
+import {biomeKind,biomeAt,snowCover,openness,fieldAt,COAST,CANYON,DUNES,SNOW,JUNGLE,TROPIC,BLOOM,AUTUMN,SAVANNA} from './biomes.js'
 import {flora,isTree,lastKind,PALM,FANPALM,SAGUARO,AGAVE,ACACIA,MAPLE,BIRCH,SNOWPINE,GIANT,BANANA,FERN,REDROCK,DRYBUSH,CYPRESS,SNOWBUSH,SNOWROCK,LAVENDER,MARIGOLD,ROSE,SCREE} from './flora.js'
 
 const brick=0xb3432a,slate=0x30414d,brass=0xe49d37,oak=0x6b4e38
@@ -27,6 +27,11 @@ const key=(x,z)=>Math.floor(x/35)*1000+Math.floor(z/35)
 function place(kind,x,z,size,angle=0,shade=1){
  const id=key(x,z),y=sampleLand(x,z)-.068
  kind=native(kind,x,z)
+ const cold=wintry(kind,x,z,y)
+ if(cold===null)return
+ // Snow pines are clothed to the ground, so they stay clear of the lane.
+ if(cold===SNOWPINE&&kind!==SNOWPINE)size=Math.min(size,Math.max(.8,(distance(x,z)-2.6)/2.1))
+ kind=cold
  if(!tiles.has(id))tiles.set(id,{center:V(Math.floor(x/35)*35+17.5,0,Math.floor(z/35)*35+17.5),lists:new Map()})
  if(isTree(kind))plantFar(kind,x,y,z,size,shade)
  const {lists}=tiles.get(id)
@@ -44,6 +49,22 @@ function native(kind,x,z){
  if(kind===7)return land===SNOW?SNOWBUSH:land===CANYON||land===DUNES||land===SAVANNA?DRYBUSH:land===JUNGLE?FERN:land===TROPIC?((x*5.1+z*2.7)%1>.5?FERN:7):7
  return {[CANYON]:SAGUARO,[DUNES]:PALM,[SNOW]:SNOWPINE,[JUNGLE]:GIANT,[TROPIC]:PALM,[AUTUMN]:kind%2?MAPLE:BIRCH,[SAVANNA]:ACACIA}[land]
 }
+// Above the snow line and along the edge of the snow country only conifers,
+// frosted shrubs and rock stand. No blossom or broad leaves in winter.
+const broad=new Set([0,1,2,3,4,MAPLE,BIRCH,CYPRESS,ACACIA])
+function wintry(kind,x,z,y){
+ const snow=snowCover(x,z,y)
+ if(snow>.42){
+  if(broad.has(kind)||kind===5)return SNOWPINE
+  if(kind===7||kind===DRYBUSH||kind===FERN||kind===AGAVE)return SNOWBUSH
+  if(kind===6)return SNOWROCK
+  if(kind===LAVENDER||kind===MARIGOLD||kind===ROSE||kind===9)return null
+  return kind
+ }
+ // A belt of green pine separates the snow from the farmland.
+ return broad.has(kind)&&(snow>.03||frost(x,z)>.06)?5:kind
+}
+const frost=(x,z)=>Math.max(...[[0,0],[34,0],[-34,0],[0,34],[0,-34]].map(([a,b])=>biomeAt(x+a,z+b)[SNOW]))
 // What grows where: share of ground with a plant on it, and a weighted mix.
 const habitat={
  [COAST]:{share:.60,mix:null,under:[[7,3]]},
@@ -113,7 +134,7 @@ function flowerField(x,z,steep){
   const u=Math.round(((x+a)*c+(z+b)*s)/1.62)*1.62,v=Math.round((-(x+a)*s+(z+b)*c)/1.45)*1.45
   const px=u*c-v*s,pz=u*s+v*c,mark=Math.round(u/1.62)*4096+Math.round(v/1.45)+f.id*7e7
   if(rows.has(mark)||fieldAt(px,pz)?.id!==f.id||distance(px,pz)<8||!clear(px,pz)||shore(px,pz)<3)continue
-  rows.add(mark);place([LAVENDER,MARIGOLD,ROSE,LAVENDER,MARIGOLD][f.crop],px,pz,between(.92,1.12),-f.turn+PI/2,between(.88,1.1));census.flowers++
+  rows.add(mark);place([LAVENDER,MARIGOLD,ROSE,LAVENDER,MARIGOLD][f.crop],px,pz,between(.92,1.12),f.crop%3===1?PI+between(-.14,.14):-f.turn+PI/2,between(.88,1.1));census.flowers++
  }
  return true
 }
@@ -189,6 +210,7 @@ function bakeCountry(){
    coarse.setIndex(ix)
    part.distant=coarse
   }
+  if(kind===LAVENDER||kind===MARIGOLD||kind===ROSE)for(const part of parts)part.crop=kind
   parts.tree=isTree(kind)
   models.push(parts)
  }
@@ -201,6 +223,8 @@ function bakeCountry(){
     const m=new T.InstancedMesh(part.geometry,part.material,items.length)
     m.matrixAutoUpdate=false;m.receiveShadow=true
     m.userData.stand=part
+    // Knee-high flowers never hide the car, so they stay solid around it.
+    m.userData.unfaded=part.crop===LAVENDER||part.crop===ROSE
     if(part.customDepthMaterial)m.customDepthMaterial=part.customDepthMaterial
     if(first){
      m.instanceMatrix=first.instanceMatrix;m.instanceColor=first.instanceColor
@@ -242,13 +266,14 @@ export function surroundings(pos){
    continue
   }
   if(!group.parent)scene.add(group)
-  const far=range>85*85
-  if(tile.far===far)continue
-  tile.far=far
+  // Knee-high crops thin out sooner than trees, two tiles from the car.
+  const far=range>85*85,near=range<46*46,step=far?2:near?0:1
+  if(tile.step===step)continue
+  tile.step=step
   for(const m of group.children){
    const part=m.userData.stand
-   m.geometry=far&&part.distant?part.distant:part.geometry
-   m.castShadow=!far&&!part.leaves
+   m.geometry=(part.crop?!near:far)&&part.distant?part.distant:part.geometry
+   m.castShadow=!far&&!part.leaves&&(!part.crop||near)
    m.layers.set(far?detailLayer:0)
   }
  }

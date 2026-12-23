@@ -104,8 +104,8 @@ export function ground(){
   vec3 plane=vec3(p.x,layer,p.y)*vec3(.0036,.013,.0036);
   vec3 rock=mix(texture2D(noiseMap,plane.xy).rgb,texture2D(noiseMap,plane.zy).rgb,side);
   float fracture=mix(texture2D(noiseMap,plane.xy*4.34).r,texture2D(noiseMap,plane.zy*4.34).r,side);
-  float seam=(1.-smoothstep(.04,.17,abs(fract(layer*.48+.37*rock.g+.18*fracture)-.5)))*smoothstep(.24,.81,rock.r);
-  shelf=cliff*(.59*(rock.g-.5)+.22*(fracture-.5)-.17*seam);
+  float seam=(1.-smoothstep(.02,.24,abs(fract(layer*.31+.9*rock.g+.62*fracture)-.5)))*smoothstep(.38,.86,fracture)*smoothstep(.24,.81,rock.r);
+  shelf=cliff*(.59*(rock.g-.5)+.34*(fracture-.5)-.09*seam);
   vec3 shale=mix(bioRock.rgb*.27,bioRock.rgb,rock.b);
   // Sedimentary beds in alternating tones, strongest in the red canyon.
   float beds=texture2D(noiseMap,vec2(.37,layer*.0061+.009*cloud.g)).r;

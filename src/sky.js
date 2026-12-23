@@ -196,7 +196,9 @@ export function makeSky(){
      light*=1.+.15*f+.30*g;
      light=mix(light,vec3(.031,.057,.12)*(.24+.43*shape.r+.45*direct+rim),moonlight);
      // Fair-weather cloud: keep the bright towers, open up the thin deck.
-     float body=smoothstep(.34,.86,shape.a)*smoothstep(.03,.171,y)*(1.-smoothstep(.62,.93,y));
+     // Loose scraps have no bulk behind them in the blurred map and melt away.
+     float mass=smoothstep(.16,.52,textureLod(bank,uv,4.6).a);
+     float body=smoothstep(mix(.52,.30,mass),.93,shape.a)*mass*smoothstep(.03,.171,y)*(1.-smoothstep(.62,.93,y));
      col=mix(col,light*(1.+.16*(1.-dusk)*(1.-moonlight)),body*.965);
      #else
      vec2 slope=shape.rg*2.-1.;

@@ -103,7 +103,7 @@ export function villageMaterial(){
      float tone_=dot(diffuseColor.rgb,vec3(.3,.59,.11));
      diffuseColor.rgb=mix(vec3(tone_)*vec3(1.04,1.,.93),diffuseColor.rgb,.76-.22*smoothstep(.1,.4,broad));
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.112,.075),.46*foot*(.6+.8*noiseAt(along*3.7)));
-     float blown=smoothstep(.765,.78,.62*noiseAt(along*.61+3.)+.38*noiseAt(along*2.7));
+     float blown=smoothstep(.765,.78,.62*noiseAt(along*.61+3.)+.38*noiseAt(along*2.7)-.3*smoothstep(1.1,2.3,p.y));
      if(blown>.01){
       vec2 b=along*vec2(4.35,13.);b.x+=.5*mod(floor(b.y),2.);vec2 j=abs(fract(b)-.5);
       vec3 brick=mix(vec3(.30,.125,.075),vec3(.40,.215,.13),noiseAt(floor(b)*3.1));
