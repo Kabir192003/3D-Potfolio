@@ -8,7 +8,7 @@ import {recordPlot} from './plots.js'
 import {skyline} from './proxies.js'
 import {homestead,yard,manner,SHED} from './homestead.js'
 import {biomeKind} from './biomes.js'
-import {vehicles,vehicleMesh} from './metro.js'
+import {kinds as everycar} from './crowd.js'
 export {urban} from './plots.js'
 // The principal house of each settlement, chosen where its name board stands.
 export const principals=[]
@@ -280,7 +280,7 @@ function hamlets(mat,clear,reserve){
    else if(rand()<.7)place('beds',yard,-s*(q.w+3),-1,q.r,2)
    // Rails along the front of the plot, open at the gate.
    for(let u=-q.w-1;u<=q.w+1;u+=2.44)if(abs(u)>1.6)place('fence',yard,u,q.d+2.2,q.r+(rand()-.5)*.03,.25)
-   if(rand()<.62){const [x,z]=at(s*(q.w+1.9),q.d-1.2);if(free(x,z,1.7)&&abs(sampleLand(x,z)-sampleLand(...at(s*(q.w+1.9),q.d+1.2)))<.5){const y=sampleLand(x,z),r=q.r-Math.PI/2+(rand()-.5)*.2;cars.push({x,y,z,r,k:floor(rand()*vehicles.length*.75)});solid(x,y,z,4.3,1.45,1.75,r)}}
+   if(rand()<.62){const [x,z]=at(s*(q.w+1.9),q.d-1.2);if(free(x,z,1.7)&&abs(sampleLand(x,z)-sampleLand(...at(s*(q.w+1.9),q.d+1.2)))<.5){const y=sampleLand(x,z),r=q.r-Math.PI/2+(rand()-.5)*.2;cars.push({x,y,z,r,v:everycar[floor(rand()*everycar.length)],c:floor(rand()*99)});solid(x,y,z,4.3,1.45,1.75,r)}}
   }
   for(const p of lots)reserve(p.x,p.z,hypot(p.w,p.d)+.5)
   for(const p of cars)reserve(p.x,p.z,2.8)
@@ -293,13 +293,13 @@ function hamlets(mat,clear,reserve){
   batches.push({group,x:town.x,z:town.z,cars});villageStats.hamlets.push({name:town.name,homes:count})
  }
 }
-// Cars share the city's paintwork, which exists once the whole world is built.
-function park(q){
- for(const c of q.cars){const m=vehicleMesh(vehicles[c.k]);if(!m)return;m.position.set(c.x,c.y,c.z);m.rotation.y=c.r;m.updateMatrix();m.matrixAutoUpdate=false;q.group.add(m)}
- q.cars=null
+// Cars that stand beside the houses.
+const parked=new T.Quaternion(),axis=new T.Vector3(0,1,0),off={lit:0}
+export function parkedCars(crowd,pos){
+ for(const q of batches)if(q.cars&&(q.x-pos.x)**2+(q.z-pos.z)**2<290*290)for(const c of q.cars)crowd.put(c.v.id,c.x,c.y+.02,c.z,parked.setFromAxisAngle(axis,c.r),c.v.colours[c.c%c.v.colours.length],off)
 }
 // Everything that is attached when the car comes near.
-export function villageGroups(){return batches.map(q=>{if(q.cars)park(q);return q.group})}
+export function villageGroups(){return batches.map(q=>q.group)}
 export function villageView(pos){
  for(const q of batches){
   const {group,x,z}=q
@@ -307,7 +307,6 @@ export function villageView(pos){
   if(d>290*290){
    if(group.parent)group.removeFromParent()
   }else{
-   if(q.cars)park(q)
    if(!group.parent)scene.add(group)
    const far=d>167*167
    for(const m of group.children){

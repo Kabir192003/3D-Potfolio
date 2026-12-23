@@ -2,9 +2,8 @@
 // front, brake for the player and become loose bodies when somebody hits them.
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
-import {scene} from './art.js'
 import {metro,metroShore,lots,decks,lines,half,ramped,AVENUE,STREET} from './metromap.js'
-import {vehicles,vehicleMesh} from './metro.js'
+import {kinds} from './crowd.js'
 import {G} from './cars.js'
 
 const {hypot,atan2,PI,cos,sin,min,max,abs,floor}=Math
@@ -58,13 +57,13 @@ export function lanes(){
 export class Traffic{
  constructor(motor){
   this.motor=motor;this.lanes=lanes();this.cars=[];this.pool=[];this.pos=new T.Vector3(Infinity,0,0)
-  const total=vehicles.reduce((a,v)=>a+v.share,0)
-  const choose=short=>{for(;;){let k=rnd()*total;const v=vehicles.find(v=>(k-=v.share)<=0)||vehicles[0];if(!(short&&v.L>6))return v}}
+  const total=kinds.reduce((a,v)=>a+v.city,0)
+  const choose=short=>{for(;;){let k=rnd()*total;const v=kinds.find(v=>(k-=v.city)<=0)||kinds[0];if(!(short&&v.L>6))return v}}
   for(const l of this.lanes){
    const gap=l.speed>18?64:l.speed>14?52:58,n=max(2,floor(l.length/gap))
    for(let i=0;i<n;i++){
     // Buses need the wide turns of the shore road and the expressway.
-    const v=choose(l.block),car={v,lane:l,s:(i+rnd()*.5)*l.length/n,speed:l.speed,want:l.speed*(.94+.12*rnd()),x:0,y:0,z:0,yaw:0,tilt:0,slot:null,loose:0,dive:0,lean:0,n:this.cars.length}
+    const v=choose(l.block),car={v,lane:l,s:(i+rnd()*.5)*l.length/n,speed:l.speed,want:l.speed*(.94+.12*rnd()),x:0,y:0,z:0,yaw:0,tilt:0,slot:null,loose:0,dive:0,lean:0,spin:0,steer:0,slow:0,colour:v.colours[floor(rnd()*v.colours.length)],n:this.cars.length}
     l.cars.push(car);this.cars.push(car)
    }
    l.cars.sort((a,b)=>a.s-b.s);l.cars.forEach((c,i)=>{c.at=i})
@@ -120,11 +119,13 @@ export class Traffic{
    const want=min(c.want,max(0,room)*.9),slow=want<c.speed
    const was=c.speed,facing=c.yaw
    c.speed+=max(-9*dt,min(2.4*dt,want-c.speed));if(slow&&room<=0)c.speed=max(0,c.speed-9*dt)
-   if(c.speed>.01){c.s=(c.s+c.speed*dt)%c.lane.length;if(d<430||(tick+c.n)%24===0)this.place(c)}
+   if(c.speed>.01){c.s=(c.s+c.speed*dt)%c.lane.length;c.spin=(c.spin+c.speed*dt/.36)%(PI*2);if(d<430||(tick+c.n)%24===0)this.place(c)}
    // The body dives under braking and leans out of a bend, on soft springs.
    if(d<150){
     const bend=atan2(sin(c.yaw-facing),cos(c.yaw-facing))*c.speed/dt,k=1-Math.exp(-5*dt)
     c.dive+=(max(-.05,min(.03,(c.speed-was)/dt*.005))-c.dive)*k;c.lean+=(max(-.05,min(.05,bend*.007))-c.lean)*k
+    // Front wheels follow the bend, brake lights the driver's right foot.
+    c.steer+=(max(-.5,min(.5,c.speed>.5?bend*c.v.L*.6/(c.speed*c.speed):0))-c.steer)*k;c.slow=(was-c.speed)/dt>1.2||c.speed<.3?.35:max(0,c.slow-dt)
    }
    if(d<42&&!c.slot)this.take(c);else if(c.slot&&d>52)this.free(c)
    if(!c.slot)continue
@@ -165,26 +166,20 @@ export class Traffic{
    b.applyImpulseAtPoint(push,{x:o.x+foot.x,y:o.y+foot.y,z:o.z+foot.z},true)
   }
  }
- // One instanced mesh per vehicle type, filled with the cars in view. Close ones are
- // always kept, because their shadows can fall into the picture.
- draw(eye,camera){
-  if(!this.fleet){this.fleet=new Map();for(const v of vehicles){const m=vehicleMesh(v);if(!m)return;const n=this.cars.filter(c=>c.v===v).length;const f=new T.InstancedMesh(m.geometry,m.material,max(1,n));f.castShadow=f.receiveShadow=true;f.userData.unfaded=true;f.frustumCulled=false;f.count=0;scene.add(f);this.fleet.set(v,f)}}
-  if(this.away){if(!this.hidden){for(const f of this.fleet.values())f.visible=false;this.hidden=true}return}
-  this.hidden=false;for(const f of this.fleet.values())f.count=0
-  if(camera){camera.updateMatrixWorld();view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);cone.setFromProjectionMatrix(view)}
+ // Hands every vehicle in sight to the crowd, which draws them.
+ draw(crowd,eye,camera){
+  if(this.away)return
   for(const c of this.cars){
    const d=hypot(c.x-eye.x,c.z-eye.z);if(d>NEAR)continue
-   if(camera&&d>45&&!cone.intersectsSphere(ball.set(spot.set(c.x,c.y+1.5,c.z),7)))continue
    // A vehicle that queues up behind the player must not stand in front of the camera.
    if(camera&&d<16&&blocks(c,camera.position,eye))continue
    if(c.loose){const b=c.slot.b,t=b.translation(),q=b.rotation(),h=.34+(c.v.H-.34)/2;spin.set(q.x,q.y,q.z,q.w);spot.set(0,-h,0).applyQuaternion(spin).add(t)}
    else{spot.set(c.x,c.y+.01,c.z);turn(c)}
-   const f=this.fleet.get(c.v);f.setMatrixAt(f.count++,view.compose(spot,spin,one))
+   state.spin=c.spin;state.steer=c.steer;state.brake=c.loose||c.slow>0?1:0;crowd.put(c.v.id,spot.x,spot.y,spot.z,spin,c.colour,state)
   }
-  for(const f of this.fleet.values()){f.visible=f.count>0;f.instanceMatrix.needsUpdate=true}
  }
 }
-const view=new T.Matrix4(),cone=new T.Frustum(),ball=new T.Sphere(),spot=new T.Vector3(),one=new T.Vector3(1,1,1)
+const spot=new T.Vector3(),state={}
 // Does the line of sight from the camera to the player pass through this vehicle?
 function blocks(c,from,to){
  const p=c.loose?c.slot.b.translation():c,cs=Math.cos(c.yaw),sn=Math.sin(c.yaw),low=c.loose?p.y-c.v.H/2-.2:c.y

@@ -22,6 +22,8 @@ import * as T from 'three'
 import {scene,animations,buildCar} from './art.js'
 import {Wardrobe,bodied} from './bodies.js'
 import {Traffic} from './traffic.js'
+import {Crowd} from './crowd.js'
+import {parkedCars} from './villages.js'
 import {bounds,places} from './land.js'
 import {landEdge,landNames,placeInfo} from './open.js'
 import {inPlay} from './surfaces.js'
@@ -71,8 +73,8 @@ async function start(){
  buildWorld()
  const pad=new Pad(),run=new StageRun()
  let padState={},lastFlag=-2,practice=null
- const rig=buildCar(),motor=new Motor(savedCar(options.get('car'))),meadow=rich?new Turf():new Meadow(),light=new Daylight(rig),fx=effects(rig.car,rich),music=new Music(),lap=new Lap(),traffic=new Traffic(motor)
- const wardrobe=new Wardrobe(rig),play=new Play({motor,career,hud,wardrobe,traffic,light,rich}),{garage,sound}=play
+ const rig=buildCar(),motor=new Motor(savedCar(options.get('car'))),meadow=rich?new Turf():new Meadow(),light=new Daylight(rig),fx=effects(rig.car,rich),music=new Music(),lap=new Lap(),traffic=new Traffic(motor),crowd=rich?new Crowd():null
+ const wardrobe=new Wardrobe(rig),play=new Play({motor,career,hud,wardrobe,traffic,light,rich,crowd}),{garage,sound}=play
  // The first finish leaves each car in its own factory colour.
  const factory=()=>trip.finish||!cars[motor.car].paint?finishes[trip.finish][1]:cars[motor.car].paint
  const repaint=()=>applyLook(rig,motor.car,garage.look[motor.car],factory())
@@ -544,7 +546,6 @@ async function start(){
   const braking=motor.brakeAmt>.2
   motor.draw(rig,braking,snap?1:min(1,acc/dt))
   const pos=rig.car.position,v=motor.body.linvel()
-  traffic.draw(vista?V(vista[0],0,vista[2]):pos,camera)
   contactShadows(rig,motor.road)
   if(go)updateNav(pos,t+idle)
   const speed=hypot(v.x,v.z),under=(x,z)=>groundBelow(x,z,pos.y),h=max(0,under(pos.x,pos.z))
@@ -598,7 +599,9 @@ async function start(){
   floatBuoys(rig.car,t+idle,delta);fx.update(motor,taking?0:delta,t,hits,state,camera)
   renderer.t=t;light.step(t,follow,braking,pos);if(home)light.flatter(pos,camera.position)
   for(const fn of animations)fn(t+idle,delta)
-  play.draw(pos,t+idle,speed,rig.extras,air.moonlight.value,free)
+  const eye=vista?V(vista[0],0,vista[2]):pos
+  crowd?.begin(eye,camera,air.moonlight.value);if(crowd){traffic.draw(crowd,eye,camera);parkedCars(crowd,eye)}
+  play.draw(pos,t+idle,speed,rig.extras,air.moonlight.value,free);crowd?.end()
   let next=-1,closest=7.45
   stops.forEach((s,i)=>{const r=hypot(s.x-pos.x,s.z-pos.z);if(r<closest){closest=r;next=i}})
   if(next>=0&&motor.ground&&!motor.water&&!event.active){motor.last=next;lastPlace=null}
@@ -654,10 +657,10 @@ async function start(){
  else if(options.get('menu')){menu.first=options.get('menu')==='home';if(menu.first)light.mode=cycle||'dusk';open(options.get('menu'),{bay:options.get('bay')||'cars'})}
  else if(!at&&!vista&&!target){light.mode=cycle||'dusk';open('home')}
  else menu.first=false
- if(options.has('debug'))window.game={warmer,play,motor,menu,game,hud,camera,light,rear,traffic,keys,renderer,graphics,scene,rig,room:()=>room,state:()=>({speed:motor.speed*3.6})}
+ if(options.has('debug'))window.game={warmer,crowd,play,motor,menu,game,hud,camera,light,rear,traffic,keys,renderer,graphics,scene,rig,room:()=>room,state:()=>({speed:motor.speed*3.6})}
  if(warmer){
   // Everything the drive can show is prepared now, behind the loading screen.
-  const at=motor.body.translation(),groups=comings();traffic.draw(at);draw();for(const g of groups)g.updateMatrixWorld()
+  const at=motor.body.translation(),groups=comings();await crowd.load();draw();for(const g of groups)g.updateMatrixWorld()
   const flowers=flowerPatches();warmer.plot([...streamed,...flowers,...groups.flatMap(g=>g.children)])
   await warmer.surfaces(...groups,...flowers.slice(0,1));warmer.around(at)
  }

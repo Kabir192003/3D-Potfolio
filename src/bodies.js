@@ -14,7 +14,7 @@ const lites=new Set(typeof __LITES__==='undefined'?[]:__LITES__)
 export const bodied=new Set(typeof __BODIES__==='undefined'?[]:__BODIES__)
 
 // Undo the converter: planar, delta-coded columns behind a JSON header.
-async function unpack(raw){
+export async function unpack(raw){
  const bytes=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())
  const n=new DataView(bytes.buffer).getUint32(0,true),head=JSON.parse(new TextDecoder().decode(bytes.subarray(4,4+n)))
  let at=4+n

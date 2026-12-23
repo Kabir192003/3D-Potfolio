@@ -4,8 +4,8 @@ mkdirSync('dist',{recursive:true})
 const maps=['asphalt_02_diff','asphalt_02_nor_gl','asphalt_02_rough','gravel_road_diff','gravel_road_nor_gl','leafy_grass_diff']
 const surfaces=maps.map(id=>'data:image/jpeg;base64,'+read('textures/'+id+'_1k.jpg').toString('base64'))
 // Car bodies made by tools/cars/convert.py.
-const list=dir=>readdirSync(dir).filter(f=>f.endsWith('.car')).map(f=>f.slice(0,-4)),bodies=list('models'),lites=list('models/lite').filter(id=>bodies.includes(id))
-rmSync('dist/cars',{recursive:true,force:true});mkdirSync('dist/cars/lite',{recursive:true});for(const f of [...bodies,...lites.map(id=>'lite/'+id)])copyFileSync('models/'+f+'.car','dist/cars/'+f+'.car')
+const list=dir=>readdirSync(dir).filter(f=>f.endsWith('.car')).map(f=>f.slice(0,-4)),bodies=list('models'),lites=list('models/lite').filter(id=>bodies.includes(id)),crowd=['mid','far'].flatMap(d=>list('models/'+d).map(id=>d+'/'+id))
+rmSync('dist/cars',{recursive:true,force:true});for(const d of ['lite','mid','far'])mkdirSync('dist/cars/'+d,{recursive:true});for(const f of [...bodies,...lites.map(id=>'lite/'+id),...crowd])copyFileSync('models/'+f+'.car','dist/cars/'+f+'.car')
 const tyre='data:image/jpeg;base64,'+read('textures/tyre.jpg').toString('base64')
 const js=(await build({entryPoints:['src/main.js'],define:{__SURFACES__:JSON.stringify(surfaces),__BODIES__:JSON.stringify(bodies),__LITES__:JSON.stringify(lites),__BUILD__:JSON.stringify(Date.now().toString(36)),__TYRE__:JSON.stringify(tyre)},bundle:true,format:'esm',target:'es2020',minify:true,write:false})).outputFiles[0].text
 const font=name=>read('node_modules/@fontsource/inter/files/inter-latin-'+name+'.woff2').toString('base64')
