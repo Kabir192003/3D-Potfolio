@@ -393,5 +393,7 @@ export function townhouse(id){
   box(chalk,x,y,-z-.101,.05,1.35,.05)
   box(chalk,x,y-.69,-z-.061,1.4,.136,.277)
  }
- return {id,w,d,h,geometry:g.geometry(),shop}
+ // front: how far the door step or awning reaches out. Two outside steps may be added.
+ let front=.6;for(let i=2;i<g.pos.length;i+=3)front=Math.max(front,g.pos[i]-z)
+ return {id,w,d,h,front,geometry:g.geometry(),shop}
 }

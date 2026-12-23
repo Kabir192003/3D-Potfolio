@@ -5,6 +5,7 @@ import {V,PI,WATER,cos,sin,abs,distance,height,sampleLand,shore,solid,rand,pick}
 import {air} from './sky.js'
 import {finish} from './materials.js'
 import {plant} from './wildflowers.js'
+import {spare} from './villages.js'
 
 const boatMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.7,side:T.DoubleSide})
 const red=0xb33629,oak=0x6f5038,ochre=0xffac2d
@@ -111,7 +112,7 @@ function fitWayside(g,kind,clear){
   for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){
    const px=left+(right-left)*i/nx,pz=back+(front-back)*j/nz
    const wx=u+c*px+s*pz,wz=v-s*px+c*pz,y=sampleLand(wx,wz)
-   if(y<.08||!clear(wx,wz)||distance(wx,wz)<4.8)continue sites
+   if(y<.08||!clear(wx,wz)||spare(wx,wz)<0)continue sites
    low=Math.min(low,y);high=Math.max(high,y)
    if(high-low>1.05)continue sites
   }
@@ -147,7 +148,7 @@ function fitWayside(g,kind,clear){
 export function waysides(clear,reserve,stats,full){
  stats.rests=stats.boats=0
  for(const [k,path] of roads.entries()){
-  if(path.metro)continue
+  if(path.metro||path.highway)continue
   if(full&&[0,2,5,6,7,10,15,18,23].includes(k))gulls(path[Math.floor(path.length*.64)],k)
   for(let j=17;j<path.length-1;j+=27){
    const p=path[j],next=path[j+1]
@@ -157,7 +158,7 @@ export function waysides(clear,reserve,stats,full){
    const id=district.id,t=Math.atan2(p.z-next.z,next.x-p.x)
    for(const side of [1,-1]){
     const a=side===1?t:t+PI
-    const x=p.x-8.6*sin(a),z=p.z-8.6*cos(a)
+    const off=10.4+(p.extra||0),x=p.x-off*sin(a),z=p.z-off*cos(a)
     if(!outside(x,z)||!clear(x,z)||distance(x,z)<6.31||shore(x,z)<4)continue
     const y=height(x,z)
     if(abs(y-height(x+sin(a)*2,z+cos(a)*2))>.86)continue
