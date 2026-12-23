@@ -19,9 +19,11 @@ BLACK=(.022,.023,.026);DARK=(.05,.052,.056)
 weight={'paint':2.6,'accent':2,'gloss':1.2,'chrome':1,'satin':1,'glass':1.5,'matte':1,'lens':1,'taillens':1,'lamp':.9,'red':.9,'amber':.8,'whip':1}
 
 # Most triangles of the light body, of the full one outside and inside, and of one full rim.
-LITE,SKIN,INSIDE,RIM=56000,900000,220000,45000
+SKIN,INSIDE,RIM=900000,220000,45000
+LITE={'lite':56000,'mid':15000,'far':3400}
+WHEEL={'lite':(3200,300,500,72),'mid':(1100,90,160,30),'far':(150,1,40,12)} # rim, caliper, other parts, steps round the tyre
 def run(k,plan):
-    bpy=k.bpy;import mathutils;from mathutils.bvhtree import BVHTree;Vec=mathutils.Vector;bary=mathutils.geometry.barycentric_transform;lite=k.lite
+    bpy=k.bpy;import mathutils;from mathutils.bvhtree import BVHTree;Vec=mathutils.Vector;bary=mathutils.geometry.barycentric_transform;lite=k.lite;level=k.level;crowd=level in ('mid','far')
     f={'-y':(0,-1,0),'+y':(0,1,0),'-x':(-1,0,0),'+x':(1,0,0)}[plan.front];A=np.array([f,(0,0,1),np.cross(f,(0,0,1))],'f4')
     base,tyre,width,height=plan.real;only=getattr(plan,'only',None);table=plan.table
     soups=[]
@@ -97,7 +99,16 @@ def run(k,plan):
                     e=C-(a-O)*scale;far&=~((np.hypot(e[:,0],e[:,1])<R*1.06)&(abs(e[:,2])<.3))
                 if far.any(): out.setdefault(('matte',BLACK),[]).append((P[far],q[far]))
             else: out.setdefault((g,col),[]).append((P[m],q[m]))
-    if getattr(plan,'hollow',False): hollow(out,wheel,hub,[(a-O)*scale for a in c.values()],np)
+    if crowd: # badges, bolts and buttons are smaller than a pixel from across the street
+        least={'mid':.05,'far':.2}[level]
+        for g,l in [*out.items(),*[(g,l) for g,l in wheel.items() if g!='wheel.tyre']]:
+            for i,(P,Q) in enumerate(l):
+                part=pieces(P,np);n=part.max()+1;lo=np.full((n,3),9.);hi=-lo;np.minimum.at(lo,part,P.min(1));np.maximum.at(hi,part,P.max(1))
+                keep=((hi-lo).max(1)>=(least*.5 if g[0] in ('lamp','red','taillens','lens') else least))[part];l[i]=(P[keep],Q[keep])
+            l[:]=[t for t in l if len(t[0])]
+        for d in (out,wheel):
+            for g in [g for g in d if not d[g]]: del d[g]
+    if getattr(plan,'hollow',False) or crowd: hollow(out,wheel,hub,[(a-O)*scale for a in c.values()],np,crowd)
     def thin(P,Q,n,even=0):
         # Weld, collapse to n triangles, then take the shading from the nearest point of the original.
         v,ix=np.unique(np.round(P.reshape(-1,3)*2e4).astype('i8'),axis=0,return_inverse=True);v=v/2e4;t=ix.reshape(-1,3)
@@ -110,7 +121,9 @@ def run(k,plan):
         co=np.empty(len(ev.vertices)*3,'f4');ev.vertices.foreach_get('co',co);co=co.reshape(-1,3);tr=np.empty(len(ev.loop_triangles)*3,'i4');ev.loop_triangles.foreach_get('vertices',tr);tr=tr.reshape(-1,3)
         bpy.data.objects.remove(o)
         if even: co,tr=evenly(co,tr,even,tree,np)
-        N=co[tr];fn=np.cross(N[:,1]-N[:,0],N[:,2]-N[:,0]);good=np.linalg.norm(fn,axis=1)>1e-12;N=N[good];fn=fn[good];fn/=np.linalg.norm(fn,axis=1,keepdims=True)
+        N=co[tr];fn=np.cross(N[:,1]-N[:,0],N[:,2]-N[:,0]);good=np.linalg.norm(fn,axis=1)>1e-12;N=N[good];fn=fn[good]
+        if not len(N): return P[:0],Q[:0]
+        fn/=np.linalg.norm(fn,axis=1,keepdims=True)
         # A sliver's own direction means little, so it goes by the faces around it.
         e=np.stack([N[:,1]-N[:,0],N[:,2]-N[:,1],N[:,0]-N[:,2]],1);big=np.linalg.norm(np.cross(e[:,0],e[:,1]),axis=1);thinness=big/np.maximum(np.linalg.norm(e,axis=2).max(1),1e-9)
         _,at=np.unique(np.round(N.reshape(-1,3)*2e4).astype('i8'),axis=0,return_inverse=True);at=at.ravel();sum_=np.stack([np.bincount(at,np.repeat(fn[:,i]*big,3)) for i in range(3)],1)
@@ -161,7 +174,7 @@ def run(k,plan):
     count={g:sum(len(p) for p,_ in l) for g,l in out.items() if g[0]!='grille'};detail=getattr(plan,'detail',{})
     share={g:n**.62*weight.get(g[0],1)*detail.get(g,detail.get(g[0],1)) for g,n in count.items()};quota={}
     for inside in (False,True):
-        todo={g:v for g,v in share.items() if lite or (g[0]=='matte')==inside};left=LITE if lite else INSIDE if inside else SKIN
+        todo={g:v for g,v in share.items() if lite or (g[0]=='matte')==inside};left=LITE[level] if lite else INSIDE if inside else SKIN
         if lite and inside: break
         while todo: # parts with fewer triangles than their share leave the rest to the others
             total=sum(todo.values());full=[g for g in todo if count[g]<=left*todo[g]/total]
@@ -173,17 +186,18 @@ def run(k,plan):
         P=np.concatenate([a for a,_ in l]);Q=np.concatenate([b for _,b in l])
         if g=='grille':
             for part in split(P,np): put('grille',*sheet(part))
-        else: put(g,*thin(P,Q,quota[g,col],{'paint':.075,'accent':.075,'gloss':.09,'glass':.11}.get(g,0) if lite else 0),col)
+        else: put(g,*thin(P,Q,quota[g,col],{'paint':.075,'accent':.075,'gloss':.09,'glass':.11}.get(g,0) if level=='lite' else 0),col)
+    around={'mid':24,'far':10}.get(level,56)
     for g,l in wheel.items():
         P=np.concatenate([a for a,_ in l]);Q=np.concatenate([b for _,b in l])
-        if g=='wheel.tyre': *t,tread=lathe(P,R,tyre,lip,np);put(g,*t);continue
+        if g=='wheel.tyre': *t,tread=lathe(P,R,tyre,lip,np,WHEEL.get(level,(0,0,0,72))[3]);put(g,*t);continue
         P=P*tyre/R
-        if g=='wheel.disc': put(g,*disc(P,np));continue
-        put(g,*thin(P,Q,({'wheel.rim':3200,'wheel.caliper':300} if lite else {'wheel.rim':RIM,'wheel.caliper':6000}).get(g,500 if lite else 12000)))
+        if g=='wheel.disc': put(g,*disc(P,np,around));continue
+        put(g,*thin(P,Q,({'wheel.rim':WHEEL[level][0],'wheel.caliper':WHEEL[level][1]} if lite else {'wheel.rim':RIM,'wheel.caliper':6000}).get(g,WHEEL[level][2] if lite else 12000)))
     if getattr(plan,'disc',0):
         at=np.median(np.concatenate([p for p,_ in wheel['wheel.caliper']]).reshape(-1,3)[:,2])*tyre/R if 'wheel.caliper' in wheel else -.05
-        a=np.linspace(0,2*np.pi,40);ring=np.stack([np.cos(a)*plan.disc,np.sin(a)*plan.disc,np.full(40,at)],1).astype('f4');put('wheel.disc',*disc(ring[None,:39].reshape(-1,3,3),np))
-    if getattr(plan,'cabin',False): cabin(k,out,put,base*.5,np)
+        a=np.linspace(0,2*np.pi,40);ring=np.stack([np.cos(a)*plan.disc,np.sin(a)*plan.disc,np.full(40,at)],1).astype('f4');put('wheel.disc',*disc(ring[None,:39].reshape(-1,3,3),np,around))
+    if getattr(plan,'cabin',False) and not crowd: cabin(k,out,put,base*.5,np)
     # Where the model carries its number plates, for the game's own.
     plates=[]
     for P in [np.concatenate(l) for l in plate.values()]:
@@ -195,9 +209,10 @@ def run(k,plan):
 
 # Drops what cannot be seen from outside. Points spread over every surface are drawn into depth pictures
 # from all round the car, with the glass left out. Small cells stay when any point in or next to them shows.
-def hollow(out,wheel,hub,hubs,np,step=.011,cell=.03):
+# For traffic the windows are dark, and hide the cabin too.
+def hollow(out,wheel,hub,hubs,np,dark=False,step=.011,cell=.03):
     rng=np.random.default_rng(1);pts=[];own=[];n=0;order=[]
-    clear={'glass','lens','taillens'};items=[(g,i,p) for g,l in out.items() for i,(p,_) in enumerate(l)]
+    clear={'lens','taillens'} if dark else {'glass','lens','taillens'};items=[(g,i,p) for g,l in out.items() for i,(p,_) in enumerate(l)]
     for g,i,p in items:
         area=np.linalg.norm(np.cross(p[:,1]-p[:,0],p[:,2]-p[:,0]),axis=1)/2;m=np.maximum(1,np.ceil(area/step**2)).astype(int);t=np.repeat(np.arange(len(p)),m)
         u,v=rng.random((2,len(t)));f=u+v>1;u[f],v[f]=1-u[f],1-v[f];q=p[t,0]+(p[t,1]-p[t,0])*u[:,None]+(p[t,2]-p[t,0])*v[:,None]

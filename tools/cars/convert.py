@@ -1,6 +1,7 @@
 # Turn a downloaded car model into the compact body file the game embeds.
 #   Blender -b --factory-startup --python tools/cars/convert.py -- fortuner path/to/model.glb models/fortuner.car
-# Add `lite` for the light version that rivals wear, kept in models/lite.
+# Add `lite` for the light version that rivals wear, kept in models/lite, or `mid` and `far` for the two
+# versions without a cabin that traffic and distant rivals wear, kept in models/mid and models/far.
 # Sorts every piece into a finish (paint, glass, chrome …), scales the car to
 # its real wheelbase, and writes quantised triangles about the body origin.
 import bpy,sys,json,struct,zlib,importlib.util,os
@@ -111,7 +112,7 @@ groups={}
 def put(name,tri):
     if len(tri[0]): groups.setdefault(name,[]).append([a.astype('f4') for a in tri])
 class Tools: pass
-kit=Tools();kit.np=np;kit.bpy=bpy;kit.soup=soup;kit.islands=islands;kit.cut=cut;kit.put=put;kit.sample=sample;kit.seam=seam;kit.lite=bool(lite)
+kit=Tools();kit.np=np;kit.bpy=bpy;kit.soup=soup;kit.islands=islands;kit.cut=cut;kit.put=put;kit.sample=sample;kit.seam=seam;kit.lite=bool(lite);kit.level=lite[0] if lite else ''
 frame=load('table').run(kit,plan) if hasattr(plan,'table') else plan.build(kit)          # {'scale','origin':(x,y,z of the road point midway between the axles),'axes'}
 A=np.array(frame['axes'],'f4') # rows: model directions of game x (forward), y (up), z (right)
 s=frame['scale'];O=np.array(frame['origin'],'f4');hub=frame.get('hub')

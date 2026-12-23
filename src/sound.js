@@ -15,7 +15,7 @@ export class Sound{
    const url=URL.createObjectURL(new Blob([worklet],{type:'text/javascript'}));await c.audioWorklet.addModule(url);URL.revokeObjectURL(url)
    const noise=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1
    const hiss=(type,hz,q)=>{const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=noise;s.loop=true;f.type=type;f.frequency.value=hz;f.Q.value=q;g.gain.value=0;s.connect(f);f.connect(g);g.connect(out);s.start(0,Math.random());return {f,g}}
-   const engine=(id)=>{const n=new AudioWorkletNode(c,'engine',{numberOfInputs:0,outputChannelCount:[2]}),g=c.createGain(),pan=c.createStereoPanner();g.gain.value=0;n.connect(g);g.connect(pan);pan.connect(out);n.port.postMessage({spec:voices[id]||voices.highland});return {n,g,pan,id}}
+   const engine=(id)=>{const n=new AudioWorkletNode(c,'engine',{numberOfInputs:0,outputChannelCount:[2]}),g=c.createGain(),pan=c.createStereoPanner();g.gain.value=0;f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=18000;n.connect(f);f.connect(g);g.connect(pan);pan.connect(out);n.port.postMessage({spec:voices[id]||voices.highland});return {n,g,pan,f,id}}
    this.own=engine('highland');this.pack=['everest','hilux','g63'].map(engine);this.squeal=hiss('bandpass',1150,5.5);this.squeal2=hiss('bandpass',1720,8);this.gravel=hiss('bandpass',620,.7);this.wind=hiss('lowpass',420,.4);this.road=hiss('lowpass',160,.6)
    this.out=out;this.c=c;this.car(this.id)
   }catch(e){console.warn('No sound',e)}
@@ -57,7 +57,7 @@ export class Sound{
    const s=cars[r.id]||cars.highland,turn=r.v/s.tyre*s.final*9.549;let k=1;while(k<s.gears.length&&turn*s.gears[k-1]>s.redline*.93)k++
    const gap=e.key===r.key&&t>e.t?clamp((e.d-r.d)/(t-e.t),-90,90):0;e.close=e.key===r.key?(e.close||0)+(gap-(e.close||0))*.12:0
    if(e.key===r.key&&e.gear&&k!==e.gear)e.n.port.postMessage({shift:k>e.gear?1:-1,rpm:e.rpm});e.gear=k;e.key=r.key;e.d=r.d;e.t=t;e.rpm=max(s.idle*1.4,turn*s.gears[k-1])
-   e.n.port.postMessage({redline:s.redline*1.4,rpm:e.rpm*(1+e.close/343),speed:r.v,load:r.v>3?.8:.15,boost:.5});to(e.g.gain,L.engine*.62*clamp(1-r.d/70,0,1)**2*(i?.75:1),.06);to(e.pan.pan,clamp(r.side,-1,1)*.85)
+   e.n.port.postMessage({redline:s.redline*1.4,rpm:e.rpm*(1+e.close/343),speed:r.v,load:r.v>3?.5:.1,boost:.3});to(e.g.gain,L.engine*.5*clamp(1-r.d/70,0,1)**2*(i?.7:1),.06);to(e.f.frequency,500+7000*clamp(1-r.d/70,0,1)**2,.1);to(e.pan.pan,clamp(r.side,-1,1)*.85)
   })
  }
  // Short tones for the menus, the start lights and the gates.
