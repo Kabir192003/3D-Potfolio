@@ -5,7 +5,7 @@ import {mesh,cyl,beam} from './art.js'
 import {leafCloud,leafMaterial} from './nature.js'
 import {Branches,bole} from './branches.js'
 import {growPines} from './pines.js'
-import {atlas,LEAF} from './foliage.js'
+import {atlas,LEAF,lowPlants,coverGLSL} from './foliage.js'
 import {BROWN,PINE,WHITE} from './bark.js'
 import {air} from './sky.js'
 import {growPalm} from './palms.js'
@@ -90,9 +90,24 @@ function frondMaterial(){
  }
  return mat
 }
+// Photographed fern fronds: the same bent strips, with the photo in place of the drawn leaf.
+function fernMaterial(){
+ const mat=frondMaterial(),old=mat.onBeforeCompile
+ mat.customProgramCacheKey=()=>'fern'
+ mat.onBeforeCompile=s=>{
+  old(s);s.uniforms.frondMap={value:lowPlants}
+  const from=s.fragmentShader.indexOf('vec4 leaf='),last='leaf.g*.42);',to=s.fragmentShader.indexOf(last)+last.length
+  s.fragmentShader=coverGLSL+s.fragmentShader.slice(0,from)+`vec4 leaf=texture2D(frondMap,frondUV);
+    leaf.a=leafCover(leaf.a,frondUV*vec2(1024.,512.));
+    if(leaf.a<.24)discard;
+    diffuseColor.a=clamp((leaf.a-.42)/max(fwidth(leaf.a),.0001)+.5,0.,1.);
+    diffuseColor.rgb=leafTone(diffuseColor.rgb)*leaf.rgb*3.8;leaf.b=.42;`+s.fragmentShader.slice(to)
+ }
+ return mat
+}
 class Fronds{
  constructor(coarse){this.p=[];this.n=[];this.c=[];this.l=[];this.ix=[];this.coarse=coarse}
- add([x,y,z],a,{length,width,rise,droop,cell,from,to,fold=.2,segs=7,curl=0,shut=1}){
+ add([x,y,z],a,{length,width,rise,droop,cell,from,to,fold=.2,segs=7,curl=0,shut=1,photo=-1}){
   if(this.coarse){segs=Math.max(2,segs>>1);width*=1.15}
   const c1=new T.Color(from),c2=new T.Color(to),dx=cos(a),dz=sin(a),first=this.p.length/3
   for(let i=0;i<=segs;i++){
@@ -105,7 +120,7 @@ class Fronds{
     const nx=-slope*q*dx*.7-dz*s*fold*1.6+dx*.25,nz=-slope*q*dz*.7+dx*s*fold*1.6+dz*.25,ny=q+.25,m=Math.hypot(nx,ny,nz)
     this.n.push(nx/m,ny/m,nz/m)
     const col=c1.clone().lerp(c2,t);this.c.push(col.r,col.g,col.b)
-    this.l.push(((s+1)*.5*.984+.008+cell%2)*.5,(t*.984*shut+.008+(cell>>1))*.5,t)
+    photo<0?this.l.push(((s+1)*.5*.984+.008+cell%2)*.5,(t*.984*shut+.008+(cell>>1))*.5,t):this.l.push(((s+1)*.49+.01+photo)*.25,t*.99+.005,t)
    }
    if(i)for(let k=0;k<2;k++){const b=first+i*3+k,d=b-3;this.ix.push(d,d+1,b,b,d+1,b+1)}
   }
@@ -167,7 +182,7 @@ export function crown({n,centre,height,radius,size,color,seed=1,flat=0,skirt=-.7
  for(let i=0;i<n;i++){
   const lat=1-(1-skirt)*(i+.5)/n,a=i*2.39996+seed+.5*rnd(),k=Math.sqrt(1-lat*lat),out=.72+.36*rnd()
   const p=V(cos(a)*k*radius*out,centre+(flat?(rnd()-.5)*flat+lat*height:lat*height*(.86+.2*rnd())),sin(a)*k*radius*out)
-  tone.set(color).multiplyScalar(.80+.42*rnd());tone.offsetHSL((rnd()-.5)*.028,0,0)
+  tone.set(color).multiplyScalar(.92+.18*rnd());tone.offsetHSL((rnd()-.5)*.020,0,0)
   list.push([p.x,p.y,p.z,size*(.74+.5*rnd()),tone.getHex(),blossom,false,leaf,[0,centre-.12*height,0,radius+size*.55,height+size*.55]])
  }
  return list
@@ -268,9 +283,9 @@ export function flora(kind,far,full,merged){
   return done()
  }
  if(kind===FERN){
-  for(let j=0;j<17;j++){const t=j/17;leaves.add([0,.02,0],j*2.39996,{length:.72+.3*rnd(),width:.33,rise:.95-.55*t,droop:.55+.35*t,cell:0,fold:.25,segs:5,from:0x3f5c22,to:0x6b8a37})}
+  for(let j=0;j<22;j++){const t=j/22;leaves.add([0,.02,0],j*2.39996,{length:.70+.34*rnd(),width:.21,rise:1.0-.62*t,droop:.55+.35*t,photo:j%2,fold:.30,segs:5,from:0x33461c,to:0x586f2e})}
   finish(mesh(g,new T.IcosahedronGeometry(.08,0),0x47402c,0,0,0),2)
-  return done()
+  return [merged(g),...(full?[leaves.part(flora.ferns??=fernMaterial())]:[])]
  }
  if(kind===DRYBUSH||kind===SNOWBUSH||kind===7){
   const tones={[DRYBUSH]:[0x8c7c43,0x77713e,0x9a8a52],[SNOWBUSH]:[0xc3ced3,0x8fa09a,0xdde5ea],7:[0x4c5f2d,0x5e6d32,0x3b5629]}[kind],cloud=[]

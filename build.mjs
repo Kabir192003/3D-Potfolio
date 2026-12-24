@@ -6,7 +6,7 @@ const roads=[0,1,2,3].flatMap(i=>['c','d'].map(k=>'data:image/webp;base64,'+read
 // Palm leaves drawn by tools/palms/draw.py: colour, cover and slope of each sheet, then the bark scan.
 const palms=['0c','0a','0d','1c','1a','1d','2c','2a','2d','3c','3d'].map(f=>'data:image/webp;base64,'+read(`textures/palms/${f}.webp`).toString('base64'))
 // Twigs, needles and bark made by tools/leaves.
-const leaves=['sprays','needles','bark'].map(id=>'data:image/webp;base64,'+read('textures/leaves/'+id+'.webp').toString('base64'))
+const leaves=['sprays','needles','bark','meadow'].map(id=>'data:image/webp;base64,'+read('textures/leaves/'+id+'.webp').toString('base64'))
 // Car bodies made by tools/cars/convert.py.
 const list=dir=>readdirSync(dir).filter(f=>f.endsWith('.car')).map(f=>f.slice(0,-4)),bodies=list('models'),lites=list('models/lite').filter(id=>bodies.includes(id)),crowd=['mid','far'].flatMap(d=>list('models/'+d).map(id=>d+'/'+id))
 rmSync('dist/cars',{recursive:true,force:true});for(const d of ['lite','mid','far'])mkdirSync('dist/cars/'+d,{recursive:true});for(const f of [...bodies,...lites.map(id=>'lite/'+id),...crowd])copyFileSync('models/'+f+'.car','dist/cars/'+f+'.car')

@@ -66,13 +66,15 @@ function meadow(dab,rng,kind){
 // bottom of its cell. Colours are relative to the average of the cell, which is .25: the tree brings its own tone.
 const photo=()=>{const t=new T.Texture();t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t}
 export const needles=photo()
+// Two fern fronds, and beside them four by four flower heads in their own colours.
+export const lowPlants=photo()
 export const foliage={leaves:{value:photo()},grass:{value:atlas(meadow)}}
 // First cell and number of cells of each kind of leaf.
 export const LEAF={round:[0,2],lime:[2,2],oak:[4,2],maple:[6,2],blossom:[8,2],birch:[10,1],acacia:[11,1],jungle:[12,1],cypress:[13,1],nettle:[14,1],willow:[15,1],
  // The third number is snow, which lies on the upper side of a bush.
  frost:[0,2,1]}
 export async function prepareFoliage(){
- await Promise.all([foliage.leaves.value,needles].map(async (t,i)=>{
+ await Promise.all([[foliage.leaves.value,0],[needles,1],[lowPlants,3]].map(async ([t,i])=>{
   const img=new Image()
   img.src=__LEAVES__[i]
   await img.decode()
@@ -85,7 +87,7 @@ export const coverGLSL=`
  vec3 leafTone(vec3 c){
   float strong=smoothstep(.30,.55,1.-min(c.r,c.b)/max(c.g,.001))*step(c.r,c.g);
   vec3 calm=vec3(max(c.r,c.g*.66),c.g*.90,clamp(c.b,c.g*.16,c.g*.34));
-  return mix(c,calm*.92,strong);
+  return mix(c,calm*.80,strong);
  }
  float leafCover(float a,vec2 texel){
   vec2 x=dFdx(texel),y=dFdy(texel);
