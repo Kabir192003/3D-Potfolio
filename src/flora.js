@@ -90,7 +90,8 @@ function frondMaterial(){
  }
  return mat
 }
-// Photographed fern fronds: the same bent strips, with the photo in place of the drawn leaf.
+// Photographed fern fronds and flower heads, with plain stems and pointed leaves for the crops: the same bent
+// strips, all from one sheet. The first number of leafAt tells them apart.
 function fernMaterial(){
  const mat=frondMaterial(),old=mat.onBeforeCompile
  mat.customProgramCacheKey=()=>'fern'
@@ -99,15 +100,27 @@ function fernMaterial(){
   const from=s.fragmentShader.indexOf('vec4 leaf='),last='leaf.g*.42);',to=s.fragmentShader.indexOf(last)+last.length
   s.fragmentShader=coverGLSL+s.fragmentShader.slice(0,from)+`vec4 leaf=texture2D(frondMap,frondUV);
     leaf.a=leafCover(leaf.a,frondUV*vec2(1024.,512.));
-    if(leaf.a<.24)discard;
+    float across=abs(frondUV.x*2.-5.),inLeaf=pow(max(0.,sin(3.1416*(frondUV.y*.9+.1))),.7)-across;
+    float leafEdge=clamp(inLeaf/max(fwidth(inLeaf),.001)+.5,0.,1.);
     diffuseColor.a=clamp((leaf.a-.42)/max(fwidth(leaf.a),.0001)+.5,0.,1.);
-    diffuseColor.rgb=leafTone(diffuseColor.rgb)*leaf.rgb*3.8;leaf.b=.42;`+s.fragmentShader.slice(to)
+    if(frondUV.x>3.5)leaf=vec4(vec3(.263),1.),diffuseColor.a=1.;
+    else if(frondUV.x>1.5)leaf=vec4(vec3(.263)*(.90+.10*sin(frondUV.y*46.-across*11.)+.34*(1.-smoothstep(.03,.12,across))),leafEdge),diffuseColor.a=leafEdge;
+    if(leaf.a<.24)discard;
+    if(frondUV.x>.5&&frondUV.x<1.5){
+     diffuseColor.rgb*=leaf.rgb;
+     // The back of a sunflower is a green cup.
+     vec2 from=(frondUV-vec2(.9375,.625))*vec2(8.,4.);
+     if(dot(from,from)<.09&&!gl_FrontFacing)diffuseColor.rgb=vec3(.085,.125,.035);
+    }else diffuseColor.rgb=leafTone(diffuseColor.rgb)*leaf.rgb*3.8;
+    leaf.b=.42;`+s.fragmentShader.slice(to)
  }
  return mat
 }
+// Kinds of strip in the photo sheet: 0 and 1 are fern fronds, HEAD+n the flower heads.
+const STEM=-3,BLADE=-2,HEAD=2
 class Fronds{
  constructor(coarse){this.p=[];this.n=[];this.c=[];this.l=[];this.ix=[];this.coarse=coarse}
- add([x,y,z],a,{length,width,rise,droop,cell,from,to,fold=.2,segs=7,curl=0,shut=1,photo=-1}){
+ add([x,y,z],a,{length,width,rise,droop,cell,from,to,fold=.2,segs=7,curl=0,shut=1,photo=-1,sway=.6}){
   if(this.coarse){segs=Math.max(2,segs>>1);width*=1.15}
   const c1=new T.Color(from),c2=new T.Color(to),dx=cos(a),dz=sin(a),first=this.p.length/3
   for(let i=0;i<=segs;i++){
@@ -120,7 +133,11 @@ class Fronds{
     const nx=-slope*q*dx*.7-dz*s*fold*1.6+dx*.25,nz=-slope*q*dz*.7+dx*s*fold*1.6+dz*.25,ny=q+.25,m=Math.hypot(nx,ny,nz)
     this.n.push(nx/m,ny/m,nz/m)
     const col=c1.clone().lerp(c2,t);this.c.push(col.r,col.g,col.b)
-    photo<0?this.l.push(((s+1)*.5*.984+.008+cell%2)*.5,(t*.984*shut+.008+(cell>>1))*.5,t):this.l.push(((s+1)*.49+.01+photo)*.25,t*.99+.005,t)
+    if(photo===-1)this.l.push(((s+1)*.5*.984+.008+cell%2)*.5,(t*.984*shut+.008+(cell>>1))*.5,t)
+    else if(photo<-1)this.l.push(photo===STEM?4:2.5+.5*s,t,t*sway)
+    else if(photo<2)this.l.push(((s+1)*.49+.01+photo)*.25,t*.99+.005,t)
+    // A flower head moves with the tip of its stem.
+    else this.l.push(.5+((photo-2)%4+(s+1)*.49+.01)*.125,1-((photo-2>>2)+.99-t*.98)*.25,sway)
    }
    if(i)for(let k=0;k<2;k++){const b=first+i*3+k,d=b-3;this.ix.push(d,d+1,b,b,d+1,b+1)}
   }
@@ -202,7 +219,7 @@ function broadleaf(g,spec,far,full,merged,cards){
 // Returns the parts of one plant: a merged wooden part and its foliage.
 export function flora(kind,far,full,merged){
  const g=new T.Group(),rnd=random(kind*3571+17),leaves=new Fronds(far)
- const done=(cell=true)=>[merged(g),...(full&&cell&&leaves.ix.length?[leaves.part(kind===LAVENDER||kind===ROSE?flora.low??=frondMaterial():flora.fronds??=frondMaterial())]:[])]
+ const done=(cell=true)=>[merged(g),...(full&&cell&&leaves.ix.length?[leaves.part(kind===LAVENDER||kind===ROSE?flora.low??=fernMaterial():kind===MARIGOLD?flora.ferns??=fernMaterial():flora.fronds??=frondMaterial())]:[])]
  if(full&&(kind===PALM||kind===FANPALM||kind===BANANA))return growPalm(kind===PALM?'palm':kind===FANPALM?'fan':'banana',far)
  if(kind===PALM){
   const line=[V(0,-.4,0),V(.10,.7,0),V(.34,2.5,.05),V(.72,4.6,.10),V(1.02,6.35,.12)]
@@ -296,12 +313,12 @@ export function flora(kind,far,full,merged){
  // Crops. Each plant is a set of real stems and heads rather than a round bush.
  if(kind===LAVENDER){
   finish(mesh(g,new T.IcosahedronGeometry(.06,0),0x47402c,0,0,0),2)
-  for(let j=0;j<16;j++){const a=j*2.39996;leaves.add([.30*cos(a)*(j%3)/2,.0,.62*sin(a*1.7)],a,{length:.20+.12*rnd(),width:.075,rise:.36,droop:.12,cell:3,fold:.1,segs:2,from:0x4f5e3c,to:0x7f8f68})}
+  for(let j=0;j<16;j++){const a=j*2.39996;leaves.add([.30*cos(a)*(j%3)/2,.0,.62*sin(a*1.7)],a,{length:.20+.12*rnd(),width:.045,rise:.36,droop:.12,photo:BLADE,fold:.1,segs:2,from:0x4f5e3c,to:0x7f8f68})}
   const n=far?18:44
   for(let j=0;j<n;j++){
-   const a=j*2.39996,q=Math.sqrt((j+.5)/n),x=.34*q*cos(a),z=.70*q*sin(a),lean=.10+.20*q,h=.50+.16*rnd(),w=far?.05:.022
-   leaves.add([x,.12,z],a,{length:lean,width:w,rise:h,droop:.02,cell:3,fold:.05,segs:1,from:0x5d6f45,to:0x6f7d5c})
-   leaves.add([x+cos(a)*lean*.86,.12+h*.94,z+sin(a)*lean*.86],a+1,{length:.05,width:far?.18:.10,rise:.24+.08*rnd(),droop:0,cell:3,fold:.5,segs:2,from:0x6450a8,to:rnd()<.4?0xb7a8ec:0x927dd6})
+   const a=j*2.39996,q=Math.sqrt((j+.5)/n),x=.34*q*cos(a),z=.70*q*sin(a),lean=.10+.20*q,h=.50+.16*rnd(),w=far?.022:.009
+   leaves.add([x,.12,z],a,{length:lean,width:w,rise:h,droop:.02,photo:STEM,fold:.05,segs:1,from:0x4c5c38,to:0x6f7d5c})
+   leaves.add([x+cos(a)*lean*.86,.12+h*.94,z+sin(a)*lean*.86],a+1,{length:.05,width:far?.24:.15,rise:.24+.08*rnd(),droop:0,photo:HEAD+10+j%2,fold:.3,segs:1,from:0xb9aee0,to:rnd()<.4?0xffffff:0xd6cdf6})
   }
   return done()
  }
@@ -310,28 +327,23 @@ export function flora(kind,far,full,merged){
   for(let k=0;k<(far?2:3);k++){
    const x=(k-1)*.12+.1*rnd(),z=(k-1)*.48+.1*rnd(),h=1.25+.40*rnd(),turn=.4*(rnd()-.5)
    finish(cyl(g,0x5f7434,x,h/2,z,.021,h,far?3:5,.015),0)
-   for(let j=0;j<(far?4:7);j++){const t=j/7;leaves.add([x,.24+t*(h-.42),z],j*2.39996+k,{length:.30+.12*sin(t*3),width:.24,rise:.16,droop:.24,cell:2,fold:.25,segs:2,from:0x47612a,to:0x6b8738})}
-   const c=cos(turn),s=sin(turn),disc=cyl(g,0x3d2614,x+.05*c,h+.03,z+.05*s,.105,.035,far?6:10);disc.rotation.set(0,-turn,-1.12)
-   finish(disc,2)
-   // Petals stand around the tilted disc; build them flat, then turn the ring.
-   const m=far?7:13,first=leaves.p.length
-   for(let j=0;j<m;j++)leaves.add([.085*cos(j*TAU/m),0,.085*sin(j*TAU/m)],j*TAU/m,{length:.19,width:far?.19:.108,rise:.04,droop:.03,cell:3,fold:.1,segs:2,from:0xe89a10,to:0xffd42a})
-   for(let i=first;i<leaves.p.length;i+=3)for(const list of [leaves.p,leaves.n]){
-    const u=list[i],v=list[i+1],w=list[i+2],cu=cos(-1.12),su=sin(-1.12),a=u*cu-v*su,b=u*su+v*cu,off=list===leaves.p
-    list[i]=a*c-w*s+(off?x+.06*c:0);list[i+1]=b+(off?h+.04:0);list[i+2]=a*s+w*c+(off?z+.06*s:0)
-   }
+   for(let j=0;j<(far?4:7);j++){const t=j/7;leaves.add([x,.24+t*(h-.42),z],j*2.39996+k,{length:.30+.12*sin(t*3),width:.24,rise:.16,droop:.24,photo:BLADE,fold:.25,segs:2,from:0x3c5224,to:0x587030})}
+   // The photographed head leans back a little; a green cup carries it.
+   const c=cos(turn),s=sin(turn),cup=cyl(g,0x4d6429,x+.03*c,h+.03,z+.03*s,.075,.03,far?6:9);cup.rotation.set(0,-turn,-1.12)
+   finish(cup,0)
+   leaves.add([x+.16*c,h-.16,z+.16*s],turn+PI,{length:.215,width:.44,rise:.40,droop:0,photo:HEAD+7,sway:0,fold:.12,segs:2,from:0xffffff,to:0xffffff})
   }
   return done()
  }
  if(kind===ROSE){
   finish(mesh(g,new T.IcosahedronGeometry(.06,0),0x47402c,0,0,0),2)
   // Tulips in mixed reds and pinks, planted close.
-  const tones=[[0xa81f2c,0xd8434a],[0xc23a62,0xe88aa4],[0xb42a22,0xe0632f],[0xd0a05a,0xf0dcae]],n=far?12:24
+  const tones=[[8,1,1,1],[9,1,1,1],[8,1.2,5,1],[9,1,3.6,1.7]].map(([cell,...rgb])=>[HEAD+cell,new T.Color(...rgb)]),n=far?12:24
   for(let j=0;j<n;j++){
-   const x=((j%4)-1.5)*.23+.08*rnd(),z=(Math.floor(j/4)-(n/8-.5))*(far?.48:.24)+.06*rnd(),h=.42+.11*rnd(),a=rnd()*TAU,[from,to]=tones[Math.floor(rnd()*3.4)]
-   leaves.add([x,0,z],a,{length:.02,width:far?.03:.014,rise:h,droop:0,cell:3,fold:0,segs:1,from:0x5a7a3a,to:0x6f9148})
-   for(let k=0;k<(far?1:2);k++)leaves.add([x,0,z],a+k*2.6,{length:.13,width:.062,rise:.30,droop:.07,cell:3,fold:.45,segs:2,from:0x4d7440,to:0x7a9c66})
-   for(let k=0;k<(far?2:4);k++)leaves.add([x,h-.01,z],a+k*TAU/(far?2:4),{length:.040,width:far?.17:.105,rise:.135,droop:0,cell:3,fold:-.6,segs:2,from,to})
+   const x=((j%4)-1.5)*.23+.08*rnd(),z=(Math.floor(j/4)-(n/8-.5))*(far?.48:.24)+.06*rnd(),h=.42+.11*rnd(),a=rnd()*TAU,[photo,from]=tones[Math.floor(rnd()*3.4)]
+   leaves.add([x,0,z],a,{length:.02,width:far?.022:.011,rise:h,droop:0,photo:STEM,fold:0,segs:1,from:0x4d6a32,to:0x62803f})
+   for(let k=0;k<(far?1:2);k++)leaves.add([x,0,z],a+k*2.6,{length:.13,width:.062,rise:.30,droop:.07,photo:BLADE,fold:.45,segs:2,from:0x456539,to:0x6b8a58})
+   for(let k=0;k<(far?1:3);k++)leaves.add([x,h-.012,z],a+k*TAU/3,{length:.012,width:far?.12:.095,rise:.118,droop:0,photo,fold:-.35,segs:1,from,to:from})
   }
   return done()
  }
