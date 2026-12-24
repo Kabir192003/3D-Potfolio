@@ -12,7 +12,7 @@ import {V,max} from './land.js'
 // Bodies are separate files beside the page, fetched when a car is first needed.
 // Most cars have two: a full one with all the detail of the model for the car you drive, and a light one for
 // rivals, shadows and slow computers.
-const REST=.8,fetched=async(id,lite)=>{const r=await fetch('cars/'+(lite?lite===true?'lite/':lite+'/':'')+id+'.car?'+__BUILD__);if(!r.ok)throw Error('No body for '+id+': '+r.status);return r.arrayBuffer()}
+const REST=.8,fetched=async(id,lite)=>{const r=await fetch('cars/'+(lite?'lite/':'')+id+'.car?'+__BUILD__);if(!r.ok)throw Error('No body for '+id+': '+r.status);return r.arrayBuffer()}
 const lites=new Set(typeof __LITES__==='undefined'?[]:__LITES__)
 export const bodied=new Set(typeof __BODIES__==='undefined'?[]:__BODIES__)
 
@@ -256,11 +256,6 @@ export class Wardrobe{
   lite&&=lites.has(id);const key=id+(lite?' lite':'')
   if(!this.looks.has(key))this.looks.set(key,Promise.all([fetched(id,lite).then(unpack),!lite&&lites.has(id)?this.load(id,true):null]).then(([data,light])=>({...build(id,data,this.rig,light?.data.parts),data})))
   return this.looks.get(key)
- }
- // The body a rival wears close by; the Mac app has a finer one for this.
- async rival(id){
-  if(globalThis.driveApp&&lites.has(id))try{return build(id,await unpack(await fetched(id,'near')),this.rig)}catch(e){console.warn('No finer body for '+id)}
-  return this.load(id,true)
  }
  // Full bodies are large: only the last few stay in memory.
  async tidy(id){

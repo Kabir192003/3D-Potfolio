@@ -27,8 +27,7 @@ SKIN,INSIDE,RIM=900000,220000,45000
 # WHOLE=1 keeps every triangle of the original, for the Mac app.
 WHOLE=bool(os.environ.get('WHOLE'))
 if WHOLE: SKIN=INSIDE=RIM=10**9
-# NEAR=1 makes the light body three times finer: the closest rivals wear it in the Mac app (app/cars/near).
-LITE={'lite':170000 if os.environ.get('NEAR') else 56000,'mid':15000,'far':3400}
+LITE={'lite':56000,'mid':15000,'far':3400}
 WHEEL={'lite':(3200,300,500,72),'mid':(1100,90,160,30),'far':(150,1,40,12)} # rim, caliper, other parts, steps round the tyre
 def run(k,plan):
     bpy=k.bpy;import mathutils;from mathutils.bvhtree import BVHTree;Vec=mathutils.Vector;bary=mathutils.geometry.barycentric_transform;lite=k.lite;level=k.level;crowd=level in ('mid','far')

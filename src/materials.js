@@ -347,10 +347,12 @@ export class VehicleProbe {
  capture(renderer,scene,full){
   if(!full){hasProbe.value=false;return}
   const {eye,car,buffer}=this,t=air.clockTime.value
+  // Reflections are renewed often only while the picture has time to spare.
+  const gone=t-(this.seen??t);this.seen=t;if(gone>0&&gone<.2)this.beat=(this.beat??.016)*.95+gone*.05
   const night=air.moonlight.value,warm=air.dusk.value
   const reset=!hasProbe.value||this.last.distanceToSquared(car.position)>64||
    Math.abs(this.night-night)>.17||Math.abs(this.warm-warm)>.21
-  if(!reset&&t-this.time<(this.last.distanceToSquared(car.position)>.01?this.pause:.3))return
+  if(!reset&&t-this.time<(this.last.distanceToSquared(car.position)>.01?(this.beat<.0092?this.pause:.032):.3))return
   this.last.copy(car.position)
   this.time=t;this.night=night;this.warm=warm
   eye.position.copy(car.position);eye.position.y+=.35
