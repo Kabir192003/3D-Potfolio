@@ -3,6 +3,7 @@
 // Surfaces are all prepared behind the loading screen; shapes follow a little every frame, nearest first,
 // well ahead of the car.
 import * as T from 'three'
+import {prepareSkins} from './skins.js'
 
 const CELL=70,AHEAD=560,tiny={start:0,count:3}
 const layouts=new WeakMap()
@@ -47,6 +48,7 @@ export class Warmer{
  // Prepare every surface that has not been drawn yet, on all kinds of picture it can appear in.
  async surfaces(...roots){
   const {renderer,graphics}=this,fresh=[]
+  await prepareSkins(renderer,!renderer.shadowMap.enabled)
   const look=o=>{
    if(!(o.isMesh||o.isSprite||o.isPoints||o.isLine)||!o.geometry||o.count===0&&!o.geometry.attributes.position)return
    for(const m of [o.material].flat()){

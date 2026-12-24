@@ -6,6 +6,8 @@ const roads=[0,1,2,3].flatMap(i=>['c','d'].map(k=>'data:image/webp;base64,'+read
 // Car bodies made by tools/cars/convert.py.
 const list=dir=>readdirSync(dir).filter(f=>f.endsWith('.car')).map(f=>f.slice(0,-4)),bodies=list('models'),lites=list('models/lite').filter(id=>bodies.includes(id)),crowd=['mid','far'].flatMap(d=>list('models/'+d).map(id=>d+'/'+id))
 rmSync('dist/cars',{recursive:true,force:true});for(const d of ['lite','mid','far'])mkdirSync('dist/cars/'+d,{recursive:true});for(const f of [...bodies,...lites.map(id=>'lite/'+id),...crowd])copyFileSync('models/'+f+'.car','dist/cars/'+f+'.car')
+// Surfaces and rooms of the city, made by tools/city.
+rmSync('dist/city',{recursive:true,force:true});mkdirSync('dist/city/rooms',{recursive:true});for(const d of ['','rooms/'])for(const f of readdirSync('textures/city/'+d))if(f.endsWith('.webp'))copyFileSync('textures/city/'+d+f,'dist/city/'+d+f)
 // Photo layers of the ground and rock, made by tools/ground/pack.py.
 rmSync('dist/ground',{recursive:true,force:true});mkdirSync('dist/ground');for(const f of readdirSync('textures/ground'))copyFileSync('textures/ground/'+f,'dist/ground/'+f)
 const tyre='data:image/jpeg;base64,'+read('textures/tyre.jpg').toString('base64')

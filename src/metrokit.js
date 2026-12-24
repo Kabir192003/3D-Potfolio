@@ -5,7 +5,7 @@ import {scene} from './art.js'
 import {solid} from './land.js'
 import {Masonry} from './village-models.js'
 import {metro} from './metromap.js'
-import {metroMaterial,moduleOf,tall,wide,tallUV,wideUV,GLASS,PUNCHED,RIBBON,BALCONY,SHOP,CONCRETE,LOUVRE,ROOF,PAVING,ASPHALT,SIGN,SCREEN,LIGHT,PAINT,BARS,STONE,DECKROAD,LATTICE,PANE,BODYWORK} from './metroface.js'
+import {metroMaterial,moduleOf,tall,wide,tallUV,wideUV,shopUV,shopOf,vendingUV,GLASS,PUNCHED,RIBBON,BALCONY,SHOP,CONCRETE,LOUVRE,ROOF,PAVING,ASPHALT,SIGN,SCREEN,LIGHT,PAINT,BARS,STONE,DECKROAD,LATTICE,PANE,BODYWORK} from './metroface.js'
 
 const {abs,min,max,floor,round,hypot,PI,sin,cos,atan2,sqrt}=Math
 let seed=90210
@@ -48,6 +48,7 @@ export function soft(x0,x1,z0,z1,r,n=1){
  for(const [cx,cz,a,k] of [[x1-a_,z1-a_,PI/2,a_],[x1-b_,z0+b_,0,b_],[x0+c_,z0+c_,-PI/2,c_],[x0+d_,z1-d_,PI,d_]])for(let i=0;i<=n;i++){const q=a-i/n*PI/2;out.push([cx+k*cos(q),cz+k*sin(q)])}
  return out
 }
+// The height of a wall rides in the fraction of its finish, so rain can run down from the coping.
 // Extrude a convex plan. Window modules always divide a wall into whole numbers.
 export function prism(g,c,type,pts,y0,y1,{cap=ROOF,capColor=0x8b8a86,floors=true,skip}={}){
  const m=moduleOf[type],around=pts.length>8;let run=0
@@ -56,7 +57,7 @@ export function prism(g,c,type,pts,y0,y1,{cap=ROOF,capColor=0x8b8a86,floors=true
   const h=m&&floors?max(1,round((y1-y0)/m[1]))*m[1]:y1-y0
   let u0=around?run/ (m?m[0]:1)*(m?m[0]:1):0,u1=u0+len
   if(m&&!around){u0=0;u1=max(1,round(len/m[0]))*m[0]}
-  g.quad(c,type,[a[0],y0,a[1]],[b[0],y0,b[1]],[b[0],y1,b[1]],[a[0],y1,a[1]],u1-u0,h,u0,0);run+=len
+  g.quad(c,type+min(.4,h/1024),[a[0],y0,a[1]],[b[0],y0,b[1]],[b[0],y1,b[1]],[a[0],y1,a[1]],u1-u0,h,u0,0);run+=len
  }
  if(cap)for(let i=1;i<pts.length-1;i++)g.quad(capColor,cap,[pts[0][0],y1,pts[0][1]],[pts[i][0],y1,pts[i][1]],[pts[i+1][0],y1,pts[i+1][1]],null,1,1)
 }
@@ -109,7 +110,7 @@ export function blade(g,s,u,y,h){
  })
  onWall(g,s,u,y,0,p);metroStats.signs++
 }
-export function board(g,s,u,y,w,out=.14){onWall(g,s,u,y,out,signPanel(wideUV(floor(rnd()*28)),w,w/4.4));metroStats.signs++}
+export function board(g,s,u,y,w,out=.14,shop=-1){const i=floor(rnd()*28);onWall(g,s,u,y,out,signPanel(shop<0?wideUV(i):shopUV(shop),w,w/4.4));metroStats.signs++}
 export function aircon(g,s,u,y){onWall(g,s,u,y,.3,part(k=>{k.box(0xbdbeb9,0,0,0,.82,.62,.34,LOUVRE);k.box(0x55585a,0,-.36,0,.7,.05,.5,PAINT)}))}
 export function screenWall(g,s,u,y,w,h){
  onWall(g,s,u,y,.35,part(k=>{k.box(0x17191b,0,0,-.05,w+.5,h+.5,.5,PAINT);k.seed=rnd();k.quad(0xffffff,SCREEN,[-w/2,-h/2,.21],[w/2,-h/2,.21],[w/2,h/2,.21],[-w/2,h/2,.21],w,h)}))
@@ -134,14 +135,14 @@ export function shophouse(q,x0,x1,z0,z1,floors,faces,neon){
   if(type===GLASS)for(let i=0;i<=n;i+=2)onWall(t,s,(i/n-.5)*(s.w-.1),Y+KERB+h0+(h-h0)/2,.16,part(p=>p.box(0x9a9fa3,0,0,0,.07,h-h0,.34,PAINT)))
   // Awnings and shop boards, blade signs stacked at one edge.
   const bays=max(1,round(s.w/4.2))
-  for(let i=0;i<bays;i++){const u=((i+.5)/bays-.5)*s.w;if(rnd()<.72)board(g,s,u,Y+KERB+4,min(3.7,s.w/bays-.3))
+  for(let i=0;i<bays;i++){const u=((i+.5)/bays-.5)*s.w;if(rnd()<.72)board(g,s,u,Y+KERB+4,min(3.7,s.w/bays-.3),.14,shopOf(sd,floor(i/2)))
    if(rnd()<.35)onWall(g,s,u,Y+KERB+3.38,.75,part(p=>{p.seed=.9;p.box(pick([0x9b2f2c,0x23483f,0x2c3f63,0xd8d2c4,0x3b3634]),0,0,0,s.w/bays-.4,.07,1.5,PAINT,.24)}))}
   if(rnd()<(neon?.96:.45)){const n=neon?1+floor(rnd()*3):1,u=(rnd()<.5?-1:1)*(s.w/2-.45);let y=Y+KERB+h0+1;for(let i=0;i<n;i++){const l=span(3.4,6.6);if(y+l>Y+h-.5)break;blade(g,s,u,y+l/2,l);y+=l+.35}}
   if(neon&&rnd()<.55)board(g,s,0,Y+KERB+h-1.6,min(s.w*.8,11),.28)
   if(neon&&rnd()<.5&&s.w>8)board(g,s,span(-.1,.1)*s.w,Y+KERB+h0+fh*span(1,floors-1),min(s.w*.6,7),.26)
   if(type!==GLASS)for(let i=0;i<floors*1.4;i++)if(rnd()<.35)aircon(g,s,(floor(rnd()*n)+.5-n/2)/n*s.w,Y+KERB+h0+floor(rnd()*floors)*fh+.45)
  }
- b.quad(0x84817b,ROOF,[x0,Y+KERB+h,z1],[x1,Y+KERB+h,z1],[x1,Y+KERB+h,z0],[x0,Y+KERB+h,z0]);rooftop(q,x0,x1,z0,z1,Y+KERB+h,false)
+ b.seed=sd;b.quad(0x84817b,ROOF,[x0,Y+KERB+h,z1],[x1,Y+KERB+h,z1],[x1,Y+KERB+h,z0],[x0,Y+KERB+h,z0]);rooftop(q,x0,x1,z0,z1,Y+KERB+h,false)
  if(neon&&rnd()<.4){const s=side(x0,x1,z0,z1,faces[0]);g.seed=.5;onWall(g,s,0,Y+KERB+h+4.1,-1.2,part(p=>{for(const a of [-.4,0,.4])p.box(0x4b4f52,a*s.w*.8,-1.8,-.5,.16,4,.16,PAINT)}));board(g,s,0,Y+KERB+h+4.1,min(s.w*.92,13),-.9)}
  block(x0,x1,z0,z1,h)
 }
@@ -254,7 +255,7 @@ export const kit={
   for(const z of [4.5,1.9])for(const [i,c] of [0x1fe08a,0x4d3d10,0x4a1512].entries()){k.box(c,.14,5.9,z+(1-i)*.42,.03,.30,.30,i?PAINT:LIGHT);k.box(0x14181a,.24,6.08,z+(1-i)*.42,.2,.03,.34,PAINT)}
   k.box(0x20262a,-.2,2.7,0,.2,.78,.36,PAINT);k.box(0xff3a26,-.31,2.88,0,.02,.24,.24,LIGHT);k.box(0x123a30,-.31,2.55,0,.02,.24,.24,PAINT)}),
  rail:()=>part(k=>{k.seed=.35;for(const x of [-1.45,1.45])drum(k,0xdfe1dd,x,0,0,.055,.86,8);for(const y of [.82,.45])k.box(0xe6e8e4,0,y,0,2.9,.07,.05,PAINT);for(let i=-5;i<6;i++)k.box(0xe6e8e4,i*.24,.63,0,.03,.34,.03,PAINT)}),
- vending:()=>part(k=>{const c=pick([0xd0202c,0xf2f2ee,0x1554b4]);k.seed=.2;k.box(c,0,.95,0,1.05,1.84,.74,PAINT);k.box(0xf7fbff,0,1.32,.375,.9,.78,.02,LIGHT);for(let r=0;r<3;r++)for(let i=0;i<7;i++)k.box([0xc22a2a,0x2468b8,0x2c8f4b,0xe0a626,0xf0f0ec,0x5a3420][(i*3+r*5)%6],-.36+i*.12,1.08+r*.25,.40,.075,.17,.04,PAINT);k.box(0x1b1e20,0,.42,.375,.7,.24,.03,PAINT)}),
+ vending:()=>part(k=>{const i=floor(rnd()*3),uv=vendingUV(i);k.seed=.2;k.box([0xd0202c,0xf2f2ee,0x1554b4][i],0,.95,0,1.05,1.84,.74,PAINT);k.seed=.3;k.quad(0xffffff,SIGN,[-.5,.06,.376],[.5,.06,.376],[.5,1.83,.376],[-.5,1.83,.376],uv[2],uv[3],uv[0],uv[1])}),
  bench:()=>part(k=>{k.seed=.6;for(let i=0;i<4;i++)k.box(0x7a5b3f,0,.45,-.18+i*.12,1.7,.05,.1,PAINT);for(const x of [-.7,.7])k.box(0x33383b,x,.22,0,.07,.44,.44,PAINT)}),
  planter:()=>part(k=>{k.box(0x827c73,0,.26,0,2.2,.52,1.5,STONE);k.box(0x33451f,0,.62,0,2,.34,1.3,ROOF)}),
  car:(c,taxi)=>part(k=>{
