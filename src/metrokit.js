@@ -5,7 +5,7 @@ import {scene} from './art.js'
 import {solid} from './land.js'
 import {Masonry} from './village-models.js'
 import {metro} from './metromap.js'
-import {metroMaterial,moduleOf,tall,wide,tallUV,wideUV,shopUV,shopOf,vendingUV,GLASS,PUNCHED,RIBBON,BALCONY,SHOP,CONCRETE,LOUVRE,ROOF,PAVING,ASPHALT,SIGN,SCREEN,LIGHT,PAINT,BARS,STONE,DECKROAD,LATTICE,PANE,BODYWORK} from './metroface.js'
+import {partOf,partNames,metroMaterial,moduleOf,tall,wide,tallUV,wideUV,shopUV,shopOf,vendingUV,GLASS,PUNCHED,RIBBON,BALCONY,SHOP,CONCRETE,LOUVRE,ROOF,PAVING,ASPHALT,SIGN,SCREEN,LIGHT,PAINT,BARS,STONE,DECKROAD,LATTICE,PANE,BODYWORK} from './metroface.js'
 
 const {abs,min,max,floor,round,hypot,PI,sin,cos,atan2,sqrt}=Math
 let seed=90210
@@ -19,17 +19,27 @@ export const metroStats={buildings:0,signs:0,sites:[]}
 export class Kit extends Masonry{
  constructor(){super();this.seed=0;this.count=0}
  vertex(x,y,z,nx,ny,nz,u,v,t){super.vertex(x,y,z,nx,ny,nz,u,v,t||PAINT,0);this.finish[this.finish.length-1]=this.seed}
- mesh(material){
+ // One mesh, or with split one for each group of finishes, sharing the same corners: the first carries the others.
+ mesh(material,split=false){
   const g=new T.BufferGeometry(),n=this.pos.length/3,norm=new Int8Array(n*3),rgb=new Uint8Array(n*3)
   for(let i=0;i<n*3;i++){norm[i]=round(this.norm[i]*127);rgb[i]=min(255,max(0,round(sqrt(this.rgb[i])*255)))}
   g.setAttribute('position',new T.Float32BufferAttribute(this.pos,3));g.setAttribute('normal',new T.BufferAttribute(norm,3,true))
   for(let i=0;i<n*3;i++)rgb[i]=round(min(1,this.rgb[i])*255)
   g.setAttribute('color',new T.BufferAttribute(rgb,3,true));g.setAttribute('face',new T.Float32BufferAttribute(this.finish,4))
-  g.setIndex(this.ix);g.computeBoundingSphere()
+  g.computeBoundingSphere()
+  const piles=split?partNames.map(()=>[]):[this.ix]
+  if(split)for(let i=0;i<this.ix.length;i+=3)piles[partOf(floor(this.finish[this.ix[i]*4+2]+.5))].push(this.ix[i],this.ix[i+1],this.ix[i+2])
   // The graphics card holds the city; the copy in memory goes once it is uploaded.
-  for(const a of [...Object.values(g.attributes),g.index])a.onUpload(function(){this.array=null})
-  const m=new T.Mesh(g,material);m.matrixAutoUpdate=false;m.receiveShadow=true
-  return m
+  const free=a=>a.onUpload(function(){this.array=null});Object.values(g.attributes).forEach(free)
+  let first
+  for(const [i,ix] of piles.entries()){
+   if(!ix.length)continue
+   const h=first?new T.BufferGeometry():g;if(first){Object.assign(h.attributes,g.attributes);h.boundingSphere=g.boundingSphere}
+   h.setIndex(ix);free(h.index)
+   const m=new T.Mesh(h,split?material.parts[i]:material);m.matrixAutoUpdate=false;m.receiveShadow=true
+   if(first)first.add(m);else first=m
+  }
+  return first
  }
 }
 export function put(dest,part,x,y,z,r=0,s=1){
@@ -352,6 +362,6 @@ export function finish(q,cast=true){
  if(!material)return
  const group=q.group=new T.Group();group.matrixAutoUpdate=false
  for(const k of ['base','trim','near']){if(!q[k].ix.length){q[k]=null;continue}
-  const m=q[k].mesh(material);m.castShadow=k!=='near'&&cast;m.customDepthMaterial=caster;m.userData.unfaded=true;q[k]=m;group.add(m)}
+  const m=q[k].mesh(material,true);for(const p of [m,...m.children]){p.castShadow=k!=='near'&&cast;p.customDepthMaterial=caster;p.userData.unfaded=true}q[k]=m;group.add(m)}
  scene.add(group)
 }

@@ -5,6 +5,8 @@ import {Expedition,finishes} from './expedition.js'
 import {preparePavement} from './pavement.js'
 import {preparePalms} from './palms.js'
 import {prepareScans} from './scans.js'
+import {prepareFoliage} from './foliage.js'
+import {prepareBark} from './bark.js'
 import {eventRoute,eventCount} from './events.js'
 import {surroundings,comings} from './backcountry.js'
 import {visibleHeight,groundBelow} from './land.js'
@@ -70,7 +72,7 @@ async function start(){
  let view=prefs.view
  const camera=new T.PerspectiveCamera(36,1,.24,5200)
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
- await Promise.all([ready,rich?prepareSky():null,rich?preparePavement():null,rich?prepareScans():null,rich?preparePalms():null,document.fonts.load('800 32px Coast'),document.fonts.load('italic 800 32px Coast'),document.fonts.load('600 16px Text')])
+ await Promise.all([ready,rich?prepareSky():null,rich?preparePavement():null,rich?prepareScans():null,rich?preparePalms():null,rich?prepareFoliage():null,rich?prepareBark():null,document.fonts.load('800 32px Coast'),document.fonts.load('italic 800 32px Coast'),document.fonts.load('600 16px Text')])
  setDetail(rich)
  if(rich)prepareClimate()
  buildWorld()
@@ -100,7 +102,7 @@ async function start(){
  const cycle=options.get('light')
  if(['day','dusk','night'].includes(cycle))play.options.light=cycle
  light.mode=play.options.light
- let zoom=1,angle=0,elevation=.583,dist=38,wide=38,drive=31
+ let zoom=1,angle=0,elevation=.583,orbitArm=1e3,dist=38,wide=38,drive=31
  let baseFov=camera.fov,placeNear=-1
  function resize(){
   const scale=graphics?(ultra?[1,.86,.74]:[1,.8,.625])[budget.tier]:1
@@ -595,13 +597,16 @@ async function start(){
    // Lift the camera on steep negative grades before the bank covers the truck.
    const trail=pos.z>175&&landEdge(pos.x,pos.z)<0
    const pitch=trail?Math.max(elevation,.656):elevation
-   const d=dist*filteredZoom;snap=false;kick*=Math.exp(-12*delta)
+   const d=dist*filteredZoom,was=snap;snap=false;kick*=Math.exp(-12*delta)
    camera.position.set(sin(angle)*cos(pitch)*d,d*sin(pitch)+kick*sin(t*53),cos(angle)*cos(pitch)*d).add(follow)
    // Clear the hillside along the entire orbit arm on a switchback.
    for(let i=1;i<=12;i++){
     const u=i/12,x=follow.x+(camera.position.x-follow.x)*u,z=follow.z+(camera.position.z-follow.z)*u
     camera.position.y=max(camera.position.y,follow.y+(under(x,z)+.46-follow.y)/u)
    }
+   // Come in front of a building that would stand between the camera and the car.
+   const arm=camera.position.clone().sub(follow),full=arm.length(),open=motor.sight(follow,arm.divideScalar(full),full)
+   orbitArm+=(open-orbitArm)*(orbitArm>full||was?1:1-Math.exp(-(open<orbitArm?14:2.5)*delta));if(orbitArm<full)camera.position.copy(follow).addScaledVector(arm,orbitArm)
    const fov=baseFov+min(speed,40)*.1+(state.boost&&state.gas>0?1.4:0)
    camera.fov+=(fov-camera.fov)*(1-Math.exp(-4*delta));camera.updateProjectionMatrix()
    camera.lookAt(follow)

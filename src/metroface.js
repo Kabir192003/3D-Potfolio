@@ -49,8 +49,20 @@ function atlas(){
 }
 
 const f=n=>n.toFixed(3)
+// A pixel pays for the size of its shader, even for the parts it skips. So the faces of a mesh are drawn in
+// groups, each with a shader that holds only its own finishes. Railings and lattice masts have holes and stand
+// apart as well: leaving out pixels stops the graphics card from skipping walls hidden behind other walls.
+const parts={towers:[GLASS],windows:[PUNCHED,RIBBON],balconies:[BALCONY],shops:[SHOP],streets:[PAVING,ASPHALT,DECKROAD],open:[BARS,LATTICE],rest:null}
+export const partNames=Object.keys(parts)
+export const partOf=type=>{const i=partNames.findIndex(k=>parts[k]?.includes(type));return i<0?partNames.length-1:i}
 export function metroMaterial(){
  const signs={value:atlas()};fetchSkins()
+ // The material itself knows every finish and serves small moving things, such as trains.
+ const mat=surfaces(signs,'all');mat.parts=partNames.map(k=>surfaces(signs,k))
+ return mat
+}
+function surfaces(signs,part){
+ const all=part==='all',on=k=>String(all||part===k),open=all||part==='open',glazed=String(part!=='streets'&&part!=='open')
  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide})
  mat.onBeforeCompile=s=>{
   Object.assign(s.uniforms,air,{signs,tarMap:pavement.tarMap,tarNormal:pavement.tarNormal})
@@ -60,6 +72,7 @@ export function metroMaterial(){
    fc=face;at=(modelMatrix*vec4(position,1.)).xyz;facing=mat3(modelMatrix)*normal;facing=dot(facing,facing)>1e-6?normalize(facing):vec3(0.,1.,0.);
   `)
   s.fragmentShader=skyGLSL+skinGLSL+`
+   const bool HAS_TOWERS=${on('towers')},HAS_WINDOWS=${on('windows')},HAS_BALCONIES=${on('balconies')},HAS_SHOPS=${on('shops')},HAS_STREETS=${on('streets')},HAS_REST=${String(all||part==='rest')},HAS_HOLES=${String(open)},GLAZED=${glazed},COATED=${String(all||part==='rest')};
    uniform sampler2D signs;uniform highp sampler2DArray tarMap,tarNormal;
    varying vec4 fc;varying vec3 at,facing;
    float gRough,gMetal,gGlass,gFres,gAO,gCoat;vec3 gGlow,gTilt,gInside;
@@ -96,36 +109,49 @@ export function metroMaterial(){
    }
    // What glass sees: the houses across the road, taller ones behind them, the road, and sky above.
    vec3 opposite(vec3 R,vec3 p,float seed){
-    vec3 sky=atmosphere(vec3(R.x,max(R.y,.012),R.z));
-    vec2 cp=R.xz/(max(R.y,0.)+.16);
-    float cl=noiseAt(cp*2.3+clockTime*.012)*.57+noiseAt(cp*5.7+3.)*.29+noiseAt(cp*13.)*.14;
-    sky=mix(sky,horizon*.72+radiance*.16,smoothstep(.50,.71,cl)*smoothstep(.02,.24,R.y)*(1.-moonlight)*.78);
     vec2 n=normalize((abs(facing.y)>.7?R.xz:facing.xz)+vec2(1e-5,0.)),s=vec2(n.y,-n.x);
     float evening=smoothstep(.12,.62,moonlight+dusk*.62),out_=max(dot(R.xz,n),.05),slide=dot(R.xz,s),along=dot(p.xz,s),eye=length(p-cameraPosition);
-    vec3 col=sky;
-    for(int i=1;i>=0;i--){
-     bool near=i==0;float t=(near?25.:105.)/out_;vec2 w=vec2(along+slide*t,p.y+R.y*t-3.15);float W=near?14.7:33.,k=floor(w.x/W)+(near?3.:301.),h=hash(vec2(k,5.));
-     float high=near?mix(13.,41.,h*h):mix(30.,175.,h*h),far=(t+eye)*.0012+.02;
-     float mask=(1.-smoothstep(high-far,high+far,w.y))*step(near?.10:.22,hash(vec2(k,9.)));
-     if(mask>.002)col=mix(col,mix(across(w,k,far,evening),horizon*.85,near?.03:.26),mask);
-    }
     // The road between.
-    float t=(p.y-3.1)/max(-R.y,.0001);if(R.y<0.&&t*out_<25.)col=horizon*mix(.10,.17,step(.5,fract(t*out_/9.)))*.8+vec3(1.,.8,.55)*evening*.05;
+    float road=(p.y-3.1)/max(-R.y,.0001);if(R.y<0.&&road*out_<25.)return horizon*mix(.10,.17,step(.5,fract(road*out_/9.)))*.8+vec3(1.,.8,.55)*evening*.05;
+    // Nearest first, and what is hidden is never worked out.
+    vec3 col=vec3(0.);float open_=1.;
+    {
+     float t=25./out_;vec2 w=vec2(along+slide*t,p.y+R.y*t-3.15);
+     if(w.y<42.){float k=floor(w.x/14.7)+3.,h=hash(vec2(k,5.)),high=mix(13.,41.,h*h),far=(t+eye)*.0012+.02,mask=(1.-smoothstep(high-far,high+far,w.y))*step(.10,hash(vec2(k,9.)));
+      if(mask>.002){col=mask*mix(across(w,k,far,evening),horizon*.85,.03);open_=1.-mask;}}
+    }
+    if(open_>.01){
+     // Taller ones in the haze behind: a tone and a grid of windows.
+     float t=105./out_;vec2 w=vec2(along+slide*t,p.y+R.y*t-3.15);
+     if(w.y<176.){float k=floor(w.x/33.)+301.,h=hash(vec2(k,5.)),high=mix(30.,175.,h*h),far=(t+eye)*.0012+.02,mask=(1.-smoothstep(high-far,high+far,w.y))*step(.22,hash(vec2(k,9.)));
+      vec2 g=w/vec2(2.6,3.7);vec3 tall=mix(vec3(.17,.17,.175),vec3(.50,.47,.42),hash(vec2(k,2.)))*(horizon*.44+radiance*.08)+horizon*.15+vec3(1.,.80,.55)*evening*.24*step(.55,hash(floor(g)+k*17.))*step(.2,fract(g.y));
+      col+=open_*mask*mix(tall,horizon*.85,.26);open_*=1.-mask;}
+    }
+    if(open_>.01){
+     vec3 sky=atmosphere(vec3(R.x,max(R.y,.012),R.z));vec2 cp=R.xz/(max(R.y,0.)+.16);
+     float cl=noiseAt(cp*2.3+clockTime*.012)*.64+noiseAt(cp*5.7+3.)*.36;
+     col+=open_*mix(sky,horizon*.72+radiance*.16,smoothstep(.50,.71,cl)*smoothstep(.02,.24,R.y)*(1.-moonlight)*.78);
+    }
     return col;
    }
    // Finish of an outside wall. pick runs from 0 to 1 and chooses the material, m is the window module.
    void wall(inout vec3 col,vec2 p,vec2 dx,vec2 dy,vec2 fw,float seed,vec2 m){
     float pick=fract(seed*17.31+.07),n=floor(seed*97.);vec2 q=p+vec2(n*.37,n*.61),e=vec2(mod(p.x,m.x*2.),mod(p.y,m.y));vec3 t;float lean=1.;
     float level=seam(min(e.y,m.y-e.y),.008,fw.y),upright=seam(min(e.x,m.x*2.-e.x),.008,fw.x),joint=max(level,upright);
-    if(pick<.32){t=skin(${SKIN.ceramic},q,dx,dy,.5);gRough=relief.z;joint*=.8;}
-    else if(pick<.48){
-     // Cast in panels, so every storey starts on a fresh pour.
-     vec2 id=floor(p/vec2(m.x*2.,m.y));t=skin(${SKIN.concrete},vec2(p.x+n*.37+hash(id)*2.71,e.y+.02),dx,dy,.25)*(.92+.16*hash(id+n));gRough=relief.z;lean=1.6;}
-    else if(pick<.58){t=skin(${SKIN.board},q,dx,dy,.3);gRough=relief.z;lean=1.5;joint=level;}
-    else if(pick<.74){t=mix(vec3(1.),skin(${SKIN.plaster},q*.43,dx*.43,dy*.43,.1),.45);t*=skin(${SKIN.render},q,dx,dy,.2);gRough=.9;lean=1.4;joint=level;}
-    else if(pick<.85){t=skin(${SKIN.brick},q,dx,dy,1.);col=mix(col*.8,skinMean[${SKIN.brick}]*(.75+.5*fract(seed*5.1)),.80);gRough=relief.z;joint=level*.5;}
-    else if(pick<.93){t=skin(${SKIN.granite},q,dx,dy,.4);col*=.85;gRough=clamp(relief.z-.18,.2,.8);lean=.7;joint=0.;}
-    else{
+    // Choose first and read the scan once: every extra read makes the shader bigger for all pixels.
+    int k=${SKIN.ceramic};vec2 u=q;float keep=.5,gain=1.;
+    if(pick<.32)joint*=.8;
+    // Cast in panels, so every storey starts on a fresh pour.
+    else if(pick<.48){vec2 id=floor(p/vec2(m.x*2.,m.y));k=${SKIN.concrete};u=vec2(p.x+n*.37+hash(id)*2.71,e.y+.02);keep=.25;gain=.92+.16*hash(id+n);lean=1.6;}
+    else if(pick<.58){k=${SKIN.board};keep=.3;lean=1.5;joint=level;}
+    else if(pick<.74){k=${SKIN.render};keep=.2;lean=1.4;joint=level;}
+    else if(pick<.85){k=${SKIN.brick};keep=1.;col=mix(col*.8,skinMean[${SKIN.brick}].rgb*(.75+.5*fract(seed*5.1)),.80);joint=level*.5;}
+    else if(pick<.93){k=${SKIN.granite};keep=.4;col*=.85;lean=.7;joint=0.;}
+    if(pick<.93){
+     t=skin(k,u,dx,dy,keep)*gain;gRough=relief.z;
+     if(k==${SKIN.render}){t*=mix(vec3(1.),skinTone(${SKIN.plaster},q*.43,dx*.43,dy*.43,.1),.45);gRough=.9;}
+     if(k==${SKIN.granite})gRough=clamp(gRough-.18,.2,.8);
+    }else{
      // Folded metal trays with a shadow gap, none of them perfectly flat.
      vec2 z=vec2(m.x*.5,m.y/3.),c=mod(p,z),id=floor(p/z);float r=hash(id+n);c=min(c,z-c);
      joint=max(seam(c.x,.009,fw.x),seam(c.y,.009,fw.y))*1.3;t=vec3(.93+.12*r);gTilt+=vec3((r-.5)*.03,(hash(id+n+4.)-.5)*.03,0.);relief=vec4(0.);gRough=.34+.12*r;gMetal=.35;}
@@ -135,10 +161,11 @@ export function metroMaterial(){
    void weather(inout vec3 col,vec2 p,vec3 N,float seed,float top,float run){
     float age=.35+.65*fract(seed*7.7),u=p.x+seed*40.;
     if(top>.5&&top<500.)run+=1.15*exp(-max(0.,top-p.y)*.55)+.22*exp(-max(0.,top-p.y)*.07);
-    float lines=.6*noiseAt(vec2(u*4.7,p.y*.13))+.4*noiseAt(vec2(u*15.,p.y*.31)),cloud=.6*noiseAt(vec2(u*.23,p.y*.19))+.4*noiseAt(vec2(u*.9,p.y*.7));
+    vec3 n1=texture2D(noiseMap,vec2(u*4.7,p.y*.17)*.00390625).rgb,n2=texture2D(noiseMap,vec2(u*.37,p.y*.31)*.00390625+.37).rgb;
+    float lines=.55*n1.r+.45*n1.g,cloud=.7*n2.r+.3*n2.b;
     col*=.84+.32*cloud;float soot=clamp((smoothstep(.38,.78,lines)*1.1+.12)*run*age,0.,1.);
     col=mix(col,col*vec3(.44,.41,.37),soot);
-    float foot=exp(-max(0.,at.y-3.15)*1.9);col=mix(col,vec3(.105,.098,.086),.55*foot*(.35+.9*noiseAt(vec2(u*1.7,p.y*3.))));
+    float foot=exp(-max(0.,at.y-3.15)*1.9);if(foot>.02)col=mix(col,vec3(.105,.098,.086),.55*foot*(.35+.9*noiseAt(vec2(u*1.7,p.y*3.))));
     float sun=.16*age*smoothstep(-.1,.8,dot(N,vec3(.35,.2,.9)));col=mix(col,vec3(dot(col,vec3(.3,.59,.11)))*1.14,sun);gRough=clamp(gRough+.22*soot,.05,1.);
    }
    // Half the width of the streets that meet at crossing k: every fourth is an avenue.
@@ -159,23 +186,23 @@ export function metroMaterial(){
     vec3 N=normalize(facing+vec3(0.,1e-5,0.)),V_=normalize(at-cameraPosition);
     vec3 right=normalize(cross(vec3(0.,1.,0.),N)+vec3(.00001,0.,0.));
     vec3 d=vec3(dot(V_,right),V_.y,max(.02,-dot(V_,N)));
-    float grime=noiseAt(vec2(at.x+at.z,at.y*.35)*.55),fine=texture2D(noiseMap,(at.xz+at.yy*vec2(.7,.3))*.11).g;
+    float fine=texture2D(noiseMap,(at.xz+at.yy*vec2(.7,.3))*.11).g;
     float evening=smoothstep(.12,.62,moonlight+dusk*.62);
     gAO=1.;gRough=.82;
     // Level concrete and stone is laid out over the ground, not over the face.
     if(abs(N.y)>.7&&(kind==6.||kind==16.)){p=at.xz;dx=wx;dy=wy;fw=max(fwidth(p),vec2(.0008));top=0.;}
-    if(kind<4.5&&kind>.5){
+    if((HAS_TOWERS||HAS_WINDOWS||HAS_BALCONIES)&&kind<4.5&&kind>.5){
      vec2 m=kind<1.5?vec2(${moduleOf[GLASS]}):kind<2.5?vec2(${moduleOf[PUNCHED]}):kind<3.5?vec2(${moduleOf[RIBBON]}):vec2(${moduleOf[BALCONY]});
      vec2 cell=floor(p/m),c=p-cell*m;float id=hash(cell+seed*91.),blur=smoothstep(.22,.8,max(fw.x/m.x,fw.y/m.y));
      vec3 slope=d/d.z;
-     if(kind<1.5){
+     if(HAS_TOWERS&&kind<1.5){
       // Unitised curtain wall: clear vision glass over a fritted spandrel.
       float sp=stripe(c.y,.92,fw.y),mull=max(stripe(min(c.x,m.x-c.x),.035,fw.x),max(stripe(abs(c.y-.92),.03,fw.y),stripe(min(c.y,m.y-c.y),.03,fw.y)));
       mull=mix(mull,.07,blur);sp=mix(sp,.235,blur);
       vec3 tint=seed<.25?vec3(.34,.50,.56):seed<.5?vec3(.30,.42,.54):seed<.75?vec3(.46,.48,.47):vec3(.50,.42,.33);
       vec2 rc=vec2(floor(cell.x/6.),cell.y);float office=hash(rc+seed*31.),floor_=hash(vec2(cell.y,seed*53.));
       float lit=step(mix(.62,.44,evening),office*.62+floor_*.38);
-      vec3 in_=lamps(roomView(10+int(mix(office,floor_,.65)*3.99),OFFICE,vec2(p.x-rc.x*9.,max(c.y-.30,0.)),vec2(9.,3.6),d,office>.5,fw),lit,office,evening);
+      vec3 in_=vec3(.02);if(sp<.99&&mull<.99)in_=lamps(roomView(10+int(mix(office,floor_,.65)*3.99),OFFICE,vec2(p.x-rc.x*9.,max(c.y-.30,0.)),vec2(9.,3.6),d,office>.5,fw),lit,office,evening);
       // Roller blinds stop at different heights, some tenants keep slats.
       float low=mix(1.1,3.,hash(cell+2.)),blind=step(.70,id)*stripe(low-c.y,0.,fw.y),slat=id>.86?mix(.62+.38*smoothstep(.2,.5,abs(fract(c.y/.05)-.5)),.8,smoothstep(.2,.6,fw.y/.05)):1.;
       in_=mix(in_,vec3(.46,.45,.42)*slat*(horizon*.42+.02+vec3(1.,.90,.74)*lit*mix(.10,.42,evening)),blind*.93);
@@ -183,9 +210,9 @@ export function metroMaterial(){
       // Aluminium caps stand proud of the glass: one side catches light, the other is in shade.
       float cap=min(c.x,m.x-c.x)<min(abs(c.y-.92),min(c.y,m.y-c.y))?1.:0.,edge_=c.x<m.x*.5?1.:-1.;
       gGlass=1.-mull;gFres=mix(.20,.28,seed);col=mix(vec3(.05),col,.45)*(.7+.35*fine);gMetal=.6;gRough=.34;
-      gTilt=vec3((id-.5)*.020,(hash(cell+9.)-.5)*.018,0.)*(1.-blur)+vec3(sin(c.x*2.1+id*6.)+.6*(noiseAt(c*2.3+id*50.)-.5),cos(c.y*1.3+id*9.)+.8*(noiseAt(c.yx*1.9+id*30.)-.5),0.)*.0036*(1.-blur);
+      gTilt=vec3((id-.5)*.020,(hash(cell+9.)-.5)*.018,0.)*(1.-blur);if(blur<.6){vec3 wave=texture2D(noiseMap,(c*2.1+id*50.)*.00390625).rgb-.5;gTilt.xy+=(vec2(sin(c.x*2.1+id*6.),cos(c.y*1.3+id*9.))+.8*wave.xy)*.0036*(1.-blur);}
       gTilt.x+=mull*cap*edge_*.35*(1.-blur);
-     }else if(kind<3.5){
+     }else if(HAS_WINDOWS&&kind<3.5){
       bool band=kind>2.5;
       vec2 lo=band?vec2(-.01,.95):vec2(.5+.35*seed,.82),hi=band?vec2(m.x+.01,2.95):vec2(m.x-.5-.35*seed,2.72);
       float hole=box2(c,lo,hi,fw),depth=band?.16:.30;
@@ -196,14 +223,17 @@ export function metroMaterial(){
       if(!band)frame=max(frame,stripe(abs(e.x-m.x*.5),.03,fw.x));
       vec2 rc=vec2(floor(cell.x/(band?3.:2.)),cell.y);float who=hash(rc+seed*17.),use=fract(seed*5.3);
       float lit=step(mix(.72,.50,evening),who);bool home=!band&&use<.55;vec3 S=home?HOME:OFFICE;vec2 F=band?vec2(9.6,3.35):vec2(6.4,home?2.95:3.3);
-      vec3 in_=lamps(roomView(home?14+int(who*37.)%4:10+int(who*41.)%4,S,vec2(p.x-rc.x*F.x+slope.x*depth,max(e.y-.08,0.)),F,d,fract(who*13.)>.5,fw),lit,who,evening);
-      // Curtains hang in folds just inside, offices have slatted blinds.
-      float half_=abs(e.x-m.x*.5),style=fract(id*13.7),folds=mix(.72+.28*sin(e.x*46.+3.*sin(e.x*9.+id*20.)),.86,smoothstep(.02,.10,fw.x));vec3 cloth=mix(vec3(.66,.62,.54),mix(vec3(.42,.30,.24),vec3(.40,.46,.50),step(.6,fract(id*7.1))),step(.62,fract(id*11.3)))*folds;
-      float drawn=home?(style<.55?smoothstep(-.015,.015,half_-.35-.5*hash(cell+3.)):style<.70?.86:0.):0.;
-      if(!home&&style<.5){drawn=stripe(mix(1.,2.6,fract(id*29.))-e.y,0.,fw.y)*.92;cloth=vec3(.56,.55,.51)*mix(.55+.45*smoothstep(.15,.5,abs(fract(e.y/.05)-.5)),.78,smoothstep(.2,.6,fw.y/.05));}
-      in_=mix(in_,cloth*(horizon*.50+.012+vec3(1.,.74,.48)*lit*mix(.08,.60,evening)),drawn);
-      gInside=in_;gGlass=hole*deep*(1.-frame);gFres=.085;
-      vec3 keep=vec3((id-.5)*.012,(hash(cell+5.)-.5)*.012,0.)*(1.-blur)+vec3(noiseAt(c*2.1+id*40.)-.5,noiseAt(c.yx*1.7+id*60.)-.5,0.)*.006*(1.-blur);
+      gGlass=hole*deep*(1.-frame);vec3 in_=vec3(.02);
+      if(gGlass>.004){
+       in_=lamps(roomView(home?14+int(who*37.)%4:10+int(who*41.)%4,S,vec2(p.x-rc.x*F.x+slope.x*depth,max(e.y-.08,0.)),F,d,fract(who*13.)>.5,fw),lit,who,evening);
+       // Curtains hang in folds just inside, offices have slatted blinds.
+       float half_=abs(e.x-m.x*.5),style=fract(id*13.7),folds=mix(.72+.28*sin(e.x*46.+3.*sin(e.x*9.+id*20.)),.86,smoothstep(.02,.10,fw.x));vec3 cloth=mix(vec3(.66,.62,.54),mix(vec3(.42,.30,.24),vec3(.40,.46,.50),step(.6,fract(id*7.1))),step(.62,fract(id*11.3)))*folds;
+       float drawn=home?(style<.55?smoothstep(-.015,.015,half_-.35-.5*hash(cell+3.)):style<.70?.86:0.):0.;
+       if(!home&&style<.5){drawn=stripe(mix(1.,2.6,fract(id*29.))-e.y,0.,fw.y)*.92;cloth=vec3(.56,.55,.51)*mix(.55+.45*smoothstep(.15,.5,abs(fract(e.y/.05)-.5)),.78,smoothstep(.2,.6,fw.y/.05));}
+       in_=mix(in_,cloth*(horizon*.50+.012+vec3(1.,.74,.48)*lit*mix(.08,.60,evening)),drawn);
+      }
+      gInside=in_;gFres=.085;
+      vec3 keep=vec3((id-.5)*.012,(hash(cell+5.)-.5)*.012,0.)*(1.-blur);if(blur<.6&&gGlass>.004)keep.xy+=(texture2D(noiseMap,(c*2.1+id*40.)*.00390625).rg-.5)*.006;
       // Water leaves the ends of each sill and washes the wall below.
       float under=c.y<lo.y?lo.y-c.y:m.y+lo.y-c.y,ends=band?.25:exp(-min(abs(c.x-lo.x+.05),abs(c.x-hi.x-.05))*7.),run=exp(-under*1.05)*(band?.75:smoothstep(lo.x-.22,lo.x+.02,c.x)*smoothstep(hi.x+.22,hi.x-.02,c.x))*(.45+.9*ends);
       if(gGlass<.999){wall(col,p,dx,dy,fw,seed,m);weather(col,p,N,seed,top,run);}
@@ -215,12 +245,12 @@ export function metroMaterial(){
       vec3 bar=fract(seed*3.1)<.6?vec3(.052,.055,.06):vec3(.46,.47,.47);col=mix(col,bar,hole*deep*frame);gRough=mix(gRough,.38,hole*deep*frame);
       float ledge=(1.-hole)*box2(c,vec2(lo.x-.06,lo.y-.09),vec2(hi.x+.06,lo.y),fw);col=mix(col,mix(col,vec3(.62,.62,.60),.6)*(.75+.5*fine),ledge);
       col*=1.-.38*(1.-hole)*(1.-blur)*box2(c,vec2(lo.x-.07,lo.y-.15),vec2(hi.x+.05,lo.y-.09),fw);
-     }else{
+     }else if(HAS_BALCONIES){
       // Apartment balconies 1.4 m deep with a parapet, partitions and sliding doors.
       float slab=stripe(c.y,.16,fw.y),rail=stripe(c.y,1.22,fw.y)*(1.-slab),style=fract(seed*7.);
       vec2 size=vec2(m.x,m.y);vec2 wl=vec2(d.x>0.?size.x-.08-c.x:c.x-.08,d.y>0.?size.y-c.y:c.y-.16)/max(abs(d.xy),vec2(.0001));
       float bk=1.4/d.z,t=min(bk,min(wl.x,wl.y));vec2 h=c+d.xy*t;float dz=d.z*t;
-      vec3 skin_=col;wall(skin_,t==bk?h+cell*m:p,dx,dy,fw,seed,m);
+      bool front=slab>.5||rail>.5&&style>=.7;vec3 skin_=col;if(front||t==bk)wall(skin_,front?p:h+cell*m,dx,dy,fw,seed,m);if(!front)gTilt*=.5;
       vec3 shade=skin_*(t==bk?.62:t==wl.y?(d.y>0.?.36:.50):.46)*(1.-.32*dz/1.4);
       float door=t==bk?box2(h,vec2(1.,.2),vec2(3.1,2.35),fw)+box2(h,vec2(3.9,.2),vec2(5.6,2.35),fw):0.;
       float fr=stripe(abs(h.x-2.05),.035,fw.x)+stripe(abs(h.x-4.75),.03,fw.x);
@@ -228,15 +258,18 @@ export function metroMaterial(){
       float ac=t==bk?box2(h,vec2(.18,.18),vec2(.92,.80),fw):0.;
       shade=mix(shade,vec3(.52,.52,.49)*(.62-.38*smoothstep(.2,.24,length(h-vec2(.50,.48)))),ac);
       float wing=step(3.5,h.x),who=hash(cell+wing*7.+seed*29.);
-      vec3 pane=lamps(roomView(14+int(who*37.)%4,HOME,vec2(h.x,max(h.y-.18,0.)),vec2(m.x,2.72),d,who>.5,fw),lit,who,evening);
-      float folds=mix(.72+.28*sin(h.x*46.+3.*sin(h.x*9.+who*20.)),.86,smoothstep(.02,.10,fw.x)),mid=wing>.5?4.75:2.05,drawn=fract(who*5.7)<.34?.95:smoothstep(-.015,.015,abs(h.x-mid)-.25-.7*fract(who*11.));
-      vec3 cloth=mix(vec3(.66,.62,.54),mix(vec3(.46,.33,.27),vec3(.42,.47,.52),step(.5,fract(who*17.))),step(.55,fract(who*23.)))*folds;
-      pane=mix(pane,cloth*(horizon*.30+.012+vec3(1.05,.74,.46)*lit*mix(.05,.62,evening)),drawn);
+      vec3 pane=vec3(.02);
+      if(door>.004){
+       pane=lamps(roomView(14+int(who*37.)%4,HOME,vec2(h.x,max(h.y-.18,0.)),vec2(m.x,2.72),d,who>.5,fw),lit,who,evening);
+       float folds=mix(.72+.28*sin(h.x*46.+3.*sin(h.x*9.+who*20.)),.86,smoothstep(.02,.10,fw.x)),mid=wing>.5?4.75:2.05,drawn=fract(who*5.7)<.34?.95:smoothstep(-.015,.015,abs(h.x-mid)-.25-.7*fract(who*11.));
+       vec3 cloth=mix(vec3(.66,.62,.54),mix(vec3(.46,.33,.27),vec3(.42,.47,.52),step(.5,fract(who*17.))),step(.55,fract(who*23.)))*folds;
+       pane=mix(pane,cloth*(horizon*.30+.012+vec3(1.05,.74,.46)*lit*mix(.05,.62,evening)),drawn);
+      }
       float clear=1.;
       if(style<.4)clear=.5*step(.035,mod(c.x,1.6));else if(style<.7)clear=step(.022,abs(mod(c.x,.12)-.06));else clear=0.;
       clear=mix(clear,style<.4?.5:style<.7?.6:0.,smoothstep(.3,.9,fw.x/.12));
       gInside=pane;gGlass=door*(1.-min(fr,1.))*(1.-slab)*(1.-rail*(1.-clear*.75));gFres=.07;
-      vec3 out_=col;gTilt=vec3(0.);wall(out_,p,dx,dy,fw,seed,m);weather(out_,p,N,seed,top,.55*exp(-abs(c.y-1.22)*1.6)*step(c.y,1.22)+.5*slab);gTilt*=max(slab,rail);
+      vec3 out_=skin_;if(front)weather(out_,p,N,seed,top,.55*exp(-abs(c.y-1.22)*1.6)*step(c.y,1.22)+.5*slab);
       vec3 guard=style<.4?mix(vec3(.30,.38,.40),shade,clear):style<.7?mix(vec3(.10,.11,.12),shade,clear):out_;
       col=mix(mix(shade,guard,rail),out_,slab);
       col=mix(col,vec3(.50,.51,.51),box2(c,vec2(0.,1.18),vec2(m.x,1.25),fw));
@@ -246,20 +279,23 @@ export function metroMaterial(){
       col=mix(col,quilt,on_);gGlass*=1.-on_;
       gAO=mix(.62,1.,max(slab,rail*(1.-clear)));
      }
-    }else if(kind<5.5){
+    }else if(HAS_SHOPS&&kind<5.5){
      // Street level: glazed shop bays with lit shelves, a fascia and the odd shutter.
      vec2 m=vec2(${moduleOf[SHOP]});vec2 cell=floor(p/m),c=p-cell*m;float id=hash(cell+seed*71.);
      float shut=step(.90,id),depth=.35;vec2 e=c+d.xy/d.z*depth;
      float hole=box2(c,vec2(.12,.02),vec2(m.x-.12,3.35),fw),deep=box2(e,vec2(.12,.02),vec2(m.x-.12,3.35),fw);
      float frame=max(1.-box2(e,vec2(.17,.10),vec2(m.x-.17,3.28),fw),max(stripe(abs(e.y-2.45),.03,fw.y),stripe(abs(mod(e.x,1.36)-.05),.025,fw.x)));
      float pair=floor(cell.x/2.),trade=mod(floor(seed*997.)+pair*3.,${f(TRADES)}),n7=hash(cell+7.);
-     vec3 pic=roomView(int(trade+.5),SHOPS,vec2(p.x-pair*8.4+d.x/d.z*depth,max(e.y-.02,0.)),vec2(8.4,3.36),d,false,fw);
-     vec3 in_=pic*(horizon*mix(.42,.06,moonlight)+mix(vec3(1.,.95,.89),vec3(2.3,2.2,2.),evening));
-     // Posters on the glass at eye height, and a frosted band low down.
-     vec2 pq=(e-vec2(.36+1.9*step(.7,n7),1.02))/vec2(.86,1.216);
-     if(n7>.42&&min(pq.x,pq.y)>0.&&max(pq.x,pq.y)<1.){float i=floor(fract(n7*53.)*16.);vec2 k=vec2(1./16.,362./2048.);
-      in_=textureGrad(signs,vec2(.5+(mod(i,8.)+.01+.98*pq.x)*k.x,1.-(floor(i/8.)+1.-pq.y)*k.y),dx/.86*k,dy/1.216*k).rgb*(horizon*.42+.02+vec3(1.,.93,.82)*mix(.10,.75,evening));}
-     in_=mix(in_,vec3(.62,.64,.64)*(horizon*.4+.2*evening+.05),step(.5,fract(id*9.7))*box2(e,vec2(.17,.62),vec2(m.x-.17,.80),fw)*.8);
+     vec3 in_=vec3(.02);
+     if(hole*deep>.004&&shut<.5){
+      vec3 pic=roomView(int(trade+.5),SHOPS,vec2(p.x-pair*8.4+d.x/d.z*depth,max(e.y-.02,0.)),vec2(8.4,3.36),d,false,fw);
+      in_=pic*(horizon*mix(.42,.06,moonlight)+mix(vec3(1.,.95,.89),vec3(2.3,2.2,2.),evening));
+      // Posters on the glass at eye height, and a frosted band low down.
+      vec2 pq=(e-vec2(.36+1.9*step(.7,n7),1.02))/vec2(.86,1.216);
+      if(n7>.42&&min(pq.x,pq.y)>0.&&max(pq.x,pq.y)<1.){float i=floor(fract(n7*53.)*16.);vec2 k=vec2(1./16.,362./2048.);
+       in_=textureGrad(signs,vec2(.5+(mod(i,8.)+.01+.98*pq.x)*k.x,1.-(floor(i/8.)+1.-pq.y)*k.y),dx/.86*k,dy/1.216*k).rgb*(horizon*.42+.02+vec3(1.,.93,.82)*mix(.10,.75,evening));}
+      in_=mix(in_,vec3(.62,.64,.64)*(horizon*.4+.2*evening+.05),step(.5,fract(id*9.7))*box2(e,vec2(.17,.62),vec2(m.x-.17,.80),fw)*.8);
+     }
      // Every other bay is the door, with a kick plate and a push bar.
      float way=mod(cell.x,2.),side_=abs(e.x-m.x*.5);frame=max(frame,way*max(stripe(abs(side_-.72),.035,fw.x),box2(e,vec2(m.x*.5-.72,.10),vec2(m.x*.5+.72,.30),fw))*step(e.y,2.45));
      float bar=way*stripe(abs(side_-.10),.014,fw.x)*step(.75,e.y)*step(e.y,1.55);
@@ -269,28 +305,27 @@ export function metroMaterial(){
      vec3 fascia=mix(vec3(.10,.105,.11),.24+.22*cos(6.28*(hash(vec2(pair,seed))+vec3(0.,.33,.67))),step(.45,hash(vec2(pair,seed+3.))))*(.8+.4*fine)*(1.-.5*seam(abs(mod(p.x,1.4)-.7),.006,fw.x)),shine=fascia*.4;
      if(min(nq.x,nq.y)>0.&&max(nq.x,nq.y)<1.){vec2 k=vec2(682./4096.,155./2048.);fascia=textureGrad(signs,vec2(.5+(mod(trade,3.)+.004+.992*nq.x)*k.x,1.-1172./2048.-(floor(trade/3.)+1.-nq.y)*k.y),dx/3.74*k,dy/.85*k).rgb*.8;shine=fascia*1.3;}
      // Roller shutters, dented and dusty.
-     vec3 roll=vec3(.40,.41,.41)*skin(${SKIN.shutter},c,dx,dy,.3)*(.75+.35*fine),slats=vec3(relief.xy,0.),pier=col;
-     gTilt=vec3(0.);wall(pier,p,dx,dy,fw,fract(seed+.37),vec2(4.2,4.6));weather(pier,p,N,seed,0.,.25);
-     float over=step(3.5,c.y)*step(c.y,4.45);
+     float over=step(3.5,c.y)*step(c.y,4.45);vec3 roll=vec3(.38),slats=vec3(0.),pier=col;if(shut>.5&&hole*deep>.004){roll=vec3(.40,.41,.41)*skin(${SKIN.shutter},c,dx,dy,.3)*(.75+.35*fine);slats=vec3(relief.xy,0.);}
+     gTilt=vec3(0.);if(hole<.999&&over<.5||hole*(1.-deep)>.004){wall(pier,p,dx,dy,fw,fract(seed+.37),vec2(4.2,4.6));weather(pier,p,N,seed,0.,.25);}
      gTilt=mix(gTilt*(1.-over),mix(tilt,slats,shut),hole);
      col=mix(pier,fascia,over);
      col=mix(col,mix(col*.30,mix(vec3(.07,.075,.08),roll,shut),deep),hole);gRough=mix(gRough,.42,max(hole,over));gAO=mix(1.,.5,hole*(1.-deep));
      gGlow+=shine*over*evening*1.1;
      // An awning light washes the bay below it.
      gGlow+=col*(1.-gGlass)*vec3(1.,.82,.6)*evening*.55*exp(-abs(c.y-3.1));
-    }else if(kind<6.5){
+    }else if(HAS_REST&&kind<6.5){
      // Bare concrete, cast against panels or against boards.
      wall(col,p,dx,dy,fw,fract(seed*3.7)<.6?.01906:.02657,vec2(1.355,2.71));weather(col,p,N,seed,top,.2*(1.-abs(N.y)));gRough=max(gRough,.7);
-    }else if(kind<7.5){float w=fract(p.y/.16),far=smoothstep(.2,.7,fw.y/.16);col*=mix(.30+.80*w,.72,far)*(.78+.40*fine);gTilt.y=(.35-.5*step(.82,w))*(1.-far);weather(col,p,N,seed,0.,.35);gMetal=.4;gRough=.5;}
-    else if(kind<8.5){
+    }else if(HAS_REST&&kind<7.5){float w=fract(p.y/.16),far=smoothstep(.2,.7,fw.y/.16);col*=mix(.30+.80*w,.72,far)*(.78+.40*fine);gTilt.y=(.35-.5*step(.82,w))*(1.-far);weather(col,p,N,seed,0.,.35);gMetal=.4;gRough=.5;}
+    else if(HAS_REST&&kind<8.5){
      // Flat roofs: loose gravel, or bitumen sheets a metre wide with sealed laps and old puddles.
      float wet=smoothstep(.52,.74,.7*noiseAt(at.xz*.17+seed*30.)+.3*noiseAt(at.xz*.71)),sheet=step(.5,fract(seed*7.3+floor(noiseAt(at.xz*.003)*3.)*.31));
      vec3 g=skin(${SKIN.gravel},at.xz,wx,wy,.5);vec2 lap=vec2(mod(at.x,1.),mod(at.z+floor(at.x)*2.7,8.));float line_=max(seam(min(lap.x,1.-lap.x),.035,fwidth(at.x)),seam(min(lap.y,8.-lap.y),.03,fwidth(at.z)));
      if(sheet>.5){float r=hash(vec2(floor(at.x),floor((at.z+floor(at.x)*2.7)/8.)));col*=mix(vec3(1.),g,.35)*(.40+.10*r)*(1.-.35*line_)*(1.+.12*step(lap.x,.1));gTilt=vec3(relief.xy*.35,0.);gRough=.82-.35*wet;}
-     else{col=mix(col,skinMean[${SKIN.gravel}],.5)*g*.80;gTilt=vec3(relief.xy,0.);gRough=.92;}
+     else{col=mix(col,skinMean[${SKIN.gravel}].rgb,.5)*g*.80;gTilt=vec3(relief.xy,0.);gRough=.92;}
      col*=1.-.34*wet;col=mix(col,col*vec3(.75,.85,.55),.45*smoothstep(.62,.80,noiseAt(at.xz*.33+9.)));
     }
-    else if(kind<9.5){
+    else if(HAS_STREETS&&kind<9.5){
      // Pavement: ground-face pavers, a granite kerb and the raised yellow guide strip.
      float quarter=hash(floor((at.xz-vec2(${f(metro.x)},${f(metro.z)}))/vec2(82.,89.))+3.),grime_=.6*noiseAt(at.xz*.31)+.4*noiseAt(at.xz*1.3);vec3 slab;
      if(quarter<.45){slab=vec3(.285,.278,.268)*skin(${SKIN.pavers},at.xz,wx,wy,.35);gTilt=vec3(relief.xy,0.)*1.2;}
@@ -310,7 +345,7 @@ export function metroMaterial(){
      slab=mix(slab,vec3(.15,.148,.145)*(.75+.5*mix(step(ck.x+ck.y,.32),.5,smoothstep(.2,.7,fw.x/.05)))*(1.-.7*seam(abs(in2-.285),.006,fw.x)),lid);gRough=mix(gRough,.45,lid);
      slab*=1.-.34*smoothstep(.45,.78,grime_);gRough=clamp(gRough-.30*smoothstep(.62,.80,grime_),.2,1.);
      col=slab*col;gTilt.z=0.;
-    }else if(kind<10.5||kind>16.5&&kind<17.5){
+    }else if(HAS_STREETS&&(kind<10.5||kind>16.5&&kind<17.5)){
      bool deck=kind>16.;
      vec2 q=deck?p:at.xz-vec2(${f(metro.x)},${f(metro.z)});
      vec2 w=at.xz;
@@ -372,11 +407,11 @@ export function metroMaterial(){
      col=mix(col,vec3(.66,.655,.63),clamp(paint*worn,0.,.94));col=mix(col,vec3(.74,.46,.06),clamp(amber*worn,0.,.94));
      vec3 scan=texture(tarNormal,vec3(w*.5,0.)).xyz,n=scan*2.-1.;gTilt=vec3(n.x,n.y,0.)*.57;
      gRough=clamp(.24+.62*scan.z-.12*paint,.35,.95)-.42*evening*smoothstep(.35,.75,noiseAt(w*.13));
-    }else if(kind<11.5){
+    }else if(HAS_REST&&kind<11.5){
      vec4 t=texture2D(signs,p);col=t.rgb*.75;gRough=.35;
      float flick=seed>.93?.55+.45*step(.12,fract(sin(floor(clockTime*13.))*91.7)):1.;
      gGlow=pow(t.rgb,vec3(1.25))*(.10+1.75*evening)*flick;
-    }else if(kind<12.5){
+    }else if(HAS_REST&&kind<12.5){
      // LED wall: broad moving colour, a rising sun, waves and a pixel grid close up.
      float time=clockTime*.22+seed*40.;vec2 q=p/9.;float scene_=floor(mod(time*.18+seed*5.,3.)),mixer=fract(time*.18+seed*5.);
      // Scene one is a name card: big type sliding over two flat colours.
@@ -390,37 +425,37 @@ export function metroMaterial(){
      vec3 pic=scene_<.5?a:scene_<1.5?b:e;pic*=smoothstep(0.,.06,mixer)*smoothstep(1.,.94,mixer);
      vec2 px=abs(fract(p/.05)-.5);float dots=mix(1.-smoothstep(.30,.48,max(px.x,px.y)),.62,smoothstep(.15,.6,fw.x/.05));
      col=vec3(.02);gRough=.4;gGlow=pic*pic*dots*(.95+1.6*evening);
-    }else if(kind<13.5){gGlow=col*(.30+3.2*evening);gRough=.4;}
-    else if(kind<14.5){col*=.92+.12*fine;gRough=mix(.22,.6,seed);gMetal=.12;}
-    else if(kind<15.5){vec2 g=abs(fract(p/vec2(.14,1.))-.5);if(g.x>.09&&abs(p.y-1.04)>.03&&p.y>.08)discard;gMetal=.5;gRough=.45;}
-    else if(kind<16.5){
+    }else if(HAS_REST&&kind<13.5){gGlow=col*(.30+3.2*evening);gRough=.4;}
+    else if(HAS_REST&&kind<14.5){col*=.92+.12*fine;gRough=mix(.22,.6,seed);gMetal=.12;}
+    else if(HAS_HOLES&&kind<15.5){vec2 g=abs(fract(p/vec2(.14,1.))-.5);if(g.x>.09&&abs(p.y-1.04)>.03&&p.y>.08){${open?'discard;':''}}gMetal=.5;gRough=.45;}
+    else if(HAS_REST&&kind<16.5){
      // Stone facing: slabs of 1.2 by 0.6 m, dark granite or pale limestone.
      vec2 t=p/vec2(1.2,.6);t.x+=.5*mod(floor(t.y),2.);vec2 j=abs(fract(t)-.5),id=floor(t);float r=hash(id);bool dark_=fract(seed*9.1)<.5;
      vec3 g=dark_?skin(${SKIN.granite},p+r*2.3,dx,dy,.4):skin(${SKIN.render},p*1.7+vec2(r*2.,id.y*.31),dx*1.7,dy*1.7,.2)*(.90+.2*noiseAt(vec2(p.x*1.3+p.y*.4,p.y*5.)+r*9.));
      gTilt.xy=relief.xy*(dark_?.7:.5)+(vec2(r,hash(id+3.))-.5)*.006;col*=g*(.90+.2*r)*(1.-.6*max(seam((.5-j.x)*1.2,.004,fw.x),seam((.5-j.y)*.6,.004,fw.y)));gRough=dark_?.34:.62;weather(col,p,N,seed,top,.12);}
-    else if(kind<18.5){vec2 g=p/2.4;vec2 j=fract(g);float w_=.045;float on=min(abs(j.x-j.y),abs(j.x+j.y-1.));on=min(on,min(min(j.x,1.-j.x),min(j.y,1.-j.y))*1.2);if(on>w_+.6*fw.x/2.4)discard;gRough=.5;gMetal=.2;}
-    else if(kind<19.5){gInside=vec3(.012,.015,.018)*(horizon+.2);gGlass=1.;gFres=.07;gCoat=1.;}
-    else if(kind<20.5){
+    else if(HAS_HOLES&&kind<18.5){vec2 g=p/2.4;vec2 j=fract(g);float w_=.045;float on=min(abs(j.x-j.y),abs(j.x+j.y-1.));on=min(on,min(min(j.x,1.-j.x),min(j.y,1.-j.y))*1.2);if(on>w_+.6*fw.x/2.4){${open?'discard;':''}}gRough=.5;gMetal=.2;}
+    else if(HAS_REST&&kind<19.5){gInside=vec3(.012,.015,.018)*(horizon+.2);gGlass=1.;gFres=.07;gCoat=1.;}
+    else if(HAS_REST&&kind<20.5){
      // Grey roof tiles from a scan, moss in the shade.
      col*=skin(${SKIN.slate},p,dx,dy,.5)*(.84+.32*fine);gRough=clamp(relief.z-.1,.2,.9);col=mix(col,col*vec3(.80,.95,.62),.6*smoothstep(.52,.78,noiseAt(at.xz*.6)));gTilt=vec3(relief.xy,1.)*1.1;
-    }else if(kind<21.5){
+    }else if(HAS_REST&&kind<21.5){
      // Canal water: dark green, wind ripples and a broken reflection.
      vec2 w=at.xz;float calm=1.-smoothstep(.02,.35,max(fw.x,fw.y));vec2 drift=vec2(clockTime*.16,-clockTime*.11);
      vec2 big=vec2(noiseAt(w*.21+drift),noiseAt(w.yx*.23-drift))-.5,small=vec2(noiseAt(w*.83-drift*2.),noiseAt(w.yx*.91+drift*2.+4.))-.5;
      gTilt=vec3(big*.055+small*.045*calm,0.);
      gInside=vec3(.016,.034,.028)*(horizon*.9+radiance*.12+.1);gGlass=1.;gFres=.10;col=vec3(.02);
-    }else if(kind<22.5){
+    }else if(HAS_REST&&kind<22.5){
      // Mown lawn, striped on the pitch.
      float s=seed>.5?step(.5,fract(at.z/10.4)):.5,n=noiseAt(at.xz*.11),k=noiseAt(at.xz*1.7);
      col*=(.62+.42*n+.35*(k-.5)+.5*(fine-.5))*(.86+.28*s);col=mix(col,col*vec3(1.25,1.12,.8),.6*smoothstep(.5,.8,noiseAt(at.xz*.05+3.)));gRough=.95;
-    }else if(kind<23.5){
+    }else if(HAS_REST&&kind<23.5){
      // Ribbed steel sheet with faded paint, rust from the seams and water marks.
      col*=skin(${SKIN.ribs},p,dx,dy,.15);gTilt=vec3(relief.xy,0.);gRough=clamp(relief.z-.08,.3,.9);gMetal=.15;weather(col,p,N,seed,0.,.35);
      float u=(at.x+at.z)*.9+seed*40.,rust=smoothstep(.60,.78,.55*noiseAt(vec2(u*1.3,at.y*.9))+.45*noiseAt(vec2(u*7.,at.y*.8)))*fine*1.6;col=mix(col,vec3(.19,.080,.032)*(.7+.6*fine),clamp(rust,0.,.8));
-    }else if(kind>24.5){
+    }else if(HAS_REST&&kind>24.5){
      // Car paint under clear lacquer.
      gRough=.42;gMetal=.0;gCoat=1.;
-    }else{
+    }else if(HAS_REST){
      // Rows of folding seats.
      vec2 t=vec2(p.x/.52,p.y);float far=smoothstep(.2,.7,fw.x/.52),x=abs(fract(t.x)-.5);float on=stripe(x,.40,fw.x/.52)*step(.45,p.y)*step(p.y,1.05);
      col=mix(mix(vec3(.30,.30,.29),col,on),mix(vec3(.30),col,.6),far)*(.82+.3*fine);gRough=.6;
@@ -459,13 +494,13 @@ export function metroMaterial(){
     float face_=clamp(dot(eyeV,worldN),0.,1.);
     float street=exp(-max(0.,at.y-3.2)/7.5);
     outgoingLight+=diffuseColor.rgb*lampGlow(at.xz-vec2(${f(metro.x)},${f(metro.z)}))*street*smoothstep(.12,.62,moonlight+dusk*.4)*.62;
-    if(gGlass>.003){
+    if(GLAZED&&gGlass>.003){
      float F=gFres+(1.-gFres)*pow(1.-face_,5.);
-     vec3 pane=gInside*(1.-F)+(gCoat>.5?kerbside(R,smoothstep(.12,.62,moonlight+dusk*.4))*1.3:opposite(R,at,fc.w))*F;
+     vec3 pane=gInside*(1.-F)+(COATED&&gCoat>.5?kerbside(R,smoothstep(.12,.62,moonlight+dusk*.4))*1.3:opposite(R,at,fc.w))*F;
      pane+=radiance*F*pow(max(0.,dot(R,solar)),1400.)*26.*(1.-moonlight);
      outgoingLight=mix(outgoingLight,pane,gGlass);
     }
-    else if(gCoat>.5){
+    else if(COATED&&gCoat>.5){
      float F=.045+.955*pow(1.-face_,5.);
      outgoingLight=outgoingLight*(1.-F)+(kerbside(R,smoothstep(.12,.62,moonlight+dusk*.4))+radiance*pow(max(0.,dot(R,solar)),900.)*30.*(1.-moonlight)*cover)*F;
     }
@@ -473,6 +508,6 @@ export function metroMaterial(){
     #include <opaque_fragment>
    `)
  }
- mat.customProgramCacheKey=()=>'metro'
+ mat.customProgramCacheKey=()=>'metro-'+part
  return mat
 }

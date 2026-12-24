@@ -2,6 +2,7 @@ import * as T from 'three'
 import {V,cos,sin,TAU} from './land.js'
 import {finish} from './materials.js'
 import {batch,mesh} from './art.js'
+import {BROWN,PINE} from './bark.js'
 
 // The bole, buttress roots and forks share a single geometry. The original
 // trunk centre, scale and branch endpoints still come from the world builder.
@@ -54,11 +55,25 @@ export class Branches {
    this.stem([base,v.clone().lerp(base,.56).addScaledVector(V(0,-1,0),s*.13),v],[.042,.024,.004],3)
   }
  }
- bake(parent=batch){
+ bake(parent=batch,type=BROWN,color=0x6b5b4b){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(this.points,3))
   g.setIndex(this.indices)
   g.computeVertexNormals()
-  finish(mesh(parent,g,0x614d3c,...this.origin),4)
+  finish(mesh(parent,g,color,...this.origin),type)
  }
+}
+// The straight bole of a conifer: it flares into the ground and tapers to a thin leader.
+export function bole(parent,x,y,z,r,h,sides=9,color=0x66503f){
+ const rings=sides>6?[[-.3,2.1],[.02,1.55],[.3,1.17],[1.1,1],[h*.45,.66],[h,.10]]:[[-.3,1.7],[.35,1.1],[h,.10]],points=[],ix=[]
+ for(const [i,[up,wide]] of rings.entries())for(let j=0;j<sides;j++){
+  const a=TAU*j/sides,k=r*wide*(1+(i<3?.16:.05)*sin(a*3+x+z+i*.4)*(i<2?1:.6))
+  points.push(cos(a)*k,up,sin(a)*k)
+  if(!i)continue
+  const p=i*sides+j,q=i*sides+(j+1)%sides
+  ix.push(p-sides,p,q-sides,p,q,q-sides)
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(points,3));g.setIndex(ix);g.computeVertexNormals()
+ return finish(mesh(parent,g,color,x,y,z),PINE)
 }

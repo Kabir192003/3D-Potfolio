@@ -7,6 +7,8 @@ import {worklet,voices} from './src/engine.js'
 import {cars} from './src/cars.js'
 export const RATE=48000
 let Engine
+// Each stroke of an engine varies by chance. Here chance runs the same way every time, so the result never depends on luck.
+let dice=1;Math.random=()=>{dice=dice+0x6d2b79f5|0;let t=Math.imul(dice^dice>>>15,1|dice);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}
 new Function('AudioWorkletProcessor','sampleRate','registerProcessor',worklet)(class{constructor(){this.port={}}},RATE,(n,c)=>{Engine=c})
 // goal(t): what the car tells the engine at each moment. Returns both channels.
 export function render(id,seconds,goal,events=[]){

@@ -20,10 +20,10 @@ class Sheet:
   if cover:
    k=max(1,math.hypot(nx,ny)/.93);s.d[1].polygon(p,fill=(int(127.5+127*nx/k),int(127.5+127*ny/k),int(255*thin)));s.d[2].polygon(p,fill=cover)
  # A folded blade along a bent line. bend: radians turned by the tip. roll: how far the whole blade leans over.
- def blade(s,x,y,a,length,width,col,bend=0,roll=0,fold=.42,tip=0,segs=15,shade=1,rib=1,split=0,stem=.12,thin=1,wide=.3,blunt=0):
+ def blade(s,x,y,a,length,width,col,bend=0,roll=0,fold=.42,tip=0,segs=15,shade=1,rib=1,split=0,stem=.12,thin=1,wide=.3,dim=.28):
   pts=[];b=a;step=length/segs
   for i in range(segs+1):
-   t=i/segs;w=width*min(1,(stem+(1-stem)*min(1,t/wide)))*(1-blunt*0)*max(.02,(1-max(0,(t-wide)/(1-wide))**1.7))**.9
+   t=i/segs;w=width*min(1,(stem+(1-stem)*min(1,t/wide)))*max(.02,(1-max(0,(t-wide)/(1-wide))**1.7))**.9
    pts.append((x,y,b,w,t));x+=cos(b)*step;y+=sin(b)*step;b+=bend/segs*(1+t)
   for i in range(segs):
    (x0,y0,b0,w0,t0),(x1,y1,b1,w1,t1)=pts[i],pts[i+1]
@@ -32,7 +32,7 @@ class Sheet:
      f=lambda x,y,b,w,u:(x-sin(b)*side*w*u,y+cos(b)*side*w*u)
      # Shaded side darker, edge a little lighter, the last bit dry on some.
      dry=max(0,min(1,(t0-(1-tip))/.06)) if tip else 0
-     g=(1.10 if side>0 else .88)*(1+.05*k)*(.72+.28*min(1,t0*5))*shade*(1+.10*t0)
+     g=(1.10 if side>0 else .88)*(1+.05*k)*(1-dim+dim*min(1,t0*5))*shade*(1+.10*t0)
      c=[(c0*g)*(1-dry)+d*dry*g for c0,d in zip(col,(150,122,78))]
      n=side*fold+roll;nx=-sin(b0)*n+cos(b0)*.32*(t0-.2);ny=cos(b0)*n+sin(b0)*.32*(t0-.2)
      s.poly([f(x0,y0,b0,w0,u0),f(x0,y0,b0,w0,u1),f(x1,y1,b1,w1,u1),f(x1,y1,b1,w1,u0)],c,nx,ny,thin*(1-dry*.5)*(.92-.2*(k==0)))
@@ -85,7 +85,7 @@ def fan(s,x,y,R,base,n=52,dead=False):
    for side in (-1,1):
     g=(1.13 if side>0 else .82)*(.70+.30*t0**.6);p=lambda t,o:(x+cos(a)*mid*t-sin(a)*o*w0*t,y+sin(a)*mid*t+cos(a)*o*w0*t)
     s.poly([p(t0,0),p(t0,side),p(t1,side),p(t1,0)],[q*g for q in c],-sin(a)*side*.5,cos(a)*side*.5,.8)
-  s.blade(x+cos(a)*mid*.985,y+sin(a)*mid*.985,a,r-mid,w0,c,rnd.uniform(-.5,.5)-f*.25,rnd.uniform(-.2,.2),.45,rnd.uniform(.05,.3) if rnd.random()<.7 else 0,wide=.05,stem=1,shade=1.04)
+  s.blade(x+cos(a)*mid*.985,y+sin(a)*mid*.985,a,r-mid,w0,c,rnd.uniform(-.5,.5)-f*.25,rnd.uniform(-.2,.2),.45,rnd.uniform(.05,.3) if rnd.random()<.7 else 0,wide=.05,stem=1,shade=1.0,dim=0)
   # Pale threads hang between the tips.
   if rnd.random()<.6:s.blade(x+cos(a)*mid,y+sin(a)*mid,a+rnd.uniform(-.2,.2),R*rnd.uniform(.1,.3),1.0,(176,164,122),rnd.uniform(-2,2),segs=8,rib=0)
  s.stalk(x,max(2,y-R*.5),y+12,9,7,(116,128,62) if not dead else (128,104,66))

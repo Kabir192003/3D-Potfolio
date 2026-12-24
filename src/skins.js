@@ -15,25 +15,33 @@ function blank(n,at){
 export const skins={
  skinColour:{value:blank(COUNT,i=>[...list[i].mean.map(v=>Math.round(Math.sqrt(v)*255)),128])},
  skinRelief:{value:blank(COUNT,i=>[128,128,Math.round(list[i].rough*255),255])},
- roomViews:{value:blank(ROOMS,()=>[96,92,86,255])}
+ roomViews:{value:blank(ROOMS,()=>[96,92,86,255])},
+ skinMean:{value:list.map(s=>new T.Vector4(...s.mean,s.rough))},skinSize:{value:list.map(s=>s.size)}
 }
-const f=n=>n.toFixed(4)
 export const skinGLSL=`
  precision highp sampler2DArray;
  uniform sampler2DArray skinColour,skinRelief,roomViews;
- const float skinSize[${COUNT}]=float[${COUNT}](${list.map(s=>f(s.size)).join()});
- const vec3 skinMean[${COUNT}]=vec3[${COUNT}](${list.map(s=>'vec3('+s.mean.map(f)+')').join()});
+ // Mean colour and roughness of each surface, and the metres it covers. Uniforms, since constant arrays are copied for every pixel.
+ uniform vec4 skinMean[${COUNT}];uniform float skinSize[${COUNT}];
  // What the last call of skin() found: lean to the right and up, roughness and height.
  vec4 relief;
  // Colour of a surface as a multiple of its mean. p in metres with its slopes, keep: how much of its own hue stays.
+ // From the size of a hand per pixel on the lean cannot be seen, and is left out.
  vec3 skin(int k,vec2 p,vec2 dx,vec2 dy,float keep){
-  float s=1./skinSize[k];vec3 q=vec3(p*s,float(k));vec4 a=textureGrad(skinColour,q,dx*s,dy*s),b=textureGrad(skinRelief,q,dx*s,dy*s);
-  relief=vec4(b.xy*2.-1.,b.z,a.w);a.rgb*=a.rgb;const vec3 l=vec3(.3,.59,.11);
-  return mix(vec3(dot(a.rgb,l)/dot(skinMean[k],l)),a.rgb/skinMean[k],keep);
+  float s=1./skinSize[k];vec3 q=vec3(p*s,float(k));vec4 a=textureGrad(skinColour,q,dx*s,dy*s);relief=vec4(0.,0.,skinMean[k].a,a.w);
+  if(max(dot(dx,dx),dot(dy,dy))<.0036){vec3 b=textureGrad(skinRelief,q,dx*s,dy*s).xyz;relief.xyz=vec3(b.xy*2.-1.,b.z);}
+  a.rgb*=a.rgb;const vec3 l=vec3(.3,.59,.11);return mix(vec3(dot(a.rgb,l)/dot(skinMean[k].rgb,l)),a.rgb/skinMean[k].rgb,keep);
+ }
+ // The same without the relief.
+ vec3 skinTone(int k,vec2 p,vec2 dx,vec2 dy,float keep){
+  float s=1./skinSize[k];vec3 a=textureGrad(skinColour,vec3(p*s,float(k)),dx*s,dy*s).rgb;a*=a;
+  const vec3 l=vec3(.3,.59,.11);return mix(vec3(dot(a,l)/dot(skinMean[k].rgb,l)),a/skinMean[k].rgb,keep);
  }
  // A furnished room behind a pane. S: width, height and depth of room k as built. q: where the look enters,
  // size: the front of the room on the wall, both in metres. d: direction to the right, up and in.
  vec3 roomView(int k,vec3 S,vec2 q,vec2 size,vec3 d,bool turned,vec2 fw){
+  // Far away a room is only its mean tone.
+  if(max(fw.x,fw.y)>.45)return vec3(.13,.12,.105);
   vec2 s=S.xy/size;q*=s;vec3 r=vec3(d.xy*s,d.z);if(turned){q.x=S.x-q.x;r.x=-r.x;}
   vec2 w=vec2(r.x>0.?S.x-q.x:q.x,r.y>0.?S.y-q.y:q.y)/max(abs(r.xy),vec2(1e-4));
   float t=max(0.,min(S.z/max(r.z,1e-3),min(w.x,w.y)));vec3 h=vec3(q+r.xy*t,r.z*t);float c=7./(7.+h.z);
