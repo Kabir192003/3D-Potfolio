@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {air,skyGLSL} from './sky.js'
+import {SKIN,skins,skinGLSL,fetchSkins} from './skins.js'
 
 // One atlas for the whole region. These are shop signs in world space,
 // shaded by the same sun and street lights as the rest of the shopfront.
@@ -60,13 +61,15 @@ const interior=`
 `
 // In metres so seams and courses remain consistent between buildings.
 // Type: 1 rendered plaster, 2 slate, 3 masonry, 4 pane, 5 lamp, 6 timber,
-// 7 footpath, 8 shutter, 9 display window, 10 hedge, 32+ shop sign.
+// 7 footpath, 8 shutter, 9 display window, 10 hedge, 11 lime wash, 12 flagstones, 13 ashlar,
+// 14 railing, 15 clay tiles, 16 glazed tiles, 17 brick, 18 metal sheet, 19 dressed stone, 32+ shop sign.
+// Walls, roofs, timber and paving carry photographed surfaces (skins.js) tinted by the house.
 export function villageMaterial(){
- const signs=lettering()
+ const signs=lettering();fetchSkins()
  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.79})
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,air,{signs:{value:signs}})
-  s.vertexShader='attribute vec4 finishData; varying vec3 faceUV, townPoint, townRel;\n'+s.vertexShader
+  Object.assign(s.uniforms,air,skins,{signs:{value:signs}})
+  s.vertexShader='attribute vec4 finishData; varying vec3 faceUV, townPoint, townRel, house;\n'+s.vertexShader
    .replace('#include <color_vertex>',`
     vColor = color;
     #ifdef USE_INSTANCING_COLOR
@@ -83,8 +86,21 @@ export function villageMaterial(){
     townPoint=(modelMatrix*localTown).xyz;
     // Relative to the eye, so fine measurements stay exact far from the origin.
     townRel=townPoint-cameraPosition;
+    // No two houses show the same part of a scan. z: height above the floor.
+    house=vec3(0.,0.,finishData.z>10.5?finishData.y-2.8:9.);
+    #ifdef USE_INSTANCING
+     house=vec3(fract(instanceMatrix[3].xz*vec2(.371,.593))*9.,position.y);
+    #endif
    `)
-  s.fragmentShader=skyGLSL+'uniform sampler2D signs; varying vec3 faceUV,townPoint,townRel;\n'+interior+s.fragmentShader
+  s.fragmentShader=skyGLSL+skinGLSL+`uniform sampler2D signs; varying vec3 faceUV,townPoint,townRel,house;
+   float gScan;
+   // Turns the lean of a scan, which follows its own two axes, into a direction in view space.
+   vec3 leaning(vec3 N,vec2 lean){
+    mat3 V=mat3(viewMatrix);vec3 a=V*dFdx(townRel),b=V*dFdy(townRel),u=cross(b,N),v=cross(N,a);vec2 s=dFdx(faceUV.xy),t=dFdy(faceUV.xy);
+    vec3 X=u*s.x+v*t.x,Y=u*s.y+v*t.y;float d=max(dot(X,X),dot(Y,Y));
+    return d<=0.?N:normalize(N+(X*lean.x+Y*lean.y)*inversesqrt(d));
+   }
+  `+interior+s.fragmentShader
    .replace('#include <color_fragment>',`
     #include <color_fragment>
     vec2 p=faceUV.xy;
@@ -94,71 +110,54 @@ export function villageMaterial(){
     bool pane=(kind==4.||kind==9.);
     vec2 along=vec2(townPoint.x+townPoint.z,townPoint.y);
     float fine_=texture2D(noiseMap,along*.83).b-.5,mid_=noiseAt(along*2.1)-.5,broad=noiseAt(along*.47)-.5;
-    if(kind==1.){
-     // Hand-floated render: trowel sweeps, water runs below the eaves and sills,
-     // a damp grey-green foot and a few places where the coat has blown.
-     float runs=noiseAt(vec2(along.x*4.3,along.y*.27)),foot=1.-smoothstep(.0,1.25,p.y+.5*mid_);
-     grain+=.17*broad+.13*mid_+.17*fine_;
-     grain-=.21*smoothstep(.54,.88,runs)*smoothstep(.2,4.2,p.y)+.20*smoothstep(1.75,2.34,p.y-2.37);
-     float tone_=dot(diffuseColor.rgb,vec3(.3,.59,.11));
-     diffuseColor.rgb=mix(vec3(tone_)*vec3(1.04,1.,.93),diffuseColor.rgb,.76-.22*smoothstep(.1,.4,broad));
-     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.112,.075),.46*foot*(.6+.8*noiseAt(along*3.7)));
-     float blown=smoothstep(.765,.78,.62*noiseAt(along*.61+3.)+.38*noiseAt(along*2.7)-.3*smoothstep(1.1,2.3,p.y));
-     if(blown>.01){
-      vec2 b=along*vec2(4.35,13.);b.x+=.5*mod(floor(b.y),2.);vec2 j=abs(fract(b)-.5);
-      vec3 brick=mix(vec3(.30,.125,.075),vec3(.40,.215,.13),noiseAt(floor(b)*3.1));
-      diffuseColor.rgb=mix(diffuseColor.rgb,mix(brick,vec3(.40,.36,.30),max(smoothstep(.43,.47,j.x),smoothstep(.36,.42,j.y))),blown);grain-=.12*blown*(1.-smoothstep(.78,.82,noiseAt(along*.61+3.)));
-     }
-    }else if(kind==2.||kind==3.||kind==7.){
-     // Slates, coursed stone and flags, every piece with a tone of its own.
-     vec2 b=p*(kind==2.?vec2(4.1,3.8):kind==3.?vec2(2.18,4.7):vec2(1.14,1.42));
-     if(kind==3.){float row=floor(b.y);b.x=b.x*(.72+.55*fract(sin(row*12.9)*43758.5))+row*.37;}
-     else b.x+=.5*mod(floor(b.y),2.);
-     vec2 fw=max(fwidth(b),vec2(.001)),seam=abs(fract(b)-.5);
-     vec2 line=smoothstep(.445-.4*fw,.495+.4*fw,seam);
-     float joint=max(line.x,line.y),far_=smoothstep(.21,.89,max(fw.x,fw.y));
-     vec2 id_=floor(b);float tile=noiseAt(id_*5.82),hue=fract(sin(dot(id_,vec2(12.98,78.23)))*43758.5);
-     vec3 warm_=kind==2.?mix(vec3(.90,.96,1.10),vec3(1.10,1.0,.95),hue):mix(vec3(.93,.96,1.0),vec3(1.12,1.0,.84),hue);
-     diffuseColor.rgb*=mix(warm_*(.72+.56*tile),vec3(.97),far_*.8);
-     if(kind==3.)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.34,.30),joint*.62*(1.-far_));
-     grain+=(1.-far_)*(kind==2.?-.40*joint-.30*pow(fract(b.y),5.):kind==3.?.14*(noiseAt(p*9.)-.5)-.13*joint:-.34*joint)+.16*fine_;
-     // Moss creeps up from the gutters and the shaded joints.
-     float moss=smoothstep(.56,.80,.6*noiseAt(townPoint.xz*.8)+.4*noiseAt(p*3.1)+.10*joint);
-     if(kind!=7.)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.098,.030)*(.7+.8*noiseAt(p*17.)),moss*(kind==2.?.62:.34));
+    // Scans: t is the colour relative to its mean, relief how the surface leans, its roughness and height.
+    vec2 q=p+house.xy,dx=dFdx(p),dy=dFdy(p);vec3 t=vec3(1.);gScan=0.;relief=vec4(0.,0.,.8,.5);
+    float foot=1.-smoothstep(.0,1.25,house.z+.5*mid_),shade_=smoothstep(.1,.7,-inverseTransformDirection(normalize(vNormal),viewMatrix).z);
+    if(kind==1.||kind==11.){
+     // Render: a smooth coat and a rough one, worn into each other.
+     float rougher=smoothstep(.44,.62,.7*noiseAt(along*.43+house.xy)+.3*noiseAt(along*1.9));gScan=1.3;
+     t=skin(${SKIN.render},q,dx,dy,.25);vec4 smooth_=relief;t=mix(t,skin(${SKIN.plaster},q*1.03+1.7,dx,dy,.25),rougher*.8);relief=mix(smooth_,relief,rougher*.8);
+     // Rain has run down from the eaves and sills, the sun has bleached the upper wall.
+     float runs=noiseAt(vec2(along.x*4.3,along.y*.27)),tone_=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+     grain+=.10*broad+.06*mid_-.20*smoothstep(.56,.90,runs)*smoothstep(.2,3.2,house.z);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(tone_)*vec3(1.06,1.01,.93),.16+.22*smoothstep(.1,.4,broad));
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.108,.078),.50*foot*(.5+.9*noiseAt(along*3.7)));
+     // Low down the coat has come off here and there and shows the bricks.
+     float blown=smoothstep(.775,.79,.62*noiseAt(along*.61+3.)+.38*noiseAt(along*2.7)+.05*fine_-.3*smoothstep(1.1,2.3,house.z));
+     if(blown>.01){vec3 b=skin(${SKIN.brick},q,dx,dy,1.)*vec3(.30,.165,.105);diffuseColor.rgb=mix(diffuseColor.rgb*t,b,blown);t=vec3(1.);grain-=.10*blown;}
+    }else if(kind==2.||kind==15.||kind==18.){
+     // Roofs: slate, clay tiles or corrugated sheet. Moss fills the joints, thickest on the side away from the sun.
+     int k=kind==2.?${SKIN.slate}:kind==15.?${SKIN.clay}:${SKIN.wave};gScan=kind==15.?1.5:kind==2.?1.5:1.2;
+     t=skin(k,q,dx,dy,kind==15.?.85:.6);grain+=.16*broad+.10*mid_;
+     float moss=smoothstep(.50,.78,.55*noiseAt(townPoint.xz*.8)+.35*noiseAt(p*3.1)+.30*(.5-relief.w)+.16*shade_);
+     if(kind==18.){float rust=smoothstep(.55,.75,.6*noiseAt(p*vec2(1.7,.31)+house.xy)+.4*noiseAt(p*3.7));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.085,.038),.6*rust);relief.z=mix(relief.z,.9,rust);}
+     else{diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.080,.092,.030)*(.7+.8*noiseAt(p*17.)),moss*(.40+.30*shade_));relief.xy*=1.-.5*moss;relief.z=mix(relief.z,.95,moss);}
+    }else if(kind==3.||kind==13.){
+     t=skin(${SKIN.ashlar},q,dx,dy,.5);gScan=1.4;grain+=.14*broad+.08*mid_;
+     float moss=smoothstep(.56,.80,.6*noiseAt(townPoint.xz*.8)+.4*noiseAt(p*3.1)+.12*shade_);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.090,.045),max(moss*.26,.42*foot*noiseAt(along*3.7)));
+     if(kind==13.)grain-=.16*smoothstep(.55,.9,noiseAt(vec2(along.x*2.3,along.y*.2)));
+    }else if(kind==17.){
+     t=skin(${SKIN.brick},q,dx,dy,.7);gScan=1.2;grain+=.16*broad+.08*mid_;
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.050,.045),.35*smoothstep(.5,.8,noiseAt(along*.9)));
+    }else if(kind==7.||kind==12.){
+     if(kind==7.)t=skin(${SKIN.pavers},p,dx,dy,.5);else t=skin(${SKIN.flags},p,dx,dy,.5);gScan=1.2;
+     // Dust, old spills and gum where people walk.
+     grain+=.16*broad+.10*mid_-.16*smoothstep(.62,.8,noiseAt(townPoint.xz*1.3));
     }else if(kind==6.||kind==8.){
-     float slat=p.y*(kind==8.?12.:5.75);
-     float joint=smoothstep(.8,1.,fract(slat))*(1.-smoothstep(.2,.82,fwidth(slat)));
-     grain+=noiseAt(p*vec2(1.09,33.))*.28-.15-joint*.48;
-     // Paint chalks in the sun and wears to grey wood along the edges.
-     float board=fract(sin(floor(slat)*7.13+floor(p.x*.41)*3.7)*4375.85),l_=dot(diffuseColor.rgb,vec3(.3,.59,.11));
-     diffuseColor.rgb=mix(vec3(l_),diffuseColor.rgb,.78)*(.86+.26*board);
-     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.27,.245,.215),.55*smoothstep(.60,.80,.55*noiseAt(p*vec2(1.7,21.))+.45*noiseAt(along*1.3)));
+     if(kind==6.)t=skin(${SKIN.planks},q,dx,dy,.35);else t=skin(${SKIN.shutter},q,dx,dy,.2);gScan=1.5;
+     // Paint chalks in the sun and wears to grey wood.
+     float worn=smoothstep(.55,.80,.55*noiseAt(q*vec2(9.,1.1))+.45*noiseAt(along*1.3)),l_=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+     t=mix(vec3(1.),t,.75);grain+=.10*broad;
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(l_),.18);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.24,.215,.185),.38*worn);
+    }else if(kind==19.){
+     t=skin(${SKIN.render},q,dx,dy,.2);gScan=1.;grain+=.10*broad-.12*smoothstep(.55,.9,noiseAt(vec2(along.x*4.,along.y*.4)));
     }else if(kind==10.){
      grain+=(noiseAt(townPoint.xz*13.+townPoint.y*9.)-.52)*.91;
-    }else if(kind==11.){
-     // Sun-bleached lime wash: blotches, rain streaks and damp near the street.
-     vec2 q=vec2(townPoint.x+townPoint.z,townPoint.y);
-     float patchy=noiseAt(q*.63)*.6+noiseAt(q*2.1)*.4,streak=noiseAt(vec2(q.x*3.4,q.y*.23));
-     grain+=.20*(patchy-.5)-.17*smoothstep(.56,.9,streak)*(.4+.6*patchy);
-     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.33)))*1.25,.20*smoothstep(.45,.8,patchy));
-     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.31,.22),.55*smoothstep(.77,.84,noiseAt(q*.9+7.)*.7+noiseAt(q*5.)*.3));
-     grain-=.24*(1.-smoothstep(-.2,1.3,p.y-1.4));
-    }else if(kind==12.||kind==13.){
-     vec2 b=p*(kind==12.?vec2(1.62,1.62):vec2(1.28,2.35));
-     b.x+=.5*mod(floor(b.y),2.);
-     vec2 fw=max(fwidth(b),vec2(.001)),seam=abs(fract(b)-.5);
-     vec2 line=smoothstep(.462-.4*fw,.50+.4*fw,seam);
-     float far_=smoothstep(.25,.9,max(fw.x,fw.y));
-     grain+=mix((noiseAt(floor(b)*5.82)-.5)*.34-max(line.x,line.y)*.38,-.04,far_);
-     grain+=.16*(noiseAt(p*4.7)-.5);
-     if(kind==13.)grain-=.20*smoothstep(.55,.9,noiseAt(vec2((townPoint.x+townPoint.z)*2.3,townPoint.y*.2)));
     }else if(kind==14.){
      vec2 r=vec2(abs(fract(p.x*8.5)-.5),p.y);
      float bars=step(r.x,.14)+step(abs(r.y-.09),.03)+step(abs(r.y-.80),.022)+step(abs(length(vec2(fract(p.x*4.25)-.5,(p.y-.87)*2.6))-.27),.09);
      if(bars<.5)discard;
-    }else if(kind==15.){
-     float wave=abs(fract(p.x*4.4)-.5)*2.,lap=fract(p.y*2.6);
-     grain+=.34*(1.-wave*wave)-.24-.20*smoothstep(.82,1.,lap)+.40*(noiseAt(floor(vec2(p.x*4.4,p.y*2.6))*3.7)-.5);
     }else if(kind==16.){
      vec2 b=vec2(p.x*2.2,p.y*2.4);float zig=mod(floor(b.x)+floor(b.y),2.);
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.16,.30),zig*.82);
@@ -167,16 +166,16 @@ export function villageMaterial(){
      float text=texture2D(signs,vec2(p.x,1.-(kind-31.-p.y)/${names.length}.0)).a;
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.98,.85,.58),text);
     }
-    diffuseColor.rgb*=max(.25,1.+grain);
+    diffuseColor.rgb*=t*max(.25,1.+grain);
    `)
    .replace('#include <roughnessmap_fragment>',`
     #include <roughnessmap_fragment>
-    roughnessFactor=pane?.18:clamp(roughnessFactor-grain*.35,.43,.98);
+    roughnessFactor=pane?.18:gScan>0.?clamp(relief.z,.4,.98):clamp(roughnessFactor-grain*.35,.43,.98);
    `)
    .replace('#include <normal_fragment_maps>',`
     #include <normal_fragment_maps>
-    vec2 bevel=vec2(dFdx(grain),dFdy(grain));
-    normal=normalize(normal-vec3(bevel,0.)*.29);
+    if(gScan>0.)normal=leaning(normal,relief.xy*gScan);
+    else if(!pane){vec2 bevel=vec2(dFdx(grain),dFdy(grain));normal=normalize(normal-vec3(bevel,0.)*.29);}
    `)
    .replace('#include <opaque_fragment>',`
     outgoingLight*=sunCover(townPoint);
@@ -230,9 +229,10 @@ export class Masonry{
   tint.set(c===rendered?0xffffff:c)
   const n=vector.fromArray(b).sub(point.fromArray(a))
   n.cross(point.fromArray(d).sub(scale.fromArray(a))).normalize()
-  this.vertex(...a,...n,u,v,t,c);this.vertex(...b,...n,u+w,v,t,c)
-  this.vertex(...d,...n,u+w,v+h,t,c);this.ix.push(k,k+1,k+2)
-  if(e){this.vertex(...e,...n,u,v+h,t,c);this.ix.push(k,k+2,k+3)}
+  // Boards run along the longer side.
+  const put=t===6&&w>h?(p,x,y)=>this.vertex(...p,...n,y,x,t,c):(p,x,y)=>this.vertex(...p,...n,x,y,t,c),top=e||w<=1?u+w:u+w/2
+  put(a,u,v);put(b,u+w,v);put(d,top,v+h);this.ix.push(k,k+1,k+2)
+  if(e){put(e,u,v+h);this.ix.push(k,k+2,k+3)}
  }
  box(c,x,y,z,w,h,d,t=0,pitch=0,roll=0){
   const k=this.pos.length/3
@@ -241,9 +241,13 @@ export class Masonry{
   spin.setFromEuler(angles.set(pitch,0,roll))
   matrix.compose(point.set(x,y,z),spin,scale.set(w,h,d))
   for(let j=0;j<position.count;j++){
-   point.fromBufferAttribute(position,j).applyMatrix4(matrix)
+   const U=normal.getX(j)?d:w,V=normal.getY(j)?d:h,side=j>>2
    vector.fromBufferAttribute(normal,j).applyQuaternion(spin)
-   const u=uv.getX(j)*(normal.getX(j)?d:w),v=uv.getY(j)*(normal.getY(j)?d:h)
+   let u=uv.getX(j)*U,v=uv.getY(j)*V
+   // Scans stand upright: v runs up a slope, and the grain of timber along its longer side.
+   if(side===2&&pitch<0||side===3&&pitch>0){u=U-u;v=V-v}
+   if(t===6&&U>V)[u,v]=[v,u]
+   point.fromBufferAttribute(position,j).applyMatrix4(matrix)
    this.vertex(...point,...vector,u,v,t,c)
   }
   for(const i of unit.index.array)this.ix.push(k+i)
@@ -277,15 +281,15 @@ export function windowBay(g,x,y,z,w,h,c,shutters=false,display=false){
  }
  box(c,x,y+h*.06,z+.089,.039,h*.88,.04)
  box(c,x,y+(display?.51:.07),z+.087,w,.047,.046)
- box(chalk,x,y-h/2-.078,z+.103,w+.31,.117,.276)
- box(0xb7ad94,x,y+h/2+.102,z+.051,w+.23,.123,.16)
+ box(chalk,x,y-h/2-.078,z+.103,w+.31,.117,.276,19)
+ box(0xb7ad94,x,y+h/2+.102,z+.051,w+.23,.123,.16,19)
 }
 function roof(g,w,d,h,lift,c,t){
  const a=Math.atan2(lift,d/2),hyp=Math.hypot(d/2,lift)
  for(const s of [-1,1]){
   const x=s*w/2
   g.quad(rendered,t,[x,h,s*d/2],[x,h,-s*d/2],[x,h+lift,0],null,d,lift)
-  g.box(c,0,h+lift*.5-.048,s*(d/4+.096),w+.56,.173,hyp+.26,2,s*a)
+  g.box(c,0,h+lift*.5-.048,s*(d/4+.096),w+.56,.173,hyp+.26,c===slate?2:15,s*a)
   g.box(iron,0,h-.172,s*(d/2+.205),w+.57,.16,.154)
   for(const sign of [-1,1])g.box(0x756150,sign*(w/2+.23),h+lift*.5-.108,s*(d/4+.09),.12,.196,hyp+.262,6,s*a)
  }
@@ -298,7 +302,7 @@ export function awning(g,x,y,z,w,c){
  for(let i=1;i<12;i+=2){
   const u=x+w*(i/12-.5)
   g.box(chalk,u,y+.008,z+.59,w/12,.115,1.256,0,pitch)
-  g.box(chalk,u,y-.285,z+1.172,w/12,.183,.09)
+  g.box(chalk,u,y-.285,z+1.172,w/12,.183,.09,19)
  }
 }
 function flowerBox(g,x,y,z){
@@ -311,12 +315,12 @@ export function door(g,x,y,z,c){
  g.box(c,x,y+1.072,z+.1,1.02,2.13,.124,6)
  g.box(0x243337,x,y+1.747,z+.167,.823,.532,.09,4)
  for(const i of [-1,1]){
-  g.box(chalk,x+.621*i,y+1.16,z+.13,.115,2.32,.186)
+  g.box(chalk,x+.621*i,y+1.16,z+.13,.115,2.32,.186,19)
   for(const j of [0,1])g.box(c,x+.221*i,y+.379+j*.72,z+.177,.341,.56,.05,6)
  }
  g.box(gold,x+.378,y+.91,z+.219,.101,.1,.132)
  g.box(gold,x,y+.748,z+.215,.353,.063,.078)
- g.box(chalk,x,y+2.344,z+.155,1.54,.178,.326)
+ g.box(chalk,x,y+2.344,z+.155,1.54,.178,.326,19)
 }
 function balcony(g,y,z){
  g.box(0x68615a,0,y,z+.452,5.7,.148,1.08)
@@ -334,7 +338,7 @@ export function townhouse(id){
  const wallType=id===2||id===7?6:id===4||id===9?3:1
  box(0x887968,0,-.856,0,w+.084,2.11,d+.076,3)
  box(rendered,0,h/2+.082,0,w,h-.164,d,wallType)
- box(0xc8b99a,0,.273,0,w+.119,.133,d+.117)
+ box(0xc8b99a,0,.273,0,w+.119,.133,d+.117,19)
  for(const s of [-1,1]){
   box(iron,s*(w/2-.14),h*.51,z+.088,.092,h,.09)
   box(iron,s*(w/2-.12),.33,z+.116,.126,.52,.129)
@@ -344,8 +348,8 @@ export function townhouse(id){
  roof(g,gable?d:w,gable?w:d,h,gable?2.54:1.55+id%3*.25,id===2||id===8?0x9d5539:slate,wallType)
  g.turn=0
  const chimneyX=gable?w*.295:w*.37,chimneyH=h+2.08
- box(0x875338,chimneyX,chimneyH-1.42,-.57,.685,2.84,.622,3)
- box(0xb9ae97,chimneyX,chimneyH,-.57,.81,.157,.77)
+ box(0x875338,chimneyX,chimneyH-1.42,-.57,.685,2.84,.622,17)
+ box(0xb9ae97,chimneyX,chimneyH,-.57,.81,.157,.77,19)
  for(const s of [-1,1])box(oak,chimneyX+.19*s,chimneyH+.243,-.57,.2,.39,.2)
  if(gable)windowBay(g,0,h+.64,z,.72,.72,chalk)
  if(id!==5){
@@ -357,7 +361,7 @@ export function townhouse(id){
    if(id===9)windowBay(g,u,6.63,z,1.12,1.18,chalk)
   }
   if(bal)balcony(g,3,z)
-  box(chalk,0,2.987,z+.024,w+.12,.136,.228)
+  box(chalk,0,2.987,z+.024,w+.12,.136,.228,19)
  }
  if(shop){
   const night=id===7||id===10
@@ -390,8 +394,8 @@ export function townhouse(id){
  g.turn=0
  for(const x of [-1.6,1.6])for(const y of id===5?[1.57]:[1.57,4.1]){
   box(iron,x,y,-z-.042,1.26,1.35,.094,4)
-  box(chalk,x,y,-z-.101,.05,1.35,.05)
-  box(chalk,x,y-.69,-z-.061,1.4,.136,.277)
+  box(chalk,x,y,-z-.101,.05,1.35,.05,19)
+  box(chalk,x,y-.69,-z-.061,1.4,.136,.277,19)
  }
  // front: how far the door step or awning reaches out. Two outside steps may be added.
  let front=.6;for(let i=2;i<g.pos.length;i+=3)front=Math.max(front,g.pos[i]-z)
