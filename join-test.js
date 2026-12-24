@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import RAP from '@dimforge/rapier3d-compat'
 import {buildWorld} from './src/world.js'
 import {Motor,ready} from './src/motor.js'
-import {groundBelow} from './src/land.js'
+import {groundBelow,height} from './src/land.js'
 import {arches,decks} from './src/metromap.js'
 global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){}})})}
 buildWorld();await ready
@@ -23,6 +23,17 @@ for(const [n,line] of [...arches.map(a=>[...a.spur,...a.deck].map(point)),...dec
  }
 }
 for(const [n,side,x,z,step] of bad.slice(0,30))console.log('join',n,'line',side,'at',x.toFixed(1),z.toFixed(1),'step of',step.toFixed(2),'m')
+// A side road meets the first metres of a bridge at its own level: no ditch beside the deck.
+let sides=0
+for(const [n,{line,half}] of decks.entries())for(const way of n?[line]:[line,[...line].reverse()]){
+ if(way[0].z>1100)continue
+ let r=0;for(let i=1;i<way.length&&r<15;i++){
+  const p=way[i-1],q=way[i],l=hypot(q.x-p.x,q.z-p.z);r+=l;if(r>15)break
+  for(const side of [-1,1])for(const w of [.1,.5,1,1.6]){const o=side*(half+w),x=q.x-(q.z-p.z)/l*o,z=q.z+(q.x-p.x)/l*o,step=q.y-height(x,z);sides++;if(abs(step)>.12)bad.push([n,o.toFixed(1),x,z,step])}
+ }
+}
+assert(sides>100,'the sides of the bridges are looked at')
+for(const [n,side,x,z,step] of bad.slice(0,30))console.log('side',n,'line',side,'at',x.toFixed(1),z.toFixed(1),'step of',(+step).toFixed(2),'m')
 assert(probes>20000,'the scan covers every deck');assert.equal(bad.length,0,'a deck or ramp has a step in it')
 console.log('joins passed,',probes,'points on',decks.length,'decks')
 process.exit(0)
