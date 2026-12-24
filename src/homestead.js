@@ -3,7 +3,7 @@
 import {Masonry,windowBay,door} from './village-models.js'
 import {COAST,CANYON,DUNES,SNOW,JUNGLE,TROPIC,BLOOM,AUTUMN,SAVANNA} from './biomes.js'
 const {hypot,atan2,cos,sin,abs,max,round}=Math
-const PAINT=-1,RENDER=1,SLATE=2,STONE=3,LAMP=5,TIMBER=6,HEDGE=10,LIME=11,TILE=15
+const PAINT=-1,RENDER=1,SLATE=2,STONE=3,LAMP=5,TIMBER=6,HEDGE=10,LIME=11,TILE=15,BRICK=17,SHEET=18
 const stone=0x968d7b,oak=0x6b4a30,grey=0x7d7466,iron=0x2f3436,cream=0xd9d2c2,slate=0x4d565d,pantile=0xa8593a,tin=0x8b9092,rust=0x8a5b45
 export const COTTAGE=0,FARM=1,BARN=2,CHALET=3,ADOBE=4,VILLA=5,BUNGALOW=6,RANCH=7,SHED=8
 // Which homes belong to which country, and the paint they wear.
@@ -35,7 +35,7 @@ function pitched(g,w,d,h,lift,{t=SLATE,c=slate,gable=RENDER,gc=PAINT,eave=.5,ver
  g.box(t===TILE?0x9a5236:0x3b4146,0,h+lift+.12,0,w+2*verge,.16,.26,t===TILE?TILE:0)
 }
 function chimney(g,x,z,y0,y1,w=.86){
- g.box(0x86513c,x,(y0+y1)/2,z,w,y1-y0,.62,STONE);g.box(0x9b948a,x,y1+.06,z,w+.16,.14,.78)
+ g.box(0x86513c,x,(y0+y1)/2,z,w,y1-y0,.62,BRICK);g.box(0x9b948a,x,y1+.06,z,w+.16,.14,.78)
  for(const s of [-.2,.2])g.box(0xa7593c,x+s,y1+.32,z,.22,.42,.22)
 }
 function sides(g,f){for(const t of [1,-1]){g.turn=t;f(t)}g.turn=0}
@@ -76,7 +76,7 @@ const builders={
   chimney(g,-w/2+.6,0,h+1.5,h+l+1);chimney(g,w/2-.6,0,h+1.5,h+l+1);return [w,d,h+l]
  },
  [BARN](g){
-  const w=11.4,d=8,b=.5,h=4.1,l=3.3;plinth(g,w,d,b);walls(g,w,d,b,h,TIMBER,0x6d4634);pitched(g,w,d,h,l,{t:TILE,c:tin,gable:TIMBER,gc:0x6d4634,eave:.45})
+  const w=11.4,d=8,b=.5,h=4.1,l=3.3;plinth(g,w,d,b);walls(g,w,d,b,h,TIMBER,0x6d4634);pitched(g,w,d,h,l,{t:SHEET,c:tin,gable:TIMBER,gc:0x6d4634,eave:.45})
   g.box(0x2a1c14,0,1.95,d/2+.02,3.7,3,.06);for(const s of [-1,1]){g.box(0x7b5440,s*1.35,1.95,d/2+.11,1.75,2.95,.08,TIMBER);g.box(cream,s*1.35,1.95,d/2+.16,2.9,.11,.03,TIMBER,0,s*.96);for(const y of [.62,3.3])g.box(cream,s*1.35,y,d/2+.16,1.7,.12,.035)}
   g.box(iron,0,3.55,d/2+.15,4.4,.09,.07);for(const x of [-4.2,4.2])windowBay(g,x,2.3,d/2,.9,.8,cream);lantern(g,2.4,3.3,d/2)
   sides(g,()=>{g.box(0x2a1c14,0,h+.95,w/2+.02,1.3,1.5,.05);g.box(0x7b5440,0,h+.95,w/2+.06,1.2,1.4,.06,TIMBER);g.box(oak,0,h+2.35,w/2+.55,.16,.18,1.2,TIMBER)});for(const x of [-3,3])rear(g,x,2.3,d/2,.9,.8);return [w,d,h+l]
@@ -109,19 +109,19 @@ const builders={
  },
  [BUNGALOW](g){
   const w=9.4,d=6.6,b=.95,h=4,l=2.5;for(const x of [-w/2+.3,-w/4,0,w/4,w/2-.3])for(const z of [-d/2+.3,0,d/2-.3])g.box(oak,x,-.4,z,.26,2.6,.26,TIMBER)
-  g.box(oak,0,b-.1,0,w+.1,.2,d+.1,TIMBER);walls(g,w,d,b,h,TIMBER);pitched(g,w,d,h,l,{t:TILE,c:rust,gable:TIMBER,eave:.6,pipes:false});veranda(g,w,d/2,2.1,b,3.55,rust,TILE)
+  g.box(oak,0,b-.1,0,w+.1,.2,d+.1,TIMBER);walls(g,w,d,b,h,TIMBER);pitched(g,w,d,h,l,{t:SHEET,c:rust,gable:TIMBER,eave:.6,pipes:false});veranda(g,w,d/2,2.1,b,3.55,rust,SHEET)
   door(g,0,b,d/2,0x4a6d5d);for(const x of [-2.9,2.9])windowBay(g,x,2.45,d/2,1.35,1.3,cream,0x4a6d5d);steps(g,0,d/2+2.1,b,1.6);lantern(g,1.05,2.8,d/2)
   sides(g,()=>{for(const z of [-1.5,1.5])windowBay(g,z,2.45,w/2,1,1.2,cream,0x4a6d5d)});for(const x of [-2.8,0,2.8])rear(g,x,2.45,d/2,1.05,1.15)
   for(const x of [-3.6,3.6]){g.box(oak,x,b+.42,d/2+1,.62,.07,.6,TIMBER);g.box(oak,x,b+.75,d/2+.72,.62,.62,.06,TIMBER,-.2);for(const s of [-.27,.27])g.box(oak,x+s,b+.21,d/2+1,.06,.42,.5,TIMBER)}
   return [w,d,h+l]
  },
  [RANCH](g){
-  const w=12.4,d=6.4,b=.4,h=3.3,l=1.75;plinth(g,w,d,b);walls(g,w,d,b,h,TIMBER);pitched(g,w,d,h,l,{t:TILE,c:tin,gable:TIMBER,eave:.4});veranda(g,w,d/2,2.2,b,2.95,tin,TILE)
+  const w=12.4,d=6.4,b=.4,h=3.3,l=1.75;plinth(g,w,d,b);walls(g,w,d,b,h,TIMBER);pitched(g,w,d,h,l,{t:SHEET,c:tin,gable:TIMBER,eave:.4});veranda(g,w,d/2,2.2,b,2.95,tin,SHEET)
   door(g,0,b,d/2,0x6b3d2a);for(const x of [-4.6,-2.3,2.3,4.6])windowBay(g,x,1.85,d/2,1.1,1.2,cream);lantern(g,1.05,2.2,d/2);sides(g,()=>{for(const z of [-1.5,1.5])windowBay(g,z,1.85,w/2,.95,1.1,cream)});for(const x of [-4,-1.4,1.4,4])rear(g,x,1.85,d/2,1,1.05)
   chimney(g,-w/2+.3,-.6,-.6,h+l+.8,1.2);return [w,d,h+l]
  },
  [SHED](g){
-  const w=3.4,d=2.7;plinth(g,w,d,.15);walls(g,w,d,.15,2.15,TIMBER,0x6f5a45);pitched(g,w,d,2.15,.85,{gable:TIMBER,gc:0x6f5a45,eave:.22,verge:.18,pipes:false,t:TILE,c:tin});g.box(0x574434,-.6,1.08,d/2+.03,.9,1.85,.06,TIMBER);windowBay(g,.85,1.35,d/2,.6,.6,cream);return [w,d,3]
+  const w=3.4,d=2.7;plinth(g,w,d,.15);walls(g,w,d,.15,2.15,TIMBER,0x6f5a45);pitched(g,w,d,2.15,.85,{gable:TIMBER,gc:0x6f5a45,eave:.22,verge:.18,pipes:false,t:SHEET,c:tin});g.box(0x574434,-.6,1.08,d/2+.03,.9,1.85,.06,TIMBER);windowBay(g,.85,1.35,d/2,.6,.6,cream);return [w,d,3]
  }
 }
 function railingIron(g,x,y,z,w){g.box(iron,x,y+.95,z,w,.045,.05);for(let i=0;i<=16;i++)g.box(iron,x-w/2+w*i/16,y+.48,z,.022,.95,.022);for(const s of [-1,1]){g.box(iron,x+s*w/2,y+.95,z-.58,.045,.045,1.16);for(let i=1;i<8;i++)g.box(iron,x+s*w/2,y+.48,z-i*.145,.022,.95,.022)}}
@@ -131,7 +131,7 @@ export function homestead(kind){const g=new Masonry(),[w,d,h]=builders[kind](g);
 // Yard pieces that stand around the houses.
 export function yard(kind){
  const g=new Masonry()
- if(kind==='woodpile'){for(let i=0;i<9;i++)for(let j=0;j<5;j++)g.box([0x8a6a47,0x755436,0x9a7a55][(i*7+j*5)%3],-1+i*.245+(j%2)*.11,.14+j*.2,0,.2,.19,.85+.06*((i+j)%3),TIMBER,0,.4*((i*3+j)%4));for(const s of [-1,1])g.box(oak,s*1.26,.62,0,.1,1.3,.1,TIMBER);g.box(tin,0,1.3,0,2.8,.05,1.15,TILE,.1)}
+ if(kind==='woodpile'){for(let i=0;i<9;i++)for(let j=0;j<5;j++)g.box([0x8a6a47,0x755436,0x9a7a55][(i*7+j*5)%3],-1+i*.245+(j%2)*.11,.14+j*.2,0,.2,.19,.85+.06*((i+j)%3),TIMBER,0,.4*((i*3+j)%4));for(const s of [-1,1])g.box(oak,s*1.26,.62,0,.1,1.3,.1,TIMBER);g.box(tin,0,1.3,0,2.8,.05,1.15,SHEET,.1)}
  else if(kind==='fence'){for(const x of [-1.2])g.box(0x7c6a55,x,.45,0,.11,1.25,.11,TIMBER);for(const y of [.38,.7,1])g.box(0x857361,0,y,.05,2.44,.095,.035,TIMBER)}
  else if(kind==='beds')for(const x of [-1.25,1.25]){g.box(oak,x,.14,0,2,.32,3.4,TIMBER);g.box(0x35261a,x,.3,0,1.88,.06,3.28,HEDGE);for(let i=0;i<4;i++)for(let j=0;j<8;j++)g.box([0x55762f,0x6d8a3a,0x3f6230][(i+(x>0))%3],x-.7+i*.46,.42,-1.4+j*.4,.24,.26+.05*((i*j)%3),.24,HEDGE,0,(i+j)*.7,.2)}
  return {id:kind,geometry:g.geometry()}

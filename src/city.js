@@ -11,7 +11,7 @@ import {FANPALM,PALM,CYPRESS,AGAVE} from './flora.js'
 // Valdoro: painted terraces around courtyards, a paved plaza below a twin-towered
 // cathedral, and houses stacked up the slopes behind the ring road.
 const {PI,sin,cos,min,max,abs,hypot,round,floor,atan2}=Math
-const PLASTER=11,PAVING=12,ASHLAR=13,RAIL=14,TILE=15,GLAZED=16
+const PLASTER=11,PAVING=12,ASHLAR=13,RAIL=14,TILE=15,GLAZED=16,DRESSED=19
 const iron=0x2c2f31,stoneTrim=0xe2d3b8,cantera=0xc79a78,clay=0xa9593a,rendered=-1
 const paints=[0xd9a441,0xc8633f,0xe3c79a,0x7fa3a8,0xb8493f,0xe6dccb,0xd98e6a,0x5f8f8b,0xcf7f8c,0xe0b46a,0x9bb08a,0xf0e6d6,0x6f8fb3,0xc9822f]
 const dados=[0x7a3328,0x2f5560,0x8a5a2e,0x5b2f3a,0x3f5a4a,0x6e5c4c]
@@ -79,11 +79,11 @@ export function casa({w,floors,ground,balcony=1,roof=0,corner=0,shop=0,dado=0,ri
  const g=new Masonry(),box=g.box.bind(g),z=D/2,H=3.75+(floors-1)*3.3,shade=dados[dado%dados.length]
  box(rendered,0,H/2-1.4,0,w,H+2.8,D,PLASTER)
  box(shade,0,.05,z+.022,w+.02,2.1,.05,PLASTER)
- box(stoneTrim,0,H-.11,z+.13,w+.14,.22,.34)
+ box(stoneTrim,0,H-.11,z+.13,w+.14,.22,.34,DRESSED)
  if(!far){
-  box(stoneTrim,0,H-.33,z+.07,w+.06,.13,.2);box(stoneTrim,0,3.62,z+.07,w+.04,.17,.18);box(stoneTrim,0,1.12,z+.06,w+.02,.08,.08)
-  if(rich)for(const s of [-1,1])for(let k=0;k<H/.62-1;k++)box(stoneTrim,s*(w/2-.2),.35+k*.62,z+.05,k%2?.40:.30,.5,.12)
-  else for(const s of [-1,1])box(stoneTrim,s*(w/2-.1),H/2,z+.03,.2,H-.4,.08)
+  box(stoneTrim,0,H-.33,z+.07,w+.06,.13,.2,DRESSED);box(stoneTrim,0,3.62,z+.07,w+.04,.17,.18,DRESSED);box(stoneTrim,0,1.12,z+.06,w+.02,.08,.08,DRESSED)
+  if(rich)for(const s of [-1,1])for(let k=0;k<H/.62-1;k++)box(stoneTrim,s*(w/2-.2),.35+k*.62,z+.05,k%2?.40:.30,.5,.12,DRESSED)
+  else for(const s of [-1,1])box(stoneTrim,s*(w/2-.1),H/2,z+.03,.2,H-.4,.08,DRESSED)
  }
  // Flat roof behind a parapet, or a shallow pitch of clay tiles.
  if(roof===1){
@@ -93,7 +93,7 @@ export function casa({w,floors,ground,balcony=1,roof=0,corner=0,shop=0,dado=0,ri
   box(clay,0,H+lift+.05,0,w+.1,.16,.3,TILE)
  }else{
   box(0x9d8069,0,H+.02,0,w-.2,.06,D-.2,PAVING)
-  box(rendered,0,H+.42,z-.11,w,.86,.22,PLASTER);box(stoneTrim,0,H+.88,z-.11,w+.05,.09,.32)
+  box(rendered,0,H+.42,z-.11,w,.86,.22,PLASTER);box(stoneTrim,0,H+.88,z-.11,w+.05,.09,.32,DRESSED)
   box(rendered,0,H+.3,-z+.11,w,.62,.22,PLASTER)
   for(const s of [-1,1])box(rendered,s*(w/2-.11),H+.3,0,.22,.62,D,PLASTER)
   if(!far){
@@ -105,21 +105,21 @@ export function casa({w,floors,ground,balcony=1,roof=0,corner=0,shop=0,dado=0,ri
  const n=max(2,round(w/2.55)),pitch=w/n
  for(let f=1;f<floors;f++)for(let i=0;i<n;i++){
   const x=(i+.5-n/2)*pitch,y=3.75+(f-1)*3.3,ph=2.12
-  if(far){g.quad(0x1b272b,4,[x-.48,y+.3,z+.03],[x+.48,y+.3,z+.03],[x+.48,y+.3+ph,z+.03],[x-.48,y+.3+ph,z+.03]);box(stoneTrim,x,y+.18,z+.12,1.3,.12,.26);continue}
+  if(far){g.quad(0x1b272b,4,[x-.48,y+.3,z+.03],[x+.48,y+.3,z+.03],[x+.48,y+.3+ph,z+.03],[x-.48,y+.3+ph,z+.03]);box(stoneTrim,x,y+.18,z+.12,1.3,.12,.26,DRESSED);continue}
   if(rich&&f===1)archway(g,x,y+.12,z+.05,.98,ph+.28,0x1b272b,4)
   else{
-   for(const s of [-1,1])box(stoneTrim,x+s*.60,y+.2+ph/2,z+.06,.20,ph+.2,.13)
-   box(stoneTrim,x,y+.36+ph,z+.08,1.52,.20,.2);box(stoneTrim,x,y+.52+ph,z+.13,1.66,.09,.32)
+   for(const s of [-1,1])box(stoneTrim,x+s*.60,y+.2+ph/2,z+.06,.20,ph+.2,.13,DRESSED)
+   box(stoneTrim,x,y+.36+ph,z+.08,1.52,.20,.2,DRESSED);box(stoneTrim,x,y+.52+ph,z+.13,1.66,.09,.32,DRESSED)
    g.quad(0x1b272b,4,[x-.5,y+.12,z+.035],[x+.5,y+.12,z+.035],[x+.5,y+.26+ph,z+.035],[x-.5,y+.26+ph,z+.035])
   }
   const wood=[0x4a3323,0x35594f,0x6b2f28,0x2e4c66][dado%4]
   box(wood,x,y+.2+ph/2,z+.07,.055,ph,.05);box(wood,x,y+1.65,z+.07,1,.055,.05);box(wood,x,y+.42,z+.06,1,.6,.05,6)
   for(const s of [-1,1])box(wood,x+s*.47,y+.2+ph/2,z+.065,.075,ph+.1,.05)
   if(balcony===1||balcony===2&&(i+f)%2){
-   box(stoneTrim,x,y+.02,z+.38,1.72,.13,.78);for(const s of [-1,1])box(stoneTrim,x+s*.6,y-.16,z+.22,.13,.26,.42)
+   box(stoneTrim,x,y+.02,z+.38,1.72,.13,.78,DRESSED);for(const s of [-1,1])box(stoneTrim,x+s*.6,y-.16,z+.22,.13,.26,.42,DRESSED)
    railing(g,x,y+.08,z+.74,1.66,.95,.7)
    if((i*3+f+dado)%4===0)for(let k=0;k<4;k++){box(0xa85535,x-.55+k*.36,y+.23,z+.6,.2,.24,.2);box(k%2?0x4f7032:0xb0344a,x-.55+k*.36,y+.46,z+.6,.3,.26,.28,10)}
-  }else box(stoneTrim,x,y+.02,z+.12,1.4,.13,.3)
+  }else box(stoneTrim,x,y+.02,z+.12,1.4,.13,.3,DRESSED)
  }
  if(ground==='arcade'||ground==='shop'){
   const m=max(2,round(w/2.9)),p=w/m
@@ -148,12 +148,12 @@ export function casa({w,floors,ground,balcony=1,roof=0,corner=0,shop=0,dado=0,ri
    const y=f?4.05+(f-1)*3.3:1.0,h=f?1.75:1.5
    if(far||f)g.quad(0x1b272b,4,[x-.46,y,w/2+.035],[x+.46,y,w/2+.035],[x+.46,y+h,w/2+.035],[x-.46,y+h,w/2+.035])
    else windowBay(g,x,y+h/2,w/2,.92,h,0x4a3323)
-   if(!far&&f){box(stoneTrim,x,y+h+.1,w/2+.07,1.3,.18,.18);box(stoneTrim,x,y-.09,w/2+.1,1.3,.13,.26);for(const s of [-1,1])box(stoneTrim,x+s*.55,y+h/2,w/2+.05,.16,h,.1);box(0x4a3323,x,y+h/2,w/2+.06,.05,h,.05)}
+   if(!far&&f){box(stoneTrim,x,y+h+.1,w/2+.07,1.3,.18,.18,DRESSED);box(stoneTrim,x,y-.09,w/2+.1,1.3,.13,.26,DRESSED);for(const s of [-1,1])box(stoneTrim,x+s*.55,y+h/2,w/2+.05,.16,h,.1,DRESSED);box(0x4a3323,x,y+h/2,w/2+.06,.05,h,.05)}
   }
-  box(stoneTrim,0,H-.11,w/2+.07,D+.1,.22,.2);box(shade,0,.05,w/2+.02,D,2.1,.05,PLASTER)
+  box(stoneTrim,0,H-.11,w/2+.07,D+.1,.22,.2,DRESSED);box(shade,0,.05,w/2+.02,D,2.1,.05,PLASTER)
  }
  g.turn=0
- if(!far)for(let f=0;f<floors;f++)for(const x of [-w*.25,w*.25]){const y=f?4.1+(f-1)*3.3:1.1;g.quad(0x1b272b,4,[x+.45,y,-z-.03],[x-.45,y,-z-.03],[x-.45,y+1.4,-z-.03],[x+.45,y+1.4,-z-.03]);box(stoneTrim,x,y-.07,-z-.08,1.2,.12,.2)}
+ if(!far)for(let f=0;f<floors;f++)for(const x of [-w*.25,w*.25]){const y=f?4.1+(f-1)*3.3:1.1;g.quad(0x1b272b,4,[x+.45,y,-z-.03],[x-.45,y,-z-.03],[x-.45,y+1.4,-z-.03],[x+.45,y+1.4,-z-.03]);box(stoneTrim,x,y-.07,-z-.08,1.2,.12,.2,DRESSED)}
  g.w=w;g.H=H+(roof===1?.6:.9)
  return g
 }
@@ -162,26 +162,26 @@ function cathedral(far){
  box(cantera,0,7.4,-1.2,15.4,16.8,25.2,ASHLAR);box(cantera,0,5.2,-5.2,23.6,12.4,8.2,ASHLAR)
  for(const s of [-1,1]){
   g.box(clay,s*3.95,17.0,-1.2,8.2,.22,25.6,TILE,0,-s*.24)
-  for(let k=0;k<5;k++){const z=-11+k*4.6;box(cantera,s*8.25,5.4,z,1.2,12.6,1.15,ASHLAR);box(pale,s*8.25,11.9,z,1.35,.3,1.3);if(!far||k%2)for(const q of [1])g.quad(0x1c2830,4,[s*7.74,7,z+(s>0?3.0:1.6)],[s*7.74,7,z+(s>0?1.6:3.0)],[s*7.74,11,z+(s>0?1.6:3.0)],[s*7.74,11,z+(s>0?3.0:1.6)])}
+  for(let k=0;k<5;k++){const z=-11+k*4.6;box(cantera,s*8.25,5.4,z,1.2,12.6,1.15,ASHLAR);box(pale,s*8.25,11.9,z,1.35,.3,1.3,DRESSED);if(!far||k%2)for(const q of [1])g.quad(0x1c2830,4,[s*7.74,7,z+(s>0?3.0:1.6)],[s*7.74,7,z+(s>0?1.6:3.0)],[s*7.74,11,z+(s>0?1.6:3.0)],[s*7.74,11,z+(s>0?3.0:1.6)])}
  }
  // Facade between the towers, in three carved tiers.
  box(cantera,0,8.4,front,9.2,18.4,1.5,ASHLAR)
- for(const [y,h] of [[6.9,.42],[12.2,.42],[17.3,.5]]){box(pale,0,y,front+.5,9.7,h,1.3);if(!far)box(pale,0,y+.32,front+.62,10,.14,1.5)}
- for(const [y,h] of [[-.8,7.5],[7.2,4.8],[12.5,4.6]])for(const x of [-4,-2.6,2.6,4]){lathe(g,pale,x,y,front+1.0,[[.34,0],[.34,.35],[.25,.5],[.22,h-.6],[.30,h-.35],[.36,h]],far?6:12);if(!far)box(pale,x,y+h+.05,front+1,.8,.14,.8)}
+ for(const [y,h] of [[6.9,.42],[12.2,.42],[17.3,.5]]){box(pale,0,y,front+.5,9.7,h,1.3,DRESSED);if(!far)box(pale,0,y+.32,front+.62,10,.14,1.5,DRESSED)}
+ for(const [y,h] of [[-.8,7.5],[7.2,4.8],[12.5,4.6]])for(const x of [-4,-2.6,2.6,4]){lathe(g,pale,x,y,front+1.0,[[.34,0],[.34,.35],[.25,.5],[.22,h-.6],[.30,h-.35],[.36,h]],far?6:12);if(!far)box(pale,x,y+h+.05,front+1,.8,.14,.8,DRESSED)}
  archway(g,0,-.7,front+.78,2.9,5.8,0x432c1c,6,pale,.42,12)
  archway(g,0,7.5,front+.78,1.6,3.6,0x1c2830,4,pale,.3,10)
  lathe(g,pale,0,0,0,[[0,0],[0,0]],3)
  for(let i=0;i<16;i++){const a=i/16*PI*2,b=(i+1)/16*PI*2,p=(q,r)=>[cos(q)*r,14.7+sin(q)*r,front+.8];g.quad(0x2a3f66,4,p(a,1.25),p(b,1.25),[0,14.7,front+.8],null);g.quad(pale,0,p(a,1.25),p(a,1.7),p(b,1.7),p(b,1.25))}
- for(let i=0;i<9;i++){const u=i/8*2-1,h=1.6*(1-abs(u)**1.7)+.5;box(cantera,u*4.2,17.4+h/2,front,1.1,h+.4,1.2,ASHLAR);box(pale,u*4.2,17.7+h,front+.05,1.22,.2,1.5)}
+ for(let i=0;i<9;i++){const u=i/8*2-1,h=1.6*(1-abs(u)**1.7)+.5;box(cantera,u*4.2,17.4+h/2,front,1.1,h+.4,1.2,ASHLAR);box(pale,u*4.2,17.7+h,front+.05,1.22,.2,1.5,DRESSED)}
  for(const s of [-1,1]){
   const x=s*7.35,z=front-1.6
   box(cantera,x,8.2,z,5.5,19,5.5,ASHLAR)
-  for(const y of [6.9,12.2,17.5])box(pale,x,y,z,6.0,.42,6.0)
-  if(!far)for(const y of [3.2,9.5,14.6]){g.quad(0x1c2830,4,[x-.42,y-.9,z+2.78],[x+.42,y-.9,z+2.78],[x+.42,y+.9,z+2.78],[x-.42,y+.9,z+2.78]);box(pale,x,y+1.05,z+2.82,1.3,.25,.25);box(pale,x,y-1,z+2.82,1.3,.2,.3)}
+  for(const y of [6.9,12.2,17.5])box(pale,x,y,z,6.0,.42,6.0,DRESSED)
+  if(!far)for(const y of [3.2,9.5,14.6]){g.quad(0x1c2830,4,[x-.42,y-.9,z+2.78],[x+.42,y-.9,z+2.78],[x+.42,y+.9,z+2.78],[x-.42,y+.9,z+2.78]);box(pale,x,y+1.05,z+2.82,1.3,.25,.25,DRESSED);box(pale,x,y-1,z+2.82,1.3,.2,.3,DRESSED)}
   // Two open belfry stages, each on corner piers with round columns.
   for(const [y,r,h] of [[17.7,2.45,5.2],[23.5,1.9,4.2]]){
    for(const a of [-1,1])for(const b of [-1,1]){box(cantera,x+a*(r-.45),y+h/2,z+b*(r-.45),.95,h,.95,ASHLAR);if(!far)lathe(g,pale,x+a*(r+.12),y,z+b*(r+.12),[[.24,0],[.19,.3],[.17,h-.4],[.26,h]],9)}
-   box(cantera,x,y+h-.35,z,2*r,.7,2*r,ASHLAR);box(pale,x,y+h+.1,z,2*r+.9,.32,2*r+.9);box(0x3a2c24,x,y+h*.45,z,.18,h*.8,.18)
+   box(cantera,x,y+h-.35,z,2*r,.7,2*r,ASHLAR);box(pale,x,y+h+.1,z,2*r+.9,.32,2*r+.9,DRESSED);box(0x3a2c24,x,y+h*.45,z,.18,h*.8,.18)
    lathe(g,0x6d5a35,x,y+h*.35,z,[[.62*r/2.4,0],[.5*r/2.4,.35],[.36*r/2.4,.9],[.12,1.15]],far?7:14)
   }
   lathe(g,0xd9a93a,x,28.0,z,[[1.75,0],[1.72,.5],[1.5,1.25],[1.05,1.9],[.45,2.35],[.32,2.5],[.36,3.1],[.1,3.5],[.02,3.7]],far?9:20,GLAZED)
