@@ -104,7 +104,10 @@ export function clearView(scene,camera,truck){
  }
  scene.traverse(patch)
  scene.addEventListener('childadded',e=>e.child.traverse(patch))
- return on=>{active.value=on?1:0;eye.value.copy(camera.position);focus.value.copy(truck.position);focus.value.y+=.3}
+ const cut=on=>{active.value=on?1:0;eye.value.copy(camera.position);focus.value.copy(truck.position);focus.value.y+=.3}
+ // Groups that join the scene later can be patched ahead, so that they are not compiled a second time on the road.
+ cut.prepare=o=>o.traverse(patch)
+ return cut
 }
 
 export function preferences(){

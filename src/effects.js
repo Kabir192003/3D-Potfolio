@@ -198,6 +198,9 @@ export function effects(car,shaderWater=false){
  scene.add(pool);pool.frustumCulled=false;pool.count=0;pool.setColorAt(0,color(cream))
  const haze=new Haze()
  let a=[],o=new T.Object3D(),col=new T.Color(),ripples=[],marks=[],last=[null,null],when=0,stir=0
+ // One tyre mark waits out of sight from the start, so that its surface is prepared behind the loading screen.
+ const mark=()=>{const q=mesh(scene,new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:0x39251a,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));q.castShadow=q.receiveShadow=q.visible=false;return q}
+ marks.push(mark())
  // Simple rings are only needed by the software renderer.
  const ring=shaderWater?null:new T.RingGeometry(.947,1,42)
  function ripple(x,z){
@@ -302,7 +305,7 @@ export function effects(car,shaderWater=false){
  let q=marks.find(q=>!q.visible)
  if(!q){
  if(marks.length>=138)q=marks.shift()
- else {q=mesh(scene,new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:0x39251a,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));q.castShadow=q.receiveShadow=false}
+ else q=mark()
  marks.push(q)
  }
  q.position.lerpVectors(prev,r,.5)
@@ -314,7 +317,7 @@ export function effects(car,shaderWater=false){
  const x=dx*u-dz*v,z=dz*u+dx*v
  vertices.setXYZ(k,x,groundBelow(x+q.position.x,z+q.position.z,p.y)-q.position.y+(paved?.075:.03),z)
  }
- vertices.needsUpdate=true;q.material.side=T.DoubleSide
+ vertices.needsUpdate=true
  q.visible=true;q.life=1;q.density=wet?.54:sliding?paved?.5:.41:m.dirt>.2?.33:.167;q.material.color.setHex(paved&&m.dirt<.2?0x101014:0x39251a)
  q.fade=wet?.071:.2
  }

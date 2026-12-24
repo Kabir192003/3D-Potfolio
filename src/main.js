@@ -693,7 +693,7 @@ async function start(){
  if(options.has('debug'))window.game={warmer,crowd,play,motor,menu,game,hud,camera,light,rear,traffic,keys,renderer,graphics,scene,rig,room:()=>room,state:()=>({speed:motor.speed*3.6})}
  if(warmer){
   // Everything the drive can show is prepared now, behind the loading screen.
-  const at=motor.body.translation(),groups=comings();await crowd.load();draw();for(const g of groups)g.updateMatrixWorld()
+  const at=motor.body.translation(),groups=comings();await crowd.load();draw();for(const g of groups){cut.prepare(g);g.updateMatrixWorld()}
   const flowers=flowerPatches();warmer.plot([...streamed,...flowers,...groups.flatMap(g=>g.children)])
   await warmer.surfaces(...groups,...flowers.slice(0,1));warmer.around(at)
  }
