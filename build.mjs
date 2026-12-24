@@ -14,7 +14,7 @@ rmSync('dist/cars',{recursive:true,force:true});for(const d of ['lite','mid','fa
 rmSync('dist/city',{recursive:true,force:true});mkdirSync('dist/city/rooms',{recursive:true});for(const d of ['','rooms/'])for(const f of readdirSync('textures/city/'+d))if(f.endsWith('.webp'))copyFileSync('textures/city/'+d+f,'dist/city/'+d+f)
 // Photo layers of the ground and rock, made by tools/ground/pack.py.
 rmSync('dist/ground',{recursive:true,force:true});mkdirSync('dist/ground');for(const f of readdirSync('textures/ground'))copyFileSync('textures/ground/'+f,'dist/ground/'+f)
-// Pictures of the cars for the menus, taken with room().portrait() in the showroom (?debug).
+// Pictures of the cars for the menus, taken by tools/cars/picture.mjs.
 mkdirSync('models/pictures',{recursive:true});for(const f of readdirSync('models/pictures').filter(f=>f.endsWith('.webp')))copyFileSync('models/pictures/'+f,'dist/cars/'+f)
 const tyre='data:image/jpeg;base64,'+read('textures/tyre.jpg').toString('base64')
 const js=(await build({entryPoints:['src/main.js'],define:{__ROADS__:JSON.stringify(roads),__LEAVES__:JSON.stringify(leaves),__PALMS__:JSON.stringify(palms),__BODIES__:JSON.stringify(bodies),__LITES__:JSON.stringify(lites),__BUILD__:JSON.stringify(Date.now().toString(36)),__TYRE__:JSON.stringify(tyre)},bundle:true,format:'esm',target:'es2020',minify:true,write:false})).outputFiles[0].text
