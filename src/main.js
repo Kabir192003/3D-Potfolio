@@ -176,7 +176,7 @@ async function start(){
  const guide=new Guidance()
  career.onAward=(...a)=>play.awarded(...a)
  addEventListener('pagehide',()=>{career.save();rear.save();garage.save()})
- trip.onStamp=i=>{career.award('Discovered '+stops[i].place,50);play.pay(500)}
+ trip.onStamp=i=>{career.award('Discovered '+(stops[i]?.place||places[i-stops.length].name),50);play.pay(500)}
  function endRally(){trip.stop();clearDest();markers.show(null)}
  function leaveAll(){endRally();play.leave();lap.stop();run.stop()}
  function routeGate(){
