@@ -12,6 +12,7 @@ import {seaMaterial} from './water.js'
 import {scene} from './art.js'
 import {tileMask} from './detail.js'
 import {proxies} from './proxies.js'
+import {palmGLSL} from './palms.js'
 
 // The whole map beyond the streamed tiles: relief, sea, forests and towns, each a
 // single draw call. A tile mask hands over to the detailed ground without overlap.
@@ -165,6 +166,7 @@ function woods(renderer){
   vertexShader:`
    attribute vec4 place,kind;uniform vec3 near;uniform vec3 table[${models.length}];
    varying vec2 uv0;varying vec3 at,side;varying float shade;varying vec2 local;
+   ${palmGLSL}
    void main(){
     vec3 f=table[int(kind.x)];
     vec2 home=floor(place.xz/35.)*35.+17.5;
@@ -175,6 +177,7 @@ function woods(renderer){
     // Tiny crowns merge into larger, fewer dots at the far end of the map.
     float s=place.w*(1.+.25*smoothstep(900.,2200.,range));
     vec3 p=place.xyz+side*position.x*f.z*s+vec3(0.,(f.x+position.y*f.y)*s,0.);
+    farPalm(p,place,kind,side,f.x+position.y*f.y);
     if(reach<0.)p=vec3(0.,-9999.,0.);
     float id=kind.x*2.+step(.5,abs(kind.w));
     vec2 uvc=vec2(position.x*.5+.5,position.y);

@@ -50,7 +50,7 @@ def tone(base,spread=.13,warm=.10):
  k=1+rnd.uniform(-spread,spread);w=rnd.uniform(-warm,warm)
  return [base[0]*k*(1+w),base[1]*k*(1+w*.25),base[2]*k*(1-w)]
 # One feathered leaf, pointing up, its stalk on x.
-def frond(s,x,y0,y1,reach,n,base,ragged,stalk,sag):
+def frond(s,x,y0,y1,reach,n,base,ragged,stalk,sag,thin=1):
  L=y1-y0;list_=[]
  for side in (-1,1):
   drift=0
@@ -70,7 +70,7 @@ def frond(s,x,y0,y1,reach,n,base,ragged,stalk,sag):
   col=tone(base);s1=rnd.uniform(.86,1.08)
   # A soft contact shadow on the neighbours below, colour only.
   for o in (3.4,):s.poly([(x,yy-o-2),(x+side*l*.55*sin(a),yy-o-6+l*.55*cos(a)),(x+side*l*.55*sin(a),yy-o+4+l*.55*cos(a)),(x,yy-o+5)],[c*.62 for c in base],0,0,0,0)
-  s.blade(x,yy,ang,l,w,col,bend,rnd.uniform(-.28,.28),.40,rnd.uniform(.03,.16) if rnd.random()<.45+ragged else 0,shade=s1,rib=1.0)
+  s.blade(x,yy,ang,l,w,col,bend,rnd.uniform(-.28,.28),.40,rnd.uniform(.03,.16) if rnd.random()<.45+ragged else 0,shade=s1,rib=1.0,thin=thin)
   if ragged and rnd.random()<ragged*.5:s.blade(x+cos(ang)*l*.5,yy+sin(ang)*l*.5,ang+rnd.uniform(-.2,.2),l*.42,w*.5,tone(base),bend*2,0,.2)
  s.stalk(x,y0,y0+L*.97,9.5 if reach>300 else 6,1.6,stalk)
 def fan(s,x,y,R,base,n=52,dead=False):
@@ -145,8 +145,8 @@ def save(s,i):
 def main():
  os.makedirs(OUT,exist_ok=True)
  s=Sheet();frond(s,512,4,2030,455,98,(94,116,50),.05,(150,156,78),.32);save(s,0)
- s=Sheet();frond(s,256,4,2030,238,74,(104,116,56),.45,(150,140,82),.55)
- banana(s,768,1032,2036,232,(92,128,46),13);banana(s,768,8,1012,232,(98,126,50),30);save(s,1)
+ s=Sheet();frond(s,256,4,2030,238,74,(134,112,80),.45,(146,126,92),.55,.35)
+ banana(s,768,1032,2036,232,(86,116,50),13);banana(s,768,8,1012,232,(92,116,54),30);save(s,1)
  s=Sheet();fan(s,512,1024+440,555,(98,118,62));fan(s,256,470,250,(150,122,80),34,True)
  spray(s,640,8,1010,118)
  # A solid patch for husks, stems and the pseudo-stem: fine fibres along its length.
