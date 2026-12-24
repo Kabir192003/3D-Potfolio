@@ -50,7 +50,7 @@ export class Expedition{
   if(ground&&speed>.86)for(let i=0;i<stops.length;i++){
    if(this.visited.has(i)||gap(stops[i],p)>7.4)continue
    this.visited.add(i);this.save()
-   this.onStamp?.(i)
+   this.onStamp?.(stops[i])
   }
   if(!this.target||gap(this.target,p)>7.35)return
   const race=this.rally
