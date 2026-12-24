@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {Motor,ready,dt} from './src/motor.js'
 import {terrain,V} from './src/land.js'
 import {cars,feel} from './src/cars.js'
+import {tuned} from './src/tuning.js'
 await ready
 terrain.length=0
 terrain.push([new Float32Array([-130,0,-60,-130,0,200,300,0,200,300,0,-60]),new Uint32Array([0,1,2,2,3,0])])
@@ -75,6 +76,12 @@ for(const id of Object.keys(cars)){
  const r=measure(id),goal=published[id]
  console.log(cars[id].name.padEnd(26),Object.entries(r).map(([k,v])=>k+' '+(typeof v==='number'?v.toFixed(2):v)+(goal[k]?' ('+goal[k].at(-2)+')':'')).join(' · '))
  for(const [k,g] of Object.entries(goal)){const [want,by]=g.slice(-2);if(Math.abs(r[k]-want)>want*by)bad.push(cars[id].name+' '+k+' '+r[k].toFixed(2)+' instead of '+want)}
+}
+// On slicks and race springs a car still slides long before it tips, however long the corner.
+if(!only)for(const id of Object.keys(cars)){
+ m.setCar(id,false,tuned(id,{parts:{tyres:3,suspension:2,bars:2},tune:{}}));let lean=0
+ for(const kmh of [80,120]){start();m.body.setLinvel(V(kmh/3.6,0,0),true);m.drive.reset(kmh/3.6);for(let i=0;i<450;i++){m.step({turn:1,gas:1});home();lean=Math.max(lean,Math.abs(Math.asin(V(0,0,1).applyQuaternion(m.body.rotation()).y))*57.3)}}
+ assert(lean<6,cars[id].name+' leans '+lean.toFixed(0)+' degrees on race tyres')
 }
 for(const b of bad)console.log(b)
 assert.equal(bad.length,0,bad.length+' figures miss the published road tests')

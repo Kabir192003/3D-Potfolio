@@ -75,12 +75,13 @@ export class Motor{
   const m=c.mass*share/2,k=(2*Math.PI*c.ride[1-f])**2*m
   return {load:m*G,k,bump:2*c.damp[0]*Math.sqrt(k*m),rebound:2*c.damp[1]*Math.sqrt(k*m)}
  })
- const wanted=c.mass*G*c.cg/(c.lean*Math.PI/180),own=(this.springs[0].k+this.springs[1].k)*c.track**2/2
+ // A tall car would tip before its tyres slide. Its suspension carries part of the side force
+ // higher up, so that whatever tyres it wears, it slides at half the force that would tip it.
+ const arm=min(c.cg,c.track/2/max(1.45,2.1*c.grip[1]))
+ this.prop=c.cg-arm
+ const wanted=c.mass*G*c.cg/(c.lean*Math.PI/180)*arm/min(c.cg,c.track/2.9),own=(this.springs[0].k+this.springs[1].k)*c.track**2/2
  const extra=max(0,wanted-own)/c.track**2
  this.bars=[extra*(1-c.bar),extra*c.bar]
- // A tall car would tip before its tyres slide. Its suspension carries part of the side
- // force higher up, as far as needed to keep it on four wheels at the limit of grip.
- this.prop=max(0,1-c.track/2/c.cg/1.45)*c.cg
  if(first)return
  this.impacts.adopt(b,c.size)
  this.reset()
@@ -281,6 +282,13 @@ export class Motor{
  const limit=muy*G*.98/max(s,2),ask=clamp(v*this.steer/(c.base+.0022*v*v),-limit,limit)
  const wrong=yawRate-ask,loose=Math.sign(wrong)===Math.sign(yawRate)&&abs(yawRate)>abs(ask)
  if(s>4&&!brake&&abs(wrong)>.06){const most=muy*G*M*c.track*(loose?boost?.05:.2:.42);b.applyTorqueImpulse(up.clone().multiplyScalar(clamp(-wrong*this.yawInertia*(loose?7:10),-most,most)*dt),true)}
+ // Roll control. When a bump or a kerb lifts one side, a push back to the ground, firmer the further
+ // it leans and never much more than its own weight on one side could give. Leaning with the ground costs nothing.
+ if(links.length){
+  const level=V();for(const k of links)level.add(k.n);level.normalize()
+  const tip=Math.atan2(-side.dot(level),up.dot(level)),rate=ang.dot(front),over=abs(tip)-.1
+  if(over>0&&abs(tip)<1.2){const most=M*G*c.track*.6,inertia=M*(c.track*.37)**2;b.applyTorqueImpulse(front.clone().multiplyScalar(clamp(-Math.sign(tip)*over*inertia*160-rate*inertia*14,-most,most)*dt),true)}
+ }
  // Hold the car on a slope once it has stopped.
  if(!gas&&s<.6&&abs(this.slip)<.6){
  const down=V(0,-G,0).addScaledVector(up,G*up.y),still=vel.clone().addScaledVector(up,-vel.dot(up))

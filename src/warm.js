@@ -68,7 +68,7 @@ export class Warmer{
   try{ready=renderer.compileAsync(this.stage,this.eye)}finally{fresh.forEach((o,i)=>o.children=kids[i]);this.stage.children=[];renderer.setRenderTarget(old)}
   await ready
   this.draw(fresh,true,[this.pad],...(graphics.sets.length?[[this.plain]]:[]),[graphics.mirror.buffer],[graphics.probe.buffer,0])
-  graphics.shadowTime=-1;if(renderer.light)renderer.light.farHalf=0
+  if(renderer.light)renderer.light.farHalf=0
   return fresh.length
  }
  // Remember where everything that comes and goes with distance stands.

@@ -106,7 +106,7 @@ async function start(){
  if(!mode&&globalThis.driveApp)mode='max'
  // Rapid: the same view and loading, with as many pixels as leave 120 pictures a second.
  let rapid=mode==='rapid',top=rapid||mode==='max',ultra=top||mode==='ultra',quality=mode!=='low'
- const look=()=>{sight.k=top?1.45:1;if(graphics)graphics.steady=top;if(renderer.light)renderer.light.steady=top;const s=top?4096:2048;for(const l of [renderer.light?.sun,renderer.light?.far])if(l&&l.shadow.mapSize.x!==s){l.shadow.mapSize.set(s,s);l.shadow.map?.dispose();l.shadow.map=null}}
+ const look=()=>{sight.k=top?1.45:1;const s=top?4096:2048;for(const l of [renderer.light?.sun,renderer.light?.far])if(l&&l.shadow.mapSize.x!==s){l.shadow.mapSize.set(s,s);l.shadow.map?.dispose();l.shadow.map=null}}
  const cycle=options.get('light')
  if(['day','dusk','night'].includes(cycle))play.options.light=cycle
  light.mode=play.options.light

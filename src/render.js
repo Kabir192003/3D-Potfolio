@@ -184,7 +184,6 @@ export class CoastalRenderer {
   this.scene=scene
   this.camera=camera
   camera.layers.enable(detailLayer);camera.layers.enable(carLayer)
-  this.shadowTime=-1;this.shadowLight=-5;this.shadowCar=new T.Vector3()
   // All passes share the same simulation pose. Update it once per display frame.
   scene.matrixAutoUpdate=false
   scene.matrixWorldAutoUpdate=false
@@ -238,7 +237,6 @@ export class CoastalRenderer {
  }
  resize(full,tier=0){
   this.use(this.own)
-  this.shadowTime=-1
   this.tier=tier
   this.full=full
   const {x:w,y:h}=this.renderer.getDrawingBufferSize(new T.Vector2())
@@ -260,7 +258,7 @@ export class CoastalRenderer {
   if(!this.full){renderer.setRenderTarget(null);renderer.render(room.scene,camera);return}
   renderer.shadowMap.autoUpdate=true
   renderer.setRenderTarget(this.frame);renderer.render(room.scene,camera);renderer.shadowMap.autoUpdate=auto
-  this.shadowTime=-1;this.lightUV.z=0
+  this.lightUV.z=0
   const view=this.combine.uniforms.view.value,eye=this.combine.uniforms.eye.value,planes=this.combine.uniforms.planes.value,old=[planes.x,planes.y]
   this.combine.uniforms.view.value=camera.matrixWorld;this.combine.uniforms.eye.value=camera.position;planes.set(camera.near,camera.far)
   this.finish(camera)
@@ -280,16 +278,9 @@ export class CoastalRenderer {
   scene.updateMatrixWorld()
   camera.updateMatrixWorld()
   this.turf?.update(camera,this.full?this.tier:2)
-  const t=air.clockTime.value,light=night+air.dusk.value*.5
-  const moved=this.shadowCar.distanceToSquared(renderer.car.position)
-  // steady: shadows are drawn anew for every picture, so they never lag behind the car.
-  const shadowDue=this.steady||t-this.shadowTime>=(moved>.001?.032:.081)||moved>.42||Math.abs(this.shadowLight-light)>.026||renderer.light.farDue
   this.probe.capture(renderer,scene,this.full)
   const auto=renderer.shadowMap.autoUpdate
-  renderer.shadowMap.autoUpdate=auto&&shadowDue
-  if(shadowDue){
-   this.shadowTime=t;this.shadowCar.copy(renderer.car.position);this.shadowLight=light
-  }
+  // Shadows are drawn anew for every picture, in every mode, so they never trail behind a car.
   // Tree crowns join the wide map while it is being drawn.
   const wide=renderer.light.farDue;if(wide){renderer.light.farDue=false;crownShadows(true)}
   const reflected=this.mirror.capture(renderer,scene,camera,this.full)

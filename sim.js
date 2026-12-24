@@ -37,11 +37,11 @@ let rescued=false,maxDepth=0
 m.onRescue=()=>{rescued=true}
 for(let j=0;j<390;j++){m.step({gas:1});maxDepth=Math.max(maxDepth,m.depth)}
 assert(!rescued&&m.body.translation().z>100&&maxDepth>.6&&maxDepth<=.695)
-// On full lock an off-roader comes round in a tight circle within about two seconds.
-m.reset(5);coast(90);coast(190,{gas:1,turn:1})
+// On full lock an off-roader comes round in a tight circle: most of a quarter turn in a second and a half.
+m.reset(5);coast(90);coast(133,{gas:1,turn:1})
 let f=V(1,0,0).applyQuaternion(m.body.rotation())
 let degrees=(Math.atan2(-f.z,f.x)*180/PI+360)%360
-assert(degrees>82&&degrees<215,'turned '+degrees)
+assert(degrees>68&&degrees<215,'turned '+degrees)
 let put=V(1,.7,8.52)
 rig.car.position.copy(put);rig.car.quaternion.identity()
 field.tick(rig.car,true,1)
