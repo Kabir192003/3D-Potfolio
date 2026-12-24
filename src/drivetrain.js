@@ -7,7 +7,8 @@ const C=1.45,B=Math.tan(PI/2/C)
 const curve=s=>sin(C*atan(B*s))
 const SUB=4,CREEP=2.6
 export class Drivetrain{
- constructor(spec){this.spec=spec;this.reset()}
+ // manual: the driver picks the forward gears, see change().
+ constructor(spec){this.spec=spec;this.manual=false;this.reset()}
  reset(speed=0){
   this.wheel=[0,0,0,0].map(()=>speed/this.spec.tyre)
   this.gear=1;this.rpm=this.spec.idle;this.shifting=this.hold=0;this.air=0;this.ease=0;this.throttle=this.pedal=0
@@ -21,10 +22,22 @@ export class Drivetrain{
  ratio(k=this.gear){const c=this.spec;return k<0?-c.reverse*c.final:c.gears[k-1]*c.final}
  // Pull at the wheels in a given gear, used to choose the best one.
  pull(k,axle){const r=this.ratio(k),rpm=abs(axle*r)*RPM;return rpm>this.spec.redline?0:this.torqueAt(max(rpm,this.spec.idle*1.6))*r}
+ // One gear up or down by hand. Returns why not when the gearbox refuses: a gear that would
+ // spin the engine past its red line at this speed stays out.
+ change(way,speed=0){
+  const c=this.spec,k=this.gear+way
+  if(this.gear<0||k<1)return 'low'
+  if(k>c.gears.length)return 'top'
+  if(way<0&&max(speed,0)/c.tyre*this.ratio(k)*RPM>c.redline*1.02)return 'fast'
+  this.gear=k;this.shifting=way>0?c.shift:min(.09,c.shift*.6);this.hold=0;this.down=way<0
+  return ''
+ }
  shiftGear(dt,speed,axle,gas,reverse,braking=0){
   const c=this.spec;this.hold-=dt;this.shifting=max(0,this.shifting-dt)
   if(reverse){if(speed<.8)this.gear=-1;return}
   if(this.gear<0){this.gear=1;return}
+  // By hand the gear stays as chosen. Only at a stop does first go in by itself.
+  if(this.manual){if(abs(speed)<.4&&gas<.05&&this.gear>1)this.gear=1;return}
   if(this.shifting>0||this.hold>0)return
   const road=max(speed,0)/c.tyre,rpm=road*this.ratio()*RPM
   // A lifted throttle keeps the gear, so the next press answers at once. Only a

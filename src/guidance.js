@@ -151,7 +151,7 @@ export class Guidance{
  draw(c,pos,car,backing,plan,dest,zoom=0,speed=0,extra={}){
   const q=car.quaternion
   const heading=atan2(2*(q.x*q.z-q.w*q.y),1-2*(q.y*q.y+q.z*q.z))
-  const angle=-PI/2-heading,scale=220/views[zoom],cx=110,cy=dest?137:122
+  const angle=-PI/2-heading,scale=220/views[zoom],cx=110,cy=extra.bare?110:dest?137:122
   const dx=dest?dest.x-pos.x:0,dz=dest?dest.z-pos.z:0
   const sx=(dx*cos(angle)-dz*sin(angle))*scale,sy=(dx*sin(angle)+dz*cos(angle))*scale
   const info={remaining:hypot(dx,dz),offset:0,progress:0}
@@ -198,6 +198,7 @@ export class Guidance{
    c.setLineDash([6/scale,5/scale]);stroke(c,amber,3/scale)
   }
   c.restore()
+  // bare: the small round map shows roads, route and flag, no lettering.
   if(dest){
    // A checkered flag marks the actual destination. A rim arrow is bearing only.
    const k=min(1,94/max(abs(sx),.001),sy<0?85/-sy:43/max(sy,.001))
@@ -209,10 +210,11 @@ export class Guidance{
     c.beginPath();c.moveTo(0,-9);c.lineTo(7,5);c.lineTo(-7,5);c.closePath()
     stroke(c,ink,3);c.fillStyle=amber;c.fill();c.restore()
    }
-   if(routed)instruction(c,this.path,pos,info,heading,abs(speed),dest.gate)
+   if(extra.bare);else if(routed)instruction(c,this.path,pos,info,heading,abs(speed),dest.gate)
    else maneuver(c,'Off-road',info.remaining,atan2(sx,-sy))
-   badge(c,124,187,88,25,9);target(c,137,199,dest.gate);label(c,distance(info.remaining),204,200,12,mint,'right')
+   if(!extra.bare){badge(c,124,187,88,25,9);target(c,137,199,dest.gate);label(c,distance(info.remaining),204,200,12,mint,'right')}
   }
+  if(!extra.bare){
   c.save();c.translate(21,dest?61:21)
   circle(c,0,0,12,ink);label(c,'N',0,.5,10,paper,'center')
   c.rotate(angle);c.beginPath();c.moveTo(-4,-9);c.lineTo(0,-15);c.lineTo(4,-9)
@@ -221,6 +223,7 @@ export class Guidance{
   badge(c,8,187,86,25,9)
   c.beginPath();c.moveTo(16,197);c.lineTo(16,202);c.lineTo(16+width,202);c.lineTo(16+width,197)
   stroke(c,paper,1.7);label(c,distance(metres),86,200,10.5,paper,'right')
+  }
   // The truck is always upright. Its signed heading rotates the map.
   circle(c,cx,cy,15,'#09242f60')
   c.beginPath();c.moveTo(cx,cy-13);c.lineTo(cx+9,cy+9);c.lineTo(cx,cy+5);c.lineTo(cx-9,cy+9);c.closePath()

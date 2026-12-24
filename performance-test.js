@@ -29,7 +29,8 @@ export const published={
  s65:{hundred:[4.1,.07],quarter:[12,.04],trap:[122,.05],top:[300,.02]}
 }
 // The game brakes and corners harder than the road tests by a set amount (feel in cars.js), on purpose.
-for(const g of Object.values(published)){if(g.stop)g.stop[1]/=feel.halt;if(g.pad)g.pad[0]*=feel.corner}
+// A stop takes in the time the brakes need to build up, so it shortens by less than the bite grows.
+for(const g of Object.values(published)){if(g.stop)g.stop[1]/=1+(feel.halt-1)*.72;if(g.pad)g.pad[0]*=feel.corner}
 const m=new Motor(),MPH=.44704
 m.pad='pad'
 // The pad is short, so the car is carried back while its motion continues.

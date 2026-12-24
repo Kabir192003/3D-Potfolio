@@ -5,20 +5,20 @@ export const star=on=>'<svg viewBox="0 0 24 24"'+(on?' class="on"':'')+'><path d
 export const stars=n=>'<span class="stars" role="img" aria-label="'+n+' of 3 stars">'+[0,1,2].map(i=>star(i<n)).join('')+'</span>'
 export const credits=n=>round(n).toLocaleString('en-GB')+' CR'
 export const nth=n=>n+'<sup>'+(n===1?'st':n===2?'nd':n===3?'rd':'th')+'</sup>'
-const icon={menu:'M4 6h16M4 12h16M4 18h16',map:'M2 5l6-3 8 3 6-3v17l-6 3-8-3-6 3zM8 2v17m8 3V5',garage:'M3 21V9l9-5 9 5v12M7 21v-8h10v8M7 17h10',music:'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'}
+const icon={menu:'M4 6h16M4 12h16M4 18h16',map:'M2 5l6-3 8 3 6-3v17l-6 3-8-3-6 3zM8 2v17m8 3V5',garage:'M3 21V9l9-5 9 5v12M7 21v-8h10v8M7 17h10',music:'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',less:'M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5',more:'M9 4H4v5m16 0V4h-5M4 15v5h5m6 0h5v-5'}
 export const symbol=(d,c='')=>'<svg viewBox="0 0 24 24" aria-hidden="true" class="'+c+'"><path d="'+d+'"/></svg>'
 const html=`<div id="racebox" hidden><div id="place" class="num"></div><dl><div id="lapbox"><dt>Lap</dt><dd id="lap"></dd></div><div><dt id="gateName">Checkpoint</dt><dd id="gate"></dd></div><div><dt>Time</dt><dd id="clock"></dd></div></dl><ol id="board"></ol></div>
 <div id="chain" hidden><div class="total num"></div><div class="what"></div><div class="time"><i></i></div></div>
 <div id="live" hidden><span></span><b class="num"></b><i></i></div>
 <div id="banner" role="status" hidden></div><div id="notice" role="status" hidden></div>
 <button id="race" hidden><span id="bearing">↑</span><span id="timer"></span> ×</button>
-<div id="corner"><button class="chip" id="career" title="Driver"><span id="rank"></span><em id="cash"></em><i class="xp"></i></button><button class="icon" id="sound" aria-label="Play music" aria-pressed="false" title="Music (N)">${symbol(icon.music)}</button><button class="icon" id="map" aria-label="Map" title="Map (M)">${symbol(icon.map)}</button><button class="icon" id="garage" aria-label="Garage" title="Garage (G)">${symbol(icon.garage)}</button><button class="icon" id="help" aria-label="Menu" title="Menu (Esc)">${symbol(icon.menu)}</button></div>
+<div id="corner"><button class="chip" id="career" title="Driver"><span id="rank"></span><em id="cash"></em><i class="xp"></i></button><button class="icon" id="sound" aria-label="Play music" aria-pressed="false" title="Music (N)">${symbol(icon.music)}</button><button class="icon" id="lean"></button><button class="icon" id="map" aria-label="Map" title="Map (M)">${symbol(icon.map)}</button><button class="icon" id="garage" aria-label="Garage" title="Garage (G)">${symbol(icon.garage)}</button><button class="icon" id="help" aria-label="Menu" title="Menu (Esc)">${symbol(icon.menu)}</button></div>
 <div id="toasts" role="status"></div><div id="fps" hidden></div>
 <div id="ridgeNav" hidden><canvas id="navigator" width="300" height="152" aria-label="Local trail map"></canvas><div id="terrain"></div></div>
 <div id="sink" role="status" hidden>Sinking<i></i></div><button id="recovery" hidden>Recover +5s</button><button id="prompt" hidden></button>
 <canvas id="mini" width="480" height="480" aria-label="Mini-map. Click to change zoom"></canvas><button id="dest" hidden></button>
 <div id="lamps"><span data-lamp="hand">Handbrake</span><span data-lamp="tc">Traction</span><span data-lamp="high">High beam</span></div>
-<div id="gauge"><svg viewBox="0 0 250 226" aria-hidden="true"><path id="tachBack"/><path id="tachRed"/><path id="tach"/><g id="ticks"></g></svg><div class="read"><b id="digits" class="num">0</b><small id="unit">km/h</small></div><b id="gear">N</b></div>
+<div id="gauge"><svg viewBox="0 0 250 226" aria-hidden="true"><path id="tachBack"/><path id="tachRed"/><path id="tach"/><g id="ticks"></g></svg><div class="read"><b id="digits" class="num">0</b><small id="unit">km/h</small></div><b id="gear">N</b><div id="revs"><i></i></div></div>
 <div id="rewind" hidden><b class="big">${symbol('M11 5v14L2 12zM21 5v14l-9-7z')}Rewind</b></div>`
 const CX=125,CY=122,R=104,FROM=-128,SWEEP=256
 const at=(r,deg)=>{const a=deg*PI/180;return (CX+r*sin(a)).toFixed(2)+' '+(CY-r*cos(a)).toFixed(2)}
@@ -30,11 +30,17 @@ export class Hud{
   this.$('#tachBack').setAttribute('d',arc(R,FROM,FROM+SWEEP));this.$('#tachBack').setAttribute('style','stroke:#0d141ab8;stroke-width:15;fill:none')
   this.$('#tach').setAttribute('style','stroke-width:9;fill:none');this.$('#tachRed').setAttribute('style','stroke:#ff542766;stroke-width:9;fill:none')
  }
+ // Minimal: a small round map, the speed and a thin bar of revs (and the gear, when changing by hand).
+ slim(on){
+  this.bare=on;this.root.classList.toggle('slim',on);const b=this.$('#lean'),t=on?'Full display (U)':'Minimise display (U)'
+  b.innerHTML=symbol(on?icon.more:icon.less);b.title=t;b.setAttribute('aria-label',t);b.setAttribute('aria-pressed',on)
+ }
  text(sel,v){if(this.last[sel]!==v){this.last[sel]=v;this.$(sel).textContent=v}}
  // A dial for this car: rev numbers in thousands and its own red line.
  fit(c){
   this.top=Math.ceil((c.redline+300)/1000)*1000;this.redline=c.redline;const turn=r=>FROM+SWEEP*r/this.top
   this.$('#tachRed').setAttribute('d',arc(R,turn(c.redline*.955),FROM+SWEEP))
+  this.$('#revs').style.setProperty('--red',(c.redline*.955/this.top*100).toFixed(1)+'%')
   let s='';for(let r=0;r<=this.top;r+=500){const a=turn(r),big=r%1000===0,p=at(big?82:0,a).split(' ');s+=`<path d="M${at(R-9,a)}L${at(R-(big?17:13),a)}" stroke="${r>=c.redline*.955?'#ff7a55':'#ffffffb5'}" stroke-width="${big?2.4:1.2}"/>`;if(big)s+=`<text x="${p[0]}" y="${+p[1]+3.5}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#c9d3d9" font-family="Text,Arial">${r/1000}</text>`}
   this.$('#ticks').innerHTML=s
  }
@@ -42,7 +48,8 @@ export class Hud{
   const d=m.drive,v=speed*3.6,rev=min(d.rpm,this.top),hot=d.rpm>this.redline*.955
   this.text('#digits',String(round(this.miles?v*.621371:v)));this.text('#gear',d.gear<0?'R':speed<.4&&!m.throttle?'N':m.spec.electric?'D':String(d.gear))
   const a=round((FROM+SWEEP*max(.004,rev/this.top))*2)/2
-  if(this.last.rev!==a||this.last.hot!==hot){this.last.rev=a;this.last.hot=hot;const t=this.$('#tach');t.setAttribute('d',arc(R,FROM,a));t.style.stroke=hot?'#ff5427':'#f2f5f6';this.$('#gauge').classList.toggle('red',hot)}
+  if(this.last.rev!==a||this.last.hot!==hot){this.last.rev=a;this.last.hot=hot;const t=this.$('#tach');t.setAttribute('d',arc(R,FROM,a));t.style.stroke=hot?'#ff5427':'#f2f5f6';this.$('#revs i').style.transform='scaleX('+min(1,rev/this.top).toFixed(3)+')';this.$('#gauge').classList.toggle('red',hot)}
+  if(this.last.manual!==d.manual){this.last.manual=d.manual;this.$('#gauge').classList.toggle('manual',d.manual)}
   const lamp=(k,on)=>{if(this.last[k]!==on){this.last[k]=on;this.$('[data-lamp='+k+']').classList.toggle('on',on)}}
   lamp('hand',!!hand);lamp('tc',m.ground&&m.sliding>.12&&speed>1);lamp('high',high)
  }

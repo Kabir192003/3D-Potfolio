@@ -132,7 +132,7 @@ async function start(){
  let stamp=performance.now(),acc=0,t=0,idle=0,moved=false,near=0,snap=true,pressed=false,kick=0
  let tabNav=false,filteredZoom=1,blend=null,shift=0
  const any=(...k)=>k.some(x=>keys.has(x))
- const input=()=>({gas:+any('KeyW','ArrowUp')-any('KeyS','ArrowDown')||padState.gas,turn:+any('KeyA','ArrowLeft')-any('KeyD','ArrowRight')||padState.turn,brake:padState.brake||any('Space','KeyB','ControlLeft'),boost:padState.boost||any('ShiftLeft','ShiftRight'),jump:pressed})
+ const input=()=>({gas:+any('KeyW','ArrowUp')-any('KeyS','ArrowDown')||padState.gas,turn:+any('KeyA','ArrowLeft')-any('KeyD','ArrowRight')||padState.turn,brake:padState.brake||any('Space','KeyB','ControlLeft'),boost:(motor.manual?padState.sport:padState.boost)||any('ShiftLeft','ShiftRight'),jump:pressed})
  function clear(){keys.clear();pressed=false;pointers.clear()}
  // Fresh start for everything that remembers the last few moments of the drive.
  function settle(){career.reset();play.skills.reset();play.rewind.clear();clear();practice=null;acc=0;lap.stop();run.stop();meadow.prev=null;fx.clear();snap=true;kick=0;blend=null}
@@ -234,7 +234,7 @@ async function start(){
    else if(!plan||(!trip.rally?.line&&time-planT>.66&&(!plan.connected||info?.offset>10))){plan=planRoute(pos.x,pos.z,dest.x,dest.z);planT=time}
   }
   const hex=c=>'#'+c.toString(16).padStart(6,'0')
-  info=guide.draw(mctx,pos,rig.car,backing,plan,dest,miniZoom,abs(motor.speed),r.active?{track:r.track,i:r.player.i,gate:r.finished?null:r.gate,cars:r.rivals.map(q=>({x:q.pose.x,z:q.pose.z,colour:hex(q.colour)}))}:{icons:play.icons})
+  info=guide.draw(mctx,pos,rig.car,backing,plan,dest,miniZoom,abs(motor.speed),r.active?{bare:hud.bare,track:r.track,i:r.player.i,gate:r.finished?null:r.gate,cars:r.rivals.map(q=>({x:q.pose.x,z:q.pose.z,colour:hex(q.colour)}))}:{icons:play.icons,bare:hud.bare})
   if(!dest)return
   const metres=Math.round(info.remaining),text=dest.name+', '+(metres>=1000?(metres/1000).toFixed(1)+' km':metres+' m')+(plan.connected?'':', off-road')
   if(text!==destText){destText=text;destEl.textContent=text+'  ×'}
@@ -243,12 +243,26 @@ async function start(){
  light.beam=beams.some(b=>b[0]===play.options.beam)?play.options.beam:'normal'
  const lighting=new Lighting($('#hud'),{get:()=>light.beam,set:setBeam,click:()=>sound.move()})
 
+ // ---- gearbox and display ----
+ const setManual=v=>{motor.byHand(v);play.options.manual=!!v;play.save()}
+ const setSlim=v=>{hud.slim(!!v);play.options.slim=!!v;lastMap=-2;play.save()}
+ motor.byHand(play.options.manual);hud.slim(!!play.options.slim)
+ $('#lean').onclick=()=>{setSlim(!hud.bare);sound.move();document.activeElement?.blur?.()}
+ function gearbox(){
+  setManual(!motor.manual);sound.move()
+  note(!motor.manual?'Automatic gearbox':motor.spec.gears.length<2?'Manual gearbox. This car has a single gear':'Manual gearbox. '+(document.body.classList.contains('pad')?label('RB')+' shifts up, '+label('LB')+' down':'E shifts up, X down'))
+ }
+ // A refused gear is felt in the hand rather than read.
+ function changeGear(way){if(motor.manual&&motor.spec.gears.length>1&&motor.drive.change(way,motor.speed)==='fast'){pad.pulse(.3,70);note('Too fast for that gear')}}
+
  // ---- quick controls ----
  const daytimes=[['Cycle','auto'],['Day','day'],['Dusk','dusk'],['Night','night']],volumes=[['Off',0],['Quiet',.4],['Normal',.75],['Loud',1]]
  const quick=new Quick($('#hud'),[
   {name:'Time of day',list:()=>daytimes,get:()=>play.options.light,set:v=>game.set('light',v),off:()=>play.race.active&&'Set by the race'},
   {name:'Camera',list:()=>[['Chase',1],['Orbit',0],['Overview',2]],get:()=>view,set:v=>game.set('view',v)},
   {name:'Driving line',list:()=>[['Full','full'],['Braking','braking'],['Off','off']],get:()=>play.options.line,set:v=>game.set('line',v)},
+  {name:'Gearbox',list:()=>[['Automatic',''],['Manual','1']],get:()=>motor.manual?'1':'',set:setManual},
+  {name:'Display',list:()=>[['Full',''],['Minimal','1']],get:()=>hud.bare?'1':'',set:setSlim},
   {name:'Engine',list:()=>volumes,get:()=>volumes.reduce((a,b)=>abs(b[1]-sound.level.engine)<abs(a[1]-sound.level.engine)?b:a)[1],set:v=>{sound.level.engine=v;sound.save()}},
   {name:'Music',list:()=>[['Off',false],['On',true]],get:()=>!!music.active,set:()=>toggle()},
   {name:'Headlamps',list:()=>beams.map(b=>[b[1],b[0]]),get:()=>light.beam,set:setBeam},
@@ -298,6 +312,8 @@ async function start(){
    if(k==='level')play.options.level=+v
    if(k==='line')play.options.line=v
    if(k==='miles'){play.options.miles=!!v;hud.miles=!!v;$('#unit').textContent=v?'mph':'km/h'}
+   if(k==='manual')setManual(v)
+   if(k==='slim')setSlim(v)
    if(k==='light'){play.options.light=v;if(!play.race.active)light.mode=v}
    if(k==='view'){view=+v;prefs.save(view);snap=true;zoom=1;elevation=.583;resize()}
    if(k==='quality'){quality=v!=='low';budget.tier=0;rapid=v==='rapid';top=rapid||v==='max';ultra=top||v==='ultra';try{localStorage.setItem('coastal.graphics.v1',v)}catch{}resize()}
@@ -408,6 +424,10 @@ async function start(){
   if(k.startsWith('Arrow')||k==='Space')e.preventDefault()
   keys.add(k);if(e.repeat)return
   if(quick.key(k))return
+  if(k==='KeyQ')gearbox()
+  if(k==='KeyE'||k==='Period')changeGear(1)
+  if(k==='KeyX'||k==='Comma')changeGear(-1)
+  if(k==='KeyU')setSlim(!hud.bare)
   if(k==='KeyJ')pressed=true
   if(k==='KeyR')resetCar()
   if(k==='KeyC'&&view===1){rear.reset();rear.save();snap=true}
@@ -477,13 +497,15 @@ async function start(){
    if(action==='back'||action==='menu')menu.back()
    return
   }
+  if(action==='down'&&!quick.open)return music.horn()
   if(way)return quick.pad(action)
   if(action==='menu')open('home')
   if(action==='map')open('map')
   if(action==='accept'&&motor.stuck)return resetCar()
-  if(action==='accept'&&!prompt.hidden)enterPrompt()
-  if(action==='jump')pressed=true
-  if(action==='horn')music.horn()
+  if(action==='accept')return prompt.hidden?gearbox():enterPrompt()
+  // Shifting by hand takes both shoulder buttons. Sport mode and the horn move over for it.
+  if(motor.manual){if(action==='boost'||action==='horn')changeGear(action==='boost'?1:-1)}
+  else{if(action==='jump')pressed=true;if(action==='horn')music.horn()}
   if(action==='music')toggle()
   if(view===1&&action==='centre'){rear.reset();rear.save();snap=true}
   if(view===0&&action==='centre'){elevation=.583;angle=0;zoom=1}

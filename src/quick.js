@@ -1,5 +1,5 @@
 // Quick controls: a small panel beside the road for what a driver changes on the move.
-// It stays out of sight until its button, Q or up on the gamepad opens it. Then number keys work
+// It stays out of sight until its button, O or up on the gamepad opens it. Then number keys work
 // too. The same button, a click anywhere else, a menu or four quiet seconds close it again.
 const icon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h3m5 0h8M15.5 4.5v5M9.5 14.5v5"/></svg>'
 export class Quick{
@@ -7,8 +7,8 @@ export class Quick{
  constructor(root,rows,{click=()=>{}}={}){
   this.rows=rows;this.click=click;this.at=0
   const el=this.el=document.createElement('section');el.id='quick';el.hidden=true;el.setAttribute('aria-label','Quick controls')
-  el.innerHTML='<h3>Quick controls <kbd>Q</kbd></h3>'+rows.map((r,i)=>'<div class="q" data-row="'+i+'"><kbd>'+(i+1)+'</kbd><span>'+r.name+'</span><button data-way="-1" tabindex="-1" aria-label="'+r.name+', previous">‹</button><b role="status"></b><button data-way="1" tabindex="-1" aria-label="'+r.name+', next">›</button></div>').join('')
-  const b=this.button=document.createElement('button');b.className='icon';b.title='Quick controls (Q)';b.setAttribute('aria-label','Quick controls');b.innerHTML=icon
+  el.innerHTML='<h3>Quick controls <kbd>O</kbd></h3>'+rows.map((r,i)=>'<div class="q" data-row="'+i+'"><kbd>'+(i+1)+'</kbd><span>'+r.name+'</span><button data-way="-1" tabindex="-1" aria-label="'+r.name+', previous">‹</button><b role="status"></b><button data-way="1" tabindex="-1" aria-label="'+r.name+', next">›</button></div>').join('')
+  const b=this.button=document.createElement('button');b.className='icon';b.title='Quick controls (O)';b.setAttribute('aria-label','Quick controls');b.innerHTML=icon
   root.append(el);root.querySelector('#corner').insertBefore(b,root.querySelector('#sound'));b.onclick=()=>this.toggle()
   el.onclick=e=>{const row=e.target.closest('[data-row]');if(!row)return;this.at=+row.dataset.row;this.change(+(e.target.closest('[data-way]')?.dataset.way||1));document.activeElement?.blur?.()}
   el.onpointermove=()=>this.stay()
@@ -32,7 +32,7 @@ export class Quick{
  }
  // Keys while driving. Returns whether the key was used.
  key(k){
-  if(k==='KeyQ'){this.toggle();return true}
+  if(k==='KeyO'){this.toggle();return true}
   const n=this.open&&/^(?:Digit|Numpad)([1-9])$/.exec(k)?.[1];if(!n||n>this.rows.length)return false
   this.change(1,n-1);return true
  }

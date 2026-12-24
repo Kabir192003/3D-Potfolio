@@ -56,7 +56,7 @@ export class Motor{
  setCar(id,first=false,spec=null){
  // A tuned spec has the same shape as the factory one. Lowering drops the body over its wheels.
  const c=this.spec=spec||cars[id]||cars.highland,b=this.body,[long,wide,tall]=c.size
- this.car=cars[id]?id:'highland';this.rest=REST-(c.lower||0);this.drive=new Drivetrain(c)
+ this.car=cars[id]?id:'highland';this.rest=REST-(c.lower||0);this.drive=new Drivetrain(c);this.drive.manual=!!this.manual
  while(b.numColliders())this.world.removeCollider(b.collider(0),false)
  // Heights are measured from the body origin, which rides .8 m above the road.
  const hull=(x,low,high,l,w,r)=>this.world.createCollider(R.ColliderDesc.roundCuboid(l/2-r,(high-low)/2-r,w/2-r,r).setDensity(0).setFriction(.19).setRestitution(.12).setTranslation(x,(high+low)/2-REST,0),b)
@@ -147,6 +147,8 @@ export class Motor{
  this.onStuck?.()
  }
  }
+ // The gearbox in the driver's hands, or back on automatic. It stays so when the car changes.
+ byHand(on){this.manual=this.drive.manual=!!on}
  step({gas=0,turn=0,boost=false,jump=false,brake=false}={}){
  this.remember()
  let b=this.body,vel=V().copy(b.linvel()),p=V().copy(b.translation()),q=b.rotation(),ang=V().copy(b.angvel())

@@ -65,16 +65,20 @@ To use an Xbox or PlayStation controller, focus the game and press a button. The
 | Accelerate | Up or W | RT / R2 |
 | Brake, then reverse | Down or S | LT / L2 |
 | Handbrake | Space or B | B / Circle |
-| Sport mode and launch control | Shift | RB / R1 |
+| Manual or automatic gearbox | Q | A / Cross |
+| Shift up, shift down (manual) | E, X or full stop, comma | RB, LB / R1, L1 |
+| Sport mode and launch control | Shift | RB / R1, in manual X / Square |
 | Rewind (hold) | T | Y / Triangle |
 | Select, start a race | Enter | A / Cross |
-| Jump | J | X / Square |
+| Jump | J | X / Square (automatic) |
 | Back to the road or the last gate | R | |
 | Menu | Esc | Menu / Options |
 | Map | M | View / Share |
 | Garage | G | |
 | Lighting (DRLs only, normal beam, high beam) | L | |
-| Horn | H | LB / L1 |
+| Quick controls | O | D-pad up |
+| Minimise the map and speedometer | U | |
+| Horn | H | D-pad down, in automatic also LB / L1 |
 | Music | N | Press left stick |
 | Look around | Drag, scroll | Right stick |
 | Centre the camera | C | Press right stick |
