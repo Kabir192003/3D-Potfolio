@@ -54,7 +54,7 @@ const pose=`
    }
    transformed.x+=stem.y*(mix(stem.z,2.1-stem.z,h1)*spine(move.x,h2)-spine(move.x,.6));
    transformed.y+=stem.x*move.x*(.24*h3-.12);
-   palmTint=mix(vec3(1.),mix(vec3(.86,.95,.90),vec3(1.16,1.05,.74),h2),step(.5,move.w)*.8);
+   palmTint=mix(vec3(1.),mix(vec3(.80,.92,.92),vec3(1.10,1.02,.78),h2),step(.5,move.w)*.8);
   #endif
   float gust=.6+.4*sin(clockTime*.47+home.x*.031+home.y*.027),t=move.y,free=t*t,far=home.x*.23+home.y*.61;
   transformed.xz+=stem.x*.0085*move.x*move.x*gust*vec2(sin(clockTime*.83+far),.7*sin(clockTime*.67+far*1.3));
@@ -87,8 +87,8 @@ function material(stem){
     float d=dot(n,l.direction);
     r.directDiffuse+=max(0.,d)*l.color*BRDF_Lambert(m.diffuseColor);
     if(palmGloss>0.){
-     float through=max(0.,-d)*.42+.7*pow(max(1e-4,dot(v,-l.direction)),4.);
-     r.directDiffuse+=through*palmThin*l.color*BRDF_Lambert(m.diffuseColor)*vec3(1.25,1.3,.5);
+     float through=max(0.,-d)*.36+.6*pow(max(1e-4,dot(v,-l.direction)),4.);
+     r.directDiffuse+=through*palmThin*(1.-.7*moonlight)*l.color*BRDF_Lambert(m.diffuseColor)*vec3(1.12,1.25,.55);
      float shine=max(0.,dot(n,normalize(v+l.direction)));shine*=shine;shine*=shine;shine*=shine;shine*=shine;
      r.directSpecular+=l.color*shine*shine*palmGloss*max(0.,d);
     }
@@ -103,7 +103,7 @@ function material(stem){
     if(open<.16)discard;
     diffuseColor.a=wood?1.:clamp((open-.44)/max(fwidth(open),.0001)+.5,0.,1.);
     diffuseColor.rgb*=leaf.rgb*palmTint;
-    vec3 tilt=texture(palmSlope,palmUV).rgb;palmThin=wood?0.:tilt.b;palmGloss=wood?0.:.16;
+    vec3 tilt=texture(palmSlope,palmUV).rgb;palmThin=wood?0.:tilt.b;palmGloss=wood?0.:.13/(1.+.8*level);
     if(wood)diffuseColor.rgb*=.35+.65*tilt.b;`)
    .replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
     {
