@@ -7,6 +7,7 @@ import {Branches} from './branches.js'
 import {growPines} from './pines.js'
 import {atlas} from './foliage.js'
 import {air} from './sky.js'
+import {growPalm} from './palms.js'
 
 // Plants of the nine landscapes. Kinds 0-10 are the original countryside set.
 export const PALM=11,FANPALM=12,SAGUARO=13,AGAVE=14,ACACIA=15,MAPLE=16,BIRCH=17,SNOWPINE=18,GIANT=19,
@@ -186,6 +187,7 @@ function broadleaf(g,spec,far,full,merged,cards){
 export function flora(kind,far,full,merged){
  const g=new T.Group(),rnd=random(kind*3571+17),leaves=new Fronds(far)
  const done=(cell=true)=>[merged(g),...(full&&cell&&leaves.ix.length?[leaves.part(kind===LAVENDER||kind===ROSE?flora.low??=frondMaterial():flora.fronds??=frondMaterial())]:[])]
+ if(full&&(kind===PALM||kind===FANPALM||kind===BANANA))return growPalm(kind===PALM?'palm':kind===FANPALM?'fan':'banana',far)
  if(kind===PALM){
   const line=[V(0,-.4,0),V(.10,.7,0),V(.34,2.5,.05),V(.72,4.6,.10),V(1.02,6.35,.12)]
   finish(mesh(g,tube(line,[.33,.225,.165,.14,.125],far?6:10),0x83735f),4)
