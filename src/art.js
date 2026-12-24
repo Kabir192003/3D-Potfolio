@@ -1,4 +1,4 @@
-import {sceneryDetail} from './detail.js'
+import {sceneryDetail,textDetail} from './detail.js'
 import {addGrain,bakeShelter,finish,sceneryMaterial,vehicleFinish} from './materials.js'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -26,6 +26,7 @@ export function label(g,text,x,y,z,w,h,fg='#fff4d8',bg=null,fs=.79){
  ctx.font='800 '+(fs*150)+'px Coast, Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=fg;ctx.fillText(text,cv.width/2,80,cv.width*.98)
  let tx=new T.CanvasTexture(cv);tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=4
  const m=mesh(g,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tx,alphaTest:.3,side:T.DoubleSide}),x,y,z)
+ m.userData.reach=h*(bg?1100:560)
  return m
 }
 const radial=()=>{let c=document.createElement('canvas');c.width=c.height=128;let q=c.getContext('2d'),g=q.createRadialGradient(64,64,0,64,64,64);for(let [n,v] of [[0,1],[.32,.61],[.66,.19],[1,0]])g.addColorStop(n,'rgba(255,255,255,'+v+')');q.fillStyle=g;q.fillRect(0,0,128,128);return new T.CanvasTexture(c)}
@@ -85,7 +86,7 @@ export function bake(root=batch,dest=scene){
  if(base)bakeShelter()
  const material=sceneryMaterial()
  for(let list of chunks.values()){let m=mesh(dest,mergeGeometries(list),material);m.geometry.computeBoundingSphere();if(base)sceneryDetail(m)}
- if(base){let keep=[];root.traverse(m=>{if(m.isMesh&&!m.material.isMeshLambertMaterial)keep.push(m)});for(let m of keep)scene.attach(m);root.clear()}
+ if(base){let keep=[];root.traverse(m=>{if(m.isMesh&&!m.material.isMeshLambertMaterial)keep.push(m)});for(let m of keep){scene.attach(m);if(m.userData.reach)textDetail(m)}root.clear()}
 }
 export function sign(){
  const front=-4.62,g=group(batch,0,0,front)

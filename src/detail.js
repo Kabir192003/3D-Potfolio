@@ -40,7 +40,7 @@ export function seaTile(m,x,z){
  m.geometry.computeBoundingBox()
  waters.push({m,box:m.geometry.boundingBox,cell:Math.round((z-bounds.north)/35)*cols+Math.round((x-bounds.west)/35)})
 }
-const terrain=[],shoreline=[],groves=[],crowns=[],statics=[]
+const terrain=[],shoreline=[],groves=[],crowns=[],statics=[],texts=[]
 // Tiles are kept in squares of 140 m. A square out of reach costs nothing: it is skipped as a whole, by the
 // loop below and by the renderer. Nothing in it moves, so its place is worked out once.
 const SIZE=140,REACH=338,squares=[]
@@ -98,6 +98,11 @@ export function pineDetail(m){
 export function sceneryDetail(m){
  lockTransform(m)
  statics.push({m,center:m.geometry.boundingSphere.center})
+}
+// Lettering on signs, left out where a letter would be smaller than two dots on the screen.
+export function textDetail(m){
+ lockTransform(m)
+ texts.push({m,reach:m.userData.reach,center:m.position})
 }
 export function crownDetail(m){
  lockTransform(m)
@@ -161,6 +166,8 @@ export function updateDetail(camera,focus,tier){
    m.geometry.setDrawRange(0,6*Math.ceil(faces*fraction))
   }
  }
+ const lens=Math.tan(camera.fov*Math.PI/360)/.55
+ for(const {m,reach,center} of texts)m.layers.mask=pos.distanceTo(center)*lens<reach?1:0
  if(changed)tileMask.value.needsUpdate=true
 }
 

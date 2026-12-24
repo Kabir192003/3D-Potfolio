@@ -323,6 +323,7 @@ export function metroView(pos){
   const d=hypot(q.x-pos.x,q.z-pos.z);q.group.visible=d<max(q.reach,q.far||2700)
   if(q.trim)q.trim.visible=d<q.reach+260
   if(q.near)q.near.visible=d<(q.nearReach||q.reach)
+  if(q.whole){q.whole.visible=d>1100;q.base.visible=!q.whole.visible}
  }
  const time=performance.now()/1000;for(const m of moving)if(hypot(m.x-pos.x,m.z-pos.z)<m.reach)m.step(time)
 }

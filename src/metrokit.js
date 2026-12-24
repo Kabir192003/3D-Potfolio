@@ -39,6 +39,8 @@ export class Kit extends Masonry{
    const m=new T.Mesh(h,split?material.parts[i]:material);m.matrixAutoUpdate=false;m.receiveShadow=true
    if(first)first.add(m);else first=m
   }
+  // From afar one draw for the whole block costs less than one for each group of finishes.
+  if(split){const h=new T.BufferGeometry();Object.assign(h.attributes,g.attributes);h.boundingSphere=g.boundingSphere;h.setIndex(piles.flat());free(h.index);first.userData.whole=new T.Mesh(h,material)}
   return first
  }
 }
@@ -362,6 +364,8 @@ export function finish(q,cast=true){
  if(!material)return
  const group=q.group=new T.Group();group.matrixAutoUpdate=false
  for(const k of ['base','trim','near']){if(!q[k].ix.length){q[k]=null;continue}
-  const m=q[k].mesh(material,true);for(const p of [m,...m.children]){p.castShadow=k!=='near'&&cast;p.customDepthMaterial=caster;p.userData.unfaded=true}q[k]=m;group.add(m)}
+  const m=q[k].mesh(material,true);for(const p of [m,...m.children]){p.castShadow=k!=='near'&&cast;p.customDepthMaterial=caster;p.userData.unfaded=true}
+  if(k==='base'){const w=q.whole=m.userData.whole;w.matrixAutoUpdate=w.visible=false;w.receiveShadow=w.userData.unfaded=true;group.add(w)}
+  delete m.userData.whole;q[k]=m;group.add(m)}
  scene.add(group)
 }

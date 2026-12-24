@@ -6,7 +6,7 @@ import {waysides} from './waysides.js'
 import * as T from 'three'
 import {settle,V,height,sampleLand,shore,distance,room,shoulder,solid,sin,cos,TAU,PI,rand,pick,abs,smooth} from './land.js'
 import {districts,roads,outposts,region,outside,mainlandSouth,skylarkBends,cedarRun,reedBanks,southLight,eastBends,oceanRoad} from './mainland.js'
-import {scene,batch,box,cyl,mesh,group,rock,beam,lamp,glow,basic,bake,label,animations,ink,cream,wood,teal,windows,beacons} from './art.js'
+import {scene,batch,box,cyl,mesh,group,rock,beam,lamp,glow,basic,bake,label,compact,animations,ink,cream,wood,teal,windows,beacons} from './art.js'
 import {finish} from './materials.js'
 import {principals} from './villages.js'
 import {growPines} from './pines.js'
@@ -330,6 +330,7 @@ function mill(g,x,y,z,yaw){
   box(blade,oak,1.21,3.94,.07,.092,4.12,.09)
  }
  cyl(rotor,brick,0,0,.16,.43,.69,14).rotation.x=PI/2
+ compact(rotor)
  animations.push(t=>{rotor.rotation.z=t*.39})
 }
 function watch(g){

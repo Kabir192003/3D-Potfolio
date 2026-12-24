@@ -29,7 +29,7 @@ export class Warmer{
  draw(objects,shadows,...targets){
   const {renderer,stage,scene}=this,auto=renderer.shadowMap.autoUpdate,old=renderer.getRenderTarget(),kept=[],ranges=new Map()
   for(const o of objects){
-   kept.push([o,o.visible,o.frustumCulled,o.count,o.castShadow,o.children]);o.visible=true;o.frustumCulled=false;o.children=[]
+   kept.push([o,o.visible,o.frustumCulled,o.count,o.castShadow,o.children,o.layers.mask]);o.layers.mask||=1;o.visible=true;o.frustumCulled=false;o.children=[]
    if(o.isInstancedMesh)o.count=1
    if(shadows&&o.isMesh&&!o.material.transparent&&!o.material.isMeshBasicMaterial)o.castShadow=true
    if(o.geometry&&!ranges.has(o.geometry)){ranges.set(o.geometry,o.geometry.drawRange);o.geometry.drawRange=tiny}
@@ -40,7 +40,7 @@ export class Warmer{
    renderer.shadowMap.autoUpdate=shadows;if(shadows&&far)far.shadow.needsUpdate=true
    renderer.setRenderTarget(t,face);renderer.render(stage,this.eye);shadows=false
   }}finally{
-   for(const [o,v,f,n,c,k] of kept){o.visible=v;o.frustumCulled=f;o.castShadow=c;o.children=k;if(o.isInstancedMesh)o.count=n}
+   for(const [o,v,f,n,c,k,l] of kept){o.layers.mask=l;o.visible=v;o.frustumCulled=f;o.castShadow=c;o.children=k;if(o.isInstancedMesh)o.count=n}
    for(const [g,r] of ranges)g.drawRange=r
    stage.children=[];renderer.shadowMap.autoUpdate=auto;renderer.setRenderTarget(old)
   }
