@@ -4,7 +4,7 @@ import {V,height,stops,track,hypot,PI,clamp,tide,bridges,green,solids,roadHeight
 import {Quaternion,PerspectiveCamera,Matrix4,Vector3,Vector4,Box3} from 'three'
 import {reflectCamera,seaPane} from './src/water.js'
 import assert from 'node:assert/strict'
-global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){}})})}
+global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){},save(){},restore(){},translate(){},scale(){},strokeRect(){},strokeText(){}})})}
 await ready
 buildWorld()
 let m=new Motor(),b=m.body

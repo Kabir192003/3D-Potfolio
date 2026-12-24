@@ -3,7 +3,7 @@ import {Motor,dt,ready} from './src/motor.js'
 import {StageRun,stages,sector,point,nearest,trailStop,length} from './src/trail.js'
 import {V,clamp} from './src/land.js'
 import assert from 'node:assert/strict'
-global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){}})})}
+global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){},save(){},restore(){},translate(){},scale(){},strokeRect(){},strokeText(){}})})}
 await ready
 buildWorld()
 const m=new Motor(),race=new StageRun(),seen=new Set()

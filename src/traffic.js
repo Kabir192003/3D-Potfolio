@@ -203,7 +203,7 @@ export class Traffic{
     spot.set(c.ox+(c.x-c.ox)*k,c.oy+(c.y-c.oy)*k+.01,c.oz+(c.z-c.oz)*k)
     euler.set(c.olean+(c.lean-c.olean)*k,c.oyaw+wrap(c.yaw-c.oyaw)*k,c.otilt+(c.tilt+c.dive-c.otilt)*k);spin.setFromEuler(euler)
    }
-   state.spin=c.ospin+(c.spin-c.ospin)*k;state.steer=c.osteer+(c.steer-c.osteer)*k;state.brake=c.loose||c.slow>0?1:0;crowd.put(c.v.id,spot.x,spot.y,spot.z,spin,c.colour,state)
+   state.plate=c.n;state.spin=c.ospin+(c.spin-c.ospin)*k;state.steer=c.osteer+(c.steer-c.osteer)*k;state.brake=c.loose||c.slow>0?1:0;crowd.put(c.v.id,spot.x,spot.y,spot.z,spin,c.colour,state)
   }
  }
 }

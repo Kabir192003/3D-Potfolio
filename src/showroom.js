@@ -113,7 +113,7 @@ export class Showroom{
   const high=height/(2*d*Math.tan(camera.fov*PI/360)),across=(L*abs(sin(a))+W*abs(cos(a)))*high,fits=!this.free?1:whole.has(this.shot)?max(.45,min(1.25,this.free*width*.94/across,this.tall*height*.8/(2.1*high))):max(.75,min(1,this.free*1.55))
   camera.zoom+=((fits-camera.zoom)*(this.fitted?1-exp(-5*dt):1));this.fitted=true
   camera.setViewOffset(width,height,-this.left*width/2,this.rise*height/2,width,height);camera.lookAt(x,y,z);camera.updateProjectionMatrix();camera.updateMatrixWorld()
-  probe.value=this.eye.renderTarget.texture;hasProbe.value=true;mirrorSpace.probeAt.value.copy(this.eye.position);mirrorSpace.floorY.value=0;mirrorSpace.room.value.set(X,H,Z,1);air.moonlight.value=.55;air.radiance.value.setRGB(.4,.4,.42)
+  probe.value=this.eye.renderTarget.texture;hasProbe.value=true;mirrorSpace.probeAt.value.copy(this.eye.position);mirrorSpace.floorY.value=0;mirrorSpace.sharp.value=0;mirrorSpace.room.value.set(X,H,Z,1);air.moonlight.value=.55;air.radiance.value.setRGB(.4,.4,.42)
  }
  // A picture of the car that is out, on nothing, in the light of this room: three quarters from the front and as
  // wide as the frame, whatever the car. Gives a canvas.

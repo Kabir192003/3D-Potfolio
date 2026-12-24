@@ -17,7 +17,7 @@ import {metro} from './src/metromap.js'
 const store=new Map();globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v))}
 const {hypot,cos,sin,atan2,min,max,abs,PI}=Math
 const only=process.argv[2]
-global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){}})})}
+global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){},save(){},restore(){},translate(){},scale(){},strokeRect(){},strokeText(){}})})}
 await ready;buildWorld()
 const motor=new Motor('highland')
 // Steers at a point on the line ahead and brakes for what is coming.

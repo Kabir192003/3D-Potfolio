@@ -6,6 +6,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {FontLoader} from 'three/addons/loaders/FontLoader.js'
 import {TextGeometry} from 'three/addons/geometries/TextGeometry.js'
 import letters from 'three/examples/fonts/helvetiker_bold.typeface.json' with {type:'json'}
+import {plate} from './plates.js'
 import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,solid,props,settle} from './land.js'
 import {wheelPositions,axle,extension,size,gauge,tread,seat,radius} from './motor.js'
 export const scene=new T.Scene(),batch=new T.Group(),animations=[],lights=[],windows=[],beacons=[V(-11.15,4.92,-4.249)],ink=0x20343c,red=0xff4121,cream=0xe9e0c9,wood=0x8a6647,teal=0x12514e
@@ -94,7 +95,7 @@ export function sign(){
  box(g,wood,0,1.18,0,14.75,.12,1.04)
  for(let s of [-1,1])for(let i=0;i<3;i++)box(g,0xffb52b,s*(5.68+i*.35),.63,.43,.167,.45,.06).rotation.z=-.42
  label(g,'H I G H L A N D   E X P E D I T I O N',0,.64,.44,10.6,.89)
- let geo=new TextGeometry('COASTAL DRIVE',{font,size:2,depth:.48,curveSegments:6,bevelEnabled:true,bevelSize:.026,bevelThickness:.03,bevelSegments:2})
+ let geo=new TextGeometry('DOWNTOWN DRIVE',{font,size:2,depth:.48,curveSegments:6,bevelEnabled:true,bevelSize:.026,bevelThickness:.03,bevelSegments:2})
  geo.computeBoundingBox();let size=geo.boundingBox.getSize(V())
  let title=mesh(scene,geo,[new T.MeshStandardMaterial({color:0xfff3d9,roughness:.48,emissive:0x493d2d}),mat(0xe46535)],-7.17,1.255,front-.22);title.scale.set(14.34/size.x,2.34/size.y,1)
  solid(0,0,front,14.5,3.54,.9)
@@ -363,7 +364,7 @@ export function buildCar(){
  coach(nose,alloy,2.211,.107,0,.212,.242,.976,.048)
  box(nose,rubber,2.32,.109,0,.024,.155,.699)
  for(let i=-4;i<=4;i++)box(nose,0xac9f8c,2.338,.109,.068*i,.026,.116,.039)
- label(rear,'CD 19',-2.281,.119,0,.608,.197,'#191a26','#ffb438').rotation.y=-PI/2
+ {const p=plate(rear,'highland',.608,.16,true);p.position.set(-2.281,.119,0);p.rotation.y=-PI/2}
  const whip=group(chassis,-1.556-extension,1.831,-.8)
  cyl(whip,rubber,0,.395,0,.018,.79,6)
  cyl(whip,brass,0,.82,0,.028,.091,6)

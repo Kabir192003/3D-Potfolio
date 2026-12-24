@@ -6,7 +6,7 @@ import {buildWorld} from './src/world.js'
 import {Motor,ready} from './src/motor.js'
 import {groundBelow,height} from './src/land.js'
 import {arches,decks} from './src/metromap.js'
-global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){}})})}
+global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){},save(){},restore(){},translate(){},scale(){},strokeRect(){},strokeText(){}})})}
 buildWorld();await ready
 const {hypot,ceil,abs}=Math,motor=new Motor('highland'),point=([x,z])=>({x,z}),bad=[];let probes=0
 for(const [n,line] of [...arches.map(a=>[...a.spur,...a.deck].map(point)),...decks.map(d=>d.line)].entries())for(const side of [-3.8,-1.9,0,1.9,3.8]){

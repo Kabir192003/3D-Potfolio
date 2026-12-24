@@ -7,6 +7,7 @@ import {unpack} from './bodies.js'
 import {cars} from './cars.js'
 import {sight} from './detail.js'
 import {units,parted} from './lamps.js'
+import {Plates} from './plates.js'
 
 const REST=.8,CLOSE=78,REACH=430,{hypot,max,min,PI}=Math
 // Colours that these cars are really sold in: whites, blacks and greys first, as on any road.
@@ -89,6 +90,7 @@ export class Crowd{
    `float u=at.x*.5+.5,side=abs(at.y),two=exp(-pow((side-.30*(1.-u*.35))/(.2+.34*u),2.)*1.6);gl_FragColor=vec4(tint*two*smoothstep(0.,.13,u)*pow(1.-u,1.7)*smoothstep(1.,.72,side),1.);`,{blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})
   this.shade??=lights(240,card(1,1),'gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.);',
    `vec2 q=abs(at);float d=length(max(vec2(0.),q-vec2(.58,.4))/vec2(.42,.6));gl_FragColor=vec4(.008,.008,.012,.78*(1.-smoothstep(0.,1.,d)));`,{polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})
+  this.plates??=new Plates(scene)
   await Promise.all(ids.map(async id=>{
    if(this.models.has(id))return;this.models.set(id,null)
    try{
@@ -101,7 +103,7 @@ export class Crowd{
     const wheelOf=(d,at)=>Object.entries(d.parts).filter(([n])=>n.startsWith('wheel.')).map(([name,geo])=>({name,geo,at}))
     const corner=[[x,y,z],[-x,y,z],[x,y,-z,true],[-x,y,-z,true]],box=new T.Box3();for(const {geo} of bodyOf(mid))box.union(geo.boundingBox)
     const lampAt=(name,front)=>{const g=mid.parts[name];if(!g)return null;const b=new T.Box3(),p=g.attributes.position;for(let i=0;i<p.count;i++){spot.fromBufferAttribute(p,i);if(spot.x>0===front&&spot.z>box.max.z*.42&&(front||spot.y>-.3))b.expandByPoint(spot)}return b.isEmpty()?null:Object.assign(b.getCenter(new T.Vector3()),{half:[(b.max.y-b.min.y)/2,(b.max.z-b.min.z)/2]})}
-    this.models.set(id,{id,c,x,y,z,box,long:box.max.x-box.min.x,wide:box.max.z-box.min.z,mid:instances(join(bodyOf(mid),look),40),far:instances(join([...bodyOf(far),...wheelOf(far,corner)],look),120),
+    this.models.set(id,{id,c,x,y,z,box,plates:(look.plates||mid.plates||[]).map(([px,py,w,h,tilt,face])=>[face<0,new T.Matrix4().makeRotationY(face*PI/2).setPosition(px,py,0).multiply(new T.Matrix4().makeRotationX(tilt)).scale(new T.Vector3(w,h,1))]),long:box.max.x-box.min.x,wide:box.max.z-box.min.z,mid:instances(join(bodyOf(mid),look),40),far:instances(join([...bodyOf(far),...wheelOf(far,corner)],look),120),
      right:instances(join(wheelOf(mid,[[0,0,0]]),look),80),left:instances(join(wheelOf(mid,[[0,0,0,true]]),look),80),
      head:lampAt('lamp',true)||new T.Vector3(box.max.x-.12,-.05,box.max.z*.72),tail:lampAt('red',false)||new T.Vector3(box.min.x+.05,.05,box.max.z*.8)})
    }catch(err){console.error(err);this.models.delete(id)}
@@ -109,7 +111,7 @@ export class Crowd{
  }
  get all(){const l=[this.halo,this.pool,this.shade].filter(Boolean);for(const m of this.models.values())if(m)l.push(m.mid,m.far,m.right,m.left);return l}
  begin(eye,camera,night){
-  this.eye=eye;this.night=night;for(const m of this.all)m.count=0
+  this.eye=eye;this.night=night;this.plates?.begin();for(const m of this.all)m.count=0
   this.camera=camera;if(camera){camera.updateMatrixWorld();view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);cone.setFromProjectionMatrix(view)}
  }
  write(m,matrix,colour,brake,lit,blink){
@@ -132,6 +134,7 @@ export class Crowd{
     for(let i=0;i<4;i++){const s=i<2?1:-1,front=i%2===0;part.multiplyMatrices(mx,turnm.makeRotationFromEuler(e.set(0,front?state.steer||0:0,-(state.spin||0),'YXZ')).setPosition(front?m.x:-m.x,m.y,s*m.z));this.write(s>0?m.right:m.left,part,0xffffff,0,0,0)}
    }
   }
+  if(d<75)for(const [rear,at] of m.plates)this.plates.put(rear,part.multiplyMatrices(mx,at),state.plate??Math.abs(x*7+z*31)|0,m.id==='hondae')
   if(d<170){
    if(state.floor===undefined)spot.set(x,y,z).addScaledVector(up,.045);else spot.set(x,state.floor+.06,z)
    part.compose(spot,q,lamp.set(m.long+.75,1,m.wide+.8));this.write(this.shade,part,0)
@@ -145,6 +148,7 @@ export class Crowd{
   if(lit>.12&&d<200){part.copy(mx).setPosition(lamp.set(m.head.x+8.2,.05-REST,0).applyMatrix4(mx));part.scale(spot.set(17,1,8));this.write(this.pool,part,hue.setRGB(1,.88,.7).multiplyScalar(.13*lit))}
  }
  end(){
+  this.plates?.end()
   for(const m of this.all){m.visible=m.count>0;if(!m.count)continue
    for(const a of [m.instanceMatrix,m.instanceColor,m.geometry.attributes.signal])if(a){a.clearUpdateRanges();a.addUpdateRange(0,m.count*a.itemSize);a.needsUpdate=true}}
  }

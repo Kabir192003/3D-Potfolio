@@ -1,7 +1,8 @@
 // Car bodies converted from openly licensed models by tools/cars/convert.py.
 // Each file is unpacked the first time its car is driven.
 import * as T from 'three'
-import {basic,group,label} from './art.js'
+import {basic,group} from './art.js'
+import {plate} from './plates.js'
 import {moulded} from './tyres.js'
 import {units,reaching,parted,lit} from './lamps.js'
 import {vehicleFinish} from './materials.js'
@@ -204,7 +205,7 @@ function build(id,{parts,plates,turned,slim},rig,caster){
  // Number plates.
  for(const [x,y,w,h,tilt,face] of look.plates||plates||[]){
   const at=group(body,x,y,0);at.rotation.set(0,face*Math.PI/2,0);const holder=group(at);holder.rotation.x=tilt
-  label(holder,'CD 19',0,0,0,w,h,'#17181d','#f4f3ec',.74)
+  plate(holder,id,w,h,face<0)
  }
  // The aerial bends with the wind about its foot.
  const whip=group(root)

@@ -6,7 +6,7 @@ import {V,height,stops,track,hypot,PI} from './src/land.js'
 import assert from 'node:assert/strict'
 import {stories} from './src/content.js'
 assert(stories.length===stops.length)
-global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){}})})}
+global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){},save(){},restore(){},translate(){},scale(){},strokeRect(){},strokeText(){}})})}
 await ready
 console.time('world');buildWorld()
 let rig=buildCar(),m=new Motor(),field=new Meadow(),coast=(n,q={})=>{for(let j=0;j<n;j++)m.step(q)}

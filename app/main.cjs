@@ -7,11 +7,15 @@ const HOME='game://drive/index.html'+(process.env.DRIVE_OPTIONS?'?'+process.env.
 // A proper origin of its own, so that saved progress stays with the app.
 protocol.registerSchemesAsPrivileged([{scheme:'game',privileges:{standard:true,secure:true,supportFetchAPI:true,stream:true}}])
 for(const [k,v] of [['force_high_performance_gpu'],['ignore-gpu-blocklist'],['autoplay-policy','no-user-gesture-required'],['disable-renderer-backgrounding']])v?app.commandLine.appendSwitch(k,v):app.commandLine.appendSwitch(k)
+// The game used to be called Coastal Drive: progress stays where it was saved.
+if(!app.commandLine.hasSwitch('user-data-dir'))for(const name of ['Coastal Drive','coastal-drive-app']){
+ const old=path.join(app.getPath('appData'),name);if(existsSync(old)){app.setPath('userData',old);break}
+}
 if(!app.requestSingleInstanceLock())app.quit()
 let win
 const outside=url=>{if(/^(https|mailto):/.test(url))shell.openExternal(url)}
 function open(){
- win=new BrowserWindow({title:'Coastal Drive',width:1440,height:900,minWidth:960,minHeight:600,backgroundColor:'#0d1417',fullscreen:!process.env.DRIVE_WINDOW,show:false,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:true,preload:path.join(__dirname,'preload.cjs')}})
+ win=new BrowserWindow({title:'Downtown Drive',width:1440,height:900,minWidth:960,minHeight:600,backgroundColor:'#0d1417',fullscreen:!process.env.DRIVE_WINDOW,show:false,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:true,preload:path.join(__dirname,'preload.cjs')}})
  win.once('ready-to-show',()=>win.show());win.on('closed',()=>win=null)
  win.webContents.setWindowOpenHandler(({url})=>{outside(url);return {action:'deny'}})
  win.webContents.on('will-navigate',(e,url)=>{if(!url.startsWith('game://drive/')){e.preventDefault();outside(url)}})

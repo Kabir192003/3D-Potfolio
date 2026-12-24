@@ -3,7 +3,7 @@ import {Motor,dt,ready} from './src/motor.js'
 import {V,height,stops,track,hypot,PI,clamp} from './src/land.js'
 import {Lap} from './src/lap.js'
 import assert from 'node:assert/strict'
-global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){}})})}
+global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){},save(){},restore(){},translate(){},scale(){},strokeRect(){},strokeText(){}})})}
 await ready
 buildWorld()
 let m=new Motor(),lap=new Lap();m.reset(5);lap.start()

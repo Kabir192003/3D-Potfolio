@@ -2,7 +2,7 @@
 // touch, cars stop for a parked player, and a struck car becomes a loose body.
 import assert from 'node:assert/strict'
 import {Euler} from 'three'
-global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){}})})}
+global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){},save(){},restore(){},translate(){},scale(){},strokeRect(){},strokeText(){}})})}
 const {buildWorld}=await import('./src/world.js')
 const {solids,V}=await import('./src/land.js')
 buildWorld()

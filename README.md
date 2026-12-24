@@ -1,4 +1,4 @@
-# Coastal Drive · Highland Rally
+# Downtown Drive
 
 [Drive the highlands](https://kabir192003.github.io/3D-Potfolio/) · [Start Copper Ridge](https://kabir192003.github.io/3D-Potfolio/?trail=run) · [Explore without a timer](https://kabir192003.github.io/3D-Potfolio/?trail=explore)
 

@@ -28,6 +28,7 @@ import {scene,animations,buildCar} from './art.js'
 import {Wardrobe,bodied} from './bodies.js'
 import {Traffic} from './traffic.js'
 import {Crowd} from './crowd.js'
+import {lightPlates} from './plates.js'
 import {parkedCars} from './villages.js'
 import {bounds,places} from './land.js'
 import {landEdge,landNames,placeInfo} from './open.js'
@@ -170,7 +171,7 @@ async function start(){
   clear()
   show(p.name,'<p>'+(p.village?'Drive the high street through '+p.name+' in '+p.place+'. Follow the white roads to the next village or turn onto a gravel track.':p.about||placeInfo[p.type])+'</p><button class="btn" data-go-place="'+i+'">Go there</button><button class="btn" data-nav-place="'+i+'">Set a route</button>',landNames[p.land]||'Open world')
  }
- function photo(){draw();cnv.toBlob(b=>{if(!b)return;const a=document.createElement('a');a.download='Coastal-Drive.png';a.href=URL.createObjectURL(b);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)})}
+ function photo(){draw();cnv.toBlob(b=>{if(!b)return;const a=document.createElement('a');a.download='Downtown-Drive.png';a.href=URL.createObjectURL(b);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)})}
  function toggle(){
   const on=music.toggle(),b=$('#sound');if(music.out)music.out.gain.value=music.out.gain.value
   b.setAttribute('aria-label',on?'Pause music':'Play music');b.title=(on?'Pause':'Play')+' music (N)';b.setAttribute('aria-pressed',String(on));b.style.color=on?'var(--sun)':''
@@ -648,7 +649,7 @@ async function start(){
   renderer.t=t;light.step(t,follow,braking,pos);if(home)light.flatter(pos,camera.position)
   for(const fn of animations)fn(t+idle,delta)
   const eye=vista?V(vista[0],0,vista[2]):pos
-  crowd?.begin(eye,camera,air.moonlight.value);if(crowd){traffic.draw(crowd,eye,camera,part);parkedCars(crowd,eye)}
+  lightPlates(air.moonlight.value);crowd?.begin(eye,camera,air.moonlight.value);if(crowd){traffic.draw(crowd,eye,camera,part);parkedCars(crowd,eye)}
   play.draw(pos,t+idle,speed,rig.extras,air.moonlight.value,free,part);crowd?.end()
   let next=-1,closest=7.45
   stops.forEach((s,i)=>{const r=hypot(s.x-pos.x,s.z-pos.z);if(r<closest){closest=r;next=i}})
@@ -720,5 +721,5 @@ async function start(){
 start().catch(e=>{
  console.error(e);load.hidden=true;$('#hud').hidden=true;$('#menu').hidden=true;cnv.hidden=true
  document.body.style.overflow='auto'
- const div=document.createElement('div');div.textContent='Coastal Drive could not start. '+(document.createElement('canvas').getContext('webgl2')?'Something in the game went wrong: '+(e?.message||e):'Turn on hardware acceleration (WebGL) in your browser settings and reload.');document.body.appendChild(div);div.style='padding:32px;margin:auto;max-width:680px'
+ const div=document.createElement('div');div.textContent='Downtown Drive could not start. '+(document.createElement('canvas').getContext('webgl2')?'Something in the game went wrong: '+(e?.message||e):'Turn on hardware acceleration (WebGL) in your browser settings and reload.');document.body.appendChild(div);div.style='padding:32px;margin:auto;max-width:680px'
 })

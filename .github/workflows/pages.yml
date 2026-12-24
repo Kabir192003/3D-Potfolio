@@ -1,4 +1,4 @@
-name: Test and deploy Coastal Drive
+name: Test and deploy Downtown Drive
 
 on:
   push:

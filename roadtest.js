@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {route} from './src/trail.js'
 import {Box3,Matrix4,Vector3} from 'three'
-global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){}})})}
+global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){},save(){},restore(){},translate(){},scale(){},strokeRect(){},strokeText(){}})})}
 const {batch,scene}=await import('./src/art.js')
 const seen=[],box=new Box3(),v=new Vector3()
 const {solids,props,trailBodies,roomFor,room,height,roadHeight,onBridge,roadLines,laneHalf,obstacles,roadGap}=await import('./src/land.js')

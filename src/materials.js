@@ -174,8 +174,19 @@ export function sceneryMaterial(){
 
 export const probe={value:null},hasProbe={value:false}
 // Where the reflections were captured, how high the road is there, and the size of the room when indoors.
-export const mirrorSpace={probeAt:{value:V(0,1.24,0)},floorY:{value:0},room:{value:new T.Vector4()}}
-const reflections=`uniform samplerCube probe;uniform bool hasProbe;uniform vec3 probeAt;uniform float floorY;uniform vec4 room;
+export const mirrorSpace={probeAt:{value:V(0,1.24,0)},floorY:{value:0},room:{value:new T.Vector4()},
+ // Where each side of the surroundings was seen from: they are renewed in turn, while the car drives on. sharp: how many times finer than 256 they are, as a power of two.
+ seenFrom:{value:Array.from({length:6},()=>V(0,1.24,0))},sharp:{value:0}}
+const reflections=`uniform samplerCube probe;uniform bool hasProbe;uniform vec3 probeAt;uniform float floorY;uniform vec4 room;uniform vec3 seenFrom[6];uniform float sharp;
+ // Clear lacquer lets the paint through face-on and is a mirror at a shallow angle.
+ float lacquerAt(float slant){
+  // In full daylight everything around is bright: the paint itself has to win from it.
+  float day=(1.-moonlight)*(1.-dusk);return mix(.115,.055,day)+mix(.885,.62,day)*pow(slant,mix(4.2,4.8,day));
+ }
+ // What the lacquer shows over the paint. A deep blue sky pales on it, or it would turn warm paints purple.
+ vec3 varnish(vec3 under,vec3 clean,float lacquer){
+  clean/=1.+.45*(1.-moonlight)*(1.-dusk)*dot(clean,vec3(.25,.6,.15)); // white clouds do not bleach the panels
+  return under*(1.-lacquer*.7)+mix(vec3(dot(clean,vec3(.25,.6,.15))),clean,.55+.45*lacquer)*lacquer;}
  // What a mirror at this point would show. Rays that meet the road, or a wall of the garage, are
  // bent to the spot they really hit, so reflections slide over the panels as the car or the viewer moves.
  vec3 seen(vec3 at,vec3 R,float blur){
@@ -185,12 +196,15 @@ const reflections=`uniform samplerCube probe;uniform bool hasProbe;uniform vec3 
   if(room.w>.5){
    vec3 low=vec3(-room.x,floorY,-room.z),high=vec3(room.x,floorY+room.y,room.z),d=mix(vec3(1e-4),R,step(vec3(1e-4),abs(R)));
    vec3 t=max((low-at)/d,(high-at)/d);ray=at+R*max(.1,min(t.x,min(t.y,t.z)))-probeAt;
-  }else if(run<60.)ray=at+R*run-probeAt;
+  }else if(run<60.){
+   ray=at+R*run-probeAt;vec3 a=abs(ray);int side=a.x>a.y&&a.x>a.z?(ray.x>0.?0:1):a.y>a.z?(ray.y>0.?2:3):ray.z>0.?4:5;
+   ray+=probeAt-seenFrom[side];
+  }
   // Close to the car the road lies in its shadow.
   shade=mix(.16,1.,smoothstep(.0,1.7,run*length(R.xz)));
   // Where the surface bends quickly, one pixel shows a wide part of the surroundings.
   float spread=log2(1.+90.*max(length(dFdx(R)),length(dFdy(R))));
-  return textureLod(probe,ray,max(blur,spread-.6)).rgb*shade;
+  return textureLod(probe,ray,max(blur>0.?blur+sharp:0.,spread+sharp-.6)).rgb*shade;
  }
 `
 export function vehicleFinish(color,kind){
@@ -209,8 +223,8 @@ export function vehicleFinish(color,kind){
  mat.onBeforeCompile=s=>{
   Object.assign(s.uniforms,air,{probe,hasProbe},mirrorSpace,look)
   // Very small triangles would otherwise take their direction from beside themselves and sparkle.
-  s.vertexShader=s.vertexShader.replace('#include <normal_pars_vertex>','centroid varying vec3 vNormal;')
-  s.fragmentShader=skyGLSL+reflections+(look?'uniform float gloss,mirror,flipping,haze,spread;uniform vec3 flip;':'')+'\n'+s.fragmentShader.replace('#include <normal_pars_fragment>','centroid varying vec3 vNormal;').replace('#include <opaque_fragment>',`
+  s.vertexShader=(paint?'varying vec3 paintAt;\n':'')+s.vertexShader.replace('#include <normal_pars_vertex>','centroid varying vec3 vNormal;').replace('#include <begin_vertex>','#include <begin_vertex>'+(paint?'\npaintAt=position;':''))
+  s.fragmentShader=skyGLSL+reflections+(look?'varying vec3 paintAt;uniform float gloss,mirror,flipping,haze,spread;uniform vec3 flip;':'')+'\n'+s.fragmentShader.replace('#include <normal_pars_fragment>','centroid varying vec3 vNormal;').replace('#include <opaque_fragment>',`
    vec3 eye=normalize(vViewPosition);
    float facing=clamp(dot(eye,normal),0.,1.),slant=1.-facing;
    vec3 R=inverseTransformDirection(reflect(-eye,normal),viewMatrix),N=inverseTransformDirection(normal,viewMatrix);
@@ -227,9 +241,15 @@ export function vehicleFinish(color,kind){
    vec3 around=seen(at,N,5.5),soft=seen(at,R,spread);
    float flake=metalnessFactor*(.22+1.5*facing*facing);
    outgoingLight=outgoingLight*mix(1.,.62+.5*facing,metalnessFactor)+deep*(around*.34*(1.-metalnessFactor*.6)+soft*flake*1.15);
-   float lacquer=(.045+.955*pow(slant,4.6))*gloss;
+   float lacquer=lacquerAt(slant)*gloss;
+   // Close by, single flakes catch the light as the eye moves past them.
+   float grain=length(fwidth(paintAt));
+   if(grain<.0022&&gloss>.6){
+    vec3 cell=floor(paintAt/.0011);float h=fract(sin(dot(cell,vec3(12.9898,78.233,37.719)))*43758.5453),turn=fract(h*57.31+dot(eye,vec3(3.1,5.3,4.7)));
+    outgoingLight+=deep*flake*step(.93,h)*pow(turn,6.)*(1.-smoothstep(.0011,.0022,grain))*(soft*1.6+reflectedLight.directDiffuse*2.4);
+   }
    vec3 clean=seen(at,R,haze);
-   outgoingLight=mix(outgoingLight*(1.-lacquer)+clean*lacquer,clean*mix(pigment,vec3(1.),lacquer)*.94,mirror);`
+   outgoingLight=mix(varnish(outgoingLight,clean,lacquer),clean*mix(pigment,vec3(1.),lacquer)*.94,mirror);`
    :window?`float lacquer=.05+.95*pow(slant,4.8);
    vec3 clean=seen(at,R,0.);
    outgoingLight+=clean*lacquer;`
@@ -277,9 +297,9 @@ export function everyday(){
     if(painted){
      vec3 N=inverseTransformDirection(normal,viewMatrix),pigment=diffuseColor.rgb;
      vec3 deep=pigment*mix(vec3(1.),pigment/max(.02,max(pigment.r,max(pigment.g,pigment.b))),slant*.7);
-     float flake=metalnessFactor*(.22+1.5*facing*facing),lacquer=.045+.955*pow(slant,4.6);
+     float flake=metalnessFactor*(.22+1.5*facing*facing),lacquer=lacquerAt(slant);
      outgoingLight=outgoingLight*mix(1.,.62+.5*facing,metalnessFactor)+deep*(seen(at,N,5.5)*.34*(1.-metalnessFactor*.6)+seen(at,R,3.6)*flake*1.15);
-     outgoingLight=outgoingLight*(1.-lacquer)+seen(at,R,0.)*lacquer;
+     outgoingLight=varnish(outgoingLight,seen(at,R,0.),lacquer);
     }else if(kind==3||kind==7)outgoingLight+=seen(at,R,roughnessFactor*6.5)*mix(diffuseColor.rgb,vec3(1.),pow(slant,5.)*.8)*(.25+.75*metalnessFactor);
     else outgoingLight+=seen(at,R,0.)*(.05+.95*pow(slant,4.8));
     bool blink=kind>6&&vSignal.z>.01;
@@ -315,8 +335,8 @@ const order=[0,4,1,5,2,0,4,1,5,3]
 export const carLayer=3
 export class VehicleProbe {
  constructor(type,car){
-  this.car=car
-  this.buffer=new T.WebGLCubeRenderTarget(256,{type,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+  this.car=car;this.size=globalThis.driveApp?1024:512;this.pause=globalThis.driveApp?.015:.032
+  this.buffer=new T.WebGLCubeRenderTarget(this.size,{type,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
   this.eye=new T.CubeCamera(.23,130,this.buffer)
   this.last=V(1e4,0,0)
   this.face=0 // turn in `order`: the four sides change fastest, so they come round twice as often
@@ -330,22 +350,22 @@ export class VehicleProbe {
   const night=air.moonlight.value,warm=air.dusk.value
   const reset=!hasProbe.value||this.last.distanceToSquared(car.position)>64||
    Math.abs(this.night-night)>.17||Math.abs(this.warm-warm)>.21
-  if(!reset&&t-this.time<(this.last.distanceToSquared(car.position)>.01?.032:.3))return
+  if(!reset&&t-this.time<(this.last.distanceToSquared(car.position)>.01?this.pause:.3))return
   this.last.copy(car.position)
   this.time=t;this.night=night;this.warm=warm
   eye.position.copy(car.position);eye.position.y+=.35
-  mirrorSpace.probeAt.value.copy(eye.position);mirrorSpace.floorY.value=car.position.y-.8;mirrorSpace.room.value.w=0
+  mirrorSpace.probeAt.value.copy(eye.position);mirrorSpace.floorY.value=car.position.y-.8;mirrorSpace.room.value.w=0;mirrorSpace.sharp.value=Math.log2(this.size/256)
   const auto=renderer.shadowMap.autoUpdate
   car.traverse(o=>{if(!o.isLight&&o.layers.mask===1)o.layers.set(carLayer)})
   renderer.shadowMap.autoUpdate=false
   try{
-   if(reset)eye.update(renderer,scene)
+   if(reset){eye.update(renderer,scene);for(const v of mirrorSpace.seenFrom.value)v.copy(eye.position)}
    else{
     eye.updateMatrixWorld()
     const side=order[this.face]
     renderer.setRenderTarget(buffer,side)
     renderer.render(scene,eye.children[side])
-    this.face=(this.face+1)%order.length
+    mirrorSpace.seenFrom.value[side].copy(eye.position);this.face=(this.face+1)%order.length
    }
   }finally{
    renderer.setRenderTarget(null)
