@@ -5,7 +5,7 @@ import {Masonry,villageMaterial,windowBay,awning,door,signOf} from './village-mo
 import {city,blocks,plaza,precinct,ring,streets,cityPoint,cityLocal,townGround} from './citymap.js'
 import {recordPlot} from './plots.js'
 import {skyline} from './proxies.js'
-import {detailLayer} from './detail.js'
+import {detailLayer,sight} from './detail.js'
 import {FANPALM,PALM,CYPRESS,AGAVE} from './flora.js'
 
 // Valdoro: painted terraces around courtyards, a paved plaza below a twin-towered
@@ -398,11 +398,11 @@ function slab(q,u0,u1,v0,v1){
 export const cityGroups=()=>groups.map(q=>q.group)
 export function cityView(pos){
  for(const q of groups){
-  const d=hypot(q.x-pos.x,q.z-pos.z),show=d<430
+  const d=hypot(q.x-pos.x,q.z-pos.z),show=d<430*sight.k
   if(!show){if(q.group.parent)q.group.removeFromParent();continue}
   if(!q.group.parent)scene.add(q.group)
-  const close=d<(q.always?170:92)
-  if(q.near){q.near.visible=close||!q.far&&d<150;q.near.castShadow=d<75}
+  const close=d<(q.always?170:92)*sight.k
+  if(q.near){q.near.visible=close||!q.far&&d<150*sight.k;q.near.castShadow=d<75*sight.k}
   if(q.far)q.far.visible=!close
  }
 }

@@ -34,7 +34,9 @@ export const detailLayer=2
 const cols=Math.ceil((bounds.east-bounds.west)/35),lines=Math.ceil((bounds.south-bounds.north)/35),mask=new Uint8Array(cols*lines)
 export const tileMask={value:new T.DataTexture(mask,cols,lines,T.RedFormat),size:[cols,lines]}
 tileMask.value.needsUpdate=true
-const drawn=203,waters=[]
+// How far things are drawn, compared to the usual distance. The Max setting looks further.
+export const sight={k:1}
+const waters=[]
 export function seaTile(m,x,z){
  lockTransform(m)
  m.geometry.computeBoundingBox()
@@ -121,12 +123,12 @@ export function crownDetail(m){
 }
 
 export function updateDetail(camera,focus,tier){
- const pos=camera.position
+ const pos=camera.position,far=sight.k,f2=far*far,drawn=203*far
  if(terrain.length)arrange()
  let changed=false
  const show=(cell,on)=>{const v=on?255:0;if(mask[cell]!==v){mask[cell]=v;changed=true}}
  for(const s of squares){
-  const on=Math.hypot(s.x-pos.x,s.z-pos.z)<REACH
+  const on=Math.hypot(s.x-pos.x,s.z-pos.z)<REACH*far
   if(!on){if(s.on){s.on=s.g.visible=false;for(const {cell} of s.waters)show(cell,false);for(const {cell} of s.terrain)show(cell,false)}continue}
   s.on=s.g.visible=true
   for(const {m,box,cell} of s.waters){
@@ -135,34 +137,34 @@ export function updateDetail(camera,focus,tier){
   }
   for(const {m,box,n,full,empty,cell} of s.terrain){
    const dist=box.distanceToPoint(pos)
-   m.visible=dist<drawn&&(!empty||dist<47)
+   m.visible=dist<drawn&&(!empty||dist<47*far)
    show(cell,dist<drawn)
    if(!m.visible)continue
-   const near=dist<(tier?32:44)||box.distanceToPoint(focus)<19
-   m.geometry.setIndex(near?full:terrainIndex(n,dist<82?2:4))
-   m.layers.set(dist>92?detailLayer:0)
+   const near=dist<(tier?32:44)*far||box.distanceToPoint(focus)<19
+   m.geometry.setIndex(near?full:terrainIndex(n,dist<82*far?2:4))
+   m.layers.set(dist>92*far?detailLayer:0)
   }
   for(const {m,center,casts} of s.shoreline){
    const d=pos.distanceToSquared(center)
-   m.visible=d<64*64
+   m.visible=d<64*64*f2
    m.castShadow=casts&&d<38*38
-   m.layers.set(d>36*36?detailLayer:0)
+   m.layers.set(d>36*36*f2?detailLayer:0)
   }
   for(const {m,center} of s.groves){
    const d=pos.distanceToSquared(center)
-   m.visible=d<199*199
-   m.layers.set(d>85*85?detailLayer:0)
+   m.visible=d<199*199*f2
+   m.layers.set(d>85*85*f2?detailLayer:0)
   }
   for(const {m,center} of s.statics){
    const d=pos.distanceToSquared(center)
-   m.visible=d<211*211
-   m.layers.set(d>99*99?detailLayer:0)
+   m.visible=d<211*211*f2
+   m.layers.set(d>99*99*f2?detailLayer:0)
   }
   for(const {m,center,faces} of s.crowns){
    const d=pos.distanceToSquared(center)
-   m.visible=d<195*195
-   m.layers.set(d>76*76?detailLayer:0)
-   const fraction=1-.67*T.MathUtils.smoothstep(Math.sqrt(d),30,78)
+   m.visible=d<195*195*f2
+   m.layers.set(d>76*76*f2?detailLayer:0)
+   const fraction=1-.67*T.MathUtils.smoothstep(Math.sqrt(d)/far,30,78)
    m.geometry.setDrawRange(0,6*Math.ceil(faces*fraction))
   }
  }
@@ -177,11 +179,12 @@ export class FrameBudget {
  tier=0
  slow=0
  fast=0
- observe(ms){
+ // slow, fast: frame times in ms that call for fewer or allow more pixels. last: the lowest step.
+ observe(ms,slow=22,fast=19,last=2){
   if(ms<=0||ms>300)return false
-  this.slow=ms>22?this.slow+1:Math.max(0,this.slow-1)
-  this.fast=ms<19?this.fast+1:Math.max(0,this.fast-5)
-  if(this.slow>=14&&this.tier<2)this.tier++
+  this.slow=ms>slow?this.slow+1:Math.max(0,this.slow-1)
+  this.fast=ms<fast?this.fast+1:Math.max(0,this.fast-5)
+  if(this.slow>=14&&this.tier<last)this.tier++
   else if(this.fast>=180&&this.tier>0)this.tier--
   else return false
   this.slow=this.fast=0

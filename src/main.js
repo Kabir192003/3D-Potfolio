@@ -14,7 +14,7 @@ import {prepareSky,air} from './sky.js'
 import {prepareClimate} from './climate.js'
 import {buildHorizon} from './horizon.js'
 import {CoastalRenderer} from './render.js'
-import {FrameBudget,streamed} from './detail.js'
+import {FrameBudget,sight,streamed} from './detail.js'
 import {Warmer} from './warm.js'
 import {flowerPatches} from './wildflowers.js'
 import {raceMarkers} from './markers.js'
@@ -99,20 +99,24 @@ async function start(){
  const budget=new FrameBudget()
  let mode=options.get('quality')
  try{mode??=localStorage.getItem('coastal.graphics.v1')}catch{}
- let ultra=mode==='ultra',quality=mode!=='low'
+ // Max: every pixel of the screen, a longer view and the whole world loaded first. The Mac app starts with it.
+ if(!mode&&globalThis.driveApp)mode='max'
+ // Rapid: the same view and loading, with as many pixels as leave 120 pictures a second.
+ let rapid=mode==='rapid',top=rapid||mode==='max',ultra=top||mode==='ultra',quality=mode!=='low'
+ const look=()=>{sight.k=top?1.45:1;const s=top?4096:2048;for(const l of [renderer.light?.sun,renderer.light?.far])if(l&&l.shadow.mapSize.x!==s){l.shadow.mapSize.set(s,s);l.shadow.map?.dispose();l.shadow.map=null}}
  const cycle=options.get('light')
  if(['day','dusk','night'].includes(cycle))play.options.light=cycle
  light.mode=play.options.light
  let zoom=1,angle=0,elevation=.583,orbitArm=1e3,dist=38,wide=38,drive=31
  let baseFov=camera.fov,placeNear=-1
  function resize(){
-  const scale=graphics?(ultra?[1,.86,.74]:[1,.8,.625])[budget.tier]:1
+  const scale=graphics?(rapid?[.8,.7,.6,.52,.45]:top?[1,1,1]:ultra?[1,.86,.74]:[1,.8,.625])[budget.tier]:1
   const a=camera.aspect=innerWidth/innerHeight
   baseFov=camera.fov=view===1?lens(a):29+30*clamp((1.01-a)/.62,0,1)
   wide=clamp(54/a,32.5,43);drive=clamp(38/a,29.3,38)
-  camera.updateProjectionMatrix();renderer.setPixelRatio(quality?min(ultra?2:1.45,devicePixelRatio,Math.sqrt((ultra?7200000:2850000)/(innerWidth*innerHeight)))*scale:.82);renderer.setSize(innerWidth,innerHeight,false)
-  renderer.shadowMap.enabled=quality
-  graphics?.resize(quality,ultra?0:budget.tier)
+  camera.updateProjectionMatrix();renderer.setPixelRatio(quality?min(ultra?2:1.45,devicePixelRatio,Math.sqrt((top?1e9:ultra?7200000:2850000)/(innerWidth*innerHeight)))*scale:.82);renderer.setSize(innerWidth,innerHeight,false)
+  renderer.shadowMap.enabled=quality;look()
+  graphics?.resize(quality,rapid?max(0,budget.tier-2):ultra?0:budget.tier)
   const full=quality;if(wardrobe.full!==full){wardrobe.full=full;dress()}
   if(menu?.atlas){menu.atlas.size();menu.atlas.draw()}
  }
@@ -266,7 +270,7 @@ async function start(){
  const game={
   career,garage,book:play.book,trip,stunts:play.stunts,stuntList:stunts,options:play.options,bodied,sound,prize,span:()=>play.span(),
   get car(){return motor.car},get skin(){return rig.skin||{}},get race(){return play.race},get dest(){return dest},
-  bestChain:()=>play.options.chain,pad:()=>!!pad.current,unquick:()=>quick.toggle(false),view:()=>view,quality:()=>quality?(ultra?'ultra':'adaptive'):'low',light:()=>play.options.light,
+  bestChain:()=>play.options.chain,pad:()=>!!pad.current,unquick:()=>quick.toggle(false),view:()=>view,quality:()=>quality?(rapid?'rapid':top?'max':ultra?'ultra':'adaptive'):'low',light:()=>play.options.light,
   where(){const p=motor.body.translation();let best=stops[0].place,d=1e9;for(const [n,q] of [...places.map(p=>[p.name,p]),...stops.map(s=>[s.place,s])]){const k=hypot(q.x-p.x,q.z-p.z);if(k<d){d=k;best=n}}return best},
   scene(tab){
    if(tab!=='garage'&&room?.on){portray();room.close();rig.car.visible=true;if(tab!==null&&dirty)freshen()}
@@ -289,7 +293,7 @@ async function start(){
    if(k==='miles'){play.options.miles=!!v;hud.miles=!!v;$('#unit').textContent=v?'mph':'km/h'}
    if(k==='light'){play.options.light=v;if(!play.race.active)light.mode=v}
    if(k==='view'){view=+v;prefs.save(view);snap=true;zoom=1;elevation=.583;resize()}
-   if(k==='quality'){quality=v!=='low';ultra=v==='ultra';try{localStorage.setItem('coastal.graphics.v1',v)}catch{}resize()}
+   if(k==='quality'){quality=v!=='low';budget.tier=0;rapid=v==='rapid';top=rapid||v==='max';ultra=top||v==='ultra';try{localStorage.setItem('coastal.graphics.v1',v)}catch{}resize()}
    play.save()
   },
   drive(){toRoad()},start:startRace,trial:id=>rally(+id),lap:i=>jump(+i,true),again(){startRace(play.race.event.id)},quit(){play.leave();relocate(onRoad(...(p=>[p.x,p.z,p.y,p.yaw])(stand())));menu.show('home')},
@@ -532,7 +536,7 @@ async function start(){
   const delta=min(rich?.1:.27,max(0,(now-stamp)*.001))
   if(!stats.hidden&&!document.hidden&&now>stamp){
    elapsed+=now-stamp;frameCount++
-   if(elapsed>=1000){stats.textContent=Math.round(1000*frameCount/elapsed)+' FPS, '+(graphics?(quality?(ultra?'Ultra':'Adaptive '+[100,80,63][budget.tier]+'%'):'Low'):'Software');frameCount=0;elapsed=0}
+   if(elapsed>=1000){stats.textContent=Math.round(1000*frameCount/elapsed)+' FPS, '+(graphics?(quality?(rapid?'Smooth '+[80,70,60,52,45][budget.tier]+'%':top?'Max':ultra?'Ultra':'Adaptive '+[100,80,63][budget.tier]+'%'):'Low'):'Software');frameCount=0;elapsed=0}
   }
   stamp=now
   pad.glide=menu.open&&!panel.open&&!!menu.atlas&&document.activeElement?.id==='atlas'
@@ -559,7 +563,7 @@ async function start(){
   const wants=go&&(any('KeyT')||padState.rewind)
   if(wants&&!taking&&!trip.rally&&!run.active&&!lap.active&&!event.finished&&!(event.active&&event.countdown>0)&&play.rewind.start()){taking=true;play.skills.reset();play.stunts.on=null;$('#rewind').hidden=false}
   if(taking&&!wants){play.rewind.stop();taking=false;$('#rewind').hidden=true;acc=0;play.mark()}
-  if(quality&&graphics&&budget.observe(delta*1000))resize()
+  if(quality&&graphics&&budget.observe(delta*1000,...(rapid?[11,9.6,4]:[])))resize()
   if(taking)play.rewind.play(delta)
   else if(go||alive){
    acc+=delta
@@ -690,17 +694,20 @@ async function start(){
  else if(options.get('menu')){menu.first=options.get('menu')==='home';if(menu.first)light.mode=cycle||'dusk';open(options.get('menu'),{bay:options.get('bay')||'cars'})}
  else if(!at&&!vista&&!target){light.mode=cycle||'dusk';open('home')}
  else menu.first=false
- if(options.has('debug'))window.game={warmer,crowd,play,motor,menu,game,hud,camera,light,rear,traffic,keys,renderer,graphics,scene,rig,room:()=>room,state:()=>({speed:motor.speed*3.6})}
+ if(options.has('debug'))window.game={sight,warmer,crowd,play,motor,menu,game,hud,camera,light,rear,traffic,keys,renderer,graphics,scene,rig,room:()=>room,state:()=>({speed:motor.speed*3.6})}
  if(warmer){
   // Everything the drive can show is prepared now, behind the loading screen.
   const at=motor.body.translation(),groups=comings();await crowd.load();draw();for(const g of groups){cut.prepare(g);g.updateMatrixWorld()}
   const flowers=flowerPatches();warmer.plot([...streamed,...flowers,...groups.flatMap(g=>g.children)])
   await warmer.surfaces(...groups,...flowers.slice(0,1));warmer.around(at)
+  if(top){const bar=$('#load .run');bar.className='run part';await warmer.everything(p=>bar.style.setProperty('--p',p))
+   // Let the graphics card finish all of that before the first picture is shown.
+   const gl=renderer.getContext();for(let i=0;i<8;i++){draw();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));await new Promise(requestAnimationFrame)}}
  }
  frame(performance.now());load.hidden=true
 }
 start().catch(e=>{
  console.error(e);load.hidden=true;$('#hud').hidden=true;$('#menu').hidden=true;cnv.hidden=true
  document.body.style.overflow='auto'
- const div=document.createElement('div');div.textContent='Coastal Drive could not start. Turn on hardware acceleration (WebGL) in your browser settings and reload.';document.body.appendChild(div);div.style='padding:32px;margin:auto;max-width:680px'
+ const div=document.createElement('div');div.textContent='Coastal Drive could not start. '+(document.createElement('canvas').getContext('webgl2')?'Something in the game went wrong: '+(e?.message||e):'Turn on hardware acceleration (WebGL) in your browser settings and reload.');document.body.appendChild(div);div.style='padding:32px;margin:auto;max-width:680px'
 })

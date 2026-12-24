@@ -133,6 +133,8 @@ const layouts={
  cross:{fire:even(8),bank:[0,1,1,0,1,0,0,1]},
  // The turbo gathers all six puffs before they reach the exhaust.
  six:{fire:even(6),bank:[0,0,0,0,0,0]},
+ // Two smooth sixes, taking turns.
+ twelve:{fire:even(12),bank:[0,1,0,1,0,1,0,1,0,1,0,1]},
  four:{fire:even(4),bank:[0,0,0,0]}
 }
 // pulse: how fast a puff rises and dies away, in ms. puff: its strength at idle and at full throttle. push: the
@@ -161,5 +163,8 @@ export const voices={
  everest:diesel('six',{pipe:[.0088,.0091],tick:.02,rough:.06,gain:.92}),
  ranger:diesel('six',{pipe:[.0096,.0099],box:[6.3,9.5,12.1,17.9],tick:.024,gain:.92}),
  hondae:{electric:true,fire:[0],bank:[0],gain:.17},
- mclaren:flat({gain:.76})
+ mclaren:flat({gain:.76}),
+ // A quiet limousine V8, and a V12 whose twelve small puffs run into one deep hum.
+ gls:v8({pipe:[.0072,.0083],crackle:.1,grit:.8,crack:.2,gain:.82}),
+ s65:voice('twelve',{pulse:[.45,3],puff:[.36,1],push:.16,pipe:[.0068,.0074],echo:.32,sides:[.55,.5],box:[4.7,6.7,9.3,12.7],stay:.5,damp:.38,open:.46,dark:[.05,.22],low:.0045,hiss:.15,uneven:.05,rough:.05,jitter:.003,tick:.008,modes:[[900,1.2],[2300,1.4]],snap:.996,fan:.06,murmur:.78,lift:3,air:1,breath:[.16,.16],idle:.56,grit:.9,turbo:.5,crackle:.2,cut:.06,crack:.25,clunk:.15,gain:.86})
 }

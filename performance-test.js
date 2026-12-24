@@ -22,7 +22,11 @@ export const published={
  // Honda e Advance: the maker's figures, as listed by EV Database.
  hondae:{hundred:[8.3,.07],top:[145,.02]},
  // McLaren 765LT: the maker's 0-100 km/h, top speed and stop from 100 km/h; its quarter mile claim of 10 s.
- mclaren:{hundred:[2.8,.07],quarter:[10.1,.04],top:[330,.02],stop:[62.14,29.5,.07]}
+ mclaren:{hundred:[2.8,.07],quarter:[10.1,.04],top:[330,.02],stop:[62.14,29.5,.07]},
+ // GLS 580: the maker's 0-100 km/h of 5.3 s, less a foot of rollout, and MBWorld's quarter mile. S 65: the maker's 4.3 s
+ // less rollout, Car and Driver's quarter mile of the 2018 saloon, and the top speed with the driver's package.
+ gls:{hundred:[5.05,.07],quarter:[13.2,.04],top:[250,.02]},
+ s65:{hundred:[4.1,.07],quarter:[12,.04],trap:[122,.05],top:[300,.02]}
 }
 // The game brakes and corners harder than the road tests by a set amount (feel in cars.js), on purpose.
 for(const g of Object.values(published)){if(g.stop)g.stop[1]/=feel.halt;if(g.pad)g.pad[0]*=feel.corner}

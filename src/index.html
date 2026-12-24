@@ -21,7 +21,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 
 #load{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;justify-content:flex-end;padding:0 0 9vh 6vw;background:radial-gradient(120% 90% at 78% 18%,#1d3a45,#0b1218 62%)}
 #load b{font:italic 800 clamp(3rem,8.4vw,7.6rem)/.88 Coast,Arial;letter-spacing:-.06em}#load b i{color:var(--hot)}
-#load span{margin-top:22px;color:var(--soft)}#load i.run{display:block;width:min(420px,60vw);height:4px;margin-top:14px;background:#ffffff1c;overflow:hidden}#load i.run:after{content:"";display:block;width:38%;height:100%;background:var(--hot);animation:run 1.25s ease-in-out infinite}@keyframes run{from{transform:translateX(-110%)}to{transform:translateX(280%)}}
+#load span{margin-top:22px;color:var(--soft)}#load i.run{display:block;width:min(420px,60vw);height:4px;margin-top:14px;background:#ffffff1c;overflow:hidden}#load i.part:after{width:100%!important;animation:none!important;transform-origin:0 0;transform:scaleX(var(--p,0))}#load i.run:after{content:"";display:block;width:38%;height:100%;background:var(--hot);animation:run 1.25s ease-in-out infinite}@keyframes run{from{transform:translateX(-110%)}to{transform:translateX(280%)}}
 
 /* ---- driving display ---- */
 #hud{position:fixed;inset:0;pointer-events:none;user-select:none;-webkit-user-select:none;z-index:4;text-shadow:0 1px 6px #0009}#hud button,#hud #mini,#hud #dest{pointer-events:auto}

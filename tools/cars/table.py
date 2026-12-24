@@ -102,6 +102,7 @@ def run(k,plan):
                     e=C-(a-O)*scale;far&=~((np.hypot(e[:,0],e[:,1])<R*1.06)&(abs(e[:,2])<.3))
                 if far.any(): out.setdefault(('matte',BLACK),[]).append((P[far],q[far]))
             else: out.setdefault((g,col),[]).append((P[m],q[m]))
+    if getattr(plan,'floor',False): floor(out,[(a-O)*scale for a in c.values()],tyre,np)
     if crowd: # badges, bolts and buttons are smaller than a pixel from across the street
         least={'mid':.05,'far':.2}[level]
         for g,l in [*out.items(),*[(g,l) for g,l in wheel.items() if g!='wheel.tyre']]:
@@ -210,6 +211,21 @@ def run(k,plan):
         plates.append([round(float(x),4) for x in ((hi[0] if s>0 else lo[0])+s*.006,(lo[1]+hi[1])/2-.8,min(hi[2]-lo[2],.52),min(hi[1]-lo[1],.16),-max(-.6,min(.6,tilt)),s)])
     print('PLATES',plates)
     return {'scale':1,'origin':(0,0,0),'hub':(0,0,0),'axes':np.eye(3),'head':{'plates':plates,'tread':tread,'slim':getattr(plan,'slim',1)}}
+
+# A flat dark floor and the inside of each wheel arch, for models whose own underbody is left out.
+def floor(out,hubs,tyre,np,n=14):
+    body=np.concatenate([p for (g,_),l in out.items() if g=='paint' for p,_ in l]).reshape(-1,3);front,back=np.percentile(body[:,0],99.5)-.12,np.percentile(body[:,0],.5)+.12
+    side=max(abs(h[2]) for h in hubs)-.02;sill=float(np.percentile(body[abs(body[:,0])<.6][:,1],.5))+.05;R=tyre*1.17;inner=side-.24;T=[];N=[]
+    def quad(a,b,c,d,way): T.extend([(a,b,c),(a,c,d)]);N.extend([(way,)*3]*2)
+    ends=sorted({round(float(h[0]),3) for h in hubs});cuts=[back]+[v for x in ends for v in (x-R,x+R)]+[front]
+    for i,(x0,x1) in enumerate(zip(cuts,cuts[1:])): # full width between the arches, narrow beside the wheels
+        w=inner if i%2 else side
+        quad((x0,sill,-w),(x1,sill,-w),(x1,sill,w),(x0,sill,w),(0,-1,0))
+    for h in hubs:
+        s=np.sign(h[2]);out_=side*s;in_=inner*s;a=np.linspace(-.12,np.pi+.12,n+1);ring=[(h[0]+np.cos(t)*R,max(sill,h[1]+np.sin(t)*R)) for t in a]
+        for (x0,y0),(x1,y1),t in zip(ring,ring[1:],(a[1:]+a[:-1])/2):
+            quad((x0,y0,in_),(x1,y1,in_),(x1,y1,out_),(x0,y0,out_),(-np.cos(t),-np.sin(t),0));quad((x0,sill,in_),(x1,sill,in_),(x1,y1,in_),(x0,y0,in_),(0,0,s))
+    P=np.array(T,'f4');Q=np.array(N,'f4');turn=(np.cross(P[:,1]-P[:,0],P[:,2]-P[:,0])*Q[:,0]).sum(1)<0;P[turn]=P[turn][:,::-1];out.setdefault(('matte',(.013,.013,.014)),[]).append((P,Q))
 
 # Drops what cannot be seen from outside. Points spread over every surface are drawn into depth pictures
 # from all round the car, with the glass left out. Small cells stay when any point in or next to them shows.

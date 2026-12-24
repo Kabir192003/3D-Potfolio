@@ -12,7 +12,7 @@ import {principals} from './villages.js'
 import {growPines} from './pines.js'
 import {bole} from './branches.js'
 import {plant} from './wildflowers.js'
-import {detailLayer,still} from './detail.js'
+import {detailLayer,sight,still} from './detail.js'
 import {plantFar,models} from './forest.js'
 import {townGround} from './citymap.js'
 import {buildCity,cityView,cityStats,cityGroups} from './city.js'
@@ -261,7 +261,7 @@ export function surroundings(pos){
  if((pos.x-center.x)**2+(pos.z-center.z)**2<9)return
  center.copy(pos)
  villageView(pos);cityView(pos);metroView(pos)
- const radius=detailed?219:118
+ const radius=(detailed?219:118)*sight.k,k2=sight.k**2
  for(const tile of tiles.values()){
   const {center:p,group}=tile
   const range=(p.x-pos.x)**2+(p.z-pos.z)**2
@@ -271,7 +271,7 @@ export function surroundings(pos){
   }
   if(!group.parent){scene.add(group);near.add(tile)}
   // Knee-high crops thin out sooner than trees, two tiles from the car.
-  const far=range>85*85,close=range<46*46,step=far?2:close?0:1
+  const far=range>85*85*k2,close=range<46*46*k2,step=far?2:close?0:1
   if(tile.step===step)continue
   tile.step=step
   for(const m of group.children){

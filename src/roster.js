@@ -6,6 +6,7 @@
 const kinds={
  super:{group:'super',cg:.45,belly:.25,wheelInertia:1.5,inertia:.15,spool:.5,lag:.18,shift:.05,efficiency:.89,converter:1,lock:.42,peak:[.1,.1],loose:.8,brakes:1.8,bias:.56,ride:[2.3,2.5],damp:[.42,.7],travel:[.075,.07],lean:1.6,bar:.5,steer:.55},
  hatch:{group:'hatch',cg:.53,belly:.28,wheelInertia:1.05,inertia:.17,spool:.4,lag:.34,shift:.17,efficiency:.86,converter:1,lock:.32,peak:[.1,.112],loose:.88,brakes:1.5,bias:.67,ride:[1.95,2.05],damp:[.38,.62],travel:[.09,.095],lean:3,bar:.44,steer:.55},
+ saloon:{group:'saloon',cg:.55,belly:.27,wheelInertia:2,inertia:.3,spool:.45,lag:.26,shift:.11,efficiency:.87,converter:1.3,lock:.36,peak:[.1,.112],loose:.86,brakes:1.5,bias:.6,ride:[1.5,1.6],damp:[.4,.64],travel:[.1,.1],lean:3.2,bar:.54,steer:.6},
  suv:{group:'suv',cg:.76,belly:.4,wheelInertia:2.4,inertia:.26,spool:.5,lag:.24,shift:.13,efficiency:.87,converter:1.4,lock:.32,peak:[.105,.14],loose:1,brakes:1.35,bias:.62,ride:[1.5,1.6],damp:[.36,.58],travel:[.12,.14],lean:4.8,bar:.56,steer:.53}
 }
 // The torque curve runs a little past the limiter, so the gearbox sees the engine reach it.
@@ -45,6 +46,19 @@ export const roster={
   torque:[[0,315],[3425,315],[4500,240],[6000,180],[8000,135],[10000,108],[12000,90]],idle:60,redline:12400,launch:60,spool:1,lag:.02,shift:.05,inertia:.05,
   gears:[9.54],final:1,split:0,drag:.68,limit:145,grip:[1.02,.95],hook:1.1,efficiency:.87,steer:.68,lean:3.6
  },'hatch'),
+ // Output, weight, size and 0-100 km/h are Mercedes-Benz figures; the quarter mile is that of road tests.
+ gls:car({
+  name:'Mercedes-Benz GLS 580',kind:'Luxury SUV',about:'4.0 litre twin-turbo V8, 483 hp and 700 Nm, nine gears, all-wheel drive and three rows of seats.',
+  sheet:{power:483,weight:2505},mass:2585,front:.52,cg:.74,base:3.135,track:1.68,paint:0xe4e5e3,body:{rim:0x9da0a4,shine:.3,caliper:0x55585b,tread:'road',pipes:[[-2.6,-.45,.62],[-2.6,-.45,-.62]],plates:[[2.52,-.257,.506,.122,.407,1],[-2.655,.1,.47,.115,0,-1]]},size:[5.21,1.956,1.823],tyre:.407,belly:.36,
+  torque:[[800,320],[1200,520],[2000,700],[4000,700],[5000,672],[5500,626],[6000,540],[6400,450]],idle:680,redline:6300,launch:2500,
+  gears:[5.35,3.24,2.25,1.64,1.21,1,.87,.72,.60],final:3.27,split:.42,drag:.6,limit:250,grip:[.98,.9],hook:.94,efficiency:.86,lean:4.2,brakes:1.35
+ }),
+ s65:car({
+  name:'Mercedes-AMG S 65',kind:'Luxury saloon',about:'6.0 litre twin-turbo V12, 621 hp and 1,000 Nm, seven gears, rear-wheel drive.',
+  sheet:{power:621,weight:2250},mass:2330,front:.53,base:3.165,track:1.63,paint:0x0b0c0f,body:{rim:0xa3a6aa,shine:.28,caliper:0x9d1016,tread:'sport',pipes:[[-2.75,-.45,.54],[-2.75,-.45,-.54]]},size:[5.29,1.905,1.49],tyre:.356,
+  torque:[[800,420],[1400,760],[2300,1000],[4300,1000],[4800,930],[5400,815],[6000,690],[6400,560]],idle:650,redline:6300,launch:2300,
+  gears:[4.38,2.86,1.92,1.37,1,.82,.73],final:2.65,split:0,drag:.42,limit:300,grip:[1.06,.95],hook:1.3,efficiency:.87
+ },'saloon'),
  // Weight, output, 0-100 and 0-200 km/h, top speed and braking are McLaren's figures. The front wheels are an inch smaller.
  mclaren:car({
   name:'McLaren 765LT',kind:'Supercar',about:'4.0 litre twin-turbo V8, 755 hp and 800 Nm in a carbon tub, seven gears, rear-wheel drive.',

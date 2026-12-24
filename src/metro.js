@@ -47,6 +47,15 @@ export function buildMetro(plant,reserve){
  const strip=(u0,u1,v0,v1)=>{const nx=max(1,Math.ceil((u1-u0)/30)),nz=max(1,Math.ceil((v1-v0)/30)),a=(u1-u0)/nx,b=(v1-v0)/nz;for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)solid(ox+u0+(i+.5)*a,Y-.5,oz+v0+(j+.5)*b,a,.5+KERB,b)}
  strip(-W,west-7,north+28,south-28);strip(east+7,W,north+28,south-28);strip(west+24,east-24,south+7,south+24)
  for(const [a,b] of [[west+24,-ARCHU-gate],[-ARCHU+gate,ARCHU-gate],[ARCHU+gate,east-24]])strip(a,b,north-24,north-7)
+ // The pavement round the four wide bends of Bayside Drive: wedges from the kerb out to the quay.
+ for(const a of [-1,1])for(const e of [-1,1]){
+  const u0=(a>0?east:west)-a*26,v0=(e>0?south:north)-e*26,near=26.05+STREET,n=36,step=PI/2/n,R=metro.corner,cu=a>0?W-R:R-W,cv=e>0?metro.cv+D-R:metro.cv-D+R
+  for(let i=0;i<n;i++){
+   const t=(i+.5)*step,du=a*cos(t),dv=e*sin(t);let far=near
+   for(;;far+=.1){const u=u0+du*far,v=v0+dv*far,p=max(0,a*(u-cu)),q=max(0,e*(v-cv));if(hypot(p,q)>R)break}
+   const mid=(near+far)/2;solid(ox+u0+du*mid,Y-.5,oz+v0+dv*mid,far-near,.5+KERB,2*far*Math.tan(step/2)+.04,atan2(-dv,du))
+  }
+ }
  // The quay parapet keeps cars out of the bay.
  for(let i=0;i<outline.length;i++){const a=outline[i],b=outline[(i+1)%outline.length],len=hypot(b[0]-a[0],b[1]-a[1]),n=Math.ceil(len/28);if(len>.1&&!open(i))for(let j=0;j<n;j++){const f=(j+.5)/n;solid(a[0]+(b[0]-a[0])*f,Y-.2,a[1]+(b[1]-a[1])*f,len/n+.2,1,.4,atan2(-(b[1]-a[1]),b[0]-a[0]))}}
 
@@ -67,7 +76,7 @@ export function buildMetro(plant,reserve){
    for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
     if(cu&&cv&&i===(cu>0?nx-1:0)&&j===(cv>0?nz-1:0)){
      // Strips that stay inside the curve.
-     const n=7,sw=cw/n
+     const n=28,sw=cw/n
      for(let k=0;k<n;k++){const o=max(0,total/2-cw+(k+1)*sw-total/2+bend),cut=bend-sqrt(max(0,bend*bend-o*o))+.06;if(cd-cut>.4)solid(cx+cu*(total/2-cw+(k+.5)*sw),Y-.5,cz+cv*(deep/2-cd+(cd-cut)/2),sw,.5+KERB,cd-cut)}
     }else solid(cx-total/2+(i+.5)*cw,Y-.5,cz-deep/2+(j+.5)*cd,cw,.5+KERB,cd)
    }

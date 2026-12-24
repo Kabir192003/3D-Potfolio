@@ -95,6 +95,10 @@ export class Warmer{
  }
  // All at once, behind a dark screen.
  around(pos,reach=340){this.send(this.near(pos,reach),4e6,Infinity);this.at.set(1e9,0,0)}
+ // The whole world at once, a little per picture so that the loading screen keeps moving.
+ async everything(told=()=>{}){
+  const all=[...this.cells.values()],n=all.length;for(let i=0;i<n;i+=12){this.send(all.slice(i,i+12),4e6,Infinity);told(Math.min(1,(i+12)/n));await new Promise(requestAnimationFrame)}
+ }
  // A slice per frame while driving.
  step(pos,ms=1.1){
   if(this.at.distanceToSquared(pos)>400){this.at.copy(pos);this.queue=this.near(pos,AHEAD)}

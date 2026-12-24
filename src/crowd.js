@@ -5,6 +5,7 @@ import {scene} from './art.js'
 import {everyday,stuff} from './materials.js'
 import {unpack} from './bodies.js'
 import {cars} from './cars.js'
+import {sight} from './detail.js'
 
 const REST=.8,CLOSE=78,REACH=430,{hypot,max,min,PI}=Math
 // Colours that these cars are really sold in: whites, blacks and greys first, as on any road.
@@ -17,7 +18,9 @@ export const kinds=[
  {id:'everest',L:4.94,W:1.92,H:1.85,city:1.4,country:1.5,colours:[...common,blue,bronze]},
  {id:'ranger',L:5.37,W:1.92,H:1.88,city:.7,country:1.7,colours:[...common,blue,red,0xb5500f]},
  {id:'hilux',L:5.33,W:1.86,H:1.82,city:.6,country:1.7,colours:[...common,white,red,sand]},
- {id:'g63',L:4.87,W:1.98,H:1.97,city:.5,country:.35,colours:[black,black,grey,silver,white,green]}
+ {id:'g63',L:4.87,W:1.98,H:1.97,city:.5,country:.35,colours:[black,black,grey,silver,white,green]},
+ {id:'gls',L:5.21,W:1.96,H:1.82,city:.6,country:.5,colours:[black,black,white,pearl,silver,grey,blue]},
+ {id:'s65',L:5.29,W:1.91,H:1.49,city:.7,country:.35,colours:[black,black,black,silver,grey,white,blue]}
 ]
 export const kindOf=new Map(kinds.map(k=>[k.id,k]))
 
@@ -108,14 +111,14 @@ export class Crowd{
  // x, y, z: where the middle of the car touches the road. q: how it is turned.
  // state: spin, steer, brake, lit, blink (-1 left, 1 right), floor (height of the ground below), bare: only shadow and lamps.
  put(id,x,y,z,q,colour,state=still){
-  const d=hypot(x-this.eye.x,z-this.eye.z);if(d>REACH)return
+  const d=hypot(x-this.eye.x,z-this.eye.z);if(d>REACH*sight.k)return
   const m=this.models.get(id)||this.models.get('hondae');if(!m)return
   // Close ones are always kept, because their shadows can fall into the picture.
   if(this.camera&&d>45&&!cone.intersectsSphere(ball.set(spot.set(x,y+1,z),4)))return
   const lit=state.lit??this.night,{brake=0,blink=0}=state
   up.set(0,1,0).applyQuaternion(q);mx.compose(spot.set(x,y,z).addScaledVector(up,REST),q,one)
   if(!state.bare){
-   if(d>CLOSE)this.write(m.far,mx,colour,brake,lit,blink)
+   if(d>CLOSE*sight.k)this.write(m.far,mx,colour,brake,lit,blink)
    else{
     this.write(m.mid,mx,colour,brake,lit,blink)
     for(let i=0;i<4;i++){const s=i<2?1:-1,front=i%2===0;part.multiplyMatrices(mx,turnm.makeRotationFromEuler(e.set(0,front?state.steer||0:0,-(state.spin||0),'YXZ')).setPosition(front?m.x:-m.x,m.y,s*m.z));this.write(s>0?m.right:m.left,part,0xffffff,0,0,0)}
@@ -125,7 +128,7 @@ export class Crowd{
    if(state.floor===undefined)spot.set(x,y,z).addScaledVector(up,.045);else spot.set(x,state.floor+.06,z)
    part.compose(spot,q,lamp.set(m.long+.75,1,m.wide+.8));this.write(this.shade,part,0)
   }
-  const far=d>CLOSE?1.35:1
+  const far=d>CLOSE*sight.k?1.35:1
   if(lit>.12)for(const s of [1,-1]){
    part.copy(mx).setPosition(lamp.set(m.head.x+.05,m.head.y,s*m.head.z).applyMatrix4(mx));part.scale(spot.setScalar(1.15*far));this.write(this.halo,part,hue.setRGB(1,.9,.74).multiplyScalar(1.5*lit))
   }

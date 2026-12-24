@@ -5,3 +5,5 @@ node_modules/
 *.log
 .env*
 __pycache__/
+app/out/
+app/work/

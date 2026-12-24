@@ -1,0 +1,12 @@
+{
+  "name": "coastal-drive-app",
+  "productName": "Coastal Drive",
+  "version": "1.0.0",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": { "build": "node build.mjs", "start": "electron ." },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "@electron/packager": "20.3.1"
+  }
+}
