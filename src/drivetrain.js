@@ -49,7 +49,7 @@ export class Drivetrain{
  step(dt,wheels,{gas=0,brake=0,hand=false,sport=false,speed=0,reverse=false}){
   const c=this.spec,w=this.wheel,R=c.tyre
   this.throttle+=(gas-this.throttle)*(1-exp(-(gas>this.throttle?48:40)*dt))
-  this.pedal+=(brake-this.pedal)*(1-exp(-(brake>this.pedal?55:45)*dt))
+  this.pedal+=(brake-this.pedal)*(1-exp(-(brake>this.pedal?90:60)*dt))
   const share=[(1-c.split)/2,c.split/2,(1-c.split)/2,c.split/2]
   const axle=share.reduce((a,s,i)=>a+s*w[i],0)
   this.shiftGear(dt,speed,axle,gas,reverse,brake)
@@ -84,7 +84,7 @@ export class Drivetrain{
     const inertia=c.wheelInertia+(hand?0:share[i]*c.inertia*ratio*ratio*(this.clutch>.97?1:.25))
     const brakes=peak*(f?c.bias:1-c.bias)/2+(hand&&!f?c.mass*9.81*R*.6:0)
     const base=max(abs(q.vx),CREEP),slip=(w[i]*R-q.vx)/base/kp,side=q.vy/base/ap,both=hypot(slip,side)
-    const load=q.load,mux=c.grip[0]*q.grip*(drives&&this.throttle>.05&&this.pedal<.02?c.hook||1:1),muy=c.grip[1]*q.grip*(c.hold?c.hold[f]:1)
+    const load=q.load,mux=c.grip[0]*q.grip*(this.pedal>.02?1+((c.halt||1)-1)*this.pedal:drives&&this.throttle>.05?c.hook||1:1),muy=c.grip[1]*q.grip*(c.hold?c.hold[f]:1)
     // Heavily loaded rubber gives a little less for each newton.
     const usual=c.mass*9.81*(f?c.front:1-c.front)/2,worn=clamp(1-.09*(load/usual-1),.72,1.1)
     const k=both>1e-6?curve(both)/both:B*C

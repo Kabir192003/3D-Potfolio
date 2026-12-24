@@ -120,7 +120,7 @@ export function simulate(c,kind='asphalt'){
  }
  r.top=v*3.6;delete r.was
  // 100 km/h to rest, and the steady corner speed on a 60 m radius.
- const stop=min(c.brakes,c.grip[0]*grip*.867);r.stop=(100/3.6)**2/(2*stop*G)
+ const stop=min(c.brakes,c.grip[0]*(c.halt||1)*grip*.867);r.stop=(100/3.6)**2/(2*stop*G)
  r.lateral=cornering(c,sqrt(60*G*c.grip[1]),kind)
  r.power=peakPower(c);r.torque=peakTorque(c);return r
 }

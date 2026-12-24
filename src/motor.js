@@ -236,7 +236,7 @@ export class Motor{
  // Direction in which the front axle travels. Beyond the best slip angle more lock only scrubs.
  const heading=Math.atan2((yawRate*c.base*(1-c.front)-this.slip)*(v<0?0:1),max(s,1.5)),bite=c.peak[1]*slack*.98+max(0,1-s/7)*c.steer
  const aim=clamp(turn?clamp(turn*c.steer,heading-bite*abs(turn),heading+bite*abs(turn)):v>3?-drift*.9*clamp((abs(drift)-.05)*12,0,1):0,-c.steer,c.steer)
- const wind=(turn?5.6:7)*dt;this.steer+=clamp(aim-this.steer,-wind,wind);this.turn=clamp(this.steer/.48,-1.2,1.2)
+ const wind=(turn?7.5:8.5)*dt;this.steer+=clamp(aim-this.steer,-wind,wind);this.turn=clamp(this.steer/.48,-1.2,1.2)
  this.throttle+=(gas-this.throttle)*(1-Math.exp(-(gas?64:59)*dt))
  let signal=abs(turn)>.14?Math.sign(turn):0
  this.phase=signal===this.signal?(this.phase+dt)%.62:0;this.signal=signal
@@ -278,7 +278,7 @@ export class Motor{
  // for. The same system turns the nose in as soon as the wheel moves.
  const limit=muy*G*.98/max(s,2),ask=clamp(v*this.steer/(c.base+.0022*v*v),-limit,limit)
  const wrong=yawRate-ask,loose=Math.sign(wrong)===Math.sign(yawRate)&&abs(yawRate)>abs(ask)
- if(s>4&&!brake&&abs(wrong)>.06){const most=muy*G*M*c.track*(loose?boost?.05:.2:.34);b.applyTorqueImpulse(up.clone().multiplyScalar(clamp(-wrong*this.yawInertia*(loose?7:8),-most,most)*dt),true)}
+ if(s>4&&!brake&&abs(wrong)>.06){const most=muy*G*M*c.track*(loose?boost?.05:.2:.42);b.applyTorqueImpulse(up.clone().multiplyScalar(clamp(-wrong*this.yawInertia*(loose?7:10),-most,most)*dt),true)}
  // Hold the car on a slope once it has stopped.
  if(!gas&&s<.6&&abs(this.slip)<.6){
  const down=V(0,-G,0).addScaledVector(up,G*up.y),still=vel.clone().addScaledVector(up,-vel.dot(up))

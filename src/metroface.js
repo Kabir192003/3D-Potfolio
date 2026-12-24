@@ -86,6 +86,8 @@ function surfaces(signs,part){
    float stripe(float d,float w,float aa){return clamp((w-d)/max(aa,.0005)+.5,0.,1.);}
    // A thin line that turns into its share of the area once it is narrower than a pixel.
    float seam(float d,float w,float aa){return stripe(d,w,aa)*min(1.,2.*w/max(aa,.0001));}
+   // Broken lines, which turn into their share of paint once a gap is narrower than a pixel.
+   float dashes(float along,float aa){return mix(stripe(abs(mod(along+2.25,10.)-5.),2.75,aa),.55,smoothstep(2.5,7.,aa));}
    float box2(vec2 q,vec2 a,vec2 b,vec2 aa){vec2 s=clamp((q-a)/aa+.5,0.,1.)*clamp((b-q)/aa+.5,0.,1.);return s.x*s.y;}
    // Rooms as they were built in tools/city/rooms.py: width, height and depth.
    const vec3 SHOPS=vec3(8.4,3.4,7.),OFFICE=vec3(9.,3.1,9.),HOME=vec3(6.4,2.7,5.);
@@ -351,6 +353,9 @@ function surfaces(signs,part){
      vec2 w=at.xz;
      // Fresh dark tarmac with the stains and cracks of a scan 30 m wide over it.
      vec3 tar=vec3(.060,.062,.066)*mix(vec3(1.),texture(tarMap,vec3(w*.5,0.)).rgb*5.556,.8)*mix(vec3(1.),vec3(dot(texture(tarMap,vec3(mat2(.94,.342,-.342,.94)*w*.0334,1.)).rgb,vec3(1.85))),.5);tar*=.86+.22*noiseAt(w*.09)+.08*noiseAt(w*.7);
+     // Down the street the fine stones merge, and a coarser grain takes over so the tarmac never goes flat.
+     float midway=smoothstep(.02,.10,max(length(wx),length(wy)));
+     if(midway>0.){mat2 lay=mat2(.8,.6,-.6,.8)*.11;float g=dot(textureGrad(tarMap,vec3(lay*w,0.),lay*wx,lay*wy).rgb,vec3(1.85));tar*=mix(1.,clamp(1.+(g-1.)*1.4,.5,1.6),midway*.8);}
      float patchy=step(.70,hash(floor(w/vec2(7.,5.))))*step(.12,fract(w.x/7.))*step(fract(w.x/7.),.62)*step(.2,fract(w.y/5.))*step(fract(w.y/5.),.78);
      tar*=1.-.22*patchy;
      float paint=0.,amber=0.,near=99.,halfW=${f(STREET)};
@@ -365,7 +370,7 @@ function surfaces(signs,part){
       tar*=1.-.55*stripe(abs(mod(q.y,40.)-20.),.10,fw.y);
       col=tar;
      }else{
-      vec2 aa=vec2(max(fwidth(q.x),fwidth(q.y)));vec2 a2=abs(q);
+      vec2 aq=fwidth(q),aa=vec2(max(aq.x,aq.y));vec2 a2=abs(q);
       // Distance along and across the closest street in each direction.
       vec2 L=vec2(82.,89.),k=floor(q/L+.5),off=q-k*L;
       vec2 hw=streetHalf(k);
@@ -378,16 +383,18 @@ function surfaces(signs,part){
       else if(ns!=ew){
        float x=ns?off.x:off.y,s=ns?off.y:off.x,H=ns?hw.x:hw.y,O=ns?hw.y:hw.x,run=ns?q.y:q.x;
        float ax=abs(x),gone=abs(s)-O;near=ax;halfW=H;
+       // Each edge is smoothed by the size of a pixel across it, so lines stay crisp far down the street.
+       float ac=ns?aq.x:aq.y,al=ns?aq.y:aq.x;vec2 ends=vec2(al,1.);
        // Zebra crossings and stop lines before every junction.
-       float zebra=box2(vec2(gone,0.),vec2(1.3,-1.),vec2(5.1,1.),aa)*step(ax,H-.3)*stripe(abs(mod(x,.9)-.45),.225,aa.x);
-       float stop=box2(vec2(gone,0.),vec2(6.6,-1.),vec2(7.05,1.),aa)*step(ax,H-.3)*step(0.,x*sign(s)*(ns?1.:-1.));
+       float zebra=box2(vec2(gone,0.),vec2(1.3,-1.),vec2(5.1,1.),ends)*step(ax,H-.3)*mix(stripe(abs(mod(x,.9)-.45),.225,ac),.5,smoothstep(.3,.8,ac));
+       float stop=box2(vec2(gone,0.),vec2(6.6,-1.),vec2(7.05,1.),ends)*step(ax,H-.3)*step(0.,x*sign(s)*(ns?1.:-1.));
        float free=step(7.05,gone);
        paint=max(zebra,stop);
-       paint=max(paint,free*stripe(abs(ax-H+.42),.075,aa.x));
+       paint=max(paint,free*seam(abs(ax-H+.42),.075,ac));
        if(H>7.){
-        paint=max(paint,free*stripe(abs(ax-4.75),.07,aa.x)*step(fract(run/10.),.55));
-        amber=free*stripe(abs(ax-.16),.07,aa.x);
-       }else paint=max(paint,free*stripe(ax,.07,aa.x)*(gone<22.?1.:step(fract(run/10.),.55)));
+        paint=max(paint,free*seam(abs(ax-4.75),.07,ac)*dashes(run,al));
+        amber=free*seam(abs(ax-.16),.07,ac);
+       }else paint=max(paint,free*seam(ax,.07,ac)*(gone<22.?1.:dashes(run,al)));
        float lane=H>7.?abs(mod(ax,4.75)-2.4):abs(ax-2.75),polish=exp(-pow(abs(lane-.78),2.)*7.);
        tar*=1.-.15*polish;tar*=1.-.20*exp(-lane*lane*6.)*(.5+noiseAt(vec2(x,run*.2)));
       }else if(ns&&ew&&k.x==0.&&k.y==0.){
@@ -400,7 +407,7 @@ function surfaces(signs,part){
       // Covers, gullies and the dark gutter along the kerb.
       vec2 mc=vec2(near-1.35,mod(ns?q.y:q.x,41.)-17.);float r=length(mc);
       float lid=stripe(r,.33,aa.x);tar=mix(tar,vec3(.10,.10,.10)*(.7+.6*step(.5,fract(r*14.))),lid*step(ns!=ew?0.:1.,0.));
-      tar*=1.-.36*smoothstep(halfW-.55,halfW-.05,near);
+      if(!(ns&&ew))tar*=1.-.36*smoothstep(halfW-.55,halfW-.05,near);
       col=tar;
      }
      float worn=.60+.55*texture2D(noiseMap,w*.35).r;worn*=.72+.4*fine;

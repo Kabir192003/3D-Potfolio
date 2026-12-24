@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {Motor,ready,dt} from './src/motor.js'
 import {terrain,V} from './src/land.js'
-import {cars} from './src/cars.js'
+import {cars,feel} from './src/cars.js'
 await ready
 terrain.length=0
 terrain.push([new Float32Array([-130,0,-60,-130,0,200,300,0,200,300,0,-60]),new Uint32Array([0,1,2,2,3,0])])
@@ -24,6 +24,8 @@ export const published={
  // McLaren 765LT: the maker's 0-100 km/h, top speed and stop from 100 km/h; its quarter mile claim of 10 s.
  mclaren:{hundred:[2.8,.07],quarter:[10.1,.04],top:[330,.02],stop:[62.14,29.5,.07]}
 }
+// The game brakes and corners harder than the road tests by a set amount (feel in cars.js), on purpose.
+for(const g of Object.values(published)){if(g.stop)g.stop[1]/=feel.halt;if(g.pad)g.pad[0]*=feel.corner}
 const m=new Motor(),MPH=.44704
 m.pad='pad'
 // The pad is short, so the car is carried back while its motion continues.

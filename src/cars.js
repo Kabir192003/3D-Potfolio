@@ -35,6 +35,10 @@ export const groups={super:'Supercars',hatch:'Hatchbacks',suv:'SUVs',pickup:'Pic
 // The page offers a car of the wider garage once its body has been built. Tests see them all.
 const built=typeof __BODIES__==='undefined'?null:new Set(__BODIES__)
 for(const [id,c] of Object.entries(roster))if(!built||built.has(id))cars[id]=c
+// The game's own touch on top of the road tests, the same for every car: tyres that bite harder
+// under the brakes, hold a tighter line and follow more lock. Engines and gearing stay as published.
+export const feel={halt:1.22,corner:1.12,lock:1.15}
+for(const c of Object.values(cars)){c.grip=[c.grip[0],c.grip[1]*feel.corner];c.steer*=feel.lock;c.halt=feel.halt;c.brakes*=feel.halt}
 for(const id in cars)if(credits[id])cars[id].credit=credits[id]
 // What the garage offers. The Highland is only the stand-in when a body fails to load.
 export const garage=Object.keys(cars).filter(id=>id!=='highland')

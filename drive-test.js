@@ -85,7 +85,7 @@ const stopping=mode=>{
  console.log('100–0 km/h',mode,(ticks*dt).toFixed(2),'s',metres.toFixed(1),'m');return metres
 }
 const pedal=stopping({gas:-1}),handbrake=stopping({brake:true})
-assert(pedal>34&&pedal<46&&handbrake>pedal&&handbrake<110)
+assert(pedal>28&&pedal<37&&handbrake>pedal&&handbrake<110)
 // A glancing push should move a cone without breaking it. A fast direct
 // impact should produce real rigid bodies and never leave an invisible box.
 const scene=new Group()

@@ -65,7 +65,7 @@ export function pace(track,c,k=1){
  for(let i=0;i<count;i++){
   const kind=mid[i].kind,s=surfaces[kind],b=max(abs(bend[i]),1e-5);let u=30
   for(let j=0;j<3;j++)u=min(c.limit/3.6,sqrt(cornering(c,u,kind)*.93*G/b))
-  v[i]=u*k;brake[i]=min(c.brakes,c.grip[0]*(s.grip<1?min(1,s.grip*c.loose):s.grip))*G*.82*k*k;tables[kind]??=pull(c,kind)
+  v[i]=u*k;brake[i]=min(c.brakes,c.grip[0]*(c.halt||1)*(s.grip<1?min(1,s.grip*c.loose):s.grip))*G*.82*k*k;tables[kind]??=pull(c,kind)
  }
  const n=closed?count*2:count
  for(let q=n-2;q>=0;q--){const i=q%count,j=wrap(i+1);v[i]=min(v[i],sqrt(v[j]*v[j]+2*brake[i]*step))}

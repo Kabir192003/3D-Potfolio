@@ -135,7 +135,7 @@ function roadScans(images){
   t.generateMipmaps=true;t.anisotropy=sharp;t.colorSpace=space;t.needsUpdate=true
   return uniform(t)
  }
- return {tarMap:stack(colour,T.SRGBColorSpace,8),tarNormal:stack(slope,T.NoColorSpace,4)}
+ return {tarMap:stack(colour,T.SRGBColorSpace,16),tarNormal:stack(slope,T.NoColorSpace,8)}
 }
 
 // High frequency material detail uses filtered scans. The longer wavelength
@@ -226,6 +226,9 @@ export const laneSurface=`
  // The stones stand out up close.
  float grainy=1.+.9*(1.-smoothstep(6.,40.,range));
  vec3 paving=vec3(.060,.062,.066)*pow(max(ballast,vec3(.02)),vec3(.8*grainy))*mix(vec3(1.),stains,.45)*(.90+.2*cloud.g+.1*(clod.r-.5));
+ // Down the road the fine stones merge, and a coarser grain takes over so the tarmac never goes flat.
+ float midway=smoothstep(.02,.10,max(length(dFdx(p)),length(dFdy(p))))*tar;
+ if(midway>0.)paving*=mix(1.,clamp(1.+(dot(textureGrad(tarMap,vec3(mat2(.8,.6,-.6,.8)*p*.11,0.),mat2(.8,.6,-.6,.8)*dFdx(p)*.11,mat2(.8,.6,-.6,.8)*dFdy(p)*.11).rgb,vec3(1.85))-1.)*1.4,.5,1.6),midway*.8);
  paving*=1.-.17*tyres-.15*binder+.12*tarEdge*(1.-highway);
  paving=mix(paving,roadDust,tarEdge*.22*(1.-.6*highway));
  // The joint between the two passes of the paving machine.
