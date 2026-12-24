@@ -48,14 +48,14 @@ export class Fleet{
   for(const id of new Set(ids))if(!this.models.has(id)){const look=await this.wardrobe.load(id,true);if(!this.models.has(id))this.models.set(id,new Model(id,look))}
  }
  hide(){if(this.hidden)return;this.hidden=true;for(const m of this.models.values())for(const k of m.all){k.o.count=0;k.o.visible=false}}
- draw(rivals,eye,extras,night){
+ draw(rivals,eye,extras,night,part=1){
   if(!rivals.length)return this.hide()
   this.hidden=false
   for(const m of this.models.values()){m.n=0;m.lamps.color.copy(extras.drivingLights.color);m.tails.color.setHex(0xffffff)}
   // Only the closest two show their cabin; the others are one light mesh each.
   const near=rivals.map(r=>[hypot(r.pose.x-eye.x,r.pose.z-eye.z),r]).filter(a=>a[0]<26).sort((a,b)=>a[0]-b[0]).slice(0,2).map(a=>a[1])
   for(const r of rivals){
-   const s=r.pose,m=near.includes(r)&&this.models.get(r.id);lean.setFromEuler(e.set(s.roll,s.yaw,s.pitch,'YXZ'))
+   const s=r.view(part),m=near.includes(r)&&this.models.get(r.id);lean.setFromEuler(e.set(s.roll,s.yaw,s.pitch,'YXZ'))
    state.spin=s.spin;state.steer=s.steer;state.brake=s.brake?1:0;state.floor=groundBelow(s.x,s.z,s.y+1);state.bare=!!m;this.crowd.put(r.id,s.x,s.y,s.z,lean,r.colour,state)
    if(!m)continue
    const n=m.n++;pose.compose(p.set(s.x,s.y+REST,s.z),q.copy(lean),one);base.multiplyMatrices(pose,m.chassis)
