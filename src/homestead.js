@@ -125,7 +125,9 @@ const builders={
  }
 }
 function railingIron(g,x,y,z,w){g.box(iron,x,y+.95,z,w,.045,.05);for(let i=0;i<=16;i++)g.box(iron,x-w/2+w*i/16,y+.48,z,.022,.95,.022);for(const s of [-1,1]){g.box(iron,x+s*w/2,y+.95,z-.58,.045,.045,1.16);for(let i=1;i<8;i++)g.box(iron,x+s*w/2,y+.48,z-i*.145,.022,.95,.022)}}
-export function homestead(kind){const g=new Masonry(),[w,d,h]=builders[kind](g);return {id:'home'+kind,geometry:g.geometry(),w,d,h}}
+// front: how far steps, porch or awning reach out before the front wall.
+export const reach=(g,d)=>{let z=0;for(let i=2;i<g.pos.length;i+=3)z=max(z,g.pos[i]);return max(0,z-d/2)}
+export function homestead(kind){const g=new Masonry(),[w,d,h]=builders[kind](g);return {id:'home'+kind,geometry:g.geometry(),w,d,h,front:reach(g,d)}}
 // Yard pieces that stand around the houses.
 export function yard(kind){
  const g=new Masonry()

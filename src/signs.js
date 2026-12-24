@@ -4,7 +4,7 @@ import * as T from 'three'
 import {scene} from './art.js'
 import {groundBelow} from './land.js'
 import {kinds,races,startOf,track} from './series.js'
-import {types,stunts,prepareStunts} from './stunts.js'
+import {types,stunts,prepareStunts,posts} from './stunts.js'
 const {sin,cos,PI,hypot}=Math
 const m=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(0,0,0,'YXZ'),v=new T.Vector3(),one=new T.Vector3(1,1,1),c=new T.Color()
 function emblem(path,colour){
@@ -23,21 +23,23 @@ export class Signs{
   const post=new T.InstancedMesh(new T.CylinderGeometry(.09,.11,2.5,10).translate(0,1.25,0),new T.MeshStandardMaterial({color:0x1b2126,roughness:.5,metalness:.4}),n)
   const band=new T.InstancedMesh(new T.CylinderGeometry(.13,.13,.62,10).translate(0,1.95,0),new T.MeshBasicMaterial(),n);band.setColorAt(0,c)
   let k=0
-  for(const s of ends)for(const side of [-1,1]){
-   const w=s.half+1.35,x=s.x+side*w*sin(s.yaw),z=s.z+side*w*cos(s.yaw)
+  for(const s of ends)for(const [x,z] of posts(s)){
    m.compose(v.set(x,groundBelow(x,z,(s.y??999)+1)-.1,z),q.setFromEuler(e.set(0,s.yaw,0)),one);post.setMatrixAt(k,m);band.setMatrixAt(k,m);band.setColorAt(k++,c.setHex(types[s.type].hex).multiplyScalar(1.6))
   }
+  post.count=band.count=k
   for(const o of [post,band]){o.castShadow=o===post;o.frustumCulled=false;o.userData.unfaded=true;scene.add(o)}
-  // Rings on the road and emblems above, only for the closest few.
+  // Rings on the road and emblems above, only for the closest few. Every emblem starts with
+  // a picture, so its shader is prepared for one and never shows a blank square.
+  this.maps={}
+  const first=Object.keys(kinds)[0],blank={map:this.map(first,kinds[first].icon,kinds[first].colour),transparent:true,depthWrite:false,fog:false}
   const ringMat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,uniforms:{tone:{value:new T.Color()},time:{value:0}},
    vertexShader:'varying vec2 at;void main(){at=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
    fragmentShader:'varying vec2 at;uniform vec3 tone;uniform float time;void main(){float f=pow(1.-at.y,2.2),w=smoothstep(.7,1.,fract(at.y*2.-time*.35))*.35;gl_FragColor=vec4(tone*(f+w*f)*1.1,f*.6);}'})
   this.near=Array.from({length:3},()=>{
-   const g=new T.Group(),ring=new T.Mesh(new T.CylinderGeometry(3.3,3.3,1.7,48,1,true).translate(0,.85,0),ringMat.clone()),sign=new T.Sprite(new T.SpriteMaterial({transparent:true,depthWrite:false,fog:false}))
+   const g=new T.Group(),ring=new T.Mesh(new T.CylinderGeometry(3.3,3.3,1.7,48,1,true).translate(0,.85,0),ringMat.clone()),sign=new T.Sprite(new T.SpriteMaterial(blank))
    sign.scale.setScalar(2.1);sign.position.y=4.3;g.add(ring,sign);g.visible=false;scene.add(g);return {g,ring,sign}
   })
-  this.maps={}
-  this.stuntSigns=Array.from({length:3},()=>{const s=new T.Sprite(new T.SpriteMaterial({transparent:true,depthWrite:false,fog:false}));s.scale.setScalar(1.35);s.visible=false;scene.add(s);return s})
+  this.stuntSigns=Array.from({length:3},()=>{const s=new T.Sprite(new T.SpriteMaterial(blank));s.scale.setScalar(1.35);s.visible=false;scene.add(s);return s})
   this.posts=[post,band]
  }
  map(k,path,colour){return this.maps[k]??=emblem(path,colour)}

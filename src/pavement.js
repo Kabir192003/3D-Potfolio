@@ -4,6 +4,7 @@ import * as T from 'three'
 import {roadLines,bounds} from './land.js'
 import {PAVED} from './mainland.js'
 import {cityFrame,cityHalf} from './citymap.js'
+import {openGround,snowGround} from './scans.js'
 
 const {floor,ceil,min,max,sqrt,cos}=Math
 const pitch=10,steps=24,side=steps+1,VERGE=2.2
@@ -98,16 +99,7 @@ export function bakeLanes(){
 
 const load=async src=>{const img=new Image();img.src=src;await img.decode();return img}
 export async function preparePavement(){
- const keys=['trailMap','trailNormal','grassMap']
- const [scans,layers]=await Promise.all([Promise.all(__SURFACES__.map(load)),Promise.all(__ROADS__.map(load))])
- scans.forEach((img,i)=>{
-  const t=new T.Texture(img)
-  t.wrapS=t.wrapT=T.RepeatWrapping
-  t.anisotropy=i===0?8:4
-  t.colorSpace=keys[i].endsWith('Map')?T.SRGBColorSpace:T.NoColorSpace
-  t.needsUpdate=true
-  pavement[keys[i]]=uniform(t)
- })
+ const layers=await Promise.all(__ROADS__.map(load))
  Object.assign(pavement,roadScans(layers),bakeLanes(),{cityFrame:uniform(new T.Vector4(...cityFrame)),cityHalf:uniform(new T.Vector2(...cityHalf))})
 }
 // Two stacks of road scans, one unit each: colour, and the slope of the surface with
@@ -134,7 +126,7 @@ function roadScans(images){
 // High frequency material detail uses filtered scans. The longer wavelength
 // variations, repairs and marking wear are independent of the tile repeat.
 export const lanePrelude=`
- uniform sampler2D pageMap,roadField,trailMap,trailNormal,grassMap;
+ uniform sampler2D pageMap,roadField;
  uniform highp sampler2DArray tarMap,tarNormal;
  uniform vec4 roadSize,cityFrame;uniform vec2 cityHalf;
  uniform vec3 roadPage;
@@ -180,32 +172,7 @@ export const laneSurface=`
  float binder=smoothstep(.57,.74,.36*cloud.y+.55*clod.g+.09*grit.y);
  float gritTrack=(1.-smoothstep(3.08,4.67,dist+.55*(clod.z-.5)))*lane.z*(1.-cliff);
  float dryBank=max(berm,gritTrack)*(1.-max(waterline,basin));
- float grown=(1.-lane.z)*(1.-cliff)*(1.-waterline)*smoothstep(.07,.6,soilPos.y);
- vec3 greens=texture2D(grassMap,p*.285+(cloud.xy-.5)*.13).rgb;
- // Two scales and angles of the same scan hide its repeat.
- vec3 greensB=texture2D(grassMap,mat2(.79,.61,-.61,.79)*p*.117+.31).rgb;
- float litter=mix(dot(greens,vec3(.28,.65,.07)),dot(greensB,vec3(.28,.65,.07)),.32+.36*clod.y);
- vec3 grassBase=meadowTone(cloud,clod)*(.30+5.6*litter);
- // Between the blades you look down on shaded thatch and earth. From afar only
- // the sunlit tips are visible, so the tone rises with distance.
- float thatch=(1.-smoothstep(14.,62.,range));
- grassBase=mix(grassBase,mix(vec3(.062,.046,.026),vec3(.128,.100,.058),clod.y)*(.35+4.6*litter),thatch*(.36+.34*smoothstep(.48,.72,.6*grit.y+.4*clod.w)));
- grassBase*=mix(1.12,.60,thatch);
- // Turf takes the tone of the local country. Where grass is thin, open sand,
- // red earth or leaf litter shows, with wind ripples across the dunes.
- vec3 turfTone=grassBase*turfAtPlace(p);
- float loose=.61+.42*cloud.x+.31*clod.y+.30*(grit.x-.5)+.24*(sand.w-.5);
- vec3 scan=texture2D(trailMap,p*.171+(clod.xy-.5)*.11).rgb,scanB=texture2D(trailMap,mat2(.71,.70,-.70,.71)*p*.063).rgb;
- float earthy=mix(dot(scan,vec3(.3,.6,.1)),dot(scanB,vec3(.3,.6,.1)),.4);
- vec3 bareTone=bioSoil.rgb*loose*(.42+3.05*earthy);
- float dune=(1.-bioSoil.a)*smoothstep(.45,.6,bioSoil.r)*(1.-snow);
- float ripples=sin(dot(p,vec2(6.1,3.4))+4.*cloud.y+2.6*clod.x+sin(p.y*.7))*smoothstep(34.,9.,range);
- bareTone*=1.+.10*dune*ripples;
- float stones=(1.-bioSoil.a)*smoothstep(.70,.84,grit.x*.6+sand.z*.4)*(1.-dune)*(1.-snow);
- bareTone=mix(bareTone,bioRock.rgb*(.5+.7*grit.g),stones*.65);
- float turfShare=smoothstep(.0,.55,bioSoil.a*1.15-.42*(clod.z+.6*grit.y-.62));
- soil=mix(soil,mix(bareTone,turfTone,turfShare),grown*.95);
-
+ ${openGround}
  // Trails: gravel pressed into the wheel tracks, loose stony earth between and beside them.
  vec2 dirtUV=p*.333+(cloud.yz-.5)*.14,stonyUV=mat2(.83,.557,-.557,.83)*p*.41;
  float packed=clamp(rut*.8+.3*(cloud.y-.4),0.,1.);
@@ -223,7 +190,7 @@ export const laneSurface=`
  soil=mix(soil,earthRoad,dryBank*(.86-.65*wet));
  soil=mix(soil,vec3(.068,.042,.023),loam*gritTrack*.7);
  // Fresh snow lies on everything but the packed wheel tracks and steep rock.
- vec3 snowTone=vec3(.70,.755,.825)*(.86+.16*cloud.x+.13*clod.y+.09*(grit.y-.5)+.05*(sand.x-.5));
+ ${snowGround}
  float drift=snow*(1.-cliff*.86)*(1.-waterline);
  soil=mix(soil,snowTone,drift*mix(1.,.80-.62*rut,dryBank));
  wet=mix(wet,.0,drift*.7);
@@ -234,22 +201,22 @@ export const laneSurface=`
  // lays stains, cracks and old skid marks over both, so no tile is ever seen to repeat.
  vec2 tarUV=p*.26+vec2(.021,-.013)*cloud.g;
  float layer=step(.5,highway+.25*(cloud.x-.5));
- vec2 fine=mix(p*.25,p*.5,layer);
- vec3 ballast=roadScan(fine,layer);
+ vec2 tarFine=mix(p*.25,p*.5,layer);
+ vec3 ballast=roadScan(tarFine,layer);
  // Only its light and dark count: the scan itself has a violet cast.
- vec3 broad=vec3(dot(roadScan(mat2(.94,.342,-.342,.94)*p*.0334,2.),vec3(.25,.55,.2)));
+ vec3 stains=vec3(dot(roadScan(mat2(.94,.342,-.342,.94)*p*.0334,2.),vec3(.25,.55,.2)));
  float wear=smoothstep(.31,.7,clod.r*.41+cloud.g*.59);
- vec3 tarScan=texture(tarNormal,vec3(fine,layer)).xyz;
+ vec3 tarScan=texture(tarNormal,vec3(tarFine,layer)).xyz;
  vec2 tarN=(tarScan.xy*2.-1.)*mix(2.2,1.5,layer)+(texture(tarNormal,vec3(mat2(.94,.342,-.342,.94)*p*.0334,2.)).xy*2.-1.)*.8;
  float tarR=tarScan.z;
- float worn=dot(broad,vec3(.25,.55,.2));
+ float worn=stains.x;
  float tarEdge=smoothstep(3.19,3.78,lateral+breakUp);
  // Whole stretches were resurfaced at different times.
  float relaid=smoothstep(.44,.56,texture2D(noiseMap,p*.00041+.37).g);
  vec3 paving=mix(mix(vec3(.102,.102,.103),vec3(.076,.078,.082),relaid),vec3(.058,.060,.064),fresh);
  // The stones stand out up close.
  float grainy=1.+.9*(1.-smoothstep(6.,40.,range));
- paving*=pow(max(ballast,vec3(.02)),vec3(mix(1.25,.8,layer)*grainy))*mix(vec3(1.),broad,.45)*(.90+.2*cloud.g+.1*(clod.r-.5));
+ paving*=pow(max(ballast,vec3(.02)),vec3(mix(1.25,.8,layer)*grainy))*mix(vec3(1.),stains,.45)*(.90+.2*cloud.g+.1*(clod.r-.5));
  paving*=1.-.17*tyres-.15*binder+.12*tarEdge*(1.-highway);
  paving=mix(paving,roadDust,tarEdge*.22*(1.-.6*highway));
  // The joint between the two passes of the paving machine.
@@ -293,6 +260,5 @@ export const laneSurface=`
  soil=mix(soil,paving,tar);
  float tarRoughness=clamp(.24+.62*tarR-.12*paint-.10*tyres-.08*binder,.35,.95);
  wet=mix(wet,.033+.14*binder,tar);
- vec2 looseB=texture2D(trailNormal,p*.171+(clod.xy-.5)*.11).xy*2.-1.;
- vec2 aggregateNormal=mix(looseNormal*.45*dryBank+looseB*(.55-.38*snow)*grown*(1.-turfShare*.55)*(1.-smoothstep(30.,80.,range)),tarN*.38,tar);
+ vec2 aggregateNormal=mix(looseNormal*.45*dryBank,tarN*.38,tar);
 `

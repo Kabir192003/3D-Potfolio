@@ -150,7 +150,7 @@ function build(id,{parts,plates,turned,slim},rig,caster){
  const paint=soiled(vehicleFinish(c.paint??0xe43415,'paint'),{uniforms},'paint'),drivingLights=basic(0xffefd7),rearLights=basic(0xff3514)
  const steel=(color,rough=.3)=>{const m=vehicleFinish(color,'steel');m.roughness=rough;return m}
  const finishes={
-  paint,accent:soiled(vehicleFinish(look.accent??0xf2f0ea,'paint'),{uniforms},'paint'),gloss:vehicleFinish(0x0b0c0e,'paint'),
+  paint,roof:soiled(vehicleFinish(look.roof??c.paint??0xe43415,'paint'),{uniforms},'paint'),gloss:vehicleFinish(0x0b0c0e,'paint'),
   chrome:steel(0xd4d8da,.06),satin:steel(look.satin??0x3c3f43,.42),glass:vehicleFinish(look.glass??0x0c1418,'tint'),lens:vehicleFinish(0x1a1e21,'lens'),
   matte:soiled(new T.MeshStandardMaterial({vertexColors:true,roughness:.78}),{uniforms},'matte'),grille:honeycomb(look.mesh??.032),
   taillens:vehicleFinish(0x8c0508,'taillens'),lamp:drivingLights,red:rearLights,amber:new T.MeshStandardMaterial({color:0xd8650c,roughness:.25,emissive:0x3a1400})
@@ -217,8 +217,8 @@ function build(id,{parts,plates,turned,slim},rig,caster){
   // The red light hangs behind the bumper: nothing blocks it, so any closer it would shine on the tyres.
   layout:{size:1,seat:0,gauge:1,tyre:c.tyre,top:-REST+c.tyre+c.travel[0]+.02,head,tail:[Math.min(tail[0],box.min.x)-.42,tail[1],tail[2]*.85],aux:null,pipes,flame:look.flame??.55,
    shade:[long/4.8*size,wide/2.12*gauge],patch:[size*ratio,gauge*ratio]},
-  skin:{paint,accent:finishes.accent,rim:wheelMats['wheel.rim'],caliper:wheelMats['wheel.caliper'],glass:finishes.glass},
-  extras:{paint,whip,struts:[],reverse,mud,footprints:rig.extras.footprints,drivingLights,rearLights}}
+  skin:{paint,roof:parts.roof&&finishes.roof,chrome:parts.chrome&&finishes.chrome,rim:wheelMats['wheel.rim'],caliper:wheelMats['wheel.caliper'],glass:finishes.glass},
+  extras:{paint,roof:parts.roof&&finishes.roof,whip,struts:[],reverse,mud,footprints:rig.extras.footprints,drivingLights,rearLights}}
 }
 
 // Everything the car can wear. The Highland's own body is always there, the
