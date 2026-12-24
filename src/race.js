@@ -10,27 +10,31 @@ const {hypot,min,max,abs,sign,floor,atan2,cos,sin,exp,PI}=Math,clamp=(v,a,b)=>mi
 export const levels=[['Relaxed',.8,.7],['Balanced',.88,1],['Quick',.945,1.25],['Expert',1,1.6]]
 const names=['Aiko','Mateo','Priya','Jonas','Zanele','Luca','Freya','Omar','Mei','Tomas','Ines','Kofi','Hana','Elias','Noor','Rafa']
 export const paints=[0x1c6dd0,0xf2b90f,0x0f8a4b,0xf1f1ee,0x16181c,0x8f2fd0,0xe86a12,0x35b5c9,0xc2185b,0x7a8794]
-const ROW=8.5
+const ROW=8.5,moves=['x','y','z','pitch','roll','steer','spin']
 class Rival{
  constructor(race,n,slot){
   this.race=race;this.n=n;this.name=race.cast[n];this.colour=paints[(n*3+race.seed)%paints.length];this.id=race.models[n%race.models.length]
   // A spread of drivers: the front of the grid is a touch quicker.
   this.skill=race.skill*(1.012-.012*n/max(1,race.count-1)*2+(((n*7+race.seed)%5)-2)*.004)
-  this.pose={x:0,y:0,z:0,yaw:0,pitch:0,roll:0,steer:0,spin:0,brake:false};this.vx=this.vz=this.vy=0;this.lap=0;this.lane=0;this.v=0;this.slot=slot;this.done=0;this.stuck=0;this.gapT=0
+  this.pose={x:0,y:0,z:0,yaw:0,pitch:0,roll:0,steer:0,spin:0,brake:false};this.old={...this.pose};this.shown={...this.pose};this.vx=this.vz=this.vy=this.turning=0;this.lap=0;this.lane=0;this.v=0;this.slot=slot;this.done=0;this.stuck=0;this.gapT=0
   this.place(race.gridAt(slot))
  }
  place({x,z,yaw,i,side}){
   const p=this.pose;p.x=x;p.z=z;p.yaw=yaw;this.i=i;this.side=side;this.s=i*this.race.track.step;this.lane=side
-  p.y=groundBelow(x,z,(this.race.track.mid[i].y??999)+1);this.vx=this.vz=this.vy=0;this.v=0;this.lap=this.s>this.race.track.length*.8&&this.race.track.closed?-1:0
+  p.y=groundBelow(x,z,(this.race.track.mid[i].y??999)+1);this.vx=this.vz=this.vy=this.turning=0;this.v=0;this.lap=this.s>this.race.track.length*.8&&this.race.track.closed?-1:0
   if(this.body){this.body.setTranslation({x,y:p.y+this.mid,z},true);this.body.setLinvel({x:0,y:0,z:0},true)}
+  Object.assign(this.old,p)
  }
+ // The pose for a frame that falls between the last two steps.
+ view(k){const a=this.old,b=this.pose,o=this.shown;for(const n of moves)o[n]=a[n]+(b[n]-a[n])*k;o.yaw=a.yaw+atan2(sin(b.yaw-a.yaw),cos(b.yaw-a.yaw))*k;o.brake=b.brake;return o}
  get mid(){return .75}
  // Solid only near the player. The box stays level and follows the road by itself,
  // so it passes over the ground: on a slope its nose would dig in.
- solid(on){
+ solid(on,dt=0){
   const {world}=this.race.motor,c=cars[this.id],[L,W,H]=c.size
   if(on&&!this.body){
-   const b=this.body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(this.pose.x,this.pose.y+this.mid,this.pose.z).setGravityScale(0).setAngularDamping(1.5).setCanSleep(false))
+   // The step that follows reads its place from the body, so it starts one step ahead.
+   const b=this.body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(this.pose.x+this.vx*dt,this.pose.y+this.mid,this.pose.z+this.vz*dt).setGravityScale(0).setAngularDamping(1.5).setCanSleep(false))
    b.setEnabledRotations(false,true,false,true)
    world.createCollider(R.ColliderDesc.roundCuboid(L/2-.14,H*.3-.1,W/2-.12,.1).setMass(c.mass*UNIT).setFriction(.18).setRestitution(.1).setCollisionGroups(0x0002fffe),b)
    b.setRotation({x:0,y:sin(this.pose.yaw/2),z:0,w:cos(this.pose.yaw/2)},true);b.setLinvel({x:this.vx,y:0,z:this.vz},true)
@@ -38,6 +42,7 @@ class Rival{
  }
  step(dt,go){
   const {race,pose:p}=this,{track:t}=race,{mid,line,step,wrap,count,closed}=t
+  Object.assign(this.old,p)
   if(this.body){const a=this.body.translation(),v=this.body.linvel(),q=this.body.rotation();p.x=a.x;p.z=a.z;this.vx=v.x;this.vz=v.z;p.yaw=2*atan2(q.y,q.w)}
   const at=locate(t,p.x,p.z,this.i,14);
   if(closed&&this.i>count*.75&&at.i<count*.25)this.lap++
@@ -45,14 +50,15 @@ class Rival{
   this.i=at.i;this.side=at.side;this.s=at.s;const m=mid[at.i],half=m.half
   const v=this.v=this.vx*m.tx+this.vz*m.tz,kind=surfaces[m.kind]
   // Look ahead for the line, further at speed.
-  const ahead=4+max(0,v)*.42,j=wrap(at.i+Math.round(ahead/step)),limit=race.pace.limit[wrap(at.i+1)]
+  // The aim slides along the line: from point to point it would jerk the wheel.
+  const ahead=4+max(0,v)*.42,aim=(at.s+ahead)/step,j=wrap(floor(aim)),j1=wrap(floor(aim)+1),f=aim-floor(aim),limit=race.pace.limit[wrap(at.i+1)]
   // Rivals close to the player drive at the player's rhythm, a little more so on easier levels.
   const gap=(race.progress(this)-race.player.progress),pull=1-clamp(gap/260,-1,1)*(gap>0?.055:.035)*(race.level<3?1:.5)
   let want=limit*this.skill*pull,push=0
   if(!go||this.done&&!closed&&at.i>count-12)want=0
   else if(this.done)want*=.72
   // Traffic on the track: go round when there is room, otherwise wait.
-  let side=t.off[j]*clamp((this.lap*t.length+this.s-t.gridS-25)/50,0,1)+(1-clamp((this.lap*t.length+this.s-t.gridS-25)/50,0,1))*this.lane
+  let side=(t.off[j]+(t.off[j1]-t.off[j])*f)*clamp((this.lap*t.length+this.s-t.gridS-25)/50,0,1)+(1-clamp((this.lap*t.length+this.s-t.gridS-25)/50,0,1))*this.lane
   const edge=max(.3,half-1.05)
   for(const o of race.bodies){
    if(o===this)continue
@@ -65,7 +71,7 @@ class Rival{
    }else if(abs(ds)<5&&abs(dl)<2.5)push+=(dl>0?-1:1)*(2.5-abs(dl))
   }
   side=clamp(side+push*.8,-edge,edge)
-  const g=mid[j],tx=g.x-g.tz*side-p.x,tz=g.z+g.tx*side-p.z,tl=hypot(tx,tz)||1
+  const g=mid[j],h=mid[j1],tx=g.x+(h.x-g.x)*f-(g.tz+(h.tz-g.tz)*f)*side-p.x,tz=g.z+(h.z-g.z)*f+(g.tx+(h.tx-g.tx)*f)*side-p.z,tl=hypot(tx,tz)||1
   // Speed along the way to the aim point, held back by grip.
   const speed=hypot(this.vx,this.vz),power=thrust(race.pace.tables[m.kind],speed)*(.82+.18*this.skill)*(race.boost??1),grip=race.pace.brake[at.i]*1.06
   let a=clamp((want-speed)*5,-grip,power);if(!go)a=-speed*4
@@ -75,10 +81,13 @@ class Rival{
   if(this.hit>0)this.hit-=dt
   this.vx+=dx;this.vz+=dz
   const heading=speed>.6?atan2(-this.vz,this.vx):p.yaw,turn=atan2(sin(heading-p.yaw),cos(heading-p.yaw))
+  // A car has weight: it takes a moment to start and to stop turning, and it can not turn on the spot.
+  const tight=min(3.4,.2+speed*.25)
+  this.turning+=(clamp(turn*9,-tight,tight)-this.turning)*(1-exp(-24*dt))
   const ground=groundBelow(p.x,p.z,(m.y??999)+1)
   if(this.body){
-   const b=this.body,y=b.translation().y;b.setLinvel({x:this.vx,y:clamp((ground+this.mid-y)*14,-9,9),z:this.vz},true);b.setAngvel({x:0,y:clamp(turn*9,-3.4,3.4),z:0},true);p.y=y-this.mid
-  }else{p.x+=this.vx*dt;p.z+=this.vz*dt;p.yaw+=turn*(1-exp(-9*dt));p.y+=(ground-p.y)*(1-exp(-16*dt))}
+   const b=this.body,y=b.translation().y;b.setLinvel({x:this.vx,y:clamp((ground+this.mid-y)*14,-9,9),z:this.vz},true);b.setAngvel({x:0,y:this.turning,z:0},true);p.y=y-this.mid
+  }else{p.x+=this.vx*dt;p.z+=this.vz*dt;p.yaw+=this.turning*dt;p.y+=(ground-p.y)*(1-exp(-16*dt))}
   // Body movement on the springs, for the eye.
   const c=cos(p.yaw),s=-sin(p.yaw),fy=groundBelow(p.x+c*1.4,p.z+s*1.4,p.y+1),by=groundBelow(p.x-c*1.4,p.z-s*1.4,p.y+1),ly=groundBelow(p.x-s*.8,p.z+c*.8,p.y+1),ry=groundBelow(p.x+s*.8,p.z-c*.8,p.y+1)
   const lat=(turn/max(dt,.001)*.0+t.bend[at.i]*speed*speed)/G
@@ -151,7 +160,7 @@ export class Race{
    }
   }
   for(const r of this.rivals){
-   r.solid(hypot(r.pose.x-pos.x,r.pose.z-pos.z)<(r.body?48:38))
+   r.solid(hypot(r.pose.x-pos.x,r.pose.z-pos.z)<(r.body?48:38),dt)
    r.step(dt,this.running)
    if(!r.done&&this.running&&this.progress(r)>=this.total)r.done=this.time+(this.after||0)
   }
@@ -175,7 +184,7 @@ export class Race{
  snapshot(){return {time:this.time,p:{...this.player},r:this.rivals.map(r=>({pose:{...r.pose},vx:r.vx,vz:r.vz,i:r.i,s:r.s,lap:r.lap,side:r.side,v:r.v,done:r.done}))}}
  restore(q){
   this.time=q.time;Object.assign(this.player,q.p)
-  this.rivals.forEach((r,k)=>{const o=q.r[k];Object.assign(r.pose,o.pose);Object.assign(r,{vx:o.vx,vz:o.vz,i:o.i,s:o.s,lap:o.lap,side:o.side,v:o.v,done:o.done});if(r.body){r.body.setTranslation({x:o.pose.x,y:o.pose.y+r.mid,z:o.pose.z},true);r.body.setRotation({x:0,y:sin(o.pose.yaw/2),z:0,w:cos(o.pose.yaw/2)},true);r.body.setLinvel({x:o.vx,y:0,z:o.vz},true)}})
+  this.rivals.forEach((r,k)=>{const o=q.r[k];Object.assign(r.pose,o.pose);Object.assign(r.old,o.pose);r.turning=0;Object.assign(r,{vx:o.vx,vz:o.vz,i:o.i,s:o.s,lap:o.lap,side:o.side,v:o.v,done:o.done});if(r.body){r.body.setTranslation({x:o.pose.x,y:o.pose.y+r.mid,z:o.pose.z},true);r.body.setRotation({x:0,y:sin(o.pose.yaw/2),z:0,w:cos(o.pose.yaw/2)},true);r.body.setLinvel({x:o.vx,y:0,z:o.vz},true)}})
   this.order()
  }
 }

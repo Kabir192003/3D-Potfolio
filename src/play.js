@@ -96,11 +96,11 @@ export class Play{
   this.near=out;this.loud=loud.sort((a,b)=>a.d-b.d).slice(0,3)
  }
  // Once a frame, for the eye.
- draw(pos,t,speed,extras,night,free){
+ draw(pos,t,speed,extras,night,free,part=1){
   const {race,hud}=this,on=race.active
   this.here=this.signs?.draw(pos,t,on||!free)||null
   if(on){
-   this.fleet?.draw(race.rivals,pos,extras,night);this.line?.draw(race.track,race.pace,race.player.i,speed,race.finished?'off':this.options.line)
+   this.fleet?.draw(race.rivals,pos,extras,night,part);this.line?.draw(race.track,race.pace,race.player.i,speed,race.finished?'off':this.options.line)
    if(race.running&&!race.finished){
     if(race.player.wrong>1.1&&!(this.told>t)){this.told=t+2.4;hud.show('Wrong way','Turn around',2000)}
     else if(race.player.missed&&!(this.told>t)){this.told=t+3;hud.show('Checkpoint missed','Hold T to rewind, or press R',2400)}

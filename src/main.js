@@ -587,8 +587,9 @@ async function start(){
   // The world moves with every picture, not with the steps of the physics.
   t=motor.clock-(snap?0:dt*(1-min(1,acc/dt)))
   if(state.gas||state.jump)moved=true
-  const braking=motor.brakeAmt>.2
-  motor.draw(rig,braking,snap?1:min(1,acc/dt))
+  // Where this frame lies between the last two physics steps: the same for every car.
+  const braking=motor.brakeAmt>.2,part=snap?1:min(1,acc/dt)
+  motor.draw(rig,braking,part)
   const pos=rig.car.position,v=motor.body.linvel()
   contactShadows(rig,motor.road)
   if(go)updateNav(pos,t+idle)
@@ -647,8 +648,8 @@ async function start(){
   renderer.t=t;light.step(t,follow,braking,pos);if(home)light.flatter(pos,camera.position)
   for(const fn of animations)fn(t+idle,delta)
   const eye=vista?V(vista[0],0,vista[2]):pos
-  crowd?.begin(eye,camera,air.moonlight.value);if(crowd){traffic.draw(crowd,eye,camera);parkedCars(crowd,eye)}
-  play.draw(pos,t+idle,speed,rig.extras,air.moonlight.value,free);crowd?.end()
+  crowd?.begin(eye,camera,air.moonlight.value);if(crowd){traffic.draw(crowd,eye,camera,part);parkedCars(crowd,eye)}
+  play.draw(pos,t+idle,speed,rig.extras,air.moonlight.value,free,part);crowd?.end()
   let next=-1,closest=7.45
   stops.forEach((s,i)=>{const r=hypot(s.x-pos.x,s.z-pos.z);if(r<closest){closest=r;next=i}})
   if(next>=0&&motor.ground&&!motor.water&&!event.active){motor.last=next;lastPlace=null}

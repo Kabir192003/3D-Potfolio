@@ -1,12 +1,13 @@
 // City traffic: every lane is free of walls, piers and posts, neighbouring lanes never
 // touch, cars stop for a parked player, and a struck car becomes a loose body.
 import assert from 'node:assert/strict'
+import {Euler} from 'three'
 global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){}})})}
 const {buildWorld}=await import('./src/world.js')
 const {solids,V}=await import('./src/land.js')
 buildWorld()
 const {Motor,ready,dt}=await import('./src/motor.js')
-const {Traffic}=await import('./src/traffic.js')
+const {Traffic,FIELDS}=await import('./src/traffic.js')
 const {metro,metroShore}=await import('./src/metromap.js')
 await ready
 const {hypot,cos,sin,abs}=Math
@@ -22,7 +23,7 @@ const apart=(p,q)=>{for(const s of [p,q])for(let i=0;i<4;i++){const a=s[i],b=s[(
 const bad=new Set();let checked=0
 for(const [li,lane] of t.lanes.entries()){
  const v=lane.length<900?{L:4.8,W:1.88,H:2.08}:{L:10.8,W:2.5,H:3.05}
- for(let i=0;i<lane.pts.length;i+=2){
+ for(let i=0;i<lane.n;i+=2){
   const c={v,lane,s:i*1.5};t.place(c);const box=corners(c.x,c.z,c.yaw,v.L,v.W);checked++
   for(const o of cells.get(key(c.x,c.z))||[]){
    if(o.tilt||o.y+o.h<c.y+.4||o.y>c.y+v.H)continue
@@ -43,6 +44,39 @@ for(let k=0;k<90*40;k++){
   assert(apart(corners(a.x,a.z,a.yaw,a.v.L,a.v.W),corners(b.x,b.z,b.yaw,b.v.L,b.v.W)),`cars overlap at ${a.x.toFixed(1)} ${a.z.toFixed(1)}`)
  }
 }
+// Motion on the screen: at any frame rate a car moves on evenly and turns as steadily as
+// the road does. Frames fall between the physics steps, so they must show a blend of both.
+const wrap=a=>Math.atan2(sin(a),cos(a)),turned=new Euler(),smooth=(name,film,hz,most,twist)=>{
+ let speed=0,turn=0,frames=0
+ for(const P of film)for(let i=2;i<P.length;i++){
+  const [a,b,c]=[P[i-2],P[i-1],P[i]];if(!a||!b||!c)continue
+  const v0=hypot(b[0]-a[0],b[1]-a[1])*hz,v1=hypot(c[0]-b[0],c[1]-b[1])*hz;if(v0<1&&v1<1||v1>150||v0>150)continue
+  frames++;speed=Math.max(speed,abs(v1-v0)*3.6);turn=Math.max(turn,abs(wrap(c[2]-b[2])-wrap(b[2]-a[2]))*hz*57.3)
+ }
+ console.log(name,'at',hz,'Hz:',frames,'frames, speed changes by at most',speed.toFixed(2),'km/h and yaw rate by',turn.toFixed(1),'deg/s from one to the next')
+ assert(frames>2000);assert(speed<most&&turn<twist,name+' moves in jerks')
+}
+const shown=[],camera={put(id,x,y,z,q){turned.setFromQuaternion(q,'YXZ');shown.push(x,z,turned.y)}},watched=t.cars.filter(c=>c.lane.block&&hypot(c.x-metro.x,c.z-metro.z)<150),every=t.cars
+for(const hz of [60,120]){
+ const film=watched.map(()=>[]);let acc=0
+ for(let f=0;f<hz*14;f++){
+  for(acc+=1/hz;acc>=dt;acc-=dt)t.step(dt)
+  watched.forEach((c,i)=>{t.cars=[c];shown.length=0;t.draw(camera,{x:metro.x,z:metro.z},null,acc/dt);film[i].push(shown.length?[...shown]:null)});t.cars=every
+ }
+ smooth(watched.length+' cars in the streets',film,hz,1.2,4)
+}
+{
+ const {Race}=await import('./src/race.js'),race=new Race(m);race.start('neon',(await import('./src/cars.js')).cars.highland,1,'highland',['highland'],5)
+ for(const hz of [60,120]){
+  const film=race.rivals.map(()=>[]);let acc=0
+  for(let f=0;f<hz*20;f++){
+   for(acc+=1/hz;acc>=dt;acc-=dt){m.step({});race.step(dt,m.body.translation(),m.body.linvel())}
+   if(f>hz*8)race.rivals.forEach((r,i)=>{const v=r.view(acc/dt);film[i].push([v.x,v.z,v.yaw])})
+  }
+  smooth(film.length+' rivals',film,hz,8,45)
+ }
+ race.stop()
+}
 // 3. A car behind a parked player waits.
 const lane=t.lanes.find(l=>l.length<700),c=lane.cars[0];
 // The rest of its lane is moved out of the way, so nothing else stands between them.
@@ -61,7 +95,7 @@ assert(c.loose&&hypot(c.x-x0,c.z-z0)>.4,'a struck car must move')
 let hits=0
 // 5. Hard hits shove every kind of vehicle along the road, and it ends up standing on its wheels.
 for(const v of new Set(t.cars.map(c=>c.v))){
- const flat=l=>l.length<900&&l.pts.every(p=>abs(p[2]-l.pts[0][2])<.05),c=t.cars.find(c=>c.v===v&&flat(c.lane));if(!c)continue
+ const flat=l=>l.length<900&&l.pts.every((y,i)=>i%FIELDS!==2||abs(y-l.pts[2])<.05),c=t.cars.find(c=>c.v===v&&flat(c.lane));if(!c)continue
  const want=c.want;for(const o of t.cars)if(o.slot)t.free(o)
  c.loose=0;c.speed=c.want=0;t.place(c);const back=v.L/2+6;m.reset(0,{x:c.x-back*cos(c.yaw),z:c.z+back*sin(c.yaw),yaw:c.yaw})
  for(let k=0;k<45;k++){t.step(dt);m.step({})}
