@@ -153,3 +153,4 @@ for name,(P,Q,U,C) in sorted(parts.items()):
 h=json.dumps(head,separators=(',',':')).encode();h+=b' '*(-len(h)%4)
 data=zlib.compress(struct.pack('<I',len(h))+h+blob,9)
 open(out,'wb').write(data);print('WROTE',out,len(data),'bytes',sum(g['t'] for g in head['groups']),'tris')
+load('retag').mend(car,out) # the roof gets its own finish, and panels that were built inside out are turned over

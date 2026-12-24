@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {air,skyGLSL} from './sky.js'
 import {climate,climateGLSL} from './climate.js'
+import {scans,scanGLSL,outcropGLSL,openGround} from './scans.js'
 import {forest,models} from './forest.js'
 import {height,roadLines,WATER} from './land.js'
 import {bounds,villageFootprint} from './mainland.js'
@@ -55,7 +56,7 @@ function landscape(){
  geo.computeVertexNormals()
  geo.computeBoundingSphere()
  const mat=new T.ShaderMaterial({
-  uniforms:{...air,...climate,near,tileMask,roads:uniform(roadPlan()),maskFrame:uniform(new T.Vector4(bounds.west,bounds.north,1/(35*tileMask.size[0]),1/(35*tileMask.size[1])))},
+  uniforms:{...air,...climate,...scans,near,tileMask,roads:uniform(roadPlan()),maskFrame:uniform(new T.Vector4(bounds.west,bounds.north,1/(35*tileMask.size[0]),1/(35*tileMask.size[1])))},
   vertexShader:`
    attribute float town;uniform vec3 near;
    varying vec3 at,tilt;varying float built;
@@ -66,35 +67,30 @@ function landscape(){
     p.y-=1.9*(1.-smoothstep(240.,330.,length(p.xz-near.xz)));
     gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
    }`,
-  fragmentShader:skyGLSL+climateGLSL+lighting+`
+  fragmentShader:skyGLSL+climateGLSL+scanGLSL+outcropGLSL+lighting+`
    uniform sampler2D tileMask,roads;uniform vec4 maskFrame;
    varying vec3 at,tilt;varying float built;
    void main(){
-    vec2 p=at.xz,m=(p-maskFrame.xy)*maskFrame.zw;
+    vec2 p=at.xz,m=(p-maskFrame.xy)*maskFrame.zw;vec3 soilPos=at,stepX=dFdx(at),stepY=dFdy(at),slopeN=normalize(tilt);
     if(texture2D(tileMask,m).r>.5)discard;
-    vec4 soil,rock;climateAt(p,soil,rock);
+    vec4 bioSoil,bioRock,lies=liesAt(p);climateAt(p,bioSoil,bioRock);
     vec4 cloud=texture2D(noiseMap,p*.00163),clod=texture2D(noiseMap,p*.0069),grit=texture2D(noiseMap,p*.038);
-    vec3 n=normalize(tilt+vec3(clod.x-.5,0.,clod.y-.5)*.22+vec3(cloud.z-.5,0.,cloud.w-.5)*.12);
-    float loose=.60+.40*cloud.x+.30*clod.y+.22*(grit.x-.5);
-    vec3 turf=meadowTone(cloud,clod)*1.12*turfAtPlace(p);
-    float share=smoothstep(0.,.55,soil.a*1.15-.42*(clod.z+.6*grit.y-.62));
-    vec3 col=mix(soil.rgb*loose,turf*(.78+.5*clod.w),share);
+    float range=length(at-cameraPosition);
+    float snow=clamp(max(bioRock.a*1.12-.06*clod.x,smoothstep(47.,58.,at.y+9.*(cloud.x-.5)+4.*(clod.y-.5))*step(.7,bioSoil.a)),0.,1.);
+    // The same rock and turf as on the tiles nearby, so the two meet without a border.
+    float cliff,stoneOpen,stoneRough,groundOpen=1.,waterline=0.,basin=0.;vec3 stoneTone,stoneGrade,groundGrade=vec3(0.),soil=bioSoil.rgb;vec4 lane=vec4(9.,0.,0.,0.);
+    outcrop(at,slopeN,stepX,stepY,range,bioSoil,bioRock,lies,snow,cliff,stoneTone,stoneGrade,stoneOpen,stoneRough);
+    ${openGround}
+    vec3 col=soil,n=bend(slopeN,stoneGrade*cliff);
     vec4 way=texture2D(roads,(p-climateFrame.xy)*climateFrame.zw);
-    float cliff=1.-smoothstep(.56,.86,n.y+.08*(cloud.r-.5));
-    float layer=at.y+.12*p.x-.079*p.y+1.6*cloud.r;
-    float beds=texture2D(noiseMap,vec2(.37,layer*.0061+.009*cloud.g)).r;
-    float red=smoothstep(.02,.32,rock.r-rock.g);
-    vec3 shale=mix(rock.rgb*.33,rock.rgb,.35+.65*clod.b)*mix(1.,.56+.86*beds,.35+.6*red);
-    col=mix(col,shale,cliff);
-    float snow=clamp(max(rock.a*1.12-.06*clod.x,smoothstep(47.,58.,at.y+9.*(cloud.x-.5)+4.*(clod.y-.5))*step(.7,soil.a)),0.,1.);
-    col=mix(col,vec3(.735,.80,.885)*(.9+.2*clod.x),snow*(1.-cliff*.8));
+    col=mix(col,vec3(.70,.755,.825)*(.94+.10*broad+.06*cloud.x),snow*(1.-cliff*.86));
     col=mix(col,vec3(.33,.30,.26)*(.8+.4*clod.x),built*.55*(1.-snow));
-    col=mix(col,mix(soil.rgb*.9,vec3(.30,.235,.16),soil.a),way.g*.8*(1.-snow*.5));
+    col=mix(col,mix(bioSoil.rgb*.9,vec3(.30,.235,.16),bioSoil.a),way.g*.8*(1.-snow*.5));
     col=mix(col,vec3(.115,.118,.125),way.r*.9);
     float beach=1.-smoothstep(.1,2.2,at.y);
     col=mix(col,vec3(.62,.49,.31)*(.8+.3*clod.x),beach*(1.-snow));
     col*=mix(1.,.45,smoothstep(.0,-1.2,at.y));
-    gl_FragColor=vec4(daylight(col,n)*sunCover(at),1.);
+    gl_FragColor=vec4(daylight(col,n)*mix(1.,mix(1.,stoneOpen,.7),cliff)*sunCover(at),1.);
    }`})
  const m=new T.Mesh(geo,mat);m.frustumCulled=false
  return {m,wet,nx,nz}

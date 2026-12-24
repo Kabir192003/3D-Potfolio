@@ -3,9 +3,10 @@
 // canal, a park, a stadium and a container port, all inside a three-kilometre
 // expressway loop. Four bridges join it to the coast.
 import {solid,room,roadLines,height} from './land.js'
-import {metro,metroPoint,metroShore,lines,lots,half as halfOf,wideU,wideV,decks,deckAt,landmark,COLUMNS,ROWS,ARCHU,AVENUE,STREET,WALK} from './metromap.js'
+import {metro,metroPoint,metroShore,lines,lots,half as halfOf,wideU,wideV,decks,deckAt,landmark,COLUMNS,ROWS,ARCHU,AVENUE,STREET,WALK,DECKHALF} from './metromap.js'
 import {metroMaterial,moduleOf,tallUV,wideUV,GLASS,PUNCHED,RIBBON,BALCONY,SHOP,CONCRETE,LOUVRE,ROOF,PAVING,ASPHALT,SIGN,SCREEN,LIGHT,PAINT,BARS,STONE,DECKROAD,LATTICE,PANE} from './metroface.js'
 import {Y,KERB,metroStats,groups,rnd,reseed,span,pick,rect,soft,grow,prism,part,put,side,onWall,batch,finish,drum,signPanel,screenWall,block,shophouse,tower,flats,kit,model,carTones,pavement,tube,useMaterial,vehicles,vehicleMesh} from './metrokit.js'
+import {buildHighway} from './highway.js'
 import {quarter,moving,parked} from './districts.js'
 import {planMonorail,monorail,portals} from './monorail.js'
 export {metroStats,vehicles,vehicleMesh}
@@ -179,8 +180,8 @@ function promenade(q,plant){
 // ---- expressway -------------------------------------------------------------
 function expressway(){
  // Coast trails cross the bridge approaches at grade.
- const coast=roadLines.filter(r=>!r.metro).flatMap(r=>r.a.filter(p=>p.z>1010&&p.z<1075&&(abs(p.x-172)<40||abs(p.x-464)<40)))
- const crossed=(x,z)=>coast.some(p=>hypot(p.x-x,p.z-z)<8.4)
+ const coast=roadLines.filter(r=>!r.metro&&!r.highway).flatMap(r=>r.a.filter(p=>p.z>1010&&p.z<1075&&(abs(p.x-172)<40||abs(p.x-464)<40)))
+ const crossed=(x,z)=>coast.some(p=>hypot(p.x-x,p.z-z)<10.4)
  for(const {line,half} of decks){
   // Resample to 4 m stations with a level cross-section.
   const pts=[];let acc=0,station=0
@@ -242,7 +243,7 @@ function expressway(){
     const wet=b.z<1228&&b.z>1046,ground=wet?-9:Y,top=b.y-2,u=b.x-metro.x,v=b.z-metro.z
     const crossing=[...lines.v.map(l=>abs(v-l)<(wideV(l)?AVENUE:STREET)+1.8&&abs(b.nz)<.5),...lines.u.map(l=>abs(u-l)<(wideU(l)?AVENUE:STREET)+1.8&&abs(b.nx)<.5)].some(Boolean)
     if(!wet&&(b.z<1228||crossing))continue
-    const legs=half<5&&!wet?[0]:wet?[-3.6,3.6]:[-STREET-1.15,STREET+1.15],r=atan2(-(b.nz),b.nx)
+    const legs=half<5&&!wet?[0]:wet?[-half*.6,half*.6]:[-STREET-1.15,STREET+1.15],r=atan2(-(b.nz),b.nx)
     // Move along until every leg stands clear of the streets below.
     if(!wet&&legs.some(l=>{const p=at(b,l,0);return room(p[0],p[2])<1.1}))continue
     due=false
@@ -254,12 +255,13 @@ function expressway(){
  bridges()
  archways()
  gantries()
+ buildHighway()
 }
 // Suspension bridges: 58 m portal towers, catenary cables and hangers every 6 m.
 function bridges(){
  const main=decks[0].line,at=z=>{const w=z<0;let best=null,d=1e9;for(const p of main){if((p.x<330)!==w)continue;const e=abs(p.z-abs(z));if(e<d){d=e;best=p}}return best}
  for(const w of [-1,1]){
-  const q=batch(at(w*1140).x,1140,4000),g=q.base,A=1051,B=1092,C=1184,D=1236,top=62,c=0xe4e7e6,off=7.3;g.seed=.4
+  const q=batch(at(w*1140).x,1140,4000),g=q.base,A=1051,B=1092,C=1184,D=1236,top=62,c=0xe4e7e6,off=DECKHALF+1.65,hang=DECKHALF+.85;g.seed=.4
   const deck=z=>at(w*z)
   for(const z of [B,C]){
    const p=deck(z)
@@ -268,15 +270,15 @@ function bridges(){
    g.box(c,p.x,p.y-3,z,2*off,2,2.2,PAINT)
   }
   const cable=z=>{const y0=deck(A).y+1.2,y1=deck(D).y+1.2,low=deck((B+C)/2).y+3.2;if(z<B){const f=(z-A)/(B-A);return y0+(top-y0)*(f*.72+f*f*.28)}if(z<C){const f=2*(z-B)/(C-B)-1;return low+(top-low)*f*f}const f=(D-z)/(D-C);return y1+(top-y1)*(f*.72+f*f*.28)}
-  for(const s of [-1,1])for(let z=A;z<D;z+=3){const a=deck(z),b=deck(min(D,z+3)),p=[a.x+s*6.95,cable(z),z],e=[b.x+s*6.95,cable(min(D,z+3)),min(D,z+3)];if(z===A){const run=[];for(let q_=A;q_<=D+.1;q_+=2)run.push([deck(min(D,q_)).x+s*6.95,cable(min(D,q_)),min(D,q_)]);tube(g,0xd5d9d8,run,.21,10)}if((z-A)%6===0&&p[1]>a.y+1.6)g.wire(0xc4c8c8,[p[0],a.y-.2,z],p,.045)}
+  for(const s of [-1,1])for(let z=A;z<D;z+=3){const a=deck(z),b=deck(min(D,z+3)),p=[a.x+s*hang,cable(z),z],e=[b.x+s*hang,cable(min(D,z+3)),min(D,z+3)];if(z===A){const run=[];for(let q_=A;q_<=D+.1;q_+=2)run.push([deck(min(D,q_)).x+s*hang,cable(min(D,q_)),min(D,q_)]);tube(g,0xd5d9d8,run,.21,10)}if((z-A)%6===0&&p[1]>a.y+1.6)g.wire(0xc4c8c8,[p[0],a.y-.2,z],p,.045)}
   // Each cable ends in a concrete anchor block built onto the side of the deck.
   for(const z of [A,D]){
    const p=deck(z),e=deck(z===A?z+6:z-6),x=(z===A?-1:1),yaw=atan2(-(z===A?e.z-p.z:p.z-e.z),z===A?e.x-p.x:p.x-e.x)
    for(const s of [-1,1]){
-    const cx=p.x+s*7.6,cz=p.z;put(g,part(k=>{k.seed=.5;k.box(0xa9a79f,0,-.45,0,4.4,4.2,1.6,CONCRETE);k.box(0xb9b7af,-x*.5,1.95,0,3,.6,1.6,CONCRETE)}),cx,p.y,cz,yaw);solid(cx,p.y-2.7,cz,4.4,5,1.7,yaw)
+    const cx=p.x+s*(DECKHALF+1.5),cz=p.z;put(g,part(k=>{k.seed=.5;k.box(0xa9a79f,0,-.45,0,4.4,4.2,1.6,CONCRETE);k.box(0xb9b7af,-x*.5,1.95,0,3,.6,1.6,CONCRETE)}),cx,p.y,cz,yaw);solid(cx,p.y-2.7,cz,4.4,5,1.7,yaw)
    }
   }
-  for(let z=A+3;z<D;z+=12)for(const s of [-1,1])q.near.box(0xeafcff,deck(z).x+s*6.95,cable(z)+.35,z,.24,.24,.24,LIGHT)
+  for(let z=A+3;z<D;z+=12)for(const s of [-1,1])q.near.box(0xeafcff,deck(z).x+s*hang,cable(z)+.35,z,.24,.24,.24,LIGHT)
   q.nearReach=900
  }
 }
@@ -302,14 +304,14 @@ function gantries(){
  for(const [z,x,label] of [[1262,166,28],[1262,494,30],[1400,166,31],[1400,494,31],[1521,20,29],[1521,640,29],[1760,-80,28],[1760,740,30],[1950,-80,31],[1950,740,31],[2055,330,29]]){
   let p=null,d=1e9,i=0;main.line.forEach((o,k)=>{const e=hypot(o.x-x,o.z-z);if(e<d){d=e;p=o;i=k}})
   const n=main.line[min(main.line.length-1,i+4)],r=atan2(-(n.z-p.z),n.x-p.x)+PI/2,q=batch(p.x,p.z,420)
-  put(q.base,part(k=>{k.seed=.5;for(const s of [-1,1]){k.box(0x8e9496,s*6.4,3.1,0,.24,6.4,.24,PAINT)}k.box(0x8e9496,0,6.2,0,13,.22,.22,PAINT);k.box(0x8e9496,0,7.3,0,13,.18,.18,PAINT)
-   for(const f of [0,PI]){const s=signPanel(wideUV(label),7,1.75,.12);put(k,s,0,6.75,f?-.2:.2,f)}}),p.x,p.y,p.z,r)
+  put(q.base,part(k=>{k.seed=.5;for(const s of [-1,1]){k.box(0x8e9496,s*(DECKHALF+.3),3.1,0,.24,6.4,.24,PAINT)}for(const y of [6.2,7.3])k.box(0x8e9496,0,y,0,2*DECKHALF+.8,.2,.2,PAINT)
+   for(const f of [0,PI]){const s=signPanel(wideUV(label),7,1.75,.12);put(k,s,(f?1:-1)*DECKHALF/2,6.75,f?-.2:.2,f)}}),p.x,p.y,p.z,r)
  }
 }
 
 export function metroView(pos){
  for(const q of groups){
-  const d=hypot(q.x-pos.x,q.z-pos.z);q.group.visible=d<max(q.reach,2700)
+  const d=hypot(q.x-pos.x,q.z-pos.z);q.group.visible=d<max(q.reach,q.far||2700)
   if(q.trim)q.trim.visible=d<q.reach+260
   if(q.near)q.near.visible=d<(q.nearReach||q.reach)
  }
