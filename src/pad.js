@@ -19,7 +19,7 @@ export function standard(p){
  for(const way of [[7,0,1],[3,4,5],[5,6,7],[1,2,3]]){const v=way.includes(h);b.push({pressed:v,value:+v})}
  return {id:p.id,index:p.index,connected:p.connected,mapping:'standard',axes:[p.axes[0],p.axes[1],p.axes[2],p.axes[5]],buttons:b,vibrationActuator:p.vibrationActuator}
 }
-const zero=()=>({turn:0,gas:0,x:0,y:0,look:0,tilt:0,boost:false,sport:false,brake:false,rewind:false,events:[]})
+const zero=()=>({turn:0,gas:0,x:0,y:0,look:0,tilt:0,boost:false,hand:false,brake:false,rewind:false,events:[]})
 export class Pad{
  constructor(){this.buttons=[];this.index=-1;this.nextPulse=0;this.nextMove=0}
  read(pads,now){
@@ -44,7 +44,7 @@ export class Pad{
  state.turn=-(x*.61+x*x*x*.39)||(+held[14]-held[15])
  state.gas=axis(button(7),.045)-axis(button(6),.045)||(+held[12]-held[13])
  state.look=axis(p.axes[2],.18);state.tilt=axis(p.axes[3],.18)
- state.brake=held[1];state.boost=held[5];state.sport=held[2];state.rewind=held[3]
+ state.brake=held[1];state.boost=held[5];state.hand=held[4];state.rewind=held[3]
  for(let i=0;i<12;i++)if(actions[i]&&held[i]&&!this.buttons[i])state.events.push(actions[i])
  // glide: the stick moves something smoothly, like the map, so only the cross goes step by step.
  const s=this.glide?0:1,move=held[12]||y*s<-.55?'up':held[13]||y*s>.55?'down':held[14]||x*s<-.65?'left':held[15]||x*s>.65?'right':''

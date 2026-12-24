@@ -132,7 +132,7 @@ async function start(){
  let stamp=performance.now(),acc=0,t=0,idle=0,moved=false,near=0,snap=true,pressed=false,kick=0
  let tabNav=false,filteredZoom=1,blend=null,shift=0
  const any=(...k)=>k.some(x=>keys.has(x))
- const input=()=>({gas:+any('KeyW','ArrowUp')-any('KeyS','ArrowDown')||padState.gas,turn:+any('KeyA','ArrowLeft')-any('KeyD','ArrowRight')||padState.turn,brake:padState.brake||any('Space','KeyB','ControlLeft'),boost:(motor.manual?padState.sport:padState.boost)||any('ShiftLeft','ShiftRight'),jump:pressed})
+ const input=()=>({gas:+any('KeyW','ArrowUp')-any('KeyS','ArrowDown')||padState.gas,turn:+any('KeyA','ArrowLeft')-any('KeyD','ArrowRight')||padState.turn,brake:(motor.manual?padState.hand:padState.brake)||any('Space','KeyB','ControlLeft'),boost:padState.boost||any('ShiftLeft','ShiftRight'),jump:pressed})
  function clear(){keys.clear();pressed=false;pointers.clear()}
  // Fresh start for everything that remembers the last few moments of the drive.
  function settle(){career.reset();play.skills.reset();play.rewind.clear();clear();practice=null;acc=0;lap.stop();run.stop();meadow.prev=null;fx.clear();snap=true;kick=0;blend=null}
@@ -250,7 +250,7 @@ async function start(){
  $('#lean').onclick=()=>{setSlim(!hud.bare);sound.move();document.activeElement?.blur?.()}
  function gearbox(){
   setManual(!motor.manual);sound.move()
-  note(!motor.manual?'Automatic gearbox':motor.spec.gears.length<2?'Manual gearbox. This car has a single gear':'Manual gearbox. '+(document.body.classList.contains('pad')?label('RB')+' shifts up, '+label('LB')+' down':'E shifts up, X down'))
+  note(!motor.manual?'Automatic gearbox':motor.spec.gears.length<2?'Manual gearbox. This car has a single gear':'Manual gearbox. '+(document.body.classList.contains('pad')?label('A')+' shifts up, '+label('B')+' down, '+label('LB')+' handbrake':'E shifts up, X down'))
  }
  // A refused gear is felt in the hand rather than read.
  function changeGear(way){if(motor.manual&&motor.spec.gears.length>1&&motor.drive.change(way,motor.speed)==='fast'){pad.pulse(.3,70);note('Too fast for that gear')}}
@@ -498,14 +498,17 @@ async function start(){
    return
   }
   if(action==='down'&&!quick.open)return music.horn()
+  if(action==='left'&&!quick.open)return gearbox()
   if(way)return quick.pad(action)
   if(action==='menu')open('home')
   if(action==='map')open('map')
   if(action==='accept'&&motor.stuck)return resetCar()
-  if(action==='accept')return prompt.hidden?gearbox():enterPrompt()
-  // Shifting by hand takes both shoulder buttons. Sport mode and the horn move over for it.
-  if(motor.manual){if(action==='boost'||action==='horn')changeGear(action==='boost'?1:-1)}
-  else{if(action==='jump')pressed=true;if(action==='horn')music.horn()}
+  // By hand A and B change gear, and the handbrake moves to the left shoulder button. The prompt
+  // then waits until the car has all but stopped, so an upshift never opens a menu.
+  if(action==='accept')return !prompt.hidden?enterPrompt():motor.manual?changeGear(1):gearbox()
+  if(action==='back'&&motor.manual)changeGear(-1)
+  if(action==='jump')pressed=true
+  if(action==='horn'&&!motor.manual)music.horn()
   if(action==='music')toggle()
   if(view===1&&action==='centre'){rear.reset();rear.save();snap=true}
   if(view===0&&action==='centre'){elevation=.583;angle=0;zoom=1}
@@ -682,7 +685,7 @@ async function start(){
   near=next;placeNear=pn
   const say=play.here?'Race: '+play.here.name:near>=0?stops[near].name:pn>=0?places[pn].name:'',button=document.body.classList.contains('pad')?label('A'):'Enter'
   if(prompt.dataset.say!==say+button){prompt.dataset.say=say+button;prompt.innerHTML='<kbd>'+button+'</kbd>';prompt.append(say)}
-  prompt.hidden=!say||!free||event.active||speed>9
+  prompt.hidden=!say||!free||event.active||abs(speed)>(motor.manual&&document.body.classList.contains('pad')?2:9)
   race.hidden=!lap.active&&!run.active&&!trip.rally
   if(trip.rally){
    const q=trip.target

@@ -18,6 +18,7 @@ for(const id of ['Xbox Wireless Controller','DualSense Wireless Controller']){
  }
  p.buttons[1].value=1;p.buttons[5].value=1
  assert(read().brake&&read().boost)
+ p.buttons[4].value=1;assert(read().hand);p.buttons[4].value=0;assert(!read().hand)
  assert.deepEqual(pad.read([],120).events,['disconnected']);assert.equal(pad.read([],130).gas,0)
  console.log(id,'standard layout passed')
 }
