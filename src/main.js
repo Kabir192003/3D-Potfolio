@@ -261,7 +261,7 @@ async function start(){
  const game={
   career,garage,book:play.book,trip,stunts:play.stunts,stuntList:stunts,options:play.options,bodied,sound,prize,span:()=>play.span(),
   get car(){return motor.car},get skin(){return rig.skin||{}},get race(){return play.race},get dest(){return dest},
-  bestChain:()=>play.options.chain,pad:()=>!!pad.current,view:()=>view,quality:()=>quality?(ultra?'ultra':'adaptive'):'low',light:()=>play.options.light,
+  bestChain:()=>play.options.chain,pad:()=>!!pad.current,unquick:()=>quick.toggle(false),view:()=>view,quality:()=>quality?(ultra?'ultra':'adaptive'):'low',light:()=>play.options.light,
   where(){const p=motor.body.translation();let best=stops[0].place,d=1e9;for(const [n,q] of [...places.map(p=>[p.name,p]),...stops.map(s=>[s.place,s])]){const k=hypot(q.x-p.x,q.z-p.z);if(k<d){d=k;best=n}}return best},
   scene(tab){
    if(tab!=='garage'&&room?.on){room.close();rig.car.visible=true;if(tab!==null&&dirty)freshen()}

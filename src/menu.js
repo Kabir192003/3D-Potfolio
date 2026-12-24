@@ -42,7 +42,7 @@ export class Menu{
  // A race can be paused, not left halfway for the garage.
  get tabs(){return this.game.race.active?tabs.filter(t=>t[0]==='home'||t[0]==='settings'):tabs}
  show(tab=this.tab,opt={}){
-  const was=this.open?this.tab:null;this.tab=tab;Object.assign(this,opt);this.el.hidden=false;document.body.classList.add('quiet')
+  const was=this.open?this.tab:null;this.tab=tab;if(!was)this.game.unquick?.();Object.assign(this,opt);this.el.hidden=false;document.body.classList.add('quiet')
   this.game.scene(tab);this.render();if(was!==tab)this.focus()
  }
  hide(){if(!this.open)return;this.el.hidden=true;document.body.classList.remove('quiet');this.first=false;this.atlas=null;this.game.scene(null)}
@@ -150,7 +150,7 @@ export class Menu{
  }
  settings(){
   const o=this.game.options,row=(name,key,list,cur)=>'<h3>'+name+'</h3><div class="pick">'+list.map(([n,v])=>'<button data-do="set:'+key+'='+v+'"'+press(String(v)===String(cur))+'>'+n+'</button>').join('')+'</div>',vol=(n,k)=>'<label class="slider"><span>'+n+'</span><b data-value="'+k+'">'+round(this.game.sound.level[k]*100)+'%</b><input type="range" min="0" max="1" step=".05" value="'+this.game.sound.level[k]+'" data-do="volume:'+k+'" aria-label="'+n+'"></label>'
-  const pad=this.game.pad(),keys=[['Accelerate, brake','W S or ↑ ↓','RT, LT'],['Steer','A D or ← →','Left stick'],['Handbrake','Space','B'],['Rewind (hold)','T','Y'],['Sport mode','Shift','RB'],['Select, start a race','Enter','A'],['Jump','J','X'],['Reset the car','R',''],['Menu','Esc','Menu'],['Map','M','View'],['Garage','G',''],['Quick controls','Q, 1 to 7','D-pad'],['Roof lights','L',''],['Horn, music','H, N','LB, L3'],['Look around, centre','Drag, C','Right stick'],['Photo, frame rate','P, F','']]
+  const pad=this.game.pad(),keys=[['Accelerate, brake','W S or ↑ ↓','RT, LT'],['Steer','A D or ← →','Left stick'],['Handbrake','Space','B'],['Rewind (hold)','T','Y'],['Sport mode','Shift','RB'],['Select, start a race','Enter','A'],['Jump','J','X'],['Reset the car','R',''],['Menu','Esc','Menu'],['Map','M','View'],['Garage','G',''],['Quick controls','Q','D-pad up'],['Roof lights','L',''],['Horn, music','H, N','LB, L3'],['Look around, centre','Drag, C','Right stick'],['Photo, frame rate','P, F','']]
   return '<div class="sets"><section>'+row('Rival skill','level',levels.map((l,i)=>[l[0],i]),o.level)+row('Driving line','line',[['Full','full'],['Braking only','braking'],['Off','off']],o.line)+row('Speed','miles',[['km/h',''],['mph','1']],o.miles?'1':'')+row('Camera','view',[['Chase',1],['Orbit',0],['Overview',2]],this.game.view())+'</section><section>'+row('Graphics','quality',[['Ultra','ultra'],['Adaptive','adaptive'],['Low','low']],this.game.quality())+row('Time of day','light',[['Cycle','auto'],['Day','day'],['Dusk','dusk'],['Night','night']],this.game.light())+'<h3>Sound</h3>'+vol('Overall','master')+vol('Engine','engine')+vol('Road and effects','effects')+'</section><section><h3>Controls</h3><div class="keys">'+keys.map(([a,b,c])=>'<span>'+a+'</span><span>'+[b,pad&&label(c)].filter(Boolean).map(k=>'<kbd>'+k+'</kbd>').join(' ')+'</span>').join('')+'</div><p>'+(pad?'Controller connected.':'Connect an Xbox or PlayStation controller and press any button to use it.')+'</p><div class="pick"><button data-do="photo">Save a photo</button><button data-do="restore">Restore the world</button><button data-do="centre">Reset the camera</button></div></section></div>'
  }
  result(){

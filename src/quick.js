@@ -1,6 +1,6 @@
 // Quick controls: a small panel beside the road for what a driver changes on the move.
-// Q or up on the gamepad opens it. Number keys work at any time, so no hand has to leave
-// the wheel, and it closes itself when it is not used.
+// It stays out of sight until its button, Q or up on the gamepad opens it. Then number keys work
+// too. The same button, a click anywhere else, a menu or four quiet seconds close it again.
 const icon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h3m5 0h8M15.5 4.5v5M9.5 14.5v5"/></svg>'
 export class Quick{
  // rows: {name,list:[[label,value]…],get(),set(value),off?()}, off gives a reason it cannot change now.
@@ -12,14 +12,15 @@ export class Quick{
   root.append(el);root.querySelector('#corner').insertBefore(b,root.querySelector('#sound'));b.onclick=()=>this.toggle()
   el.onclick=e=>{const row=e.target.closest('[data-row]');if(!row)return;this.at=+row.dataset.row;this.change(+(e.target.closest('[data-way]')?.dataset.way||1));document.activeElement?.blur?.()}
   el.onpointermove=()=>this.stay()
+  addEventListener('pointerdown',e=>{if(this.open&&!el.contains(e.target)&&!b.contains(e.target))this.toggle(false)})
  }
  get open(){return !this.el.hidden}
  toggle(on=!this.open){if(on===this.open)return;this.el.hidden=!on;document.body.classList.toggle('quick',on);this.click();if(on){this.draw();this.stay()}else clearTimeout(this.timer)}
- stay(){clearTimeout(this.timer);this.timer=setTimeout(()=>this.toggle(false),7000)}
+ stay(){clearTimeout(this.timer);this.timer=setTimeout(()=>this.toggle(false),4000)}
  step(way){this.at=(this.at+way+this.rows.length)%this.rows.length;this.click();this.draw();this.stay()}
  change(way,i=this.at){
   const r=this.rows[i];if(!r)return
-  this.at=i;if(!this.open)this.toggle(true)
+  this.at=i
   if(!r.off?.()){const l=r.list(),k=l.findIndex(a=>String(a[1])===String(r.get()));r.set(l[(k+way+l.length)%l.length][1]);this.click()}
   this.draw();this.stay()
  }
@@ -32,7 +33,7 @@ export class Quick{
  // Keys while driving. Returns whether the key was used.
  key(k){
   if(k==='KeyQ'){this.toggle();return true}
-  const n=/^(?:Digit|Numpad)([1-9])$/.exec(k)?.[1];if(!n||n>this.rows.length)return false
+  const n=this.open&&/^(?:Digit|Numpad)([1-9])$/.exec(k)?.[1];if(!n||n>this.rows.length)return false
   this.change(1,n-1);return true
  }
  // The cross of a gamepad: up opens it and moves, left and right change.
