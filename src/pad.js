@@ -1,6 +1,6 @@
 // The browser maps Xbox and PlayStation layouts to the same physical positions.
 export const axis=(v=0,d=.14)=>Math.sign(v)*Math.max(0,(Math.abs(v)-d)/(1-d))
-const actions=['accept','back','jump','reset','horn','boost','','','map','menu','music','centre','up','down','left','right']
+const actions=['accept','back','jump','reset','horn','boost','prev','next','map','menu','music','centre','up','down','left','right']
 // Buttons are named as printed on the controller in use. The game's own names are the Xbox ones.
 const sony={A:'✕',B:'○',X:'□',Y:'△',LB:'L1',RB:'R1',LT:'L2',RT:'R2',Menu:'Options',View:'Create'}
 let playstation=false

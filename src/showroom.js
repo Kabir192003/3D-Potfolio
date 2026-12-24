@@ -1,7 +1,7 @@
 // The garage: a workshop with a honeycomb of light over the car, a polished
 // floor that mirrors it, and a camera that moves to the part being worked on.
 import * as T from 'three'
-import {blob,label} from './art.js'
+import {blob} from './art.js'
 import {probe,hasProbe,coat,mirrorSpace,carLayer} from './materials.js'
 import {air} from './sky.js'
 import {cars} from './cars.js'
@@ -12,8 +12,10 @@ const std=(color,roughness=.7,metalness=0,more={})=>new T.MeshStandardMaterial({
 // its length and width), distance, angle round the car and height of the eye.
 const shots={
  all:{at:[0,.62,0],d:7.6,a:.62,h:1.35},front:{at:[.36,.66,0],d:4.9,a:.34,h:1.15},rear:{at:[-.36,.62,0],d:4.9,a:2.55,h:1.2},wheel:{at:[.3,.42,.42],d:3.1,a:1.1,h:.78},
- side:{at:[0,.62,0],d:7.4,a:1.571,h:1.0},top:{at:[0,.7,0],d:6.8,a:.95,h:3.3},low:{at:[.1,.4,0],d:6.2,a:.5,h:.55},nose:{at:[.44,.62,0],d:3.6,a:.18,h:1.0}
+ side:{at:[0,.62,0],d:7.4,a:1.571,h:1.0},top:{at:[0,.7,0],d:6.8,a:.95,h:3.3},low:{at:[.1,.4,0],d:6.2,a:.5,h:.55},nose:{at:[.44,.62,0],d:3.6,a:.18,h:1.0},glass:{at:[0,.95,0],d:5.6,a:1.15,h:1.5}
 }
+// Shots of the whole car shrink and grow with the room the menu leaves for them.
+const whole=new Set(['all','side','top','low'])
 export class Showroom{
  constructor(light){
   this.light=light;const scene=this.scene=new T.Scene();scene.background=new T.Color(0x05070a)
@@ -32,9 +34,8 @@ export class Showroom{
   // Roller door at the nose end.
   const door=std(0x2b333d,.5,.35);for(let i=0;i<15;i++)box(.1,.21,5.2,door,X-.02-(i%2)*.015,.14+i*.235,0)
   for(const s of [-1,1])box(.24,3.75,.22,hot,X-.06,1.85,s*2.72);box(.26,.3,5.66,hot,X-.06,3.8,0)
-  // Name on the back wall.
-  const name=label(stage,'COASTAL DRIVE',0,2.42,-Z+.13,6.9,.92,'#fff3e6',null,.74);name.material.color.setScalar(1.9);name.material.transparent=true
-  box(6.9,.05,.05,glowing(new T.Color(0xff5a26).multiplyScalar(3)),0,1.78,-Z+.12)
+  // Stripes on the back wall. No words: the menus cover a part of it.
+  for(const [k,c] of [[0,0xff5a26],[1,0xff5a26],[2,0xffc23c],[3,0xf3efe6]]){const o=box(.2,1.5,.05,glowing(new T.Color(c).multiplyScalar(k===3?.7:.95)),-2.4+k*.46,2.14,-Z+.13);o.rotation.z=-.42}
   // Tool chests, bench, tyres, jack and hoses.
   for(const [x,c] of [[-6.6,hot],[-5.3,hot],[5.6,dark]]){box(1.2,1.0,.62,c,x,.56,-Z+.5);box(1.24,.05,.66,steel,x,1.08,-Z+.5);for(let j=0;j<5;j++)box(1.08,.025,.02,steel,x,.24+j*.18,-Z+.82);for(const s of [-.5,.5]){const w=add(new T.CylinderGeometry(.06,.06,.05,12),dark,x+s,.06,-Z+.7);w.rotation.x=PI/2}}
   box(2.7,.07,.72,std(0x8d6b49,.6),-X+1.75,.96,Z-.55);for(const s of [-1.2,1.2])box(.09,.94,.62,steel,-X+1.75+s,.47,Z-.55)
@@ -75,7 +76,7 @@ export class Showroom{
   // Painted bay under the car.
   const line=std(0xe8a33a,.7),mark=(w,d,x,z)=>{const o=new T.Mesh(new T.PlaneGeometry(w,d),line);o.rotation.x=-PI/2;o.position.set(x,.004,z);o.receiveShadow=true;scene.add(o)}
   for(const s of [-1,1]){mark(6.6,.07,0,s*1.75);mark(.07,.8,-3.3,s*1.38);mark(.07,.8,3.3,s*1.38)}
-  this.camera=new T.PerspectiveCamera(36,1,.1,60);this.camera.layers.enable(carLayer);this.turn=0;this.lift=0;this.zoom=1;this.now=null;this.shot='all';this.time=0;this.left=0;this.free=0
+  this.camera=new T.PerspectiveCamera(36,1,.1,60);this.camera.layers.enable(carLayer);this.turn=0;this.lift=0;this.zoom=1;this.now=null;this.shot='all';this.time=0;this.left=0;this.rise=0;this.free=0;this.tall=0
   this.eye=new T.CubeCamera(.1,30,new T.WebGLCubeRenderTarget(512,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}));this.eye.position.set(0,1.1,0);scene.add(this.eye)
   // Soft light panels that only the reflections see, as in a photo studio: they draw long, clean gradients along the flanks.
   this.eye.layers.enable(1)
@@ -97,7 +98,8 @@ export class Showroom{
  }
  look(shot){if(shots[shot]&&shot!==this.shot){this.shot=shot;this.turn=0;this.lift=0}}
  drag(dx,dy){this.turn-=dx*.006;this.lift=max(-1.2,min(2.4,this.lift+dy*.008))}
- // left: share of the width covered by the menu, so the car sits in the free part.
+ // left, rise: how far the middle of the free part of the screen lies right of and above the middle of the
+ // window, in half windows. free, tall: its size as a share of the window.
  update(dt,spec,width,height){
   const {rig,camera}=this,rest=REST-(spec.lower||0),l=rig.layout;this.time+=dt
   rig.car.position.set(0,rest,0);rig.car.quaternion.identity()
@@ -108,11 +110,34 @@ export class Showroom{
   this.under[0].scale.set(L*1.18,W*1.3,1);for(const [i,w] of rig.wheels.entries())this.under[i+1].position.set(w.position.x,.008,w.position.z)
   if(!this.now)this.now=[...want];else{const k=1-exp(-4.2*dt);want.forEach((v,i)=>this.now[i]+=(v-this.now[i])*k)}
   const [x,y,z,d,a,h]=this.now;camera.position.set(max(-X+.4,min(X-.4,x+cos(a)*d)),max(.28,min(H-.6,h)),max(-Z+.4,min(Z-.4,z+sin(a)*d)));camera.aspect=width/height
-  // Whole-car views shrink to fit between the menu and the figures.
-  const across=(L*Math.abs(sin(a))+W*Math.abs(cos(a)))*height/(2*d*Math.tan(camera.fov*PI/360)),fits=['all','side','top','low'].includes(this.shot)&&this.free?Math.max(.6,min(1,this.free*width/across)):1
+  const high=height/(2*d*Math.tan(camera.fov*PI/360)),across=(L*abs(sin(a))+W*abs(cos(a)))*high,fits=!this.free?1:whole.has(this.shot)?max(.45,min(1.25,this.free*width*.94/across,this.tall*height*.8/(2.1*high))):max(.75,min(1,this.free*1.55))
   camera.zoom+=((fits-camera.zoom)*(this.fitted?1-exp(-5*dt):1));this.fitted=true
-  camera.setViewOffset(width,height,-this.left*width/2,0,width,height);camera.lookAt(x,y,z);camera.updateProjectionMatrix();camera.updateMatrixWorld()
+  camera.setViewOffset(width,height,-this.left*width/2,this.rise*height/2,width,height);camera.lookAt(x,y,z);camera.updateProjectionMatrix();camera.updateMatrixWorld()
   probe.value=this.eye.renderTarget.texture;hasProbe.value=true;mirrorSpace.probeAt.value.copy(this.eye.position);mirrorSpace.floorY.value=0;mirrorSpace.room.value.set(X,H,Z,1);air.moonlight.value=.55;air.radiance.value.setRGB(.4,.4,.42)
+ }
+ // A picture of the car that is out, on nothing, in the light of this room: three quarters from the front and as
+ // wide as the frame, whatever the car. Gives a canvas.
+ async portrait(renderer,id,W=640,H=360){
+  const {rig,scene}=this,[L,B,tall]=cars[id].size,a=.62,fov=17,k=Math.tan(fov*PI/360),d=(L*sin(a)+B*cos(a))/(2*k*W/H)*1.08
+  const camera=this.poser??=new T.PerspectiveCamera(fov,W/H,.1,60);camera.layers.enable(carLayer);camera.position.set(cos(a)*d,1.45+d*.045,sin(a)*d);camera.lookAt(0,tall*.41,0);camera.updateMatrixWorld()
+  const raw=this.raw??=new T.WebGLRenderTarget(W,H,{type:T.HalfFloatType,samples:4}),flat=this.flat??=new T.WebGLRenderTarget(W,H,{depthBuffer:false})
+  const own=new Set(this.under);rig.car.traverse(o=>own.add(o));const hidden=[];scene.traverse(o=>{if((o.isMesh||o.isSprite)&&o.visible&&!own.has(o)){hidden.push(o)}})
+  const old=[scene.background,renderer.getClearAlpha(),renderer.getRenderTarget()],white=renderer.getClearColor(new T.Color())
+  for(const o of hidden)o.visible=false;scene.background=null;renderer.setClearColor(0x000000,0)
+  try{
+   renderer.setRenderTarget(raw);renderer.clear();renderer.render(scene,camera)
+   // The colours of the screen, with what the picture does not cover left clear.
+   this.develop??=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({depthTest:false,depthWrite:false,blending:T.NoBlending,uniforms:{raw:{value:raw.texture}},vertexShader:'varying vec2 at;void main(){at=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader:`varying vec2 at;uniform sampler2D raw;
+    void main(){vec4 p=texture2D(raw,at);vec3 c=p.rgb/max(p.a,.004)*1.02/.6;
+     c=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*c;c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.4329510)+.238081);c=clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*c,0.,1.);
+     gl_FragColor=vec4(mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c)),p.a);}`}));this.develop.frustumCulled=false
+   renderer.setRenderTarget(flat);renderer.render(this.develop,camera)
+  }finally{for(const o of hidden)o.visible=true;scene.background=old[0];renderer.setClearColor(white,old[1]);renderer.setRenderTarget(old[2])}
+  const px=new Uint8Array(W*H*4);await renderer.readRenderTargetPixelsAsync(flat,0,0,W,H,px)
+  const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d'),image=g.createImageData(W,H)
+  for(let y=0;y<H;y++)image.data.set(px.subarray((H-1-y)*W*4,(H-y)*W*4),y*W*4)
+  g.putImageData(image,0,0);return c
  }
  reflect(renderer,camera,w,h){
   const {mirror,stage,scene,floor}=this,mw=Math.ceil(w/2),mh=Math.ceil(h/2);if(mirror.width!==mw||mirror.height!==mh)mirror.setSize(mw,mh)

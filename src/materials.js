@@ -220,7 +220,7 @@ export function vehicleFinish(color,kind){
    ${paint?`// Three layers. Pigment lit by the whole surroundings, metal flakes that mirror them softly in the
    // paint's own colour, and clear lacquer: almost invisible face-on, a mirror at a shallow angle.
    vec3 pigment=diffuseColor.rgb;
-   pigment=mix(pigment,flip,flipping*smoothstep(.12,.85,slant));
+   pigment=mix(pigment,flip,flipping*smoothstep(.25,.95,slant));
    outgoingLight*=mix(vec3(1.),pigment/max(vec3(.02),diffuseColor.rgb),flipping);
    // Light at an angle passes through more pigment: edges turn deeper and richer.
    vec3 deep=pigment*mix(vec3(1.),pigment/max(.02,max(pigment.r,max(pigment.g,pigment.b))),slant*.7);
@@ -295,14 +295,15 @@ export function everyday(){
 // Finishes for the paint in the garage.
 export const coats={
  gloss:{name:'Gloss',metalness:.52,roughness:.4,clearcoat:1,gloss:1},metallic:{name:'Metallic',metalness:.72,roughness:.36,clearcoat:1,gloss:1},
- pearl:{name:'Pearl shift',metalness:.6,roughness:.36,clearcoat:1,gloss:1,flip:1},satin:{name:'Satin',metalness:.45,roughness:.5,clearcoat:.1,gloss:.5,haze:3.1},
+ pearl:{name:'Pearl',metalness:.6,roughness:.36,clearcoat:1,gloss:1,flip:1},satin:{name:'Satin',metalness:.45,roughness:.5,clearcoat:.1,gloss:.5,haze:3.1},
  matte:{name:'Matte',metalness:.1,roughness:.8,clearcoat:0,gloss:.16,haze:4.6},chrome:{name:'Chrome',metalness:.9,roughness:.12,clearcoat:1,gloss:1,mirror:.95}
 }
+// The second colour of a pearl, seen where the paint turns away: its neighbour on the colour wheel, a little lighter. Greys turn a cool blue.
+export const sheen=(color,to=new T.Color())=>{const {h,s,l}=color.getHSL({}),m=Math.max(l,Math.min(.6,l*1.6+.04));return s<.2?to.setHSL(.58,.35,m):to.setHSL((h+.09)%1,Math.min(1,s+.1),m)}
 export function coat(mat,kind='gloss'){
  const c=coats[kind]||coats.gloss,l=mat.userData.look;if(!l)return
  mat.metalness=c.metalness;mat.roughness=c.roughness;mat.clearcoat=c.clearcoat;l.gloss.value=c.gloss;l.haze.value=c.haze||0;l.mirror.value=c.mirror||0;l.flipping.value=c.flip||0
- // The second colour of a pearl sits a third of the way round the colour wheel.
- const h={};mat.color.getHSL(h);l.flip.value.setHSL((h.h+.3)%1,Math.min(1,h.s+.25),Math.min(.6,h.l+.08))
+ sheen(mat.color,l.flip.value)
 }
 // A small moving reflection probe for paint and glass. Update one face at a
 // time while driving, then re-capture all six after a map jump or clock change.
