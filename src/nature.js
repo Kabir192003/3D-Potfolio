@@ -1,10 +1,10 @@
 import {pavement,lanePrelude,laneSurface} from './pavement.js'
 import {bounds as extent} from './land.js'
-import {Branches} from './branches.js'
+import {Branches,bole} from './branches.js'
 import {crownDetail,groundTile,wetTile,seaTile} from './detail.js'
 import {plantFar,VALLEY} from './forest.js'
 import {growFlowers,plant,localFlowers} from './wildflowers.js'
-import {foliage} from './foliage.js'
+import {foliage,LEAF,coverGLSL} from './foliage.js'
 import {dressShore} from './coast.js'
 import {pine,growPines} from './pines.js'
 import {finish,shelter} from './materials.js'
@@ -162,13 +162,13 @@ export function tree(x,z,size=1,kind=1,base){
  occupied.push([x,z])
  plantFar(kind?[0,0,2,3,4,0,2,2][kind]:5,x,y,z,s*(kind?1:.86),1,VALLEY)
  const limbs=detailed&&kind?new Branches(x,y,z,s):null
- if(!limbs)finish(cyl(batch,0x73523c,x,y+1.34*s,z,.17*s,2.83*s,9,.087*s),4)
+ if(!limbs&&!detailed)finish(cyl(batch,0x73523c,x,y+1.34*s,z,.17*s,2.83*s,9,.087*s),4)
  solid(x,y,z,.35*size,3.55*s,.35*size)
  if(!kind){
  if(detailed){
  pine(x,y,z,s)
  const leader=(6.1+.84*sin(x*5+z*13))*s
- finish(cyl(batch,0x544235,x,y+(leader+2.42*s)*.5,z,.105*s,leader-2.42*s,6,.02*s),4)
+ bole(batch,x,y,z,.16*s,leader)
  }else for(let j=0;j<3;j++)cyl(batch,[0x105042,0x207452,0x4c943e][j],x,y+s*(2.08+j*1.11),z,s*(1.56-.25*j),s*(2.76-.12*j),9,.022)
  return
  }
@@ -177,15 +177,16 @@ export function tree(x,z,size=1,kind=1,base){
  let p=V(x+cos(a)*r,y+s*(i===4?4.1:rand(2.4,3.44))*(sakura?1.03:1.26),z+sin(a)*r)
  if(limbs)limbs.fork(p,i)
  else beam(batch,0x8e472d,V(x,y+1.37*s,z),p,.084*s)
- crown(...p,s*(i===4?1.26:rand(.89,1.29))*(sakura?1.14:1),kind)
+ crown(...p,s*(i===4?1.26:rand(.89,1.29))*(sakura?1.14:1),kind,[x,y+3.5*s,z,2.1*s,2.1*s])
  }
  limbs?.bake()
 }
-function crown(x,y,z,r,kind){
+function crown(x,y,z,r,kind,whole){
  const c=[0x56733e,0x466132,0xc69390,0x6c763b,0x4c6334,0x647837,0xba8d95,0xe0b8b2][kind%8]
  const radius=r*(detailed?.32:.66)
  finish(rock(batch,c,x,y,z,radius,radius*.92,radius),3)
- crowns.push([x,y,z,r,c,kind===2||kind>5])
+ const sakura=kind===2||kind>5
+ crowns.push([x,y,z,r,c,sakura,false,sakura?LEAF.blossom:[,LEAF.birch,,LEAF.lime,LEAF.oak,LEAF.round][kind],whole])
 }
 export function leaves(){
  if(detailed){growPines();dressShore();growFlowers(focus)}
@@ -202,29 +203,26 @@ export function leafMaterial(){
  let mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,alphaToCoverage:true})
  mat.onBeforeCompile=s=>{
  Object.assign(s.uniforms,air,{time,leafFocus:focus,canopy:foliage.leaves})
- s.fragmentShader='varying vec2 petal; uniform sampler2D canopy; uniform vec3 solar; uniform float moonlight;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+ s.fragmentShader='varying vec2 petal; uniform sampler2D canopy; uniform vec3 solar; uniform float moonlight;\n'+coverGLSL+s.fragmentShader.replace('#include <color_fragment>',`
  #include <color_fragment>
  vec4 spray=texture2D(canopy,petal);
- if(spray.a<.18)discard;
- diffuseColor.a=clamp((spray.a-.36)/max(fwidth(spray.a),.0001)+.5,0.,1.);
- // RGB mip texels are weighted by coverage. Compensate to keep distant
- // crowns the same colour as close leaf sprays at grazing angles.
- spray.rgb/=max(.57,spray.a);
- float midrib=smoothstep(.88,.99,spray.g);
- diffuseColor.rgb*=.21+1.23*spray.r+.14*midrib+.19*spray.b;
- if(diffuseColor.r>diffuseColor.g*1.1)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.076,.092,.032),.56*(1.-smoothstep(.15,.43,spray.r)));
+ spray.a=leafCover(spray.a,petal*2048.);
+ if(spray.a<.24)discard;
+ diffuseColor.a=clamp((spray.a-.44)/max(fwidth(spray.a),.0001)+.5,0.,1.);
+ diffuseColor.rgb=leafTone(diffuseColor.rgb)*spray.rgb*3.8;
  `).replace('#include <opaque_fragment>',`
  float back=pow(max(0.,dot(normalize(vViewPosition),-(mat3(viewMatrix)*solar))),3.);
- float transmission=(.29+.65*spray.b)*(.11+.87*back)*(1.-moonlight);
+ float transmission=.52*(.11+.87*back)*(1.-moonlight);
  outgoingLight+=diffuseColor.rgb*vec3(.99,1.,.65)*transmission;
  #include <opaque_fragment>
  `)
- s.vertexShader='uniform vec3 leafFocus;varying vec2 petal;uniform float time;attribute vec2 offset;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+ s.vertexShader='uniform vec3 leafFocus;varying vec2 petal;uniform float time;attribute vec2 offset;attribute float cell;\n'+s.vertexShader.replace('#include <begin_vertex>',`
  vec3 transformed=position;
  int card=gl_VertexID/4;
- int variant=(card+card/4)%4;
  vec2 quad=vec2((gl_VertexID%4==0||gl_VertexID%4==3)?0.:1.,gl_VertexID%4<2?0.:1.);
- petal=.5*(vec2(float(variant%2),float(variant/2))+quad);
+ // Four by four cells, counted from the top left. Every other card is mirrored.
+ vec2 inside=vec2(card%2==0?quad.x:1.-quad.x,quad.y)*.992+.004;
+ petal=.25*(vec2(mod(cell,4.),3.-floor(cell*.25))+inside);
  vec3 centre=position;
  #ifdef USE_INSTANCING
  centre=(instanceMatrix*vec4(position,1.)).xyz;
@@ -254,14 +252,14 @@ export function leafCloud(items,count){
  const cards=items.reduce((sum,item)=>sum+sprays(item),0)
  // Batches of roadside trees and hedge leaves share this layout. Normal
  // and colour bytes keep the complete set of canopy templates resident.
- const p=new Float32Array(cards*12),u=new Float32Array(cards*8)
+ const p=new Float32Array(cards*12),u=new Float32Array(cards*8),cells=new Uint8Array(cards*4)
  const col=detailed?new Uint8ClampedArray(cards*12):new Float32Array(cards*12)
  const nor=detailed?new Int8Array(cards*12):new Float32Array(cards*12)
  const ix=cards*4>65535?new Uint32Array(cards*6):new Uint16Array(cards*6)
- const tone=new T.Color(),evergreen=new T.Color(0x243825),sakuraShade=new T.Color(0x754d4d),petal=new T.Color(0xffe6da)
+ const tone=new T.Color(),tone2=new T.Color(),evergreen=new T.Color(0x243825),sakuraShade=new T.Color(0x754d4d),petal=new T.Color(0xffe6da)
  const channel=detailed?255:1
  let base=0
- for(let [x,y,z,r,c,sakura,bush] of items){
+ for(let [x,y,z,r,c,sakura,bush,leaf=LEAF.round,whole] of items){
  const n=sprays([x,y,z,r,c,sakura,bush])
  const phase=rand(0,TAU)
  let branchAngle=0,branchHeight=0,reach=1
@@ -276,19 +274,30 @@ export function leafCloud(items,count){
  }
  const a=branchAngle+(level===2?1.26:level?rand(-.32,.32):0),v=clamp(branchHeight+(level?rand(-.21,.21):0),-1,1)
  const k=Math.sqrt(1-v*v),dx=cos(a)*k,dz=sin(a)*k
- const l=r*(reach+(level===1?.201:level===2?-.25:0))
- const size=rand(.284,.491)*Math.sqrt(r)*(bush?1.28:n<100?1.1:1),b=rand(0,PI)
+ // Ragged edges: some twigs reach far out of their cluster, others sit deep inside it.
+ const stray=(sin(j*78.23+x*12.99+z*4.1)*43758.5)%1
+ const l=r*(reach+(level===1?.201:level===2?-.25:0)+.30*stray)
+ const size=rand(.284,.491)*Math.sqrt(r)*(bush?1.28:n<100?1.1:1),b=PI*1.25+(rand(0,PI)-PI/2)*(.62-.34*v)
  const color=tone.set(c).multiplyScalar(rand(.69,1.39)*(.94+.47*v))
  color.lerp(sakura?sakuraShade:evergreen,max(0,-v)*.51)
+ if(leaf[2])color.set(0x3f4d33).lerp(tone2.set(0xdfe6ec),T.MathUtils.smoothstep(v+.35*sin(j*7.3+x*9),-.25,.75))
  if(sakura)color.lerp(petal,rand(.09,.54)*max(.23,.66+v*.54))
- const normalScale=detailed?127/Math.sqrt(1.0324+.36*v):1
+ let nx=dx,ny=v+.18,nz=dz
+ if(whole){
+  // Light the crown as one body rather than as a pile of balls, and keep its heart dark.
+  const qx=(x+l*dx-whole[0])/whole[3],qy=(y+l*v*.82-whole[1])/whole[4],qz=(z+l*dz-whole[2])/whole[3],q=Math.sqrt(qx*qx+qy*qy+qz*qz)
+  nx=.38*nx+.85*qx;ny=.38*ny+.85*qy+.10;nz=.38*nz+.85*qz
+  color.multiplyScalar(.50+.62*T.MathUtils.smoothstep(q,.42,1.12))
+ }
+ const normalScale=(detailed?127:1)/Math.max(.01,Math.hypot(nx,ny,nz))
  const ax=size*cos(b),az=size*sin(b)
  for(let i=base;i<base+4;i++){
   const q=3*i
   p[q]=x+l*dx;p[q+1]=y+l*v*.82-.163*r*k*k;p[q+2]=z+l*dz
-  nor[q]=normalScale*dx;nor[q+1]=normalScale*(v+.18);nor[q+2]=normalScale*dz
+  nor[q]=normalScale*nx;nor[q+1]=normalScale*ny;nor[q+2]=normalScale*nz
   col[q]=color.r*channel;col[q+1]=color.g*channel;col[q+2]=color.b*channel
  }
+ cells.fill(leaf[0]+(base>>3)%leaf[1],base,base+4)
  const off=base*2
  u[off]=ax;u[off+1]=az;u[off+2]=-az;u[off+3]=ax
  u[off+4]=-ax;u[off+5]=-az;u[off+6]=az;u[off+7]=-ax
@@ -299,7 +308,7 @@ export function leafCloud(items,count){
  }
  }
  const geo=new T.BufferGeometry()
- for(const [name,data,size] of [['position',p,3],['normal',nor,3],['offset',u,2],['color',detailed?new Uint8Array(col.buffer):col,3]])geo.setAttribute(name,new T.BufferAttribute(data,size,data.BYTES_PER_ELEMENT===1))
+ for(const [name,data,size] of [['position',p,3],['normal',nor,3],['offset',u,2],['cell',cells,1],['color',detailed?new Uint8Array(col.buffer):col,3]])geo.setAttribute(name,new T.BufferAttribute(data,size,data.BYTES_PER_ELEMENT===1&&name!=='cell'))
  geo.setIndex(new T.BufferAttribute(ix,1))
  return geo
 }
@@ -323,7 +332,7 @@ export function flora(){
    const radius=bush.scale.x
    bush.scale.multiplyScalar(.53)
    finish(bush,3)
-   crowns.push([...bush.position,radius,bush.material.color.getHex(),false,true])
+   crowns.push([...bush.position,radius,bush.material.color.getHex(),false,true,k?LEAF.round:LEAF.nettle,[bush.position.x,bush.position.y-.1,bush.position.z,radius*1.15,radius*1.05]])
   }
  }
  }

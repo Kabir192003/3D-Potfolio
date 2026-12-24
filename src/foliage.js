@@ -24,50 +24,6 @@ export function atlas(draw){
  return t
 }
 
-// A spray follows a leader, then divides into smaller pinnate branches.
-// R records relief across each leaf, G the veins, B its transmitted light.
-function canopy(dab,rng,kind){
- const {sin,cos,abs}=Math
- function blade(x,y,a,length,width,tint){
-  const c=cos(a),s=sin(a),curve=rng()-.5
-  const w=Math.ceil(length+width)
-  for(let j=-w;j<=w;j++)for(let k=-w;k<=w;k++){
-   const u=(k*c+j*s)/length
-   if(abs(u)>1)continue
-   const v=(j*c-k*s)/width+curve*u*u
-   const edge=1-u*u-abs(v)**1.39+.061*sin(u*16+abs(v)*2)
-   if(edge<=0)continue
-   const rib=Math.max(0,1-abs(v)*7)
-   const veins=sin((u-abs(v)*.46)*22)*7
-   const shade=tint+28*u+28*edge+(v<0?14:-21)+veins
-   dab(x+k,y+j,shade,rib*255,edge*202+29)
-  }
- }
- function stem(x,y,a,l,w){
-  const c=cos(a),s=sin(a)
-  for(let i=0;i<l;i++)for(let j=-w;j<=w;j++)dab(x+i*c-j*s,y+i*s+j*c,49,0,0)
- }
- const count=[7,9,6,8][kind]
- for(let i=0;i<count;i++){
-  const a=i*2.39996+.58*rng(),c=cos(a),s=sin(a)
-  const l=69+38*rng()
-  stem(128,128,a,l,1)
-  for(let j=0;j<5;j++){
-   const d=(j+.75)/5,u=128+c*l*d,v=128+s*l*d
-   const t=a+(j%2?1:-1)*(.46+rng()*.91),r=(1.34-d*.72)*(20+20*rng())
-   stem(u,v,t,r,1)
-   const leaves=kind===1?4:5
-   for(let h=0;h<leaves;h++){
-    const f=(h+.5)/leaves
-    const o=t+(h%2?1:-1)*(.25+.96*rng())*(h===leaves-1?.34:1)
-    const length=(9+8*rng())*(kind===1?.79:1)
-    const w=length*(kind===2?.37:.56)*(.79+.56*rng())
-    blade(u+r*f*cos(t)+cos(o)*length*.75,v+r*f*sin(t)+sin(o)*length*.75,o,length,w,68+76*rng()+36*d)
-   }
-  }
- }
-}
-
 // The UV footprint is triangular. Short leaves arc out below the longer
 // central blades. G stores dry seed heads, B the local tip transmission.
 function meadow(dab,rng,kind){
@@ -106,4 +62,33 @@ function meadow(dab,rng,kind){
  }
 }
 
-export const foliage={leaves:{value:atlas(canopy)},grass:{value:atlas(meadow)}}
+// Photographed twigs, made by tools/leaves: 16 cells of leaves and one bough of spruce. Every twig hangs from the
+// bottom of its cell. Colours are relative to the average of the cell, which is .25: the tree brings its own tone.
+const photo=()=>{const t=new T.Texture();t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t}
+export const needles=photo()
+export const foliage={leaves:{value:photo()},grass:{value:atlas(meadow)}}
+// First cell and number of cells of each kind of leaf.
+export const LEAF={round:[0,2],lime:[2,2],oak:[4,2],maple:[6,2],blossom:[8,2],birch:[10,1],acacia:[11,1],jungle:[12,1],cypress:[13,1],nettle:[14,1],willow:[15,1],
+ // The third number is snow, which lies on the upper side of a bush.
+ frost:[0,2,1]}
+export async function prepareFoliage(){
+ await Promise.all([foliage.leaves.value,needles].map(async (t,i)=>{
+  const img=new Image()
+  img.src=__LEAVES__[i]
+  await img.decode()
+  t.image=img;t.needsUpdate=true
+ }))
+}
+// Smaller versions of a cut-out picture are thinner. Give the lost cover back, or crowns would thin out with distance.
+export const coverGLSL=`
+ // Living leaves are never neon or teal: hold red and blue in their natural share of the green. Snow and blossom stay.
+ vec3 leafTone(vec3 c){
+  float strong=smoothstep(.30,.55,1.-min(c.r,c.b)/max(c.g,.001))*step(c.r,c.g);
+  vec3 calm=vec3(max(c.r,c.g*.66),c.g*.90,clamp(c.b,c.g*.16,c.g*.34));
+  return mix(c,calm*.92,strong);
+ }
+ float leafCover(float a,vec2 texel){
+  vec2 x=dFdx(texel),y=dFdy(texel);
+  return a*(1.+.22*max(0.,.5*log2(max(dot(x,x),dot(y,y)))));
+ }
+`

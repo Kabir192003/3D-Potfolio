@@ -5,6 +5,8 @@ import {Expedition,finishes} from './expedition.js'
 import {preparePavement} from './pavement.js'
 import {preparePalms} from './palms.js'
 import {prepareScans} from './scans.js'
+import {prepareFoliage} from './foliage.js'
+import {prepareBark} from './bark.js'
 import {eventRoute,eventCount} from './events.js'
 import {surroundings,comings} from './backcountry.js'
 import {visibleHeight,groundBelow} from './land.js'
@@ -70,7 +72,7 @@ async function start(){
  let view=prefs.view
  const camera=new T.PerspectiveCamera(36,1,.24,5200)
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
- await Promise.all([ready,rich?prepareSky():null,rich?preparePavement():null,rich?prepareScans():null,rich?preparePalms():null,document.fonts.load('800 32px Coast'),document.fonts.load('italic 800 32px Coast'),document.fonts.load('600 16px Text')])
+ await Promise.all([ready,rich?prepareSky():null,rich?preparePavement():null,rich?prepareScans():null,rich?preparePalms():null,rich?prepareFoliage():null,rich?prepareBark():null,document.fonts.load('800 32px Coast'),document.fonts.load('italic 800 32px Coast'),document.fonts.load('600 16px Text')])
  setDetail(rich)
  if(rich)prepareClimate()
  buildWorld()
