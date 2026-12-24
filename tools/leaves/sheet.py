@@ -23,7 +23,10 @@ def cell(name):
  c,o=f('colour'),f('open')[...,:1];a=c[...,3].copy();a[:3]=a[:,:3]=a[:,-3:]=0
  # Leaves in the heart of a twig get less sky.
  rgb=lin(c[...,:3])*(.45+.55*o);mean=(rgb*a[...,None]).sum((0,1))/a.sum();print(name,'mean',mean.round(3),'cover %.2f'%a.mean())
- return np.concatenate([srgb(np.clip(bleed(rgb/mean*.25,a),0,1)),a[...,None]],-1)
+ W=np.array([.2126,.7152,.0722]);light=(rgb@W)/(mean@W);hue=rgb/np.maximum(rgb@W,1e-5)[...,None]/(mean/(mean@W))
+ # Only part of the hue: a brown stem must not turn purple on a green tree.
+ rel=light[...,None]*np.clip(1+(hue-1)*.5,.72,1.30)
+ return np.concatenate([srgb(np.clip(bleed(rel*.25,a),0,1)),a[...,None]],-1)
 def save(img,name,q):
  p=f'{REPO}/textures/leaves/{name}.webp';Image.fromarray((np.clip(img,0,1)*255+.5).astype(np.uint8),'RGBA').save(p,quality=q,alpha_quality=80,method=6,exact=True);print(name,os.path.getsize(p)//1024,'KB')
 sheet=np.zeros((S*4,S*4,4),np.float32)

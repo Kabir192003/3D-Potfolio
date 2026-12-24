@@ -68,7 +68,9 @@ const photo=()=>{const t=new T.Texture();t.colorSpace=T.SRGBColorSpace;t.anisotr
 export const needles=photo()
 export const foliage={leaves:{value:photo()},grass:{value:atlas(meadow)}}
 // First cell and number of cells of each kind of leaf.
-export const LEAF={round:[0,2],lime:[2,2],oak:[4,2],maple:[6,2],blossom:[8,2],birch:[10,1],acacia:[11,1],jungle:[12,1],cypress:[13,1],nettle:[14,1],willow:[15,1]}
+export const LEAF={round:[0,2],lime:[2,2],oak:[4,2],maple:[6,2],blossom:[8,2],birch:[10,1],acacia:[11,1],jungle:[12,1],cypress:[13,1],nettle:[14,1],willow:[15,1],
+ // The third number is snow, which lies on the upper side of a bush.
+ frost:[0,2,1]}
 export async function prepareFoliage(){
  await Promise.all([foliage.leaves.value,needles].map(async (t,i)=>{
   const img=new Image()

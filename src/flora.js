@@ -3,9 +3,10 @@ import {V,sin,cos,PI,TAU,abs} from './land.js'
 import {finish} from './materials.js'
 import {mesh,cyl,beam} from './art.js'
 import {leafCloud,leafMaterial} from './nature.js'
-import {Branches} from './branches.js'
+import {Branches,bole} from './branches.js'
 import {growPines} from './pines.js'
 import {atlas,LEAF} from './foliage.js'
+import {BROWN,PINE,WHITE} from './bark.js'
 import {air} from './sky.js'
 
 // Plants of the nine landscapes. Kinds 0-10 are the original countryside set.
@@ -166,7 +167,7 @@ export function crown({n,centre,height,radius,size,color,seed=1,flat=0,skirt=-.7
   const lat=1-(1-skirt)*(i+.5)/n,a=i*2.39996+seed+.5*rnd(),k=Math.sqrt(1-lat*lat),out=.72+.36*rnd()
   const p=V(cos(a)*k*radius*out,centre+(flat?(rnd()-.5)*flat+lat*height:lat*height*(.86+.2*rnd())),sin(a)*k*radius*out)
   tone.set(color).multiplyScalar(.80+.42*rnd());tone.offsetHSL((rnd()-.5)*.028,0,0)
-  list.push([p.x,p.y,p.z,size*(.74+.5*rnd()),tone.getHex(),blossom,false,leaf])
+  list.push([p.x,p.y,p.z,size*(.74+.5*rnd()),tone.getHex(),blossom,false,leaf,[0,centre-.12*height,0,radius+size*.55,height+size*.55]])
  }
  return list
 }
@@ -174,10 +175,10 @@ function broadleaf(g,spec,far,full,merged,cards){
  const list=crown(spec),limbs=!far&&full?new Branches(0,0,0,spec.trunk??1,spec.seed*5.3):null
  if(limbs)for(const [i,c] of list.entries()){if(i<(spec.forks??9))limbs.fork(V(c[0],c[1]-c[3]*.35,c[2]),i)}
  else{
-  finish(cyl(g,0x5a4938,0,spec.centre*.42,0,.17*(spec.trunk??1),spec.centre*.92,7,.08*(spec.trunk??1)),4)
-  for(let i=0;i<5;i++)beam(g,0x5a4938,V(0,spec.centre*.5,0),V(list[i][0],list[i][1],list[i][2]),.05)
+  finish(cyl(g,spec.wood??0x6b5b4b,0,spec.centre*.42,0,.17*(spec.trunk??1),spec.centre*.92,7,.08*(spec.trunk??1)),spec.bark??BROWN)
+  for(let i=0;i<5;i++)beam(g,spec.wood??0x6b5b4b,V(0,spec.centre*.5,0),V(list[i][0],list[i][1],list[i][2]),.05)
  }
- limbs?.bake(g)
+ limbs?.bake(g,spec.bark,spec.wood)
  const parts=[merged(g)]
  if(full)parts.push({geometry:leafCloud(list,cards),material:leafMaterial(),leaves:true})
  return parts
@@ -232,7 +233,7 @@ export function flora(kind,far,full,merged){
  if(kind===ACACIA)return broadleaf(g,{n:26,centre:4.75,height:.42,radius:2.75,size:.60,color:0x6b7434,leaf:LEAF.acacia,seed:4,flat:.35,skirt:-.55,forks:13,trunk:1.12},far,full,merged,far?16:44)
  if(kind===MAPLE)return broadleaf(g,{n:17,centre:4.15,height:2.05,radius:1.75,size:.86,color:0x9c4f28,leaf:LEAF.maple,seed:7},far,full,merged,far?16:52)
  if(kind===BIRCH){
-  const parts=broadleaf(g,{n:15,centre:4.5,height:2.35,radius:1.12,size:.72,color:0xab8a3a,leaf:LEAF.birch,seed:11,trunk:.8},far,full,merged,far?16:46)
+  const parts=broadleaf(g,{n:15,centre:4.5,height:2.35,radius:1.12,size:.72,color:0xab8a3a,leaf:LEAF.birch,seed:11,trunk:.8,bark:WHITE,wood:0xbdb6aa},far,full,merged,far?16:46)
   return parts
  }
  if(kind===GIANT){
@@ -247,19 +248,15 @@ export function flora(kind,far,full,merged){
  }
  if(kind===CYPRESS){
   finish(cyl(g,0x5b4a3a,0,.6,0,.13,1.6,7),4)
-  const list=[];for(let j=0;j<13;j++){const t=j/12,r=.50*sin(PI*(.22+t*.76))**.7;list.push([.08*sin(j*2.4),.75+t*5.2,.08*cos(j*2.4),r+.10,0x2f4427,false,false,LEAF.cypress])}
+  const list=[];for(let j=0;j<13;j++){const t=j/12,r=.50*sin(PI*(.22+t*.76))**.7;list.push([.08*sin(j*2.4),.75+t*5.2,.08*cos(j*2.4),r+.10,0x2f4427,false,false,LEAF.cypress,[0,.75+t*5.2,0,r*.95,r*1.7]])}
   const parts=[merged(g)]
   if(full)parts.push({geometry:leafCloud(list,far?12:50),material:leafMaterial(),leaves:true})
   return parts
  }
  if(kind===SNOWPINE){
-  finish(cyl(g,0x54483d,0,3.54,0,.177,7.53,8,.029),4)
+  bole(g,0,0,0,.165,7.3,far?5:9)
   if(!full)return [merged(g)]
-  const tree=growPines({x:0,y:0,z:0,s:1},far),c=tree.geometry.attributes.color,u=tree.geometry.attributes.uv,y=tree.geometry.attributes.position
-  for(let i=0;i<c.count;i++){
-   const load=.30+.56*Math.min(1,u.getY(i)*1.2)*(.55+.45*sin(Math.floor(i/6)*4.7))
-   c.setXYZ(i,c.getX(i)*(1-load)+.80*load,c.getY(i)*(1-load)+.86*load,c.getZ(i)*(1-load)+.94*load)
-  }
+  const tree=growPines({x:0,y:0,z:0,s:1},far,1)
   tree.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:tree.material.map,alphaTest:tree.material.alphaTest,side:T.DoubleSide})
   return [merged(g),tree]
  }
@@ -275,7 +272,7 @@ export function flora(kind,far,full,merged){
  }
  if(kind===DRYBUSH||kind===SNOWBUSH||kind===7){
   const tones={[DRYBUSH]:[0x8c7c43,0x77713e,0x9a8a52],[SNOWBUSH]:[0xc3ced3,0x8fa09a,0xdde5ea],7:[0x4c5f2d,0x5e6d32,0x3b5629]}[kind],cloud=[]
-  for(let i=0;i<5;i++){const a=i*2.4;cloud.push([.30*cos(a)*(i?1:0),.26+.10*sin(i*2.1),.26*sin(a)*(i?1:0),.36+.09*sin(i*3.3),tones[i%3],false,true,kind===DRYBUSH?LEAF.willow:i%2?LEAF.round:LEAF.nettle])}
+  for(let i=0;i<5;i++){const a=i*2.4;cloud.push([.30*cos(a)*(i?1:0),.26+.10*sin(i*2.1),.26*sin(a)*(i?1:0),.36+.09*sin(i*3.3),tones[i%3],false,true,kind===DRYBUSH?LEAF.willow:kind===SNOWBUSH?LEAF.frost:i%2?LEAF.round:LEAF.nettle,[0,.16,0,.66,.62]])}
   for(let i=0;i<6;i++)beam(g,0x5b4a36,V(0,-.05,0),V(.36*cos(i*1.05),.42,.36*sin(i*1.05)),.012)
   return full?[merged(g),{geometry:leafCloud(cloud,far?8:kind===DRYBUSH?17:26),material:leafMaterial(),leaves:true}]:[merged(g)]
  }
