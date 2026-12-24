@@ -4,6 +4,8 @@ import {V,WATER} from './land.js'
 import {air,skyGLSL} from './sky.js'
 
 const reflection={value:null},mirrorVP={value:new T.Matrix4()},reflecting={value:false}
+// The part of the picture that shows water, as left, bottom, width and height, and the share of the buffer it fills.
+const pane={value:new T.Vector4(0,0,1,1)},paneFill={value:new T.Vector2(1,1)}
 const waterLayer=1
 
 // One plane for the entire connected sea, all estuaries and the ford. As in
@@ -31,6 +33,22 @@ export function reflectCamera(camera,out){
  return out
 }
 
+// Where the water inside these boxes appears in a view: [left, bottom, right, top] from 0 to 1, or null.
+// The margin leaves room for ripples, for the soft edge and for a camera that has moved on a little.
+export function seaPane(boxes,vp,out=[0,0,0,0]){
+ let l=1,b=1,r=0,t=0;const corner=new T.Vector4()
+ for(const {min,max} of boxes){
+  const q=[[min.x,min.z],[max.x,min.z],[max.x,max.z],[min.x,max.z]].map(([x,z])=>corner.set(x,WATER,z,1).applyMatrix4(vp).toArray())
+  for(let i=0;i<4;i++){
+   const a=q[i],c=q[(i+1)%4],see=([x,y,,w])=>{const u=x/w*.5+.5,v=y/w*.5+.5;l=Math.min(l,u);r=Math.max(r,u);b=Math.min(b,v);t=Math.max(t,v)}
+   if(a[3]>.05)see(a)
+   if(a[3]>.05!==c[3]>.05){const k=(.05-a[3])/(c[3]-a[3]);see(a.map((v,j)=>v+(c[j]-v)*k))}
+  }
+ }
+ out[0]=Math.max(0,l-.1);out[1]=Math.max(0,b-.14);out[2]=Math.min(1,r+.1);out[3]=Math.min(1,t+.14)
+ return r<0||l>1||t<0||b>1||r<l?null:out
+}
+
 export class SeaMirror {
  constructor(type,scene,camera){
   this.buffer=new T.WebGLRenderTarget(1,1,{type})
@@ -42,6 +60,7 @@ export class SeaMirror {
   this.lastTime=-5
   this.vp=new T.Matrix4()
   this.lastLight=-5
+  this.pane=[0,0,1,1]
   scene.traverse(m=>{
    if(!m.geometry?.attributes.depthToBed)return
    m.layers.set(waterLayer)
@@ -78,6 +97,13 @@ export class SeaMirror {
   this.lastTime=t;this.lastEye.copy(eyePos);this.lastRotation.copy(camera.quaternion);this.lastLight=light
   const eye=reflectCamera(camera,this.eye)
   mirrorVP.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
+  // Only the part of the picture with water in it is drawn, at the same sharpness.
+  const seen=seaPane(this.bounds.filter(b=>this.frustum.intersectsBox(b)),mirrorVP.value,this.pane)
+  if(!seen){this.lastTime=-5;return false}
+  const [l,b,r,u]=seen,{width:W,height:H}=this.buffer,w=Math.max(2,Math.ceil(W*(r-l))),h=Math.max(2,Math.ceil(H*(u-b))),m=eye.projectionMatrix.elements
+  for(let i=0;i<16;i+=4){m[i]=(m[i]-(l+r-1)*m[i+3])/(r-l);m[i+1]=(m[i+1]-(b+u-1)*m[i+3])/(u-b)}
+  eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert()
+  pane.value.set(l,b,r-l,u-b);paneFill.value.set(w/W,h/H);this.buffer.viewport.set(0,0,w,h);this.buffer.scissor.set(0,0,w,h);this.buffer.scissorTest=true
   // Layer zero contains the shore, car, lights and sky, never water.
   renderer.setRenderTarget(this.buffer)
   renderer.render(scene,eye)
@@ -91,7 +117,7 @@ export function seaMaterial(focus,far=null){
  const slope={value:windRipples()},trail={value:wake.points}
  const mat=new T.MeshLambertMaterial({transparent:true,depthWrite:true})
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,air,{slope,trail,focus,reflection,mirrorVP,reflecting})
+  Object.assign(s.uniforms,air,{slope,trail,focus,reflection,mirrorVP,reflecting,pane,paneFill})
   if(far)Object.assign(s.uniforms,{tileMask:far.mask,maskFrame:{value:far.frame}})
   s.vertexShader=`
    uniform float clockTime;
@@ -110,6 +136,8 @@ export function seaMaterial(focus,far=null){
    uniform sampler2D reflection,slope;
    uniform vec4 trail[12];
    uniform mat4 mirrorVP;
+   uniform vec4 pane;
+   uniform vec2 paneFill;
    uniform bool reflecting;
    ${far?'uniform sampler2D tileMask;uniform vec4 maskFrame;':''}
    varying vec3 seaPosition;
@@ -173,9 +201,10 @@ export function seaMaterial(focus,far=null){
     vec2 uv=projected.xy/projected.w*.5+.5;
     vec2 warp=(mat3(viewMatrix)*vec3(grade.x,0.,grade.y)).xy;
     uv+=vec2(-warp.x,warp.y)*vec2(.067,.115)*(1.+nearWave)+vec2(0.,grade.y*.066);
-    vec2 edge=min(uv,1.-uv);
+    uv-=pane.xy;
+    vec2 edge=min(uv,pane.zw-uv);
     float valid=smoothstep(.001,.043,min(edge.x,edge.y));
-    env=mix(env,texture2D(reflection,clamp(uv,.001,.999)).rgb,valid);
+    env=mix(env,texture2D(reflection,clamp(uv/pane.zw,.001,.999)*paneFill).rgb,valid);
    }
    float depth=max(.0,wet+(swell.a-.5)*.045);
    float ashore=1.-smoothstep(.02,.52,depth);
