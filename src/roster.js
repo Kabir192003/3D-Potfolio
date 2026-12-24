@@ -4,6 +4,7 @@
 // is in models/ (see cars.js).
 // Chassis settings shared by cars of one kind, before a car's own figures.
 const kinds={
+ super:{group:'super',cg:.45,belly:.25,wheelInertia:1.5,inertia:.15,spool:.5,lag:.18,shift:.05,efficiency:.89,converter:1,lock:.42,peak:[.1,.1],loose:.8,brakes:1.8,bias:.56,ride:[2.3,2.5],damp:[.42,.7],travel:[.075,.07],lean:1.6,bar:.5,steer:.55},
  hatch:{group:'hatch',cg:.53,belly:.28,wheelInertia:1.05,inertia:.17,spool:.4,lag:.34,shift:.17,efficiency:.86,converter:1,lock:.32,peak:[.1,.112],loose:.88,brakes:1.5,bias:.67,ride:[1.95,2.05],damp:[.38,.62],travel:[.09,.095],lean:3,bar:.44,steer:.55},
  suv:{group:'suv',cg:.76,belly:.4,wheelInertia:2.4,inertia:.26,spool:.5,lag:.24,shift:.13,efficiency:.87,converter:1.4,lock:.32,peak:[.105,.14],loose:1,brakes:1.35,bias:.62,ride:[1.5,1.6],damp:[.36,.58],travel:[.12,.14],lean:4.8,bar:.56,steer:.53}
 }
@@ -43,5 +44,12 @@ export const roster={
   sheet:{power:152,weight:1543},mass:1620,front:.5,cg:.5,base:2.538,track:1.505,paint:0xf1f2ef,body:{roof:0x0b0c0e,rim:0x141516,shine:.4,tread:'road',pipes:[]},size:[3.894,1.752,1.512],tyre:.3155,
   torque:[[0,315],[3425,315],[4500,240],[6000,180],[8000,135],[10000,108],[12000,90]],idle:60,redline:12400,launch:60,spool:1,lag:.02,shift:.05,inertia:.05,
   gears:[9.54],final:1,split:0,drag:.68,limit:145,grip:[1.02,.95],hook:1.1,efficiency:.87,steer:.68,lean:3.6
- },'hatch')
+ },'hatch'),
+ // Weight, output, 0-100 and 0-200 km/h, top speed and braking are McLaren's figures. The front wheels are an inch smaller.
+ mclaren:car({
+  name:'McLaren 765LT',kind:'Supercar',about:'4.0 litre twin-turbo V8, 755 hp and 800 Nm in a carbon tub, seven gears, rear-wheel drive.',
+  sheet:{power:755,weight:1339},mass:1415,front:.42,base:2.67,track:1.59,paint:0xe0530a,body:{roof:0x0d0e10,rim:0x2c2e31,shine:.3,caliper:0xd8480a,tread:'sport',front:.948,halo:.42,pipes:[[-2.2,-.1,.12]]},size:[4.6,1.93,1.16],tyre:.345,
+  torque:[[1000,330],[2000,520],[3000,680],[4000,765],[5500,800],[6500,775],[7500,717],[8200,630],[8500,540]],idle:900,redline:8450,launch:4300,
+  gears:[3.98,2.61,1.91,1.48,1.16,.91,.69],final:3.6,split:0,drag:.58,lift:-.9,limit:330,grip:[1.29,1.2],hook:1.09,efficiency:.85
+ },'super')
 }

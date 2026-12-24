@@ -5,7 +5,8 @@ const models={
  everest:['Ford Everest Sport 2023','c37bec0353a94f90a3acbe09ceb3aecf','Asadawut.Kaewma'],
  ranger:['Ford Ranger Next-Gen 2023 Sport','e93ac097ee9a46a4a9decca9aceed03c','Asadawut.Kaewma'],
  hilux:['Toyota Hilux Revo Prerunner 2021','04ae6d8e07e84f55a9e1d7e3261be171','Asadawut.Kaewma'],
- hondae:['Honda E (Detailed Interior) 2021','814cf3f8cfd64594b1c4f96e873c3cef','Alex Murias (Xlay3D)']
+ hondae:['Honda E (Detailed Interior) 2021','814cf3f8cfd64594b1c4f96e873c3cef','Alex Murias (Xlay3D)'],
+ mclaren:['Mclaren-765lt ( With Windows ) V2','cc1876d0179b42aeb31e004c01a857da','Sloftm_Carz (SLBofficial)']
 }
 const link=(url,text)=>'<a href="'+url+'" target="_blank" rel="noopener">'+text+'</a>'
 export const credits=Object.fromEntries(Object.entries(models).map(([id,[title,uid,by]])=>[id,title+' by '+link('https://sketchfab.com/3d-models/'+uid,by)+', '+link('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0')+', repainted and simplified']))

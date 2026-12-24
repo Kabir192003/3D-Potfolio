@@ -20,7 +20,9 @@ export const published={
  ranger:{hundred:[9.79,.07],top:[180,.02]},
  everest:{hundred:[9.8,.08],top:[180,.02]},
  // Honda e Advance: the maker's figures, as listed by EV Database.
- hondae:{hundred:[8.3,.07],top:[145,.02]}
+ hondae:{hundred:[8.3,.07],top:[145,.02]},
+ // McLaren 765LT: the maker's 0-100 km/h, top speed and stop from 100 km/h; its quarter mile claim of 10 s.
+ mclaren:{hundred:[2.8,.07],quarter:[10.1,.04],top:[330,.02],stop:[62.14,29.5,.07]}
 }
 const m=new Motor(),MPH=.44704
 m.pad='pad'

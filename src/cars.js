@@ -31,7 +31,7 @@ export const cars={
  },
 }
 // The classes of the garage, in order.
-export const groups={hatch:'Hatchbacks',suv:'SUVs',pickup:'Pickups'}
+export const groups={super:'Supercars',hatch:'Hatchbacks',suv:'SUVs',pickup:'Pickups'}
 // The page offers a car of the wider garage once its body has been built. Tests see them all.
 const built=typeof __BODIES__==='undefined'?null:new Set(__BODIES__)
 for(const [id,c] of Object.entries(roster))if(!built||built.has(id))cars[id]=c

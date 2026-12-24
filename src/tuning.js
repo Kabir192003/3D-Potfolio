@@ -100,6 +100,7 @@ export const peakPower=c=>max(...c.torque.map(([rpm,nm])=>rpm*PI/30*nm))/745.7
 export const peakTorque=c=>max(...c.torque.map(t=>t[1]))
 
 // Predicts the figures of a set-up with the same drivetrain model on a flat, dry road.
+// Driven on the test pad, tyres give 88 percent of their best grip along the road.
 export function simulate(c,kind='asphalt'){
  const d=new Drivetrain(c),h=1/90,r={},s=surfaces[kind],grip=s.grip<1?min(1,s.grip*c.loose):s.grip
  let v=0,x=0,ax=0;d.reset(0)
@@ -108,7 +109,7 @@ export function simulate(c,kind='asphalt'){
   return [1-c.front,c.front].map((w,f)=>max(0,(c.mass*G+lift)*w+(f?-shift:shift))/2)
  }
  for(let i=0;i<90*70;i++){
-  const w=loads(),wheels=[0,1,2,3].map(k=>({load:w[k%2],vx:v,vy:0,kind,grip}))
+  const w=loads(),wheels=[0,1,2,3].map(k=>({load:w[k%2],vx:v,vy:0,kind,grip:grip*.88}))
   const f=d.step(h,wheels,{gas:1,sport:true,speed:v}).reduce((a,o)=>a+o.fx,0)-.5*1.2*c.drag*v*v-c.mass*G*s.roll
   ax+=(f/c.mass-ax)*.3;v=max(0,v+f/c.mass*h);x+=v*h
   if(!r.zero&&v>=100/3.6)r.zero=(i+1)*h
@@ -117,7 +118,7 @@ export function simulate(c,kind='asphalt'){
  }
  r.top=v*3.6;delete r.was
  // 100 km/h to rest, and the steady corner speed on a 60 m radius.
- const stop=min(c.brakes,c.grip[0]*grip*.985);r.stop=(100/3.6)**2/(2*stop*G)
+ const stop=min(c.brakes,c.grip[0]*grip*.867);r.stop=(100/3.6)**2/(2*stop*G)
  r.lateral=cornering(c,sqrt(60*G*c.grip[1]),kind)
  r.power=peakPower(c);r.torque=peakTorque(c);return r
 }

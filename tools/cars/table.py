@@ -13,10 +13,13 @@
 #   hollow  True drops every triangle that cannot be seen from outside, looking through the windows
 #   detail  {finish or (finish, colour): how much more or less of the triangles it gets}
 #   disc    radius of the brake discs, for models whose discs are missing or plain
+#   owndisc True keeps the model's own brake discs
+#   most    {finish: most triangles it may keep in the full body}
+#   inside  most triangles of cabin and underside together
 import math,json
 import numpy as np
 BLACK=(.022,.023,.026);DARK=(.05,.052,.056)
-weight={'paint':2.6,'accent':2,'gloss':1.2,'chrome':1,'satin':1,'glass':1.5,'matte':1,'lens':1,'taillens':1,'lamp':.9,'red':.9,'amber':.8,'whip':1}
+weight={'paint':2.6,'accent':2,'roof':2,'carbon':1.5,'gloss':1.2,'chrome':1,'satin':1,'glass':1.5,'matte':1,'lens':1,'taillens':1,'lamp':.9,'red':.9,'amber':.8,'whip':1}
 
 # Most triangles of the light body, of the full one outside and inside, and of one full rim.
 SKIN,INSIDE,RIM=900000,220000,45000
@@ -174,25 +177,26 @@ def run(k,plan):
     count={g:sum(len(p) for p,_ in l) for g,l in out.items() if g[0]!='grille'};detail=getattr(plan,'detail',{})
     share={g:n**.62*weight.get(g[0],1)*detail.get(g,detail.get(g[0],1)) for g,n in count.items()};quota={}
     for inside in (False,True):
-        todo={g:v for g,v in share.items() if lite or (g[0]=='matte')==inside};left=LITE[level] if lite else INSIDE if inside else SKIN
+        todo={g:v for g,v in share.items() if lite or (g[0]=='matte')==inside};left=LITE[level] if lite else getattr(plan,'inside',INSIDE) if inside else SKIN
         if lite and inside: break
         while todo: # parts with fewer triangles than their share leave the rest to the others
             total=sum(todo.values());full=[g for g in todo if count[g]<=left*todo[g]/total]
             if not full: quota.update({g:int(left*v/total) for g,v in todo.items()});break
             for g in full: quota[g]=count[g];left-=count[g];del todo[g]
+    if not lite: quota={g:min(n,getattr(plan,'most',{}).get(g[0],n)) for g,n in quota.items()}
     print('QUOTA',{str(g):[count[g],quota[g]] for g in quota})
     put=lambda g,P,Q,col=BLACK,U=None:k.put(g,[P,Q,np.zeros((len(P),3,2),'f4') if U is None else U,np.broadcast_to(np.array(col,'f4'),P.shape).copy()])
     for (g,col),l in sorted(out.items(),key=lambda x:str(x[0])):
         P=np.concatenate([a for a,_ in l]);Q=np.concatenate([b for _,b in l])
         if g=='grille':
             for part in split(P,np): put('grille',*sheet(part))
-        else: put(g,*thin(P,Q,quota[g,col],{'paint':.075,'accent':.075,'gloss':.09,'glass':.11}.get(g,0) if level=='lite' else 0),col)
+        else: put(g,*thin(P,Q,quota[g,col],{'paint':.075,'accent':.075,'roof':.075,'carbon':.09,'gloss':.09,'glass':.11}.get(g,0) if level=='lite' else 0),col)
     around={'mid':24,'far':10}.get(level,56)
     for g,l in wheel.items():
         P=np.concatenate([a for a,_ in l]);Q=np.concatenate([b for _,b in l])
         if g=='wheel.tyre': *t,tread=lathe(P,R,tyre,lip,np,WHEEL.get(level,(0,0,0,72))[3]);put(g,*t);continue
         P=P*tyre/R
-        if g=='wheel.disc': put(g,*disc(P,np,around));continue
+        if g=='wheel.disc' and not getattr(plan,'owndisc',False): put(g,*disc(P,np,around));continue
         put(g,*thin(P,Q,({'wheel.rim':WHEEL[level][0],'wheel.caliper':WHEEL[level][1]} if lite else {'wheel.rim':RIM,'wheel.caliper':6000}).get(g,WHEEL[level][2] if lite else 12000)))
     if getattr(plan,'disc',0):
         at=np.median(np.concatenate([p for p,_ in wheel['wheel.caliper']]).reshape(-1,3)[:,2])*tyre/R if 'wheel.caliper' in wheel else -.05

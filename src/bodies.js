@@ -92,6 +92,21 @@ function honeycomb(cell){
  return mat
 }
 
+// Lacquered carbon fibre: strands 4 mm wide that cross over and under in steps, until they are too fine to see.
+function carbon(){
+ const mat=vehicleFinish(0x1b1d20,'paint'),old=mat.onBeforeCompile
+ mat.customProgramCacheKey=()=>'carbon'
+ mat.onBeforeCompile=(s,r)=>{
+  old.call(mat,s,r)
+  s.vertexShader='varying vec3 weavePoint,weaveSide;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n weavePoint=position;weaveSide=abs(normal);')
+  s.fragmentShader='varying vec3 weavePoint,weaveSide;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   vec2 strand=(weaveSide.y>max(weaveSide.x,weaveSide.z)?weavePoint.xz:weaveSide.x>weaveSide.z?weavePoint.zy:weavePoint.xy)/.004;
+   float fine=fwidth(strand.x)+fwidth(strand.y),over=step(2.,mod(floor(strand.x)-floor(strand.y),4.)),along=over>.5?strand.x:strand.y;
+   diffuseColor.rgb*=mix(mix(.45,1.55,over)*(.75+.5*sin(3.1416*fract(along))),1.,smoothstep(.35,1.3,fine));`)
+ }
+ return mat
+}
+
 let tread=null
 function rubber(){
  if(!tread&&typeof __TYRE__!=='undefined'){
@@ -152,10 +167,10 @@ function build(id,{parts,plates,turned,slim},rig,caster){
  const finishes={
   paint,roof:soiled(vehicleFinish(look.roof??c.paint??0xe43415,'paint'),{uniforms},'paint'),gloss:vehicleFinish(0x0b0c0e,'paint'),
   chrome:steel(0xd4d8da,.06),satin:steel(look.satin??0x3c3f43,.42),glass:vehicleFinish(look.glass??0x0c1418,'tint'),lens:vehicleFinish(0x1a1e21,'lens'),
-  matte:soiled(new T.MeshStandardMaterial({vertexColors:true,roughness:.78}),{uniforms},'matte'),grille:honeycomb(look.mesh??.032),
+  matte:soiled(new T.MeshStandardMaterial({vertexColors:true,roughness:.78}),{uniforms},'matte'),grille:honeycomb(look.mesh??.032),carbon:parts.carbon&&carbon(),
   taillens:vehicleFinish(0x8c0508,'taillens'),lamp:drivingLights,red:rearLights,amber:new T.MeshStandardMaterial({color:0xd8650c,roughness:.25,emissive:0x3a1400})
  }
- for(const m of Object.values(finishes))m.side=T.DoubleSide
+ for(const m of Object.values(finishes))if(m)m.side=T.DoubleSide
  const lights=[],signals=[],reverse=[],flash=basic(0xffb000),put=(g,geo,mat)=>{
   const m=new T.Mesh(geo,mat);m.castShadow=mat===silhouette||!caster&&!mat.isMeshBasicMaterial&&!mat.transparent;m.receiveShadow=!mat.isMeshBasicMaterial
   // Glass is drawn after the sea, so water shows through the windows, and before smoke and spray.
@@ -170,7 +185,7 @@ function build(id,{parts,plates,turned,slim},rig,caster){
  const head=look.head||(parts.lamp?midpoint(parts.lamp,1,front):null)?.toArray()||[box.max.x-.1,-.1,box.max.z*.7]
  const tail=look.tail||(parts.red?midpoint(parts.red,1,v=>v.x<0&&v.y>-.25&&v.z>box.max.z*.45):null)?.toArray()||[box.min.x,-.05,box.max.z*.7]
  for(const s of [-1,1]){
-  lights.push(glow(body,tail[0]-.12,tail[1],s*tail[2],.95,0xff1700))
+  lights.push(glow(body,tail[0]-.12,tail[1],s*tail[2],look.halo??.95,0xff1700))
   reverse.push(glow(body,tail[0]-.1,tail[1]-.14,s*(tail[2]-.06),.42,0xf4f8ff))
   for(const pick of [front,rear]){
    const at=parts.amber&&midpoint(parts.amber,s,pick)
@@ -200,11 +215,13 @@ function build(id,{parts,plates,turned,slim},rig,caster){
  for(const m of Object.values(wheelMats)){m.side=T.DoubleSide;shielded(m)}
  const wheels=[],hubs=[]
  for(const [i,[x,z]] of [[-1,-1],[1,-1],[-1,1],[1,1]].entries()){
-  const wheel=group(root,x*c.base/2,-REST+c.tyre,z*c.track/2),hub=group(root,wheel.position.x,wheel.position.y,wheel.position.z)
+  // Smaller front wheels hang lower by as much as they are smaller, so they still touch the road.
+  const own=x>0?look.front??1:1,seat=own===1?root:group(root,0,-(1-own)*c.tyre,0)
+  const wheel=group(seat,x*c.base/2,-REST+c.tyre,z*c.track/2),hub=group(seat,wheel.position.x,wheel.position.y,wheel.position.z)
   for(const [name,mat,geo] of [...Object.entries(wheelMats).map(([n,m])=>[n,m,parts[n]]),...Object.keys(caster?wheelMats:{}).map(n=>[n,silhouette,caster[n]])]){
    if(!geo)continue
    const m=put(name==='wheel.caliper'?hub:wheel,geo,mat)
-   if(z<0)m.scale.z=-1
+   m.scale.x=m.scale.y=own;if(z<0)m.scale.z=-1
    // Many sports cars have narrower wheels in front. The outer face stays where it is.
    if(slim!==1&&x>0){m.scale.z*=slim;m.position.z=Math.sign(z)*(1-slim)*.14}
    if(look.wheel&&name!=='wheel.caliper')m.scale.multiplyScalar(look.wheel)
