@@ -11,7 +11,8 @@ import {credits,stars,nth,symbol} from './hud.js'
 import {WorldMap} from './worldmap.js'
 import {palette,rims,tints,trims} from './showroom.js'
 import {picture} from './pictures.js'
-import {coats} from './materials.js'
+import {coats,sheen} from './materials.js'
+import {Color} from 'three'
 import {icons} from './signs.js'
 const {round,min,max,abs,hypot,floor}=Math,hex=c=>'#'+c.toString(16).padStart(6,'0')
 const tabs=[['home','Home'],['races','Festival'],['garage','Garage'],['map','Map'],['driver','Driver'],['settings','Settings']]
@@ -135,7 +136,7 @@ export class Menu{
   // Colours to choose from. Those still to be earned carry a lock, and say what they take.
   const swatches=(key,list,cur,extra='')=>'<div class="swatches" style="--n:'+(list.length>10?7:5)+'">'+list.map(([n,v])=>'<button style="--c:'+hex(v)+'" aria-label="'+n+'" data-name="'+n+'" data-do="look:'+key+'='+v+'"'+press(v===cur)+(v===cur?' data-first':'')+'></button>').join('')+extra+'</div>'
   const earned=(key,cur)=>more.map(c=>'<button style="--c:'+hex(c.colour)+'" aria-label="'+c.why+'" data-name="'+c.why+'" data-do="'+(c.ok?'look:'+key+'='+c.colour:'locked')+'"'+press(c.colour===cur)+(c.ok?'':' class="locked"')+'>'+(c.ok?'':symbol('M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3'))+'</button>').join('')
-  const balls=(key,colour,cur,first)=>'<div class="group">Finish</div><div class="balls" style="--n:'+(first.length+6)+'">'+[...first,...Object.entries(coats).map(([k,v])=>[v.name,k,k])].map(([n,v,cls])=>'<button data-do="look:'+key+'='+v+'"'+press(v===cur)+'><i class="ball '+cls+'" style="--c:'+hex(colour)+'"></i>'+n+'</button>').join('')+'</div>'
+  const balls=(key,colour,cur,first)=>'<div class="group">Finish</div><div class="balls" style="--n:'+(first.length+6)+'">'+[...first,...Object.entries(coats).map(([k,v])=>[v.name,k,k])].map(([n,v,cls])=>'<button data-do="look:'+key+'='+v+'"'+press(v===cur)+'><i class="ball '+cls+'" style="--c:'+hex(colour)+';--d:#'+sheen(new Color(colour)).getHexString()+'"></i>'+n+'</button>').join('')+'</div>'
   const roof=w.roof==='body'?w.paint:w.roof,skin=g.skin,has={body:1,roof:skin.roof,wheels:skin.rim,calipers:skin.caliper,trim:skin.chrome,glass:skin.glass?.transparent}
   const about={body:[name(every,w.paint)+', '+coats[w.finish].name.toLowerCase(),w.paint],roof:[w.roof==='body'?'Same as body':name(w.roof===was.roof?[['Factory',was.roof]]:every,w.roof),roof],wheels:[name(also(rims,was.rim),w.rim),w.rim],calipers:[name(also(palette,was.caliper),w.caliper),w.caliper],trim:[trims[w.trim][0],trims[w.trim][1]],glass:[tints.find(t=>t[1]===w.tint)?.[0]||'',0x5d7078]}
   const part=has[k]?k:'body',list={
