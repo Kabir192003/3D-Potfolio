@@ -72,7 +72,8 @@ export function track(id){
  if(!made.has(id)){
   const e=races.find(r=>r.id===id),t=e.make()
   if(e.distance)t.finish=min(t.length,40+e.distance)
-  else t.finish=t.length
+  // Cars that are home roll out past the line instead of parking on it.
+  else t.finish=t.closed?t.length:t.length-min(50,t.length*.1)
   // Gates about every 160 m. The last one is the finish line.
   const n=Math.max(2,Math.round(t.finish/160));t.gates=e.distance?[t.finish]:Array.from({length:n},(_,i)=>t.finish*(i+1)/n)
   made.set(id,t)
