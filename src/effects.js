@@ -146,7 +146,7 @@ export class Daylight {
   head.target.position.y=this.drop-(high?1.394:2.034)
   halo.material.opacity=.018+.32*power
   aux.material.opacity=high?.23:this.auxState===2?0:.048*on
-  tail.intensity=brake?2.7:1.04*on
+  tail.intensity=brake?.75:.32*on
  }
  this.tower.material.opacity=.31+on*.65
  const lighting=color(0x274756).lerp(color(0xffbd66),on).multiplyScalar(1+on*.82)
