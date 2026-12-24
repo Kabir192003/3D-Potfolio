@@ -1,0 +1,31 @@
+# Lays the twigs from twigs.py out on the two sheets the game loads.
+#   python3 sheet.py <folder with the cells> <repo folder>
+# sprays.webp: 4 x 4 cells of 512. needles.webp: one bough of spruce.
+# Colours are stored relative to the average of their cell, so the game can give each tree its own tone. They are
+# bled far into the empty parts: distant, blurred leaves then keep their colour, without a pale or dark rim.
+import sys,site,os;sys.path.append(site.getusersitepackages())
+from PIL import Image
+import numpy as np
+CELLS,REPO=sys.argv[1:3];S=512
+ORDER=['round_a','round_b','lime_a','lime_b','oak_a','oak_b','maple_a','maple_b','blossom_a','blossom_b','birch_a','acacia','jungle','cypress','rosette','willow']
+lin=lambda a:np.where(a<=.04045,a/12.92,((a+.055)/1.055)**2.4)
+srgb=lambda a:np.where(a<=.0031308,a*12.92,1.055*np.clip(a,1e-9,None)**(1/2.4)-.055)
+def bleed(img,a):
+ levels=[(img*a[...,None],a)]
+ while levels[-1][0].shape[0]>1:
+  c,w=levels[-1];h=c.shape[0]//2;levels.append((c.reshape(h,2,h,2,-1).mean((1,3)),w.reshape(h,2,h,2).mean((1,3))))
+ out=levels[-1][0]/max(levels[-1][1].sum(),1e-6)
+ for c,w in reversed(levels[:-1]):
+  k=np.clip(w*1.6,0,1)[...,None];out=out.repeat(2,0).repeat(2,1)*(1-k)+c/np.maximum(w,1e-6)[...,None]*k
+ return out
+def cell(name):
+ f=lambda k:np.asarray(Image.open(f'{CELLS}/{name}.{k}.png').convert('RGBA'),np.float32)/255
+ c,o=f('colour'),f('open')[...,:1];a=c[...,3].copy();a[:3]=a[:,:3]=a[:,-3:]=0
+ # Leaves in the heart of a twig get less sky.
+ rgb=lin(c[...,:3])*(.45+.55*o);mean=(rgb*a[...,None]).sum((0,1))/a.sum();print(name,'mean',mean.round(3),'cover %.2f'%a.mean())
+ return np.concatenate([srgb(np.clip(bleed(rgb/mean*.25,a),0,1)),a[...,None]],-1)
+def save(img,name,q):
+ p=f'{REPO}/textures/leaves/{name}.webp';Image.fromarray((np.clip(img,0,1)*255+.5).astype(np.uint8),'RGBA').save(p,quality=q,alpha_quality=80,method=6,exact=True);print(name,os.path.getsize(p)//1024,'KB')
+sheet=np.zeros((S*4,S*4,4),np.float32)
+for i,n in enumerate(ORDER):y,x=i//4*S,i%4*S;sheet[y:y+S,x:x+S]=cell(n)
+save(sheet,'sprays',72);save(cell('bough_b'),'needles',80)

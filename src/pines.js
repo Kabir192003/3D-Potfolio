@@ -3,43 +3,11 @@ import * as T from 'three'
 import {sin,cos} from './land.js'
 import {mesh,scene} from './art.js'
 import {air} from './sky.js'
+import {needles,coverGLSL} from './foliage.js'
 
 // Split the canopy into overlapping fans, with a different spiral, skirt
-// height and droop per tree. A shared cutout texture breaks up the silhouette.
-function spray(){
- const size=256,pixels=new Uint8Array(size*size*4)
- let seed=82915
- const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
- function line(x,y,u,v,r,brightness){
-  const n=Math.ceil(Math.hypot(u-x,v-y))
-  for(let i=0;i<n;i++){
-   const k=i/n,px=Math.round(x+(u-x)*k),py=Math.round(y+(v-y)*k)
-   for(let a=-r;a<=r;a++)for(let b=-r;b<=r;b++){
-    if(px+a<0||py+b<0||px+a>=size||py+b>=size)continue
-    const j=4*((py+b)*size+px+a)
-    pixels[j]=pixels[j+1]=pixels[j+2]=brightness
-    pixels[j+3]=255
-   }
-  }
- }
- line(128,0,128,247,2,68)
- for(let s of [-1,1])for(let i=0;i<12;i++){
-  const y=7+i*19+rnd()*10,x=128+s*(97-y*.29)*(.41+.58*rnd()),top=y+11+(.21+rnd()*.34)*Math.abs(x-128)
-  line(128,y,x,top,1,108)
-  for(let j=0;j<31;j++){
-   const k=j/31,u=128+(x-128)*k,v=y+(top-y)*k
-   line(u,v,u+s*(rnd()-.32)*27,v+(j%2?1:-1)*(2+10*rnd()),rnd()>.67?1:0,72+82*rnd()+96*k)
-  }
- }
- const tex=new T.DataTexture(pixels,size,size)
- tex.generateMipmaps=true
- tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter
- tex.needsUpdate=true
- return tex
-}
-
+// height and droop per tree. A photographed bough breaks up the silhouette.
 const trees=[]
-const needles=spray()
 export function pine(x,y,z,s){trees.push({x,y,z,s})}
 export function growPines(sample,sparse=false){
  const bins=new Map()
@@ -56,10 +24,13 @@ export function growPines(sample,sparse=false){
    transformed.x+=.059*uv.y*sin(clockTime*1.48+anchor.x*.83+anchor.z);
    transformed.y+=.038*uv.y*sin(clockTime*1.73+anchor.x*.47-anchor.z*.37);
   `)
-  s.fragmentShader='uniform vec3 solar;uniform float moonlight;\n'+s.fragmentShader.replace('#include <normal_fragment_begin>',`
+  s.fragmentShader='uniform vec3 solar;uniform float moonlight;\n'+coverGLSL+s.fragmentShader.replace('#include <map_fragment>',`
+   #include <map_fragment>
+   diffuseColor.a=leafCover(diffuseColor.a,vMapUv*512.);
+  `).replace('#include <normal_fragment_begin>',`
    #include <normal_fragment_begin>
    if(!gl_FrontFacing)normal=-normal;
-   diffuseColor.rgb/=max(.52,diffuseColor.a);
+   diffuseColor.rgb=leafTone(diffuseColor.rgb)*2.6;
   `).replace('#include <opaque_fragment>',`
    float transmission=pow(max(0.,dot(normalize(vViewPosition),-mat3(viewMatrix)*solar)),4.);
    outgoingLight+=diffuseColor.rgb*vec3(.87,.86,.46)*(.11+.28*transmission)*(1.-moonlight);

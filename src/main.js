@@ -3,6 +3,7 @@ import {Career} from './career.js'
 import {RearCamera,lens,preferences,clearView} from './chase.js'
 import {Expedition,finishes} from './expedition.js'
 import {preparePavement} from './pavement.js'
+import {prepareFoliage} from './foliage.js'
 import {eventRoute,eventCount} from './events.js'
 import {surroundings,comings} from './backcountry.js'
 import {visibleHeight,groundBelow} from './land.js'
@@ -67,7 +68,7 @@ async function start(){
  let view=prefs.view
  const camera=new T.PerspectiveCamera(36,1,.24,5200)
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
- await Promise.all([ready,rich?prepareSky():null,rich?preparePavement():null,document.fonts.load('800 32px Coast'),document.fonts.load('italic 800 32px Coast'),document.fonts.load('600 16px Text')])
+ await Promise.all([ready,rich?prepareSky():null,rich?preparePavement():null,rich?prepareFoliage():null,document.fonts.load('800 32px Coast'),document.fonts.load('italic 800 32px Coast'),document.fonts.load('600 16px Text')])
  setDetail(rich)
  if(rich)prepareClimate()
  buildWorld()
