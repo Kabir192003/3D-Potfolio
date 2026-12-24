@@ -32,6 +32,11 @@ export const skinGLSL=`
   if(max(dot(dx,dx),dot(dy,dy))<.0036){vec3 b=textureGrad(skinRelief,q,dx*s,dy*s).xyz;relief.xyz=vec3(b.xy*2.-1.,b.z);}
   a.rgb*=a.rgb;const vec3 l=vec3(.3,.59,.11);return mix(vec3(dot(a.rgb,l)/dot(skinMean[k].rgb,l)),a.rgb/skinMean[k].rgb,keep);
  }
+ // The same without the relief.
+ vec3 skinTone(int k,vec2 p,vec2 dx,vec2 dy,float keep){
+  float s=1./skinSize[k];vec3 a=textureGrad(skinColour,vec3(p*s,float(k)),dx*s,dy*s).rgb;a*=a;
+  const vec3 l=vec3(.3,.59,.11);return mix(vec3(dot(a,l)/dot(skinMean[k].rgb,l)),a/skinMean[k].rgb,keep);
+ }
  // A furnished room behind a pane. S: width, height and depth of room k as built. q: where the look enters,
  // size: the front of the room on the wall, both in metres. d: direction to the right, up and in.
  vec3 roomView(int k,vec3 S,vec2 q,vec2 size,vec3 d,bool turned,vec2 fw){

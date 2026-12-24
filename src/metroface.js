@@ -49,15 +49,20 @@ function atlas(){
 }
 
 const f=n=>n.toFixed(3)
-// Railings and lattice masts have holes. A shader that can leave out pixels stops the graphics card from
-// skipping walls hidden behind other walls, so only the few meshes with such faces use the open variant.
-export const pierced=type=>type===BARS||type===LATTICE
+// A pixel pays for the size of its shader, even for the parts it skips. So the faces of a mesh are drawn in
+// groups, each with a shader that holds only its own finishes. Railings and lattice masts have holes and stand
+// apart as well: leaving out pixels stops the graphics card from skipping walls hidden behind other walls.
+const parts={towers:[GLASS],windows:[PUNCHED,RIBBON],balconies:[BALCONY],shops:[SHOP],streets:[PAVING,ASPHALT,DECKROAD],open:[BARS,LATTICE],rest:null}
+export const partNames=Object.keys(parts)
+export const partOf=type=>{const i=partNames.findIndex(k=>parts[k]?.includes(type));return i<0?partNames.length-1:i}
 export function metroMaterial(){
  const signs={value:atlas()};fetchSkins()
- const mat=surfaces(signs,false);mat.open=surfaces(signs,true)
+ // The material itself knows every finish and serves small moving things, such as trains.
+ const mat=surfaces(signs,'all');mat.parts=partNames.map(k=>surfaces(signs,k))
  return mat
 }
-function surfaces(signs,open){
+function surfaces(signs,part){
+ const all=part==='all',on=k=>String(all||part===k),open=all||part==='open',glazed=String(part!=='streets'&&part!=='open')
  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide})
  mat.onBeforeCompile=s=>{
   Object.assign(s.uniforms,air,{signs,tarMap:pavement.tarMap,tarNormal:pavement.tarNormal})
@@ -67,6 +72,7 @@ function surfaces(signs,open){
    fc=face;at=(modelMatrix*vec4(position,1.)).xyz;facing=mat3(modelMatrix)*normal;facing=dot(facing,facing)>1e-6?normalize(facing):vec3(0.,1.,0.);
   `)
   s.fragmentShader=skyGLSL+skinGLSL+`
+   const bool HAS_TOWERS=${on('towers')},HAS_WINDOWS=${on('windows')},HAS_BALCONIES=${on('balconies')},HAS_SHOPS=${on('shops')},HAS_STREETS=${on('streets')},HAS_REST=${String(all||part==='rest')},HAS_HOLES=${String(open)},GLAZED=${glazed},COATED=${String(all||part==='rest')};
    uniform sampler2D signs;uniform highp sampler2DArray tarMap,tarNormal;
    varying vec4 fc;varying vec3 at,facing;
    float gRough,gMetal,gGlass,gFres,gAO,gCoat;vec3 gGlow,gTilt,gInside;
@@ -126,15 +132,20 @@ function surfaces(signs,open){
    void wall(inout vec3 col,vec2 p,vec2 dx,vec2 dy,vec2 fw,float seed,vec2 m){
     float pick=fract(seed*17.31+.07),n=floor(seed*97.);vec2 q=p+vec2(n*.37,n*.61),e=vec2(mod(p.x,m.x*2.),mod(p.y,m.y));vec3 t;float lean=1.;
     float level=seam(min(e.y,m.y-e.y),.008,fw.y),upright=seam(min(e.x,m.x*2.-e.x),.008,fw.x),joint=max(level,upright);
-    if(pick<.32){t=skin(${SKIN.ceramic},q,dx,dy,.5);gRough=relief.z;joint*=.8;}
-    else if(pick<.48){
-     // Cast in panels, so every storey starts on a fresh pour.
-     vec2 id=floor(p/vec2(m.x*2.,m.y));t=skin(${SKIN.concrete},vec2(p.x+n*.37+hash(id)*2.71,e.y+.02),dx,dy,.25)*(.92+.16*hash(id+n));gRough=relief.z;lean=1.6;}
-    else if(pick<.58){t=skin(${SKIN.board},q,dx,dy,.3);gRough=relief.z;lean=1.5;joint=level;}
-    else if(pick<.74){t=mix(vec3(1.),skin(${SKIN.plaster},q*.43,dx*.43,dy*.43,.1),.45);t*=skin(${SKIN.render},q,dx,dy,.2);gRough=.9;lean=1.4;joint=level;}
-    else if(pick<.85){t=skin(${SKIN.brick},q,dx,dy,1.);col=mix(col*.8,skinMean[${SKIN.brick}].rgb*(.75+.5*fract(seed*5.1)),.80);gRough=relief.z;joint=level*.5;}
-    else if(pick<.93){t=skin(${SKIN.granite},q,dx,dy,.4);col*=.85;gRough=clamp(relief.z-.18,.2,.8);lean=.7;joint=0.;}
-    else{
+    // Choose first and read the scan once: every extra read makes the shader bigger for all pixels.
+    int k=${SKIN.ceramic};vec2 u=q;float keep=.5,gain=1.;
+    if(pick<.32)joint*=.8;
+    // Cast in panels, so every storey starts on a fresh pour.
+    else if(pick<.48){vec2 id=floor(p/vec2(m.x*2.,m.y));k=${SKIN.concrete};u=vec2(p.x+n*.37+hash(id)*2.71,e.y+.02);keep=.25;gain=.92+.16*hash(id+n);lean=1.6;}
+    else if(pick<.58){k=${SKIN.board};keep=.3;lean=1.5;joint=level;}
+    else if(pick<.74){k=${SKIN.render};keep=.2;lean=1.4;joint=level;}
+    else if(pick<.85){k=${SKIN.brick};keep=1.;col=mix(col*.8,skinMean[${SKIN.brick}].rgb*(.75+.5*fract(seed*5.1)),.80);joint=level*.5;}
+    else if(pick<.93){k=${SKIN.granite};keep=.4;col*=.85;lean=.7;joint=0.;}
+    if(pick<.93){
+     t=skin(k,u,dx,dy,keep)*gain;gRough=relief.z;
+     if(k==${SKIN.render}){t*=mix(vec3(1.),skinTone(${SKIN.plaster},q*.43,dx*.43,dy*.43,.1),.45);gRough=.9;}
+     if(k==${SKIN.granite})gRough=clamp(gRough-.18,.2,.8);
+    }else{
      // Folded metal trays with a shadow gap, none of them perfectly flat.
      vec2 z=vec2(m.x*.5,m.y/3.),c=mod(p,z),id=floor(p/z);float r=hash(id+n);c=min(c,z-c);
      joint=max(seam(c.x,.009,fw.x),seam(c.y,.009,fw.y))*1.3;t=vec3(.93+.12*r);gTilt+=vec3((r-.5)*.03,(hash(id+n+4.)-.5)*.03,0.);relief=vec4(0.);gRough=.34+.12*r;gMetal=.35;}
@@ -174,11 +185,11 @@ function surfaces(signs,open){
     gAO=1.;gRough=.82;
     // Level concrete and stone is laid out over the ground, not over the face.
     if(abs(N.y)>.7&&(kind==6.||kind==16.)){p=at.xz;dx=wx;dy=wy;fw=max(fwidth(p),vec2(.0008));top=0.;}
-    if(kind<4.5&&kind>.5){
+    if((HAS_TOWERS||HAS_WINDOWS||HAS_BALCONIES)&&kind<4.5&&kind>.5){
      vec2 m=kind<1.5?vec2(${moduleOf[GLASS]}):kind<2.5?vec2(${moduleOf[PUNCHED]}):kind<3.5?vec2(${moduleOf[RIBBON]}):vec2(${moduleOf[BALCONY]});
      vec2 cell=floor(p/m),c=p-cell*m;float id=hash(cell+seed*91.),blur=smoothstep(.22,.8,max(fw.x/m.x,fw.y/m.y));
      vec3 slope=d/d.z;
-     if(kind<1.5){
+     if(HAS_TOWERS&&kind<1.5){
       // Unitised curtain wall: clear vision glass over a fritted spandrel.
       float sp=stripe(c.y,.92,fw.y),mull=max(stripe(min(c.x,m.x-c.x),.035,fw.x),max(stripe(abs(c.y-.92),.03,fw.y),stripe(min(c.y,m.y-c.y),.03,fw.y)));
       mull=mix(mull,.07,blur);sp=mix(sp,.235,blur);
@@ -195,7 +206,7 @@ function surfaces(signs,open){
       gGlass=1.-mull;gFres=mix(.20,.28,seed);col=mix(vec3(.05),col,.45)*(.7+.35*fine);gMetal=.6;gRough=.34;
       gTilt=vec3((id-.5)*.020,(hash(cell+9.)-.5)*.018,0.)*(1.-blur);if(blur<.6){vec3 wave=texture2D(noiseMap,(c*2.1+id*50.)*.00390625).rgb-.5;gTilt.xy+=(vec2(sin(c.x*2.1+id*6.),cos(c.y*1.3+id*9.))+.8*wave.xy)*.0036*(1.-blur);}
       gTilt.x+=mull*cap*edge_*.35*(1.-blur);
-     }else if(kind<3.5){
+     }else if(HAS_WINDOWS&&kind<3.5){
       bool band=kind>2.5;
       vec2 lo=band?vec2(-.01,.95):vec2(.5+.35*seed,.82),hi=band?vec2(m.x+.01,2.95):vec2(m.x-.5-.35*seed,2.72);
       float hole=box2(c,lo,hi,fw),depth=band?.16:.30;
@@ -228,7 +239,7 @@ function surfaces(signs,open){
       vec3 bar=fract(seed*3.1)<.6?vec3(.052,.055,.06):vec3(.46,.47,.47);col=mix(col,bar,hole*deep*frame);gRough=mix(gRough,.38,hole*deep*frame);
       float ledge=(1.-hole)*box2(c,vec2(lo.x-.06,lo.y-.09),vec2(hi.x+.06,lo.y),fw);col=mix(col,mix(col,vec3(.62,.62,.60),.6)*(.75+.5*fine),ledge);
       col*=1.-.38*(1.-hole)*(1.-blur)*box2(c,vec2(lo.x-.07,lo.y-.15),vec2(hi.x+.05,lo.y-.09),fw);
-     }else{
+     }else if(HAS_BALCONIES){
       // Apartment balconies 1.4 m deep with a parapet, partitions and sliding doors.
       float slab=stripe(c.y,.16,fw.y),rail=stripe(c.y,1.22,fw.y)*(1.-slab),style=fract(seed*7.);
       vec2 size=vec2(m.x,m.y);vec2 wl=vec2(d.x>0.?size.x-.08-c.x:c.x-.08,d.y>0.?size.y-c.y:c.y-.16)/max(abs(d.xy),vec2(.0001));
@@ -262,7 +273,7 @@ function surfaces(signs,open){
       col=mix(col,quilt,on_);gGlass*=1.-on_;
       gAO=mix(.62,1.,max(slab,rail*(1.-clear)));
      }
-    }else if(kind<5.5){
+    }else if(HAS_SHOPS&&kind<5.5){
      // Street level: glazed shop bays with lit shelves, a fascia and the odd shutter.
      vec2 m=vec2(${moduleOf[SHOP]});vec2 cell=floor(p/m),c=p-cell*m;float id=hash(cell+seed*71.);
      float shut=step(.90,id),depth=.35;vec2 e=c+d.xy/d.z*depth;
@@ -296,11 +307,11 @@ function surfaces(signs,open){
      gGlow+=shine*over*evening*1.1;
      // An awning light washes the bay below it.
      gGlow+=col*(1.-gGlass)*vec3(1.,.82,.6)*evening*.55*exp(-abs(c.y-3.1));
-    }else if(kind<6.5){
+    }else if(HAS_REST&&kind<6.5){
      // Bare concrete, cast against panels or against boards.
      wall(col,p,dx,dy,fw,fract(seed*3.7)<.6?.01906:.02657,vec2(1.355,2.71));weather(col,p,N,seed,top,.2*(1.-abs(N.y)));gRough=max(gRough,.7);
-    }else if(kind<7.5){float w=fract(p.y/.16),far=smoothstep(.2,.7,fw.y/.16);col*=mix(.30+.80*w,.72,far)*(.78+.40*fine);gTilt.y=(.35-.5*step(.82,w))*(1.-far);weather(col,p,N,seed,0.,.35);gMetal=.4;gRough=.5;}
-    else if(kind<8.5){
+    }else if(HAS_REST&&kind<7.5){float w=fract(p.y/.16),far=smoothstep(.2,.7,fw.y/.16);col*=mix(.30+.80*w,.72,far)*(.78+.40*fine);gTilt.y=(.35-.5*step(.82,w))*(1.-far);weather(col,p,N,seed,0.,.35);gMetal=.4;gRough=.5;}
+    else if(HAS_REST&&kind<8.5){
      // Flat roofs: loose gravel, or bitumen sheets a metre wide with sealed laps and old puddles.
      float wet=smoothstep(.52,.74,.7*noiseAt(at.xz*.17+seed*30.)+.3*noiseAt(at.xz*.71)),sheet=step(.5,fract(seed*7.3+floor(noiseAt(at.xz*.003)*3.)*.31));
      vec3 g=skin(${SKIN.gravel},at.xz,wx,wy,.5);vec2 lap=vec2(mod(at.x,1.),mod(at.z+floor(at.x)*2.7,8.));float line_=max(seam(min(lap.x,1.-lap.x),.035,fwidth(at.x)),seam(min(lap.y,8.-lap.y),.03,fwidth(at.z)));
@@ -308,7 +319,7 @@ function surfaces(signs,open){
      else{col=mix(col,skinMean[${SKIN.gravel}].rgb,.5)*g*.80;gTilt=vec3(relief.xy,0.);gRough=.92;}
      col*=1.-.34*wet;col=mix(col,col*vec3(.75,.85,.55),.45*smoothstep(.62,.80,noiseAt(at.xz*.33+9.)));
     }
-    else if(kind<9.5){
+    else if(HAS_STREETS&&kind<9.5){
      // Pavement: ground-face pavers, a granite kerb and the raised yellow guide strip.
      float quarter=hash(floor((at.xz-vec2(${f(metro.x)},${f(metro.z)}))/vec2(82.,89.))+3.),grime_=.6*noiseAt(at.xz*.31)+.4*noiseAt(at.xz*1.3);vec3 slab;
      if(quarter<.45){slab=vec3(.285,.278,.268)*skin(${SKIN.pavers},at.xz,wx,wy,.35);gTilt=vec3(relief.xy,0.)*1.2;}
@@ -328,7 +339,7 @@ function surfaces(signs,open){
      slab=mix(slab,vec3(.15,.148,.145)*(.75+.5*mix(step(ck.x+ck.y,.32),.5,smoothstep(.2,.7,fw.x/.05)))*(1.-.7*seam(abs(in2-.285),.006,fw.x)),lid);gRough=mix(gRough,.45,lid);
      slab*=1.-.34*smoothstep(.45,.78,grime_);gRough=clamp(gRough-.30*smoothstep(.62,.80,grime_),.2,1.);
      col=slab*col;gTilt.z=0.;
-    }else if(kind<10.5||kind>16.5&&kind<17.5){
+    }else if(HAS_STREETS&&(kind<10.5||kind>16.5&&kind<17.5)){
      bool deck=kind>16.;
      vec2 q=deck?p:at.xz-vec2(${f(metro.x)},${f(metro.z)});
      vec2 w=at.xz;
@@ -390,11 +401,11 @@ function surfaces(signs,open){
      col=mix(col,vec3(.66,.655,.63),clamp(paint*worn,0.,.94));col=mix(col,vec3(.74,.46,.06),clamp(amber*worn,0.,.94));
      vec3 scan=texture(tarNormal,vec3(w*.5,0.)).xyz,n=scan*2.-1.;gTilt=vec3(n.x,n.y,0.)*.57;
      gRough=clamp(.24+.62*scan.z-.12*paint,.35,.95)-.42*evening*smoothstep(.35,.75,noiseAt(w*.13));
-    }else if(kind<11.5){
+    }else if(HAS_REST&&kind<11.5){
      vec4 t=texture2D(signs,p);col=t.rgb*.75;gRough=.35;
      float flick=seed>.93?.55+.45*step(.12,fract(sin(floor(clockTime*13.))*91.7)):1.;
      gGlow=pow(t.rgb,vec3(1.25))*(.10+1.75*evening)*flick;
-    }else if(kind<12.5){
+    }else if(HAS_REST&&kind<12.5){
      // LED wall: broad moving colour, a rising sun, waves and a pixel grid close up.
      float time=clockTime*.22+seed*40.;vec2 q=p/9.;float scene_=floor(mod(time*.18+seed*5.,3.)),mixer=fract(time*.18+seed*5.);
      // Scene one is a name card: big type sliding over two flat colours.
@@ -408,37 +419,37 @@ function surfaces(signs,open){
      vec3 pic=scene_<.5?a:scene_<1.5?b:e;pic*=smoothstep(0.,.06,mixer)*smoothstep(1.,.94,mixer);
      vec2 px=abs(fract(p/.05)-.5);float dots=mix(1.-smoothstep(.30,.48,max(px.x,px.y)),.62,smoothstep(.15,.6,fw.x/.05));
      col=vec3(.02);gRough=.4;gGlow=pic*pic*dots*(.95+1.6*evening);
-    }else if(kind<13.5){gGlow=col*(.30+3.2*evening);gRough=.4;}
-    else if(kind<14.5){col*=.92+.12*fine;gRough=mix(.22,.6,seed);gMetal=.12;}
-    else if(kind<15.5){vec2 g=abs(fract(p/vec2(.14,1.))-.5);if(g.x>.09&&abs(p.y-1.04)>.03&&p.y>.08){${open?'discard;':''}}gMetal=.5;gRough=.45;}
-    else if(kind<16.5){
+    }else if(HAS_REST&&kind<13.5){gGlow=col*(.30+3.2*evening);gRough=.4;}
+    else if(HAS_REST&&kind<14.5){col*=.92+.12*fine;gRough=mix(.22,.6,seed);gMetal=.12;}
+    else if(HAS_HOLES&&kind<15.5){vec2 g=abs(fract(p/vec2(.14,1.))-.5);if(g.x>.09&&abs(p.y-1.04)>.03&&p.y>.08){${open?'discard;':''}}gMetal=.5;gRough=.45;}
+    else if(HAS_REST&&kind<16.5){
      // Stone facing: slabs of 1.2 by 0.6 m, dark granite or pale limestone.
      vec2 t=p/vec2(1.2,.6);t.x+=.5*mod(floor(t.y),2.);vec2 j=abs(fract(t)-.5),id=floor(t);float r=hash(id);bool dark_=fract(seed*9.1)<.5;
      vec3 g=dark_?skin(${SKIN.granite},p+r*2.3,dx,dy,.4):skin(${SKIN.render},p*1.7+vec2(r*2.,id.y*.31),dx*1.7,dy*1.7,.2)*(.90+.2*noiseAt(vec2(p.x*1.3+p.y*.4,p.y*5.)+r*9.));
      gTilt.xy=relief.xy*(dark_?.7:.5)+(vec2(r,hash(id+3.))-.5)*.006;col*=g*(.90+.2*r)*(1.-.6*max(seam((.5-j.x)*1.2,.004,fw.x),seam((.5-j.y)*.6,.004,fw.y)));gRough=dark_?.34:.62;weather(col,p,N,seed,top,.12);}
-    else if(kind<18.5){vec2 g=p/2.4;vec2 j=fract(g);float w_=.045;float on=min(abs(j.x-j.y),abs(j.x+j.y-1.));on=min(on,min(min(j.x,1.-j.x),min(j.y,1.-j.y))*1.2);if(on>w_+.6*fw.x/2.4){${open?'discard;':''}}gRough=.5;gMetal=.2;}
-    else if(kind<19.5){gInside=vec3(.012,.015,.018)*(horizon+.2);gGlass=1.;gFres=.07;gCoat=1.;}
-    else if(kind<20.5){
+    else if(HAS_HOLES&&kind<18.5){vec2 g=p/2.4;vec2 j=fract(g);float w_=.045;float on=min(abs(j.x-j.y),abs(j.x+j.y-1.));on=min(on,min(min(j.x,1.-j.x),min(j.y,1.-j.y))*1.2);if(on>w_+.6*fw.x/2.4){${open?'discard;':''}}gRough=.5;gMetal=.2;}
+    else if(HAS_REST&&kind<19.5){gInside=vec3(.012,.015,.018)*(horizon+.2);gGlass=1.;gFres=.07;gCoat=1.;}
+    else if(HAS_REST&&kind<20.5){
      // Grey roof tiles from a scan, moss in the shade.
      col*=skin(${SKIN.slate},p,dx,dy,.5)*(.84+.32*fine);gRough=clamp(relief.z-.1,.2,.9);col=mix(col,col*vec3(.80,.95,.62),.6*smoothstep(.52,.78,noiseAt(at.xz*.6)));gTilt=vec3(relief.xy,1.)*1.1;
-    }else if(kind<21.5){
+    }else if(HAS_REST&&kind<21.5){
      // Canal water: dark green, wind ripples and a broken reflection.
      vec2 w=at.xz;float calm=1.-smoothstep(.02,.35,max(fw.x,fw.y));vec2 drift=vec2(clockTime*.16,-clockTime*.11);
      vec2 big=vec2(noiseAt(w*.21+drift),noiseAt(w.yx*.23-drift))-.5,small=vec2(noiseAt(w*.83-drift*2.),noiseAt(w.yx*.91+drift*2.+4.))-.5;
      gTilt=vec3(big*.055+small*.045*calm,0.);
      gInside=vec3(.016,.034,.028)*(horizon*.9+radiance*.12+.1);gGlass=1.;gFres=.10;col=vec3(.02);
-    }else if(kind<22.5){
+    }else if(HAS_REST&&kind<22.5){
      // Mown lawn, striped on the pitch.
      float s=seed>.5?step(.5,fract(at.z/10.4)):.5,n=noiseAt(at.xz*.11),k=noiseAt(at.xz*1.7);
      col*=(.62+.42*n+.35*(k-.5)+.5*(fine-.5))*(.86+.28*s);col=mix(col,col*vec3(1.25,1.12,.8),.6*smoothstep(.5,.8,noiseAt(at.xz*.05+3.)));gRough=.95;
-    }else if(kind<23.5){
+    }else if(HAS_REST&&kind<23.5){
      // Ribbed steel sheet with faded paint, rust from the seams and water marks.
      col*=skin(${SKIN.ribs},p,dx,dy,.15);gTilt=vec3(relief.xy,0.);gRough=clamp(relief.z-.08,.3,.9);gMetal=.15;weather(col,p,N,seed,0.,.35);
      float u=(at.x+at.z)*.9+seed*40.,rust=smoothstep(.60,.78,.55*noiseAt(vec2(u*1.3,at.y*.9))+.45*noiseAt(vec2(u*7.,at.y*.8)))*fine*1.6;col=mix(col,vec3(.19,.080,.032)*(.7+.6*fine),clamp(rust,0.,.8));
-    }else if(kind>24.5){
+    }else if(HAS_REST&&kind>24.5){
      // Car paint under clear lacquer.
      gRough=.42;gMetal=.0;gCoat=1.;
-    }else{
+    }else if(HAS_REST){
      // Rows of folding seats.
      vec2 t=vec2(p.x/.52,p.y);float far=smoothstep(.2,.7,fw.x/.52),x=abs(fract(t.x)-.5);float on=stripe(x,.40,fw.x/.52)*step(.45,p.y)*step(p.y,1.05);
      col=mix(mix(vec3(.30,.30,.29),col,on),mix(vec3(.30),col,.6),far)*(.82+.3*fine);gRough=.6;
@@ -477,13 +488,13 @@ function surfaces(signs,open){
     float face_=clamp(dot(eyeV,worldN),0.,1.);
     float street=exp(-max(0.,at.y-3.2)/7.5);
     outgoingLight+=diffuseColor.rgb*lampGlow(at.xz-vec2(${f(metro.x)},${f(metro.z)}))*street*smoothstep(.12,.62,moonlight+dusk*.4)*.62;
-    if(gGlass>.003){
+    if(GLAZED&&gGlass>.003){
      float F=gFres+(1.-gFres)*pow(1.-face_,5.);
-     vec3 pane=gInside*(1.-F)+(gCoat>.5?kerbside(R,smoothstep(.12,.62,moonlight+dusk*.4))*1.3:opposite(R,at,fc.w))*F;
+     vec3 pane=gInside*(1.-F)+(COATED&&gCoat>.5?kerbside(R,smoothstep(.12,.62,moonlight+dusk*.4))*1.3:opposite(R,at,fc.w))*F;
      pane+=radiance*F*pow(max(0.,dot(R,solar)),1400.)*26.*(1.-moonlight);
      outgoingLight=mix(outgoingLight,pane,gGlass);
     }
-    else if(gCoat>.5){
+    else if(COATED&&gCoat>.5){
      float F=.045+.955*pow(1.-face_,5.);
      outgoingLight=outgoingLight*(1.-F)+(kerbside(R,smoothstep(.12,.62,moonlight+dusk*.4))+radiance*pow(max(0.,dot(R,solar)),900.)*30.*(1.-moonlight)*cover)*F;
     }
@@ -491,6 +502,6 @@ function surfaces(signs,open){
     #include <opaque_fragment>
    `)
  }
- mat.customProgramCacheKey=()=>open?'metro-open':'metro'
+ mat.customProgramCacheKey=()=>'metro-'+part
  return mat
 }
