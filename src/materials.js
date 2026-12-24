@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {air,skyGLSL} from './sky.js'
 import {bounds,V,solids,clamp,sin,cos} from './land.js'
+import {climate,climateGLSL} from './climate.js'
+import {scans,scanGLSL} from './scans.js'
 
 // Ground-level sky visibility from the footprints of the actual colliders.
 // Bake once after world assembly. The contact skirt is independent of sun
@@ -38,6 +40,9 @@ export function finish(m,type,axis=0){
  m.userData.finish={type,axis}
  return m
 }
+// Rock shapes also serve as ducks, statues and flower heads. Only earthy colours are real stone.
+const hue={}
+function stony(c){c.getHSL(hue,T.SRGBColorSpace);return hue.l>.13&&hue.l<.72&&(hue.s<.16||hue.h<.15&&hue.s<.66)}
 export function addGrain(m,g){
  const p=g.attributes.position
  const f=m.userData.finish
@@ -48,7 +53,7 @@ export function addGrain(m,g){
    const u=[x,y,z][f.axis],v=[z+y,x+z,x+y][f.axis]
    a[i*3]=u+m.position.x*1.73
    a[i*3+1]=v+m.position.z*.71+m.position.x*.593
-   a[i*3+2]=f.type
+   a[i*3+2]=f.type===2&&!stony(m.material.color)?2.3:f.type
   }
  }
  g.setAttribute('grain',new T.BufferAttribute(a,3))
@@ -56,7 +61,7 @@ export function addGrain(m,g){
 export function sceneryMaterial(){
  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.83})
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,air)
+  Object.assign(s.uniforms,air,climate,scans)
   s.vertexShader='attribute vec3 grain; varying vec3 uvMaterial, surfaceP;\n'+s.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    uvMaterial=grain;surfaceP=position;
@@ -64,13 +69,13 @@ export function sceneryMaterial(){
     surfaceP=(instanceMatrix*vec4(position,1.)).xyz;
    #endif
   `)
-  s.fragmentShader=skyGLSL+'varying vec3 uvMaterial,surfaceP;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+  s.fragmentShader=skyGLSL+climateGLSL+scanGLSL+'varying vec3 uvMaterial,surfaceP;\n'+s.fragmentShader.replace('#include <color_fragment>',`
    #include <color_fragment>
    vec2 world=surfaceP.xz+surfaceP.y*vec2(.31,.83);
    vec2 side=surfaceP.xy+surfaceP.z*vec2(-.77,.21);
    vec3 micro=texture2D(noiseMap,world*.107).rgb-.5;
    float relief=micro.g*.075;
-   float polished=0.;
+   float polished=0.,stoneOpen=1.;vec3 stoneGrade=vec3(0.),stepX=dFdx(surfaceP),stepY=dFdy(surfaceP);
    if(uvMaterial.z>.5&&uvMaterial.z<1.5){
     vec2 board=uvMaterial.xy;
     float wave=noiseAt(board*vec2(.78,3.8));
@@ -116,6 +121,22 @@ export function sceneryMaterial(){
     // Keep the inner canopy dark and mottled between the moving leaves.
     relief=noiseAt(world*5.7)*.58+noiseAt(side*9.7)*.57+micro.r*.42-.54;
     diffuseColor.rgb*=.62+relief*.74;
+   }else if(uvMaterial.z>1.5&&uvMaterial.z<2.1){
+    // Stone: the same scans and local tone as the cliffs, so boulders look broken off them.
+    float range=length(surfaceP-cameraPosition);
+    vec3 up=inverseTransformDirection(normalize(vNormal),viewMatrix);
+    vec4 soilHere,rockHere,lies=liesAt(surfaceP.xz);climateAt(surfaceP.xz,soilHere,rockHere);
+    Rock r=looseRock(surfaceP,up,stepX,stepY,range);
+    vec3 own=diffuseColor.rgb;float light=dot(own,vec3(.3,.6,.1));
+    vec3 tone=mix(own,rockHere.rgb*mix(1.,light/max(.02,dot(rockHere.rgb,vec3(.3,.6,.1))),.45),.75);
+    diffuseColor.rgb=tone*r.tone;stoneGrade=r.grade;stoneOpen=r.open;polished=.12-.2*(r.rough-.5);
+    // Moss and lichen on damp tops, dust and sand on dry ones.
+    vec3 n=bend(up,r.grade);float cover=texture2D(noiseMap,world*.0061).g,top=smoothstep(.25,.85,n.y+.5*(cover-.5));
+    float moss=lies.z*(1.-rockHere.a)*smoothstep(.34,.66,cover*.5+.32*top+.16*lies.z);
+    if(moss>.01){vec2 q=vec2(surfaceP.x+surfaceP.z*.6,surfaceP.y-surfaceP.z*.8)/2.1,qx=vec2(stepX.x+stepX.z*.6,stepX.y-stepX.z*.8)/2.1,qy=vec2(stepY.x+stepY.z*.6,stepY.y-stepY.z*.8)/2.1;
+     Scan m=scanAt(MOSS,q,qx,qy);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.105,.118,.052),vec3(.062,.082,.022),lies.z*lies.z)*m.tone*1.2,moss*(.35+.6*smoothstep(.75,1.25,m.tone.g)));}
+    diffuseColor.rgb=mix(diffuseColor.rgb,soilHere.rgb*.92,(1.-soilHere.a)*(1.-rockHere.a)*top*.38);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.755,.825),smoothstep(.35,.7,rockHere.a)*smoothstep(.55,.8,n.y+.3*(cover-.5)));
    }else if(uvMaterial.z>1.5){
     float veins=noiseAt(world*1.91)+noiseAt(side*2.46)-1.;
     float band=sin(surfaceP.y*14.+surfaceP.z*2.8+veins*1.48);
@@ -134,6 +155,9 @@ export function sceneryMaterial(){
    #include <normal_fragment_maps>
    vec2 bump=vec2(dFdx(relief),dFdy(relief));
    normal=normalize(normal-vec3(bump,0.)*.29);
+   if(dot(stoneGrade,stoneGrade)>.000001)normal=normalize(mat3(viewMatrix)*bend(inverseTransformDirection(normal,viewMatrix),stoneGrade));
+  `).replace('#include <aomap_fragment>',`
+   reflectedLight.indirectDiffuse*=stoneOpen;reflectedLight.indirectSpecular*=stoneOpen;reflectedLight.directDiffuse*=mix(1.,stoneOpen,.6);reflectedLight.directSpecular*=stoneOpen;
   `).replace('#include <opaque_fragment>',`
    // Warm sand bounce on vertical shaded faces and cooler skylight on tops.
    vec3 wn=inverseTransformDirection(normal,viewMatrix);

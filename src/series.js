@@ -1,10 +1,10 @@
 // The festival calendar: every race, where it runs and what it pays.
 import {districts,pass} from './mainland.js'
-import {roadLines,sampleLand} from './land.js'
+import {roadLines,sampleLand,roadGap} from './land.js'
 import {metro,decks,AVENUE,STREET} from './metromap.js'
 import {route} from './nav.js'
 import {course} from './raceline.js'
-const {hypot,PI,cos,sin,min,abs,atan2}=Math
+const {hypot,PI,cos,sin,min,max,abs,atan2}=Math
 const loop=(id,opt={})=>()=>course(districts[id].line,{closed:true,half:3.3,...opt})
 // A street circuit through the city from corner to corner, with the turns rounded off.
 function streets(corners,{closed=true,half=5}={}){
@@ -28,6 +28,8 @@ function through(points,opt={}){
   for(let i=1;i<at.length;i++){const [a,b,h]=at[i-1],[c,d,k]=at[i],r=route(a,b,c,d,h,k);r.points[0]=at[i-1];r.points[r.points.length-1]=at[i];for(const p of r.points.slice(all.length?1:0))all.push(p)}
   // The planner starts and ends at open ground beside the road: keep to the road itself.
   const line=curve(all.slice(1,-1).filter((p,i,a)=>!i||hypot(p[0]-a[i-1][0],p[1]-a[i-1][1])>3).map(p=>({x:p[0],z:p[1],y:p[2]>5&&p[1]>1000?p[2]:null})))
+  // As wide as the road is there, but no wider than a country road where it crosses a highway.
+  for(const p of line)if(p.y==null)p.half=max(opt.half??3.2,min(5.7,-roadGap(p.x,p.z)))
   return course(line,{half:3.2,smooth:4,...opt})
  }
 }
@@ -40,7 +42,7 @@ function curve(p){
  out.push(p[n-1]);return out
 }
 const ring=()=>course(roadLines.find(l=>l.metro&&l.a.length>40&&hypot(l.a[0].x-l.a.at(-1).x,l.a[0].z-l.a.at(-1).z)<2).a.map(p=>({x:p.x,z:p.z,y:metro.level})),{closed:true,half:4.4})
-const skyway=()=>course(decks[0].line.slice(6,-6),{half:5})
+const skyway=()=>course(decks[0].line.slice(6,-6),{half:7.4})
 export const kinds={
  road:{name:'Road',about:'Clean asphalt and fast corners',colour:'#2fa8ff',icon:'M5 21 9 3h6l4 18M12 5v3m0 3v3m0 3v3'},
  dirt:{name:'Dirt',about:'Gravel, clay and slides',colour:'#e08b2c',icon:'M3 19l5-9 4 5 3-6 6 10zM6 6h.01M12 4h.01M18 6h.01'},
@@ -72,7 +74,8 @@ export function track(id){
  if(!made.has(id)){
   const e=races.find(r=>r.id===id),t=e.make()
   if(e.distance)t.finish=min(t.length,40+e.distance)
-  else t.finish=t.length
+  // Cars that are home roll out past the line instead of parking on it.
+  else t.finish=t.closed?t.length:t.length-min(50,t.length*.1)
   // Gates about every 160 m. The last one is the finish line.
   const n=Math.max(2,Math.round(t.finish/160));t.gates=e.distance?[t.finish]:Array.from({length:n},(_,i)=>t.finish*(i+1)/n)
   made.set(id,t)

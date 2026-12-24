@@ -57,8 +57,9 @@ function addToIndex(n,a){
  for(let j=1;j<a.length;j++){
  let p=a[j-1],dx=a[j].x-p.x,dz=a[j].z-p.z,d=dx*dx+dz*dz
  // half: from the middle to the edge. extra: how much wider than the lanes the scenery was made for.
- const half=a.half||p.half||laneHalf(n,paved),extra=p.extra||0
- let s={line:a,x:p.x,z:p.z,dx,dz,d,n,paved,half,extra,wider:(a[j].extra||0)-extra,deck:a.deck&&(a[j-1].z>1046)}
+ // A bridge deck is wider than a country road from its first metre.
+ const half=a.half||p.half||laneHalf(n,paved),wide=a.deck?max(0,half-3.95):0,extra=p.extra||wide
+ let s={line:a,x:p.x,z:p.z,dx,dz,d,n,paved,half,extra,wider:(a[j].extra||wide)-extra,deck:a.deck&&a[j-1].z>1060}
  register(index,s,10+max(half-3.95,extra,extra+s.wider),SQUARE,key)
  }
 }
@@ -82,6 +83,14 @@ export function roadGap(x,z,skip=null,sealed=false){
   const a=x-q.x,b=z-q.z,f=clamp((a*q.dx+b*q.dz)/q.d,0,1);best=min(best,hypot(a-q.dx*f,b-q.dz*f)-q.half-f*q.wider)
  }
  return best
+}
+// The strip beside a road that stays free of trunks: 2.2 m, more beside a wider road.
+export function shoulder(x,z){
+ for(const q of index.get(key(x,z))||[]){
+  const a=x-q.x,b=z-q.z,f=clamp((a*q.dx+b*q.dz)/q.d,0,1),e=q.extra+f*q.wider
+  if(hypot(a-q.dx*f,b-q.dz*f)<q.half-q.extra+e+2.2+.45*e)return true
+ }
+ return false
 }
 // Distance to the middle of the nearest road, less what that road has gained in width,
 // so it falls below zero in the middle of a wide one.

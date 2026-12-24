@@ -6,7 +6,8 @@ import {Box3,Matrix4,Vector3} from 'three'
 global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){}})})}
 const {batch,scene}=await import('./src/art.js')
 const seen=[],box=new Box3(),v=new Vector3()
-const {solids,props,trailBodies,roomFor,room,height,roadHeight,onBridge,roadLines,laneHalf,obstacles}=await import('./src/land.js')
+const {solids,props,trailBodies,roomFor,room,height,roadHeight,onBridge,roadLines,laneHalf,obstacles,roadGap}=await import('./src/land.js')
+const {highway,HIGHWAY}=await import('./src/mainland.js')
 const {buildWorld}=await import('./src/world.js')
 // The scenery is merged at the very end, so note each small part as it is added.
 const add=batch.add
@@ -37,13 +38,22 @@ const over=(x,z,r=1.5)=>onBridge(x,z,r)
 // challenges. Their crags and logs are the course itself.
 const course=(x,z)=>obstacles.some(o=>Math.hypot(o.x-x,o.z-z)<9)||
  route.some(p=>Math.hypot(p.x-x,p.z-z)<7)&&!roadLines.some(({a,n,paved})=>a!==route&&a.some(p=>Math.hypot(p.x-x,p.z-z)<laneHalf(n,paved)))
+// The barrier between the carriageways of the highway belongs on its middle line, but
+// must leave every crossing road open.
+const median=o=>Math.min(o.w,o.d)<=1&&highway.some((p,i)=>{
+ const q=highway[i+1];if(!q||p.half<HIGHWAY-.2||Math.abs(p.x-o.x)>4||Math.abs(p.z-o.z)>4)return false
+ const x=q.x-p.x,z=q.z-p.z,t=Math.max(0,Math.min(1,((o.x-p.x)*x+(o.z-p.z)*z)/(x*x+z*z)))
+ return Math.hypot(o.x-p.x-t*x,o.z-p.z-t*z)<.5
+})
+let barrier=0
 for(const o of solids){
  // A bridge deck is itself the road surface.
  const y=Math.max(height(o.x,o.z),roadHeight(o.x,o.z))
  // Gate beams and trail arches span the lane well above the roof of the car.
  if(over(o.x,o.z)||o.y+o.h<y+.12||o.y>y+2.9)continue
  const gap=roomFor(o.x,o.z,o.w,o.d,o.r)
- if(gap<0)bad.push(['collider',o.x,o.z,gap])
+ if(gap<0&&median(o)){barrier++;if(roadGap(o.x,o.z,highway)<1)bad.push(['barrier on a crossing',o.x,o.z,roadGap(o.x,o.z,highway)])}
+ else if(gap<0)bad.push(['collider',o.x,o.z,gap])
 }
 for(const [g,w,,,type] of props){
  const {x,z}=g.position,gap=roomFor(x,z,w,w)
@@ -71,4 +81,5 @@ scene.traverse(o=>{
 })
 console.log('checked',solids.length,'colliders,',props.length,'loose props,',seen.length,'meshes,',instances,'instances against',roadLines.length,'roads')
 for(const [n,x,z,g] of bad.slice(0,60))console.log(n,'at',x.toFixed(1),z.toFixed(1),'overlaps the lane by',(-g).toFixed(2),'m')
+assert(barrier>300,'the highway has its middle barrier: '+barrier)
 assert.equal(bad.length,0,bad.length+' objects stand in a driving lane')

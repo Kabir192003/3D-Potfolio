@@ -173,7 +173,7 @@ class Shape{
   this.grid(first,segs,cross.length-1)
  }
  ball([x,y,z],r,tone,long=1.2){
-  const first=this.size,c=new T.Color(tone),n=6,m=4
+  const first=this.size,c=new T.Color(tone),n=5,m=3
   for(let i=0;i<=m;i++)for(let j=0;j<=n;j++){const b=PI*i/m,a=TAU*j/n,u=[sin(b)*cos(a),-cos(b),sin(b)*sin(a)],g=.62+.38*(i/m);this.point([x+u[0]*r,y+u[1]*r*long,z+u[2]*r],u,[c.r*g,c.g*g,c.b*g],[.76+.22*j/n,.02+.4*i/m,FAN],[sin(a),0,-cos(a)],[1,0,0,0])}
   this.grid(first,m,n)
  }
@@ -199,7 +199,7 @@ const plants={
    const age=j/(n-1),a=j*2.39996+.3*rnd(),q=rnd(),side=rnd()<.5?-1:1
    if(far&&j%3===2){rnd();rnd();rnd();continue}
    s.leaf([x+.07*cos(a),H+.16-.30*age,.07*sin(a)],a,{length:mix(2.5,3.5,min(1,age*2.4))*(.92+.16*q),width:far?1.85:1.62,rise:mix(84,-14,age**.85)+8*(rnd()-.5),bend:mix(42,88,age**.7)+16*(rnd()-.5),
-    twist:side*(18+52*rnd()),lift:[mix(42,8,age),mix(26,-14,age)],fall:[mix(24,-46,age),mix(-6,-74,age)],box:[0,0,1,1],layer:FROND,segs:far?3:7,id:j+1,centre,
+    twist:side*(18+52*rnd()),lift:[mix(42,8,age),mix(26,-14,age)],fall:[mix(24,-46,age),mix(-6,-74,age)],box:[0,0,1,1],layer:FROND,segs:far?3:6,id:j+1,centre,
     from:0xffffff,to:j<4?0xf6ffb8:age>.8?0xfff0b0:0xffffff})
   }
   // Dead fronds hang against the trunk.
@@ -207,7 +207,7 @@ const plants={
   if(far)return
   for(let b=0;b<3;b++){
    const a=b*2.2+.5
-   for(let j=0;j<4;j++){const r=.20+.07*(j%2),q=a+(j-2)*.23;s.ball([x+cos(q)*r,H-.20-.11*(j%3)-.03*b,sin(q)*r],.088+.018*rnd(),b===2?0x9a7440:j%2?0x8fa048:0x74893c)}
+   for(let j=0;j<3+b%2;j++){const r=.20+.07*(j%2),q=a+(j-2)*.23;s.ball([x+cos(q)*r,H-.20-.11*(j%3)-.03*b,sin(q)*r],.088+.018*rnd(),b===2?0x9a7440:j%2?0x8fa048:0x74893c)}
    s.leaf([x+.1*cos(a+.9),H-.02,.1*sin(a+.9)],a+.9,{length:.95,width:.34,rise:38,bend:95,box:[.51,.01,.23,.48],layer:FAN,segs:4,id:60+b,centre,from:0xffffff,to:0xfff2c0,lift:[0,0],fall:[0,0]})
   }
  }},
@@ -218,12 +218,12 @@ const plants={
   const centre=[x,H,0],n=30
   const leaf=(a,y,rise,bend,o,id)=>{
    // A long thorny stalk carries a round pleated blade.
-   s.leaf([x+.08*cos(a),y,.08*sin(a)],a,{length:2.0,width:1.62,rise,bend,twist:40*(rnd()-.5),box:[0,.5,1,.5],layer:FAN,segs:far?2:5,id,centre,...o})
+   s.leaf([x+.08*cos(a),y,.08*sin(a)],a,{length:2.0,width:1.62,rise,bend,twist:40*(rnd()-.5),box:[0,.5,1,.5],layer:FAN,segs:far?2:4,id,centre,...o})
   }
   for(let j=0;j<n;j++){const age=j/(n-1);leaf(j*2.39996+.25*rnd(),H+.12-.3*age,mix(80,-28,age)+10*(rnd()-.5),mix(20,62,age),{power:1.8,lift:[26,20],fall:[12,-24],from:0xffffff,to:age>.85?0xffe6a0:0xffffff},j+1)}
   // The skirt of dead leaves.
-  const m=far?9:18
-  for(let j=0;j<m;j++){const v=j/m;leaf(j*2.39996,H-.30-1.5*v,-46-16*rnd(),42,{length:1.15,width:far?1.3:1.0,power:.5,box:[0,0,.5,.45],lift:[-20,-30],fall:[-30,-60],segs:far?1:3,from:0xd8b890,to:0xffdcb0,shade:.45,soft:.2},0)}
+  const m=far?9:15
+  for(let j=0;j<m;j++){const v=j/m;leaf(j*2.39996,H-.30-1.5*v,-46-16*rnd(),42,{length:1.15,width:far?1.3:1.0,power:.5,box:[0,0,.5,.45],lift:[-20,-30],fall:[-30,-60],segs:far?1:2,from:0xd8b890,to:0xffdcb0,shade:.45,soft:.2},0)}
  }},
  banana:{stem:[1.75,.12,-.5,.12],seed:151,build(s,rnd,far,H,spine){
   const x=spine(1),centre=[x,H,0]
@@ -231,7 +231,7 @@ const plants={
   for(let j=0;j<11;j++){
    const age=j/10,a=j*2.39996+.4*rnd(),torn=j%3?0:.5
    s.leaf([x+.03*cos(a),H-.10-.25*age,.03*sin(a)],a,{length:mix(1.35,1.95,min(1,age*2))*(.9+.2*rnd()),width:mix(.42,.66,min(1,age*2)),rise:mix(86,34,age),bend:mix(30,112,age),power:1.6,twist:60*(rnd()-.5),lift:[mix(46,20,age),mix(30,-6,age)],fall:[mix(36,2,age),mix(10,-36,age)],
-    box:[.5+.012,torn,.476,.497],layer:OLD,segs:far?3:6,id:j+1,centre,from:0xf4ffd8,to:age>.85?0xffe0a0:0xffffff,shade:.7})
+    box:[.5+.012,torn,.476,.497],layer:OLD,segs:far?3:5,id:j+1,centre,from:0xf4ffd8,to:age>.85?0xffe0a0:0xffffff,shade:.7})
   }
   // One dry leaf hangs down the stem.
   s.leaf([x,H-.3,0],2.1,{length:1.3,width:.40,rise:-30,bend:55,power:.5,lift:[-40,-50],fall:[-60,-80],box:[.512,0,.476,.497],layer:OLD,segs:far?2:5,id:30,centre,from:0xffb070,to:0xe8a060})

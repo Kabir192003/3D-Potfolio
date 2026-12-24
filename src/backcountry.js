@@ -4,7 +4,7 @@ import {verge} from './impacts.js'
 import {patches} from './open.js'
 import {waysides} from './waysides.js'
 import * as T from 'three'
-import {settle,V,height,sampleLand,shore,distance,room,solid,sin,cos,TAU,PI,rand,pick,abs,smooth} from './land.js'
+import {settle,V,height,sampleLand,shore,distance,room,shoulder,solid,sin,cos,TAU,PI,rand,pick,abs,smooth} from './land.js'
 import {districts,roads,outposts,region,outside,mainlandSouth,skylarkBends,cedarRun,reedBanks,southLight,eastBends,oceanRoad} from './mainland.js'
 import {scene,batch,box,cyl,mesh,group,rock,beam,lamp,glow,basic,bake,label,animations,ink,cream,wood,teal,windows,beacons} from './art.js'
 import {finish} from './materials.js'
@@ -355,9 +355,10 @@ function settlements(links){
   }
   // Put the buildings on the dry side and leave both road arms open.
   let score=-Infinity,cx,cz,a
+  const wide=Math.max(0,-distance(p.x,p.z))
   for(let j=0;j<16;j++){
-   const r=yaw+PI*j/8,x=p.x-11*sin(r),z=p.z-11*cos(r)
-   const clearance=distance(p.x-6.5*sin(r),p.z-6.5*cos(r))
+   const r=yaw+PI*j/8,x=p.x-(11+wide)*sin(r),z=p.z-(11+wide)*cos(r)
+   const clearance=distance(p.x-(6.5+wide)*sin(r),p.z-(6.5+wide)*cos(r))
    // Check the whole platform, not just its centre above a switchback.
    const site=sampleLand(x,z)
    let rise=0
@@ -370,7 +371,7 @@ function settlements(links){
   const tower=/Light|Lantern|Beacon/.test(name),wind=/Mill|Windward/.test(name)
   const platform=/Point|Hill|Tidewatch|Rest|Tor|Bluff|Rock|Quarry/.test(name),dwelling=!tower&&!wind&&!platform
   if(dwelling&&p.village){p.tall=8;reserve(p.x,p.z,10);nameboard(links,i,p,a);continue}
-  ;[cx,cz]=settle(cx,cz,...(dwelling?[11.4,9]:[5.8,5.8]),a,1.2)
+  ;[cx,cz]=settle(cx,cz,...(dwelling?[13,13]:[5.8,5.8]),a,dwelling?3:1.6)
   const y=height(cx,cz),g=group(batch,cx,y,cz)
   g.rotation.y=a
   reserve(cx,cz,dwelling?8.4:7);reserve(p.x,p.z,10)
@@ -392,7 +393,7 @@ function settlements(links){
 }
 function nameboard(links,i,p,a){
   const {name}=p
-  const [x,z]=settle(p.x-6.1*sin(a),p.z-6.1*cos(a),2.5,.4,a,.9),base=height(x,z)
+  const out=6.1+Math.max(0,-distance(p.x,p.z)),[x,z]=settle(p.x-out*sin(a),p.z-out*cos(a),2.5,.4,a,.9),base=height(x,z)
   // A village name board: 2.4 m wide with its lettering at bonnet height.
   const sign=group(batch,x,base,z);sign.rotation.y=a;sign.scale.setScalar(.62)
   for(const s of [-1,1]){
@@ -437,12 +438,13 @@ export function country(links,full){
  census.buildings+=villageStats.buildings+cityStats.buildings+metroStats.buildings
  waysides(clear,reserve,census,full)
  for(const [k,path] of roads.entries()){
-  if(path.metro)continue
+  // The highway brings its own rails and markers.
+  if(path.metro||path.highway)continue
   const side=k%2?-1:1
   for(let j=2;j<path.length-1;j++){
    const p=path[j],next=path[j+1],a=Math.atan2(p.z-next.z,next.x-p.x)
    for(const sign of [-1,1]){
-    const x=p.x+5.23*sin(a)*sign,z=p.z+5.23*cos(a)*sign
+    const off=(5.23+(p.extra||0))*sign,x=p.x+off*sin(a),z=p.z+off*cos(a)
     if(!outside(x,z)||distance(x,z)<4.4||!clear(x,z))continue
     if(side===sign&&j%29<13&&shore(x,z)>2){
      place(10,x,z,1,a);census.posts++
@@ -484,6 +486,8 @@ export function country(links,full){
    if(distance(x,z)>6.6)place(7,x,z,.52,.71)
    continue
   }
+  // Only low growth right beside a wide road.
+  if(shoulder(x,z)){if(chance()<.55)place(draw(habitat[biomeKind(x,z,0)].under),x,z,between(.6,1.1),between(0,TAU),between(.78,1.16));continue}
   // Leave a narrow view through the trees opposite the village entrance.
   if(outposts.slice(land.id*4,land.id*4+4).some(p=>{
    const dx=x-p.x,dz=z-p.z
