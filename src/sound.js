@@ -15,7 +15,7 @@ export class Sound{
    const url=URL.createObjectURL(new Blob([worklet],{type:'text/javascript'}));await c.audioWorklet.addModule(url);URL.revokeObjectURL(url)
    const noise=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1
    const hiss=(type,hz,q)=>{const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=noise;s.loop=true;f.type=type;f.frequency.value=hz;f.Q.value=q;g.gain.value=0;s.connect(f);f.connect(g);g.connect(out);s.start(0,Math.random());return {f,g}}
-   const engine=(id)=>{const n=new AudioWorkletNode(c,'engine',{numberOfInputs:0,outputChannelCount:[2]}),g=c.createGain(),pan=c.createStereoPanner();g.gain.value=0;f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=18000;n.connect(f);f.connect(g);g.connect(pan);pan.connect(out);n.port.postMessage({spec:voices[id]||voices.highland});return {n,g,pan,f,id}}
+   const engine=(id)=>{const n=new AudioWorkletNode(c,'engine',{numberOfInputs:0,outputChannelCount:[2]}),g=c.createGain(),pan=c.createStereoPanner(),f=c.createBiquadFilter();g.gain.value=0;f.type='lowpass';f.frequency.value=18000;n.connect(f);f.connect(g);g.connect(pan);pan.connect(out);n.port.postMessage({spec:voices[id]||voices.highland});return {n,g,pan,f,id}}
    this.own=engine('highland');this.pack=['everest','hilux','g63'].map(engine);this.squeal=hiss('bandpass',1150,5.5);this.squeal2=hiss('bandpass',1720,8);this.gravel=hiss('bandpass',620,.7);this.wind=hiss('lowpass',420,.4);this.road=hiss('lowpass',160,.6)
    this.out=out;this.c=c;this.car(this.id)
   }catch(e){console.warn('No sound',e)}
