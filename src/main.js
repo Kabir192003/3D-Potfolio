@@ -16,7 +16,7 @@ import {FrameBudget,streamed} from './detail.js'
 import {Warmer} from './warm.js'
 import {flowerPatches} from './wildflowers.js'
 import {raceMarkers} from './markers.js'
-import {Pad,moveFocus} from './pad.js'
+import {Pad,moveFocus,label} from './pad.js'
 import {StageRun,stages,sector,trailStop,route,nearest,point,length,slug} from './trail.js'
 import {flags} from './ridge.js'
 import {Software} from './software.js'
@@ -438,7 +438,8 @@ async function start(){
   if(view===0)zoom=clamp(zoom*Math.exp(e.deltaY*.001),.47,1.63)
  }
  function padAction(action){
-  if(action==='connected'){note('Controller connected');document.body.classList.add('pad');return}
+  if(action==='unknown')return note('This browser cannot read this controller. Try Chrome or Edge')
+  if(action==='connected'){note((pad.ps?'PlayStation c':'C')+'ontroller connected');document.body.classList.add('pad');if(menu.open)menu.render(true);return}
   if(action==='disconnected'){clear();document.body.classList.remove('pad');note('Controller disconnected');return}
   document.body.classList.add('pad');sound.start()
   const way=['up','down','left','right'].includes(action)
@@ -524,11 +525,13 @@ async function start(){
    if(elapsed>=1000){stats.textContent=Math.round(1000*frameCount/elapsed)+' FPS, '+(graphics?(quality?(ultra?'Ultra':'Adaptive '+[100,80,63][budget.tier]+'%'):'Low'):'Software');frameCount=0;elapsed=0}
   }
   stamp=now
-  padState=document.hidden||!document.hasFocus()?{gas:0,turn:0,look:0,tilt:0}:pad.poll(now)
+  pad.glide=menu.open&&!panel.open&&!!menu.atlas&&document.activeElement?.id==='atlas'
+  padState=document.hidden||!document.hasFocus()?{gas:0,turn:0,x:0,y:0,look:0,tilt:0}:pad.poll(now)
   for(const event of padState.events||[])padAction(event)
   const home=menu.open&&menu.tab==='home',alive=home&&menu.first
   if(document.hidden||panel.open||menu.open&&!home){
    sound.draw(motor,{muted:true})
+   if(!document.hidden&&pad.glide)menu.atlas.glide(padState.x,padState.y,padState.gas-padState.tilt,delta)
    if(!document.hidden&&menu.open&&menu.tab==='garage'&&room?.on){
     if(padState.look||padState.tilt)room.drag(padState.look*9,padState.tilt*6)
     room.left=(440-330)/innerWidth*(innerWidth>1080?1:3);room.free=innerWidth>1080?(innerWidth-440-330-50)/innerWidth:.6;room.update(delta,garage.spec(motor.car),innerWidth,innerHeight);graphics.drawRoom(room,room.camera)
@@ -626,7 +629,7 @@ async function start(){
   if(next<0){let best=9;places.forEach((p,i)=>{const r=hypot(p.x-pos.x,p.z-pos.z);if(r<best){best=r;pn=i}})}
   if(pn>=0&&motor.ground&&!motor.water&&!event.active)lastPlace=places[pn]
   near=next;placeNear=pn
-  const say=play.here?'Race: '+play.here.name:near>=0?stops[near].name:pn>=0?places[pn].name:'',button=document.body.classList.contains('pad')?'A':'Enter'
+  const say=play.here?'Race: '+play.here.name:near>=0?stops[near].name:pn>=0?places[pn].name:'',button=document.body.classList.contains('pad')?label('A'):'Enter'
   if(prompt.dataset.say!==say+button){prompt.dataset.say=say+button;prompt.innerHTML='<kbd>'+button+'</kbd>';prompt.append(say)}
   prompt.hidden=!say||!free||event.active||speed>9
   race.hidden=!lap.active&&!run.active&&!trip.rally

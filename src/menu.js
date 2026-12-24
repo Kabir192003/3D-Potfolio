@@ -1,5 +1,6 @@
 // Menus: home, races, garage, map, driver and settings, and the screens before
 // and after a race. Works with mouse, keyboard and gamepad.
+import {label} from './pad.js'
 import {cars,groups,garage as choices} from './cars.js'
 import {partsOf,sliders,simulate,rating,classOf,classes,bars,fitted,empty} from './tuning.js'
 import {races,kinds,track,lengthOf} from './series.js'
@@ -27,6 +28,8 @@ const km=m=>m>=950?(m/1000).toFixed(1)+' km':round(m)+' m'
 const fact=(a,b)=>'<div><dt>'+a+'</dt><dd>'+b+'</dd></div>'
 const press=(on)=>' aria-pressed="'+!!on+'"'
 const icon={home:'M3 11l9-8 9 8M5 10v10h14V10',map:'M2 5l6-3 8 3 6-3v17l-6 3-8-3-6 3zM8 2v17m8 3V5',garage:'M3 21V9l9-5 9 5v12M7 21v-8h10v8M7 17h10'}
+// A key, with the gamepad's button for the same thing shown instead while one is in use.
+const keycap=(k,p)=>'<kbd class="key">'+k+'</kbd>'+(p?'<kbd class="btn">'+label(p)+'</kbd>':'')
 export class Menu{
  constructor(el,game){
   this.el=el;this.game=game;this.tab='home';this.kind='road';this.race='rowan';this.bay='cars';this.part=null;this.filter={races:true,stunts:true,places:true};this.first=true
@@ -48,7 +51,7 @@ export class Menu{
   const g=this.game,{career,garage}=g,own=keep&&document.activeElement?.dataset?.do,scroll=keep?[...this.el.querySelectorAll('.page,.shelf,.cards,.side')].map(o=>o.scrollTop):null
   this.el.className='menu '+({home:'view',garage:'garage',map:'chart'}[this.tab]||'')
   const result=this.tab==='result'
-  this.el.innerHTML='<header><div class="brand">Coastal <i>Drive</i></div>'+(result?'':'<nav aria-label="Menu"><kbd>Q</kbd>'+this.tabs.map(([k,n])=>'<button class="tab" data-do="tab:'+k+'"'+(k===this.tab?' aria-current="page"':'')+' tabindex="-1">'+n+'</button>').join('')+'<kbd>E</kbd></nav>')+'<div class="money"><span class="chip">Level '+career.level+'</span><span class="chip"><em>'+credits(garage.credits)+'</em></span></div></header><div class="page">'+this[this.tab]()+'</div><footer>'+(this.hints||[['↑↓←→','Move'],['Enter','Select'],['Esc',this.first?'':'Back to the road']]).filter(h=>h[1]).map(([k,t])=>'<span><kbd>'+k+'</kbd>'+t+'</span>').join('')+'</footer>'
+  this.el.innerHTML='<header><div class="brand">Coastal <i>Drive</i></div>'+(result?'':'<nav aria-label="Menu">'+keycap('Q','LB')+this.tabs.map(([k,n])=>'<button class="tab" data-do="tab:'+k+'"'+(k===this.tab?' aria-current="page"':'')+' tabindex="-1">'+n+'</button>').join('')+keycap('E','RB')+'</nav>')+'<div class="money"><span class="chip">Level '+career.level+'</span><span class="chip"><em>'+credits(garage.credits)+'</em></span></div></header><div class="page">'+this[this.tab]()+'</div><footer>'+(this.hints||[['↑↓←→','Move','Stick'],['Enter','Select','A'],['Esc',this.first?'':'Back to the road','B']]).filter(h=>h[1]).map(([k,t,p])=>'<span>'+keycap(k,p)+t+'</span>').join('')+'</footer>'
   for(const r of this.el.querySelectorAll('input[type=range]'))r.style.setProperty('--at',(r.value-r.min)/(r.max-r.min)*100+'%')
   if(keep){[...this.el.querySelectorAll('.page,.shelf,.cards,.side')].forEach((o,i)=>{if(scroll[i])o.scrollTop=scroll[i]});if(own)this.el.querySelector('[data-do="'+own+'"]')?.focus({preventScroll:true})}
   if(this.tab==='map')this.openAtlas()
@@ -103,7 +106,7 @@ export class Menu{
    shelf='<div class="group">Colour</div>'+sw('paint',palette,l.paint??c.paint??0xe43415)+'<div class="group">Finish</div>'+row('finish',Object.entries(coats).map(([k,v])=>[v.name,k]),l.finish||'gloss')+
     (g.skin.roof?'<div class="group">Roof</div>'+row('roof',[['Same as body','body']],w.roof)+sw('roof',palette,w.roof):'')+'<div class="group">Wheels</div>'+sw('rim',rims,l.rim??b0.rim??0x939698)+(g.skin.caliper?'<div class="group">Brake calipers</div>'+sw('caliper',palette,l.caliper??b0.caliper??0xb01218):'')+(g.skin.glass?.transparent?'<div class="group">Window tint</div>'+row('tint',tints,l.tint??.5):'')+'<div class="group">Earned colours</div>'+g.finishes()+'<button class="act" data-do="look:reset=1">Factory look</button>'
   }
-  this.hints=[['↑↓','Move'],['Enter',b==='cars'?'Choose, then drive':'Select'],['Drag','Turn the car'],['Esc',b==='upgrades'&&this.part?'Back':'Close']]
+  this.hints=[['↑↓','Move','Stick'],['Enter',b==='cars'?'Choose, then drive':'Select','A'],['Drag','Turn the car','Right stick'],['Esc',b==='upgrades'&&this.part?'Back':'Close','B']]
   return '<div class="work"><div class="shelf"><div class="sub" role="tablist">'+[['cars','Cars'],['upgrades','Upgrades'],['tuning','Tuning'],['paint','Paint']].map(([k,n])=>'<button data-do="bay:'+k+'"'+press(k===b)+'>'+n+'</button>').join('')+'</div>'+shelf+'</div><div></div><div class="sheet">'+this.sheet(spec)+'</div></div>'
  }
  sheet(spec,next){
@@ -114,7 +117,7 @@ export class Menu{
  peek(key){if(this.tab!=='garage'||!this.part||key===this.peeked)return;this.peeked=key;const [p,l]=key.split('.'),g=this.game,s=this.el.querySelector('.sheet');if(s)s.innerHTML=this.sheet(g.garage.spec(g.car),g.garage.preview(g.car,p,+l))}
  // The map fills the screen. What was clicked opens in a card beside it.
  map(){
-  const f=this.filter,held=this.game.dest;this.hints=[['Drag','Move'],['Scroll','Zoom'],['Click','Choose any spot'],['Esc','Close']]
+  const f=this.filter,held=this.game.dest;this.hints=[['Drag','Move','Stick'],['Scroll','Zoom','LT RT'],['Click','Choose any spot','A'],['Esc','Close','B']]
   return '<canvas id="atlas" aria-label="World map. Arrow keys move it, Enter chooses the spot in the middle." tabindex="0" data-first></canvas><div class="over pick">'+[['races','Races'],['stunts','Stunts'],['places','Places']].map(([k,n])=>'<button data-do="filter:'+k+'"'+press(f[k])+'>'+n+'</button>').join('')+(held?'<button class="end" data-do="clear">End the route to '+held.name+'</button>':'')+'</div><div id="spot" class="spot" hidden></div>'
  }
  spot(m){
@@ -148,10 +151,10 @@ export class Menu{
  settings(){
   const o=this.game.options,row=(name,key,list,cur)=>'<h3>'+name+'</h3><div class="pick">'+list.map(([n,v])=>'<button data-do="set:'+key+'='+v+'"'+press(String(v)===String(cur))+'>'+n+'</button>').join('')+'</div>',vol=(n,k)=>'<label class="slider"><span>'+n+'</span><b data-value="'+k+'">'+round(this.game.sound.level[k]*100)+'%</b><input type="range" min="0" max="1" step=".05" value="'+this.game.sound.level[k]+'" data-do="volume:'+k+'" aria-label="'+n+'"></label>'
   const pad=this.game.pad(),keys=[['Accelerate, brake','W S or ↑ ↓','RT, LT'],['Steer','A D or ← →','Left stick'],['Handbrake','Space','B'],['Rewind (hold)','T','Y'],['Sport mode','Shift','RB'],['Select, start a race','Enter','A'],['Jump','J','X'],['Reset the car','R',''],['Menu','Esc','Menu'],['Map','M','View'],['Garage','G',''],['Quick controls','Q, 1 to 7','D-pad'],['Roof lights','L',''],['Horn, music','H, N','LB, L3'],['Look around, centre','Drag, C','Right stick'],['Photo, frame rate','P, F','']]
-  return '<div class="sets"><section>'+row('Rival skill','level',levels.map((l,i)=>[l[0],i]),o.level)+row('Driving line','line',[['Full','full'],['Braking only','braking'],['Off','off']],o.line)+row('Speed','miles',[['km/h',''],['mph','1']],o.miles?'1':'')+row('Camera','view',[['Chase',1],['Orbit',0],['Overview',2]],this.game.view())+'</section><section>'+row('Graphics','quality',[['Ultra','ultra'],['Adaptive','adaptive'],['Low','low']],this.game.quality())+row('Time of day','light',[['Cycle','auto'],['Day','day'],['Dusk','dusk'],['Night','night']],this.game.light())+'<h3>Sound</h3>'+vol('Overall','master')+vol('Engine','engine')+vol('Road and effects','effects')+'</section><section><h3>Controls</h3><div class="keys">'+keys.map(([a,b,c])=>'<span>'+a+'</span><span>'+[b,pad&&c].filter(Boolean).map(k=>'<kbd>'+k+'</kbd>').join(' ')+'</span>').join('')+'</div><p>'+(pad?'Controller connected.':'Connect an Xbox or PlayStation controller and press any button to use it.')+'</p><div class="pick"><button data-do="photo">Save a photo</button><button data-do="restore">Restore the world</button><button data-do="centre">Reset the camera</button></div></section></div>'
+  return '<div class="sets"><section>'+row('Rival skill','level',levels.map((l,i)=>[l[0],i]),o.level)+row('Driving line','line',[['Full','full'],['Braking only','braking'],['Off','off']],o.line)+row('Speed','miles',[['km/h',''],['mph','1']],o.miles?'1':'')+row('Camera','view',[['Chase',1],['Orbit',0],['Overview',2]],this.game.view())+'</section><section>'+row('Graphics','quality',[['Ultra','ultra'],['Adaptive','adaptive'],['Low','low']],this.game.quality())+row('Time of day','light',[['Cycle','auto'],['Day','day'],['Dusk','dusk'],['Night','night']],this.game.light())+'<h3>Sound</h3>'+vol('Overall','master')+vol('Engine','engine')+vol('Road and effects','effects')+'</section><section><h3>Controls</h3><div class="keys">'+keys.map(([a,b,c])=>'<span>'+a+'</span><span>'+[b,pad&&label(c)].filter(Boolean).map(k=>'<kbd>'+k+'</kbd>').join(' ')+'</span>').join('')+'</div><p>'+(pad?'Controller connected.':'Connect an Xbox or PlayStation controller and press any button to use it.')+'</p><div class="pick"><button data-do="photo">Save a photo</button><button data-do="restore">Restore the world</button><button data-do="centre">Reset the camera</button></div></section></div>'
  }
  result(){
-  const r=this.last,e=r.event;this.hints=[['Enter','Continue']]
+  const r=this.last,e=r.event;this.hints=[['Enter','Continue','A']]
   return '<div class="result"><div><p>'+e.name+'</p><div class="place">'+nth(r.place)+'</div><div class="pay"><div><b>'+clock(r.time)+'</b><p>'+(r.faster?(r.first?'First finish':'Your best time'):'Your time')+'</p></div><div><b>+'+credits(r.pay)+'</b><p>'+levels[r.level][0]+' rivals</p></div><div><b>+'+r.xp+' XP</b><p>Level '+this.game.career.level+'</p></div></div><div class="pick"><button class="act main" data-do="drive" data-first>Continue</button><button class="act" data-do="start:'+e.id+'">Race again</button><button class="act" data-do="tab:races">All races</button></div></div><table class="table"><tbody>'+r.rows.map((q,i)=>'<tr class="'+(q.you?'you':'')+'" style="--c:'+hex(q.colour??0xff5427)+'"><td>'+(i+1)+'</td><td>'+q.name+'</td><td>'+(q.you?cars[this.game.car].name:cars[q.car].name)+'</td><td>'+clock(q.time)+'</td></tr>').join('')+'</tbody></table></div>'
  }
  // ---- actions ----

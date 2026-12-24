@@ -1,14 +1,34 @@
 // The browser maps Xbox and PlayStation layouts to the same physical positions.
 export const axis=(v=0,d=.14)=>Math.sign(v)*Math.max(0,(Math.abs(v)-d)/(1-d))
 const actions=['accept','back','jump','reset','horn','boost','','','map','menu','music','centre','up','down','left','right']
-const zero=()=>({turn:0,gas:0,look:0,tilt:0,boost:false,brake:false,rewind:false,events:[]})
+// Buttons are named as printed on the controller in use. The game's own names are the Xbox ones.
+const sony={A:'✕',B:'○',X:'□',Y:'△',LB:'L1',RB:'R1',LT:'L2',RT:'R2',Menu:'Options',View:'Create'}
+let playstation=false
+export const label=k=>playstation?k.replace(/\w+/g,w=>sony[w]||w):k
+// Some browsers hand over a PlayStation controller as it comes, with its own order of buttons and
+// axes. Put it in the standard order. Its triggers rest at -1, but read 0 until first touched, so
+// they only count while their button is down.
+const maker=/054c|playstation|dualshock|dualsense/i,order=[1,2,0,3,4,5,6,7,8,9,10,11]
+export function standard(p){
+ if(p.mapping==='standard')return p
+ if(!maker.test(p.id)||p.axes.length<6||p.buttons.length<12)return null
+ const on=k=>!!p.buttons[k]?.pressed||(p.buttons[k]?.value??0)>.5,b=order.map(k=>({pressed:on(k),value:+on(k)}))
+ for(const [k,a] of [[6,3],[7,4]])if(b[k].pressed)b[k].value=Math.max(.1,(p.axes[a]+1)/2)
+ // The cross is one axis in eight steps from up, clockwise. Beyond 1 it is not pressed.
+ const hat=p.axes[9]??9,h=hat>=-1.01&&hat<=1.01&&p.axes.length>9?Math.round((hat+1)*3.5):-1
+ for(const way of [[7,0,1],[3,4,5],[5,6,7],[1,2,3]]){const v=way.includes(h);b.push({pressed:v,value:+v})}
+ return {id:p.id,index:p.index,connected:p.connected,mapping:'standard',axes:[p.axes[0],p.axes[1],p.axes[2],p.axes[5]],buttons:b,vibrationActuator:p.vibrationActuator}
+}
+const zero=()=>({turn:0,gas:0,x:0,y:0,look:0,tilt:0,boost:false,brake:false,rewind:false,events:[]})
 export class Pad{
  constructor(){this.buttons=[];this.index=-1;this.nextPulse=0;this.nextMove=0}
  read(pads,now){
- const list=Array.from(pads||[]).filter(p=>p&&p.connected!==false&&p.mapping==='standard')
+ const there=Array.from(pads||[]).filter(p=>p&&p.connected!==false),list=there.map(standard).filter(Boolean)
  const p=list.find(p=>p.buttons.some(b=>b.pressed))||list.find(p=>p.index===this.index)||list[0]
  const state=zero()
  if(!p){
+ // Say so once when a controller is there that the game cannot read.
+ const odd=there.find(p=>p.buttons.length>9);if(odd&&this.odd!==odd.id)state.events.push('unknown');this.odd=odd?.id
  if(this.current)state.events.push('disconnected')
  this.current=null;this.index=-1;this.buttons=[];return state
  }
@@ -17,16 +37,17 @@ export class Pad{
  const held=actions.map((_,k)=>!!p.buttons[k]?.pressed||button(k)>.5)
  if(this.index!==p.index){
  this.index=p.index;this.buttons=held
- this.ps=/054c|playstation|dualshock|dualsense|wireless controller/i.test(p.id)&&!/xbox/i.test(p.id)
+ playstation=this.ps=/054c|playstation|dualshock|dualsense|wireless controller/i.test(p.id)&&!/xbox/i.test(p.id)
  state.events.push('connected')
  }
- const x=axis(p.axes[0]),y=axis(p.axes[1])
+ const x=state.x=axis(p.axes[0]),y=state.y=axis(p.axes[1])
  state.turn=-(x*.61+x*x*x*.39)||(+held[14]-held[15])
  state.gas=axis(button(7),.045)-axis(button(6),.045)||(+held[12]-held[13])
  state.look=axis(p.axes[2],.18);state.tilt=axis(p.axes[3],.18)
  state.brake=held[1];state.boost=held[5];state.rewind=held[3]
  for(let i=0;i<12;i++)if(actions[i]&&held[i]&&!this.buttons[i])state.events.push(actions[i])
- const move=held[12]||y<-.55?'up':held[13]||y>.55?'down':held[14]||x<-.65?'left':held[15]||x>.65?'right':''
+ // glide: the stick moves something smoothly, like the map, so only the cross goes step by step.
+ const s=this.glide?0:1,move=held[12]||y*s<-.55?'up':held[13]||y*s>.55?'down':held[14]||x*s<-.65?'left':held[15]||x*s>.65?'right':''
  if(move&&(move!==this.move||now>=this.nextMove)){
  state.events.push(move);this.nextMove=now+(this.move===move?160:350)
  }
