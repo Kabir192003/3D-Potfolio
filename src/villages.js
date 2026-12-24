@@ -289,7 +289,7 @@ function hamlets(mat,clear,reserve){
   let turn=floor(rand()*kinds.length),count=0
   const build=(m,x,y,z,r)=>{
    const tone=palette[floor(rand()*palette.length)];put(m,x,y,z,r,tone)
-   solid(x,y-1.9,z,m.w,m.h+1.9,m.d+.2,r);recordPlot(x,z,r,m.w+.4,m.d+.5);skyline(x,y-.4,z,r,m.w,m.h*.74,m.d,tone);villageStats.buildings++;count++
+   solid(x,y-1.9,z,m.w,m.h+1.9,m.d+.2,r);recordPlot(x,z,r,m.w+.4,m.d+.5);skyline(x,y-.4,z,r,m.w,m.h*.74,m.d,tone);villageStats.buildings++;count++;villageStats.sites.push({x,y,z,r,w:m.w,d:m.d,type:m.id,town:town.name})
   }
   const main=principals.find(q=>q.town===town)
   if(main){const m=get(kinds[0],homestead),q=seat(main,m,clear);if(q){build(m,q.x,q.y,q.z,q.r);lots.push(q)}}

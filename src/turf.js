@@ -66,6 +66,10 @@ const vertexBody=`
  float h4=hash1(patchAt*.25);vec2 spot=root.xy;
  if(h4>.5)spot.x=${side}.-spot.x;if(fract(h4*8.)>.5)spot.y=${side}.-spot.y;if(fract(h4*32.)>.5)spot=spot.yx;
  vec2 ground=patchAt+spot,slope;
+ // Grass grows in clumps: blades draw together at the foot and lean away from the middle of their tuft.
+ vec2 plot=ground*2.1,home=floor(plot);home+=.5+.62*(vec2(hash1(home),hash1(home+7.3))-.5);
+ vec2 off=plot-home;float reachOut=length(off),tussock=hash1(floor(plot)+3.7);
+ ground-=off/2.1*.42*tussock*smoothstep(.9,.2,reachOut);
  vec4 land=turfAt(ground,slope);
  float away=length(vec3(ground.x,land.x,ground.y)-cameraPosition);
  // Share of the full number of blades that is left at this distance.
@@ -74,26 +78,30 @@ const vertexBody=`
  vec4 tuft=textureLod(noiseMap,ground*.0427,0.),fine=textureLod(noiseMap,ground*.173,0.);
  // Thin cover breaks up into separate tussocks instead of an even stubble.
  float grows=smoothstep(.0,.22,land.y*1.25-.62*(1.-land.y)*(1.2-tuft.y)-root.w*.12);
- grows*=smoothstep(keep,keep*.82,root.z)*(1.-smoothstep(.55,.95,length(slope)));
- grows*=1.-smoothstep(${reach-20}.,${reach-3}.,away);
+ grows*=smoothstep(keep,keep*.82,root.z)*(1.-smoothstep(.55,.95,length(slope)+.34*(tuft.x-.5)));
+ // The field ends blade by blade, never along a line.
+ grows*=1.-smoothstep(${reach-16}.,${reach-3}.,away+root.w*18.);
  float worn=texelFetch(turfMarks,wrapped(ivec2(floor(ground*${(1/mark).toFixed(1)})),${M}),0).r;
  float age=clockTime-worn,flat_=1.-smoothstep(14.,24.,age);
  float drift=.55*cloud.y+.45*clod.x;
  float len=(.13+.26*trait.y*trait.y+.16*tuft.x)*(.55+.95*smoothstep(.28,.72,drift))*land.z*grows;
- float stalk=step(.965,trait.w)*step(.35,drift);
- len*=1.+.75*stalk;
+ len*=.74+.52*tussock;
+ float stalk=step(.982,trait.w)*step(.35,drift);
+ len*=1.+.70*stalk;
+ // Three kinds of blade: fine fescue, common meadow grass, and now and then a broad one.
+ float kind_=fract(trait.y*7.31+root.w*3.),fine_=step(kind_,.52),broad_=step(.93,kind_);
  vec2 face=vec2(cos(trait.x),sin(trait.x));
  vec2 toEye=normalize(cameraPosition.xz-ground+.0001);
  // Far blades turn their broad side to the viewer to keep the sward closed.
  vec2 across=normalize(mix(vec2(-face.y,face.x),vec2(-toEye.y,toEye.x),smoothstep(9.,30.,away)*.85)+.0001);
- float wide=(.0062+.0075*trait.z)*(1.-.4*stalk)*pow(keep/turfDense,-.66);
+ float wide=(.0046+.0046*trait.z)*mix(1.,.62,fine_)*(1.+.45*broad_)*mix(1.,.42,stalk)*mix(.72,1.26,smoothstep(2.,10.,away))*pow(keep/turfDense,-.66);
  wide=max(wide,away*.00062)*smoothstep(0.,.05,len);
  // Gusts travel over the field as visible waves, with a quick flutter on top.
  vec2 wind=vec2(.83,.56);
  float gust=textureLod(noiseMap,(ground-wind*clockTime*5.2)*.0052,0.).x*.68+textureLod(noiseMap,(ground-wind*clockTime*7.4)*.017,0.).y*.32;
  gust=smoothstep(.3,.78,gust);
  float flutter=sin(clockTime*(4.1+trait.z*2.7)+trait.x*7.+ground.x*1.7)*(.045+.09*gust);
- vec2 bend=face*(.16+.62*trait.z*trait.z)+wind*(.10+.78*gust)+vec2(-wind.y,wind.x)*flutter;
+ vec2 bend=face*(.12+.62*trait.z*trait.z+.25*fine_)*(1.-.6*stalk)+off*(.35+.75*tussock)+wind*(.10+.78*gust)+vec2(-wind.y,wind.x)*flutter;
  bend=mix(bend,normalize(face+wind*.4)*1.6,flat_);
  float t=edge.y,rise=len*mix(1.,.13,flat_),bow=t*t;
  vec3 along=vec3(bend.x*len*bow,rise*t*(1.-.20*t*min(1.4,dot(bend,bend))),bend.y*len*bow);
@@ -102,15 +110,28 @@ const vertexBody=`
  vec3 bladeN=normalize(cross(breadth,tangent));bladeN*=sign(bladeN.y+.0001);
  vec3 landN=normalize(vec3(-slope.x,1.,-slope.y));
  vec3 rounded=normalize(bladeN+breadth*edge.x*.55);
- vec3 bladePoint=vec3(ground.x,land.x-.025,ground.y)+along+breadth*edge.x*wide*(1.-t*t*.82);
+ vec3 bladePoint=vec3(ground.x,land.x-.025,ground.y)+along+breadth*edge.x*wide*mix(1.-t*t*.82,.6+1.3*smoothstep(.45,.70,t)*(1.-smoothstep(.9,1.,t)),stalk);
  vec3 objectNormal=normalize(mix(landN,rounded,mix(.46,.16,smoothstep(12.,46.,away))));
  if(grows<.004)bladePoint=vec3(ground.x,-500.,ground.y);
  vec4 soilTone,rockTone;climateAt(ground,soilTone,rockTone);
  vec3 tone=meadowTone(cloud,clod)*turfAtPlace(ground);
- float dry=smoothstep(.80,.97,trait.w+.20*(fine.x-.5)+.16*(cloud.w-.5));
- tone=mix(tone,vec3(.285,.225,.105)*mix(1.,1.45,1.-soilTone.a),dry*(1.-rockTone.a)*.85);
+ // Dry blades keep a green foot; whole fields of straw only grow in dry country.
+ float dry=smoothstep(.86,1.02,trait.w+.20*(fine.x-.5)+.16*(cloud.w-.5)+.10*(1.-soilTone.a));
+ tone=mix(tone,vec3(.200,.168,.076)*mix(1.,1.75,1.-soilTone.a),dry*(1.-rockTone.a)*mix(.72*smoothstep(.0,.55,edge.y),.85,1.-soilTone.a));
+ // Each tuft has a tone of its own, from blue-green to olive.
+ tone*=mix(vec3(.90,.98,1.10),vec3(1.10,1.02,.82),fract(tussock*5.7));
+ tone=mix(tone,vec3(.150,.122,.062)*(.8+.5*trait.y),stalk*smoothstep(.40,.62,edge.y));
  tone*=(.72+.62*trait.y)*(.80+.42*tuft.z)*mix(1.,.78,flat_);
  tone=mix(tone,vec3(.52,.57,.62),rockTone.a*.35*t);
+ // Where the sward thins out, and at the end of the field, blades take the tone of the ground they stand on:
+ // turf, dead leaves under trees, or bare soil.
+ vec4 lies=liesAt(ground);
+ // Dead leaves lie where the ground shader (scans.js) puts them.
+ float litter_=smoothstep(.30,.62,lies.y*smoothstep(.40,.62,.6*textureLod(noiseMap,ground*.00052+.5,0.).g+.4*textureLod(noiseMap,ground*.0017+.2,0.).b+.16*(lies.y-.5)));
+ vec3 bed=mix(meadowTone(cloud,clod)*turfAtPlace(ground),mix(vec3(.135,.092,.050),vec3(.275,.125,.045),smoothstep(.5,1.,lies.y)),litter_*.8);
+ bed=mix(soilTone.rgb*.8,bed,smoothstep(.05,.45,land.y));
+ float thin=max(.62*(1.-smoothstep(.12,.72,land.y)),.80*smoothstep(26.,64.,away));
+ tone=mix(tone,bed*1.05,thin*mix(1.,.72,edge.y)*(1.-rockTone.a));
  // Young shoots are cooler. The tips yellow in the sun.
  tone*=mix(vec3(.86,1.,.80),vec3(1.16,1.03,.80),smoothstep(.1,1.,t)*.8);
  bladeTone=tone;bladeAt=bladePoint;bladeUV=vec2(edge.x,t);bladeDry=dry;
@@ -124,8 +145,9 @@ function material(uniforms){
    .replace('#include <begin_vertex>','vec3 transformed=bladePoint;')
   s.fragmentShader='uniform vec3 solar;uniform float moonlight;uniform sampler2D shelter;uniform vec4 turfFrame;varying vec3 bladeTone,bladeAt;varying vec2 bladeUV;varying float bladeDry;\n'+s.fragmentShader
    .replace('#include <color_fragment>',`
-    float rib=1.-smoothstep(.0,.30,abs(bladeUV.x));
-    diffuseColor.rgb=bladeTone*(.94+.13*rib);`)
+    // A pale midrib, fine veins beside it, and one half of the folded blade a little darker.
+    float rib=1.-smoothstep(.0,.26,abs(bladeUV.x)),fold=smoothstep(-.12,.12,bladeUV.x);
+    diffuseColor.rgb=bladeTone*(.84+.15*rib+.16*fold+.07*sin(bladeUV.x*17.));`)
    .replace('#include <normal_fragment_begin>','float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
    .replace('#include <opaque_fragment>',`
     vec3 eye=normalize(cameraPosition-bladeAt);

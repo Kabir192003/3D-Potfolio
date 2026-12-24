@@ -10,6 +10,7 @@ import {scene,batch,box,cyl,mesh,group,rock,beam,lamp,glow,basic,bake,label,anim
 import {finish} from './materials.js'
 import {principals} from './villages.js'
 import {growPines} from './pines.js'
+import {bole} from './branches.js'
 import {plant} from './wildflowers.js'
 import {detailLayer,still} from './detail.js'
 import {plantFar,models} from './forest.js'
@@ -161,7 +162,8 @@ function merged(g){
 // The pine keeps the needles of the original harbour.
 function treeModel(full){
  const trunk=new T.Group()
- finish(cyl(trunk,0x5b4c3f,0,full?3.54:2.38,0,.177,full?7.53:5.08,8,.029),4)
+ if(full)bole(trunk,0,0,0,.165,7.3)
+ else finish(cyl(trunk,0x5b4c3f,0,2.38,0,.177,5.08,8,.029),4)
  if(!full){
   for(let i=0;i<4;i++)cyl(trunk,[0x1d4834,0x275838,0x3e6b3b,0x597c42][i],0,1.94+i*.92,0,1.67-.29*i,2.46,10,.023)
   return [merged(trunk)]

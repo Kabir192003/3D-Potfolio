@@ -3,6 +3,7 @@ import {air,skyGLSL} from './sky.js'
 import {bounds,V,solids,clamp,sin,cos} from './land.js'
 import {climate,climateGLSL} from './climate.js'
 import {scans,scanGLSL} from './scans.js'
+import {bark,barkGLSL} from './bark.js'
 
 // Ground-level sky visibility from the footprints of the actual colliders.
 // Bake once after world assembly. The contact skirt is independent of sun
@@ -61,7 +62,7 @@ export function addGrain(m,g){
 export function sceneryMaterial(){
  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.83})
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,air,climate,scans)
+  Object.assign(s.uniforms,air,climate,scans,bark)
   s.vertexShader='attribute vec3 grain; varying vec3 uvMaterial, surfaceP;\n'+s.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    uvMaterial=grain;surfaceP=position;
@@ -69,7 +70,7 @@ export function sceneryMaterial(){
     surfaceP=(instanceMatrix*vec4(position,1.)).xyz;
    #endif
   `)
-  s.fragmentShader=skyGLSL+climateGLSL+scanGLSL+'varying vec3 uvMaterial,surfaceP;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+  s.fragmentShader=skyGLSL+climateGLSL+scanGLSL+barkGLSL+'varying vec3 uvMaterial,surfaceP;\n'+s.fragmentShader.replace('#include <color_fragment>',`
    #include <color_fragment>
    vec2 world=surfaceP.xz+surfaceP.y*vec2(.31,.83);
    vec2 side=surfaceP.xy+surfaceP.z*vec2(-.77,.21);
@@ -113,10 +114,12 @@ export function sceneryMaterial(){
     relief=.31*micro.r+.43*noiseAt(floor(course))-.27*mortar;
     diffuseColor.rgb*=.79+relief;
    }else if(uvMaterial.z>3.5){
-    float crack=noiseAt(side*vec2(22.,2.8)+noiseAt(world*3.)*1.15);
-    float grain=noiseAt(side*vec2(57.,6.1));
-    relief=.54*crack+.39*grain-.47+micro.b*.36;
-    diffuseColor.rgb*=.78+relief*.91;
+    // Photographed bark. The hollows stay dark, and algae and moss cover the damp side.
+    vec3 up=inverseTransformDirection(normalize(vNormal),viewMatrix);
+    float light=barkAt(floor((uvMaterial.z-4.)*10.+.5),surfaceP,up,stepX,stepY,stoneGrade);
+    diffuseColor.rgb*=.12+2.2*light;stoneOpen=clamp(.35+1.4*light,.35,1.);polished=-.10;
+    float moss=liesAt(surfaceP.xz).z*smoothstep(.55,.95,noiseAt(side*vec2(1.9,.55))*.62+micro.g+.42*dot(up,vec3(-.45,.45,-.77))+.22);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.070,.094,.026)*(.5+1.5*light),moss*.8);
    }else if(uvMaterial.z>2.5){
     // Keep the inner canopy dark and mottled between the moving leaves.
     relief=noiseAt(world*5.7)*.58+noiseAt(side*9.7)*.57+micro.r*.42-.54;

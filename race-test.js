@@ -8,12 +8,13 @@ import {races,track} from './src/series.js'
 import {Garage,parts,sliders,simulate,rating,tuned,empty} from './src/tuning.js'
 import {locate} from './src/raceline.js'
 import {onRoad,runUp} from './src/atlas.js'
+import {highway} from './src/mainland.js'
 import {prepareStunts,Stunts,posts} from './src/stunts.js'
 import {Rewind} from './src/rewind.js'
 import {Skills} from './src/skills.js'
 import {groundBelow,roadGap} from './src/land.js'
 const store=new Map();globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v))}
-const {hypot,cos,sin,atan2,min,max,abs}=Math
+const {hypot,cos,sin,atan2,min,max,abs,PI}=Math
 const only=process.argv[2]
 global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){}})})}
 await ready;buildWorld()
@@ -69,6 +70,8 @@ const tests={
   for(const r of races){const t=track(r.id);assert(t.gates.length>=1,r.id);for(const g of t.gates)assert(g>0&&g<=t.length,r.id)}
   for(const s of prepareStunts()){const p=runUp(s,s.type==='trap'?230:90);assert([p.x,p.z,p.yaw].every(Number.isFinite),s.name);assert(hypot(p.x-s.x,p.z-s.z)>25,s.name+' has a run-up');assert(s.goals[0]<s.goals[1]&&s.goals[1]<s.goals[2],s.name);if(s.type!=='drift')assert(s.goals[0]>=35,s.name+' '+s.goals)}
   // The posts of a stunt stand beside the tarmac, never in a lane.
+  // The car is set down in a lane, beside the barrier of the highway and in the city's lanes.
+  for(let i=40;i<highway.length-40;i+=97)for(const yaw of [0,PI]){const h=highway[i],p=onRoad(h.x,h.z,null,yaw),off=min(...highway.map(q=>hypot(q.x-p.x,q.z-p.z)));assert(off>2.1&&off<5,'set down '+off.toFixed(1)+' m from the middle of the highway')}
   let posted=0;for(const s of prepareStunts())for(const q of [s,...(s.end?[{...s,...s.end}]:[])])if(!(s.y>5))for(const [x,z] of posts(q)){posted++;assert(roadGap(x,z)>0,s.name+' has a post in a lane')}
   assert(posted>70,'stunts are marked: '+posted);console.log('stunt posts',posted)
   const p=onRoad(346,1450,3,0);assert(abs(groundBelow(p.x,p.z,8)-3)<.6)

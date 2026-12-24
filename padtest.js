@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {Pad} from './src/pad.js'
+import {Pad,label} from './src/pad.js'
 for(const id of ['Xbox Wireless Controller','DualSense Wireless Controller']){
  const p={id,index:0,mapping:'standard',connected:true,axes:[.05,0,0,0],buttons:Array.from({length:17},()=>({value:0}))}
  const pad=new Pad(),read=()=>pad.read([null,p],100)
@@ -21,3 +21,27 @@ for(const id of ['Xbox Wireless Controller','DualSense Wireless Controller']){
  assert.deepEqual(pad.read([],120).events,['disconnected']);assert.equal(pad.read([],130).gas,0)
  console.log(id,'standard layout passed')
 }
+
+// A PlayStation controller handed over in its own order drives the same way.
+{
+ const raw={id:'054c-0ce6-DualSense Wireless Controller',index:0,mapping:'',connected:true,axes:[0,0,0,0,0,0,0,0,0,3.29],buttons:Array.from({length:14},()=>({pressed:false,value:0}))},pad=new Pad(),read=()=>pad.read([raw],100)
+ const press=(k,on)=>{raw.buttons[k]={pressed:on,value:+on}}
+ assert.deepEqual(read().events,['connected']);assert.equal(read().gas,0,'triggers that were never touched do nothing')
+ press(7,true);raw.axes[4]=.4;assert(read().gas>.6&&read().gas<.75);press(7,false);raw.axes[4]=-1;assert.equal(read().gas,0)
+ press(6,true);raw.axes[3]=1;assert.equal(read().gas,-1);press(6,false);raw.axes[3]=-1
+ raw.axes[5]=1;assert.equal(read().tilt,1);raw.axes[5]=0
+ for(const [k,name] of [[1,'accept'],[2,'back'],[0,'jump'],[3,'reset'],[8,'map'],[9,'menu']]){press(k,true);assert(read().events.includes(name),name);press(k,false);read()}
+ for(const [v,name] of [[-1,'up'],[-.43,'right'],[.14,'down'],[.71,'left']]){raw.axes[9]=v;assert(read().events.includes(name),name);raw.axes[9]=3.29;read()}
+ assert.equal(label('LT RT'),'L2 R2');assert.equal(label('Right stick'),'Right stick')
+}
+// A controller nobody can read is mentioned once, and never steers.
+{
+ const pad=new Pad(),odd={id:'Unknown pad',index:0,mapping:'',connected:true,axes:[1,1],buttons:Array.from({length:12},()=>({value:1}))}
+ assert.deepEqual(pad.read([odd],0).events,['unknown']);const s=pad.read([odd],10);assert.deepEqual(s.events,[]);assert.equal(s.gas,0);assert.equal(s.turn,0)
+}
+// While a stick moves the map it does not step as well.
+{
+ const p={id:'Xbox',index:0,mapping:'standard',connected:true,axes:[1,0,0,0],buttons:Array.from({length:17},()=>({value:0}))},pad=new Pad();pad.glide=true;pad.read([p],0)
+ assert.deepEqual(pad.read([p],500).events,[]);assert.equal(pad.read([p],500).x,1);p.buttons[15].value=1;assert.deepEqual(pad.read([p],900).events,['right']);assert.equal(label('LT RT'),'LT RT')
+}
+console.log('raw PlayStation layout, unknown controllers and the map passed')

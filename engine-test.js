@@ -7,6 +7,8 @@ import {worklet,voices} from './src/engine.js'
 import {cars} from './src/cars.js'
 export const RATE=48000
 let Engine
+// Each stroke of an engine varies by chance. Here chance runs the same way every time, so the result never depends on luck.
+let dice=1;Math.random=()=>{dice=dice+0x6d2b79f5|0;let t=Math.imul(dice^dice>>>15,1|dice);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}
 new Function('AudioWorkletProcessor','sampleRate','registerProcessor',worklet)(class{constructor(){this.port={}}},RATE,(n,c)=>{Engine=c})
 // goal(t): what the car tells the engine at each moment. Returns both channels.
 export function render(id,seconds,goal,events=[]){
@@ -34,6 +36,20 @@ if(process.argv[1]?.endsWith('engine-test.js')){
   const at=1.4,[g]=render(id,2,t=>({rpm:t<at?red*.93:red*.7,load:t>at&&t<at+(s.cut||.05)?.15:1,boost:.9}),[[at,{shift:1,rpm:red*.93}]]);let top=0;for(const v of g)top=Math.max(top,Math.abs(v));assert(top<1.3,id+' shift peaks at '+top)
   console.log(id.padEnd(12),'loud',loud.toFixed(3),'idle',quiet.toFixed(3),'peak',peak.toFixed(2),'note',Math.round(fire)+' Hz',(note/loud).toFixed(2),'half orders',(half/loud).toFixed(2),'cpu',(ms/10).toFixed(1)+'%',bands.map(b=>Math.round(b/sum*99)).join(' '))
   assert(ms<150,id+' takes too long to compute')
+ }
+ // The whole sound chain must start, as it does in the page after the first key press, and
+ // the engine must be heard while driving. A browser hides any error in it behind silence.
+ {
+  const param=()=>({value:0,setTargetAtTime(v){this.value=v},setValueAtTime(v){this.value=v},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}})
+  const node=()=>({gain:param(),frequency:param(),Q:param(),pan:param(),port:{sent:[],postMessage(m){this.sent.push(m)}},connect(){},start(){},stop(){}})
+  globalThis.AudioWorkletNode=class{constructor(){Object.assign(this,node())}}
+  let woken=0;globalThis.AudioContext=class{constructor(){Object.assign(this,{state:'running',currentTime:9,sampleRate:RATE,destination:node(),audioWorklet:{addModule:async()=>{}}})}createGain(){return node()}createDynamicsCompressor(){return node()}createBiquadFilter(){return node()}createStereoPanner(){return node()}createBufferSource(){return node()}createOscillator(){return node()}createBuffer(){return {getChannelData:()=>new Float32Array(8)}}async resume(){woken++;this.state='running'}async close(){}}
+  const {Sound}=await import('./src/sound.js'),sound=new Sound(),warn=console.warn;let failed=null;console.warn=(...a)=>{failed=a[1]||a[0]}
+  sound.car('g63');await sound.start();console.warn=warn;assert(!failed,'the sound does not start: '+failed);assert(sound.c&&sound.own&&sound.pack.length===3,'the sound is not ready')
+  sound.lit=-9;sound.draw({car:'g63',spec:cars.g63,drive:{throttle:1,shifting:0,gear:2,rpm:4000,air:.5},speed:20,surface:'asphalt',ground:4,skid:0,slip:0},{})
+  assert(sound.out.gain.value>.3&&sound.own.g.gain.value>.3,'the engine is not heard');assert(sound.own.n.port.sent.at(-1).rpm===4000,'the engine does not follow the car')
+  sound.c.state='suspended';await sound.start();assert(woken===1,'a sleeping sound is not woken')
+  console.log('sound chain starts and follows the car')
  }
  let closest=[9];for(let i=0;i<prints.length;i++)for(let j=0;j<i;j++){const d=Math.hypot(...prints[i][1].map((v,k)=>v-prints[j][1][k]));if(d<closest[0])closest=[d,prints[i][0],prints[j][0]]}
  console.log('most alike',closest[1],closest[2],closest[0].toFixed(3))

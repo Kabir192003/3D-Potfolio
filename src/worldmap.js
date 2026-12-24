@@ -32,6 +32,8 @@ export class WorldMap{
   const low=min(this.w/(bounds.maxX-bounds.minX),(this.h-150)/(bounds.maxZ-bounds.minZ)),next=clamp(this.scale*f,low,3.4),wx=this.x+(px-this.w/2)/this.scale,wz=this.z+(py-this.h/2)/this.scale
   this.scale=next;this.x=wx-(px-this.w/2)/next;this.z=wz-(py-this.h/2)/next;this.limit();this.draw()
  }
+ // The sticks of a gamepad: a steady speed on the screen at any zoom.
+ glide(x,y,wide,dt){if(x||y){this.x+=x*900*dt/this.scale;this.z+=y*900*dt/this.scale;this.limit()}if(wide)this.zoom(Math.exp(wide*2.2*dt));else if(x||y)this.draw()}
  pan(dx,dy){this.x+=dx*90/this.scale;this.z+=dy*90/this.scale;this.limit();this.draw()}
  go(x,z,scale=max(this.scale,.55)){this.x=x;this.z=z;this.scale=scale;this.draw()}
  at(x,z){return [(x-this.x)*this.scale+this.w/2,(z-this.z)*this.scale+this.h/2]}

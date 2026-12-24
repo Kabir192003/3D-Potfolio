@@ -3,7 +3,10 @@ import {Career} from './career.js'
 import {RearCamera,lens,preferences,clearView} from './chase.js'
 import {Expedition,finishes} from './expedition.js'
 import {preparePavement} from './pavement.js'
+import {preparePalms} from './palms.js'
 import {prepareScans} from './scans.js'
+import {prepareFoliage} from './foliage.js'
+import {prepareBark} from './bark.js'
 import {eventRoute,eventCount} from './events.js'
 import {surroundings,comings} from './backcountry.js'
 import {visibleHeight,groundBelow} from './land.js'
@@ -15,7 +18,7 @@ import {FrameBudget,streamed} from './detail.js'
 import {Warmer} from './warm.js'
 import {flowerPatches} from './wildflowers.js'
 import {raceMarkers} from './markers.js'
-import {Pad,moveFocus} from './pad.js'
+import {Pad,moveFocus,label} from './pad.js'
 import {StageRun,stages,sector,trailStop,route,nearest,point,length,slug} from './trail.js'
 import {flags} from './ridge.js'
 import {Software} from './software.js'
@@ -49,6 +52,7 @@ import {snap as pose,picture} from './pictures.js'
 import {races,startOf} from './series.js'
 import {stunts} from './stunts.js'
 import {paintMap,nearRoad,onRoad,runUp} from './atlas.js'
+import {Quick} from './quick.js'
 const $=s=>document.querySelector(s),cnv=$('#world'),panel=$('#panel'),load=$('#load')
 const hud=new Hud($('#hud')),prompt=$('#prompt'),race=$('#race')
 const {minX:X0,maxX:X1,minZ:Z0,maxZ:Z1}=bounds
@@ -69,7 +73,7 @@ async function start(){
  let view=prefs.view
  const camera=new T.PerspectiveCamera(36,1,.24,5200)
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
- await Promise.all([ready,rich?prepareSky():null,rich?preparePavement():null,rich?prepareScans():null,document.fonts.load('800 32px Coast'),document.fonts.load('italic 800 32px Coast'),document.fonts.load('600 16px Text')])
+ await Promise.all([ready,rich?prepareSky():null,rich?preparePavement():null,rich?prepareScans():null,rich?preparePalms():null,rich?prepareFoliage():null,rich?prepareBark():null,document.fonts.load('800 32px Coast'),document.fonts.load('italic 800 32px Coast'),document.fonts.load('600 16px Text')])
  setDetail(rich)
  if(rich)prepareClimate()
  buildWorld()
@@ -99,7 +103,7 @@ async function start(){
  const cycle=options.get('light')
  if(['day','dusk','night'].includes(cycle))play.options.light=cycle
  light.mode=play.options.light
- let zoom=1,angle=0,elevation=.583,dist=38,wide=38,drive=31
+ let zoom=1,angle=0,elevation=.583,orbitArm=1e3,dist=38,wide=38,drive=31
  let baseFov=camera.fov,placeNear=-1
  function resize(){
   const scale=graphics?(ultra?[1,.86,.74]:[1,.8,.625])[budget.tier]:1
@@ -228,6 +232,18 @@ async function start(){
  const AUX=['Roof lights on','Roof lights on full beam','Roof lights off']
  function cycleAux(){const n=((light.auxState||0)+1)%3;light.setAux(n);note(AUX[n])}
 
+ // ---- quick controls ----
+ const daytimes=[['Cycle','auto'],['Day','day'],['Dusk','dusk'],['Night','night']],volumes=[['Off',0],['Quiet',.4],['Normal',.75],['Loud',1]]
+ const quick=new Quick($('#hud'),[
+  {name:'Time of day',list:()=>daytimes,get:()=>play.options.light,set:v=>game.set('light',v),off:()=>play.race.active&&'Set by the race'},
+  {name:'Camera',list:()=>[['Chase',1],['Orbit',0],['Overview',2]],get:()=>view,set:v=>game.set('view',v)},
+  {name:'Driving line',list:()=>[['Full','full'],['Braking','braking'],['Off','off']],get:()=>play.options.line,set:v=>game.set('line',v)},
+  {name:'Engine',list:()=>volumes,get:()=>volumes.reduce((a,b)=>abs(b[1]-sound.level.engine)<abs(a[1]-sound.level.engine)?b:a)[1],set:v=>{sound.level.engine=v;sound.save()}},
+  {name:'Music',list:()=>[['Off',false],['On',true]],get:()=>!!music.active,set:()=>toggle()},
+  {name:'Roof lights',list:()=>[['Normal',0],['Full beam',1],['Off',2]],get:()=>light.auxState||0,set:v=>light.setAux(v)},
+  {name:'Speed',list:()=>[['km/h',''],['mph','1']],get:()=>play.options.miles?'1':'',set:v=>game.set('miles',v)}
+ ],{click:()=>sound.move()})
+
  // ---- races ----
  const fade=document.createElement('div');fade.style.cssText='position:fixed;inset:0;z-index:9;background:#0a0f14;opacity:0;pointer-events:none;transition:opacity .28s';document.body.append(fade)
  const dark=async work=>{fade.style.opacity=1;await new Promise(r=>setTimeout(r,300));try{return await work()}finally{setTimeout(()=>fade.style.opacity=0,120)}}
@@ -250,7 +266,7 @@ async function start(){
  const game={
   career,garage,book:play.book,trip,stunts:play.stunts,stuntList:stunts,options:play.options,bodied,sound,prize,span:()=>play.span(),
   get car(){return motor.car},get skin(){return rig.skin||{}},get race(){return play.race},get dest(){return dest},
-  bestChain:()=>play.options.chain,pad:()=>!!pad.current,view:()=>view,quality:()=>quality?(ultra?'ultra':'adaptive'):'low',light:()=>play.options.light,
+  bestChain:()=>play.options.chain,pad:()=>!!pad.current,unquick:()=>quick.toggle(false),view:()=>view,quality:()=>quality?(ultra?'ultra':'adaptive'):'low',light:()=>play.options.light,
   where(){const p=motor.body.translation();let best=stops[0].place,d=1e9;for(const [n,q] of [...places.map(p=>[p.name,p]),...stops.map(s=>[s.place,s])]){const k=hypot(q.x-p.x,q.z-p.z);if(k<d){d=k;best=n}}return best},
   scene(tab){
    if(tab!=='garage'&&room?.on){portray();room.close();rig.car.visible=true;if(tab!==null&&dirty)freshen()}
@@ -380,6 +396,7 @@ async function start(){
   }
   if(k.startsWith('Arrow')||k==='Space')e.preventDefault()
   keys.add(k);if(e.repeat)return
+  if(quick.key(k))return
   if(k==='KeyJ')pressed=true
   if(k==='KeyR')resetCar()
   if(k==='KeyC'&&view===1){rear.reset();rear.save();snap=true}
@@ -390,7 +407,7 @@ async function start(){
   if(k==='KeyH')music.horn()
   if(k==='KeyP')photo()
   if(k==='KeyF'){stats.hidden=!stats.hidden;frameCount=0;elapsed=0}
-  if(k==='Escape'){e.preventDefault();open('home')}
+  if(k==='Escape'){e.preventDefault();if(quick.open)quick.toggle(false);else open('home')}
  },true)
  addEventListener('keyup',e=>keys.delete(e.code))
  addEventListener('blur',clear)
@@ -429,7 +446,8 @@ async function start(){
   if(view===0)zoom=clamp(zoom*Math.exp(e.deltaY*.001),.47,1.63)
  }
  function padAction(action){
-  if(action==='connected'){note('Controller connected');document.body.classList.add('pad');return}
+  if(action==='unknown')return note('This browser cannot read this controller. Try Chrome or Edge')
+  if(action==='connected'){note((pad.ps?'PlayStation c':'C')+'ontroller connected');document.body.classList.add('pad');if(menu.open)menu.render(true);return}
   if(action==='disconnected'){clear();document.body.classList.remove('pad');note('Controller disconnected');return}
   document.body.classList.add('pad');sound.start()
   const way=['up','down','left','right'].includes(action)
@@ -448,6 +466,7 @@ async function start(){
    if(action==='back'||action==='menu')menu.back()
    return
   }
+  if(way)return quick.pad(action)
   if(action==='menu')open('home')
   if(action==='map')open('map')
   if(action==='accept'&&motor.stuck)return resetCar()
@@ -516,11 +535,13 @@ async function start(){
    if(elapsed>=1000){stats.textContent=Math.round(1000*frameCount/elapsed)+' FPS, '+(graphics?(quality?(ultra?'Ultra':'Adaptive '+[100,80,63][budget.tier]+'%'):'Low'):'Software');frameCount=0;elapsed=0}
   }
   stamp=now
-  padState=document.hidden||!document.hasFocus()?{gas:0,turn:0,look:0,tilt:0}:pad.poll(now)
+  pad.glide=menu.open&&!panel.open&&!!menu.atlas&&document.activeElement?.id==='atlas'
+  padState=document.hidden||!document.hasFocus()?{gas:0,turn:0,x:0,y:0,look:0,tilt:0}:pad.poll(now)
   for(const event of padState.events||[])padAction(event)
   const home=menu.open&&menu.tab==='home',alive=home&&menu.first
   if(document.hidden||panel.open||menu.open&&!home){
    sound.draw(motor,{muted:true})
+   if(!document.hidden&&pad.glide)menu.atlas.glide(padState.x,padState.y,padState.gas-padState.tilt,delta)
    if(!document.hidden&&menu.open&&menu.tab==='garage'&&room?.on){
     if(padState.look||padState.tilt)room.drag(padState.look*9,padState.tilt*6)
     Object.assign(room,menu.gap);room.update(delta,garage.spec(motor.car),innerWidth,innerHeight);graphics.drawRoom(room,room.camera)
@@ -584,13 +605,16 @@ async function start(){
    // Lift the camera on steep negative grades before the bank covers the truck.
    const trail=pos.z>175&&landEdge(pos.x,pos.z)<0
    const pitch=trail?Math.max(elevation,.656):elevation
-   const d=dist*filteredZoom;snap=false;kick*=Math.exp(-12*delta)
+   const d=dist*filteredZoom,was=snap;snap=false;kick*=Math.exp(-12*delta)
    camera.position.set(sin(angle)*cos(pitch)*d,d*sin(pitch)+kick*sin(t*53),cos(angle)*cos(pitch)*d).add(follow)
    // Clear the hillside along the entire orbit arm on a switchback.
    for(let i=1;i<=12;i++){
     const u=i/12,x=follow.x+(camera.position.x-follow.x)*u,z=follow.z+(camera.position.z-follow.z)*u
     camera.position.y=max(camera.position.y,follow.y+(under(x,z)+.46-follow.y)/u)
    }
+   // Come in front of a building that would stand between the camera and the car.
+   const arm=camera.position.clone().sub(follow),full=arm.length(),open=motor.sight(follow,arm.divideScalar(full),full)
+   orbitArm+=(open-orbitArm)*(orbitArm>full||was?1:1-Math.exp(-(open<orbitArm?14:2.5)*delta));if(orbitArm<full)camera.position.copy(follow).addScaledVector(arm,orbitArm)
    const fov=baseFov+min(speed,40)*.1+(state.boost&&state.gas>0?1.4:0)
    camera.fov+=(fov-camera.fov)*(1-Math.exp(-4*delta));camera.updateProjectionMatrix()
    camera.lookAt(follow)
@@ -618,7 +642,7 @@ async function start(){
   if(next<0){let best=9;places.forEach((p,i)=>{const r=hypot(p.x-pos.x,p.z-pos.z);if(r<best){best=r;pn=i}})}
   if(pn>=0&&motor.ground&&!motor.water&&!event.active)lastPlace=places[pn]
   near=next;placeNear=pn
-  const say=play.here?'Race: '+play.here.name:near>=0?stops[near].name:pn>=0?places[pn].name:'',button=document.body.classList.contains('pad')?'A':'Enter'
+  const say=play.here?'Race: '+play.here.name:near>=0?stops[near].name:pn>=0?places[pn].name:'',button=document.body.classList.contains('pad')?label('A'):'Enter'
   if(prompt.dataset.say!==say+button){prompt.dataset.say=say+button;prompt.innerHTML='<kbd>'+button+'</kbd>';prompt.append(say)}
   prompt.hidden=!say||!free||event.active||speed>9
   race.hidden=!lap.active&&!run.active&&!trip.rally

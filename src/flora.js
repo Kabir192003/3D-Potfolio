@@ -3,10 +3,12 @@ import {V,sin,cos,PI,TAU,abs} from './land.js'
 import {finish} from './materials.js'
 import {mesh,cyl,beam} from './art.js'
 import {leafCloud,leafMaterial} from './nature.js'
-import {Branches} from './branches.js'
+import {Branches,bole} from './branches.js'
 import {growPines} from './pines.js'
-import {atlas} from './foliage.js'
+import {atlas,LEAF,lowPlants,coverGLSL} from './foliage.js'
+import {BROWN,PINE,WHITE} from './bark.js'
 import {air} from './sky.js'
+import {growPalm} from './palms.js'
 
 // Plants of the nine landscapes. Kinds 0-10 are the original countryside set.
 export const PALM=11,FANPALM=12,SAGUARO=13,AGAVE=14,ACACIA=15,MAPLE=16,BIRCH=17,SNOWPINE=18,GIANT=19,
@@ -88,9 +90,24 @@ function frondMaterial(){
  }
  return mat
 }
+// Photographed fern fronds: the same bent strips, with the photo in place of the drawn leaf.
+function fernMaterial(){
+ const mat=frondMaterial(),old=mat.onBeforeCompile
+ mat.customProgramCacheKey=()=>'fern'
+ mat.onBeforeCompile=s=>{
+  old(s);s.uniforms.frondMap={value:lowPlants}
+  const from=s.fragmentShader.indexOf('vec4 leaf='),last='leaf.g*.42);',to=s.fragmentShader.indexOf(last)+last.length
+  s.fragmentShader=coverGLSL+s.fragmentShader.slice(0,from)+`vec4 leaf=texture2D(frondMap,frondUV);
+    leaf.a=leafCover(leaf.a,frondUV*vec2(1024.,512.));
+    if(leaf.a<.24)discard;
+    diffuseColor.a=clamp((leaf.a-.42)/max(fwidth(leaf.a),.0001)+.5,0.,1.);
+    diffuseColor.rgb=leafTone(diffuseColor.rgb)*leaf.rgb*3.8;leaf.b=.42;`+s.fragmentShader.slice(to)
+ }
+ return mat
+}
 class Fronds{
  constructor(coarse){this.p=[];this.n=[];this.c=[];this.l=[];this.ix=[];this.coarse=coarse}
- add([x,y,z],a,{length,width,rise,droop,cell,from,to,fold=.2,segs=7,curl=0,shut=1}){
+ add([x,y,z],a,{length,width,rise,droop,cell,from,to,fold=.2,segs=7,curl=0,shut=1,photo=-1}){
   if(this.coarse){segs=Math.max(2,segs>>1);width*=1.15}
   const c1=new T.Color(from),c2=new T.Color(to),dx=cos(a),dz=sin(a),first=this.p.length/3
   for(let i=0;i<=segs;i++){
@@ -103,7 +120,7 @@ class Fronds{
     const nx=-slope*q*dx*.7-dz*s*fold*1.6+dx*.25,nz=-slope*q*dz*.7+dx*s*fold*1.6+dz*.25,ny=q+.25,m=Math.hypot(nx,ny,nz)
     this.n.push(nx/m,ny/m,nz/m)
     const col=c1.clone().lerp(c2,t);this.c.push(col.r,col.g,col.b)
-    this.l.push(((s+1)*.5*.984+.008+cell%2)*.5,(t*.984*shut+.008+(cell>>1))*.5,t)
+    photo<0?this.l.push(((s+1)*.5*.984+.008+cell%2)*.5,(t*.984*shut+.008+(cell>>1))*.5,t):this.l.push(((s+1)*.49+.01+photo)*.25,t*.99+.005,t)
    }
    if(i)for(let k=0;k<2;k++){const b=first+i*3+k,d=b-3;this.ix.push(d,d+1,b,b,d+1,b+1)}
   }
@@ -160,13 +177,13 @@ function stone(g,color,x,y,z,w,h,d,turn,seed,far){
  return m
 }
 // Crown made of many small sprays around a natural envelope with gaps in it.
-export function crown({n,centre,height,radius,size,color,seed=1,flat=0,skirt=-.72,blossom=false}){
+export function crown({n,centre,height,radius,size,color,seed=1,flat=0,skirt=-.72,blossom=false,leaf=LEAF.round}){
  const rnd=random(seed*977+31),list=[],tone=new T.Color()
  for(let i=0;i<n;i++){
   const lat=1-(1-skirt)*(i+.5)/n,a=i*2.39996+seed+.5*rnd(),k=Math.sqrt(1-lat*lat),out=.72+.36*rnd()
   const p=V(cos(a)*k*radius*out,centre+(flat?(rnd()-.5)*flat+lat*height:lat*height*(.86+.2*rnd())),sin(a)*k*radius*out)
-  tone.set(color).multiplyScalar(.80+.42*rnd());tone.offsetHSL((rnd()-.5)*.028,0,0)
-  list.push([p.x,p.y,p.z,size*(.74+.5*rnd()),tone.getHex(),blossom])
+  tone.set(color).multiplyScalar(.92+.18*rnd());tone.offsetHSL((rnd()-.5)*.020,0,0)
+  list.push([p.x,p.y,p.z,size*(.74+.5*rnd()),tone.getHex(),blossom,false,leaf,[0,centre-.12*height,0,radius+size*.55,height+size*.55]])
  }
  return list
 }
@@ -174,10 +191,10 @@ function broadleaf(g,spec,far,full,merged,cards){
  const list=crown(spec),limbs=!far&&full?new Branches(0,0,0,spec.trunk??1,spec.seed*5.3):null
  if(limbs)for(const [i,c] of list.entries()){if(i<(spec.forks??9))limbs.fork(V(c[0],c[1]-c[3]*.35,c[2]),i)}
  else{
-  finish(cyl(g,0x5a4938,0,spec.centre*.42,0,.17*(spec.trunk??1),spec.centre*.92,7,.08*(spec.trunk??1)),4)
-  for(let i=0;i<5;i++)beam(g,0x5a4938,V(0,spec.centre*.5,0),V(list[i][0],list[i][1],list[i][2]),.05)
+  finish(cyl(g,spec.wood??0x6b5b4b,0,spec.centre*.42,0,.17*(spec.trunk??1),spec.centre*.92,7,.08*(spec.trunk??1)),spec.bark??BROWN)
+  for(let i=0;i<5;i++)beam(g,spec.wood??0x6b5b4b,V(0,spec.centre*.5,0),V(list[i][0],list[i][1],list[i][2]),.05)
  }
- limbs?.bake(g)
+ limbs?.bake(g,spec.bark,spec.wood)
  const parts=[merged(g)]
  if(full)parts.push({geometry:leafCloud(list,cards),material:leafMaterial(),leaves:true})
  return parts
@@ -186,6 +203,7 @@ function broadleaf(g,spec,far,full,merged,cards){
 export function flora(kind,far,full,merged){
  const g=new T.Group(),rnd=random(kind*3571+17),leaves=new Fronds(far)
  const done=(cell=true)=>[merged(g),...(full&&cell&&leaves.ix.length?[leaves.part(kind===LAVENDER||kind===ROSE?flora.low??=frondMaterial():flora.fronds??=frondMaterial())]:[])]
+ if(full&&(kind===PALM||kind===FANPALM||kind===BANANA))return growPalm(kind===PALM?'palm':kind===FANPALM?'fan':'banana',far)
  if(kind===PALM){
   const line=[V(0,-.4,0),V(.10,.7,0),V(.34,2.5,.05),V(.72,4.6,.10),V(1.02,6.35,.12)]
   finish(mesh(g,tube(line,[.33,.225,.165,.14,.125],far?6:10),0x83735f),4)
@@ -226,19 +244,19 @@ export function flora(kind,far,full,merged){
  }
  // Alder, poplar, cherry, lime and oak: the woods of the green coast.
  if(kind<5)return broadleaf(g,{seed:kind+1,...[
-  {n:17,centre:4.3,height:1.95,radius:1.72,size:.84,color:0x5d7034},{n:17,centre:4.9,height:2.5,radius:1.30,size:.78,color:0x465e31},
-  {n:15,centre:3.8,height:1.35,radius:1.95,size:.84,color:0xc79592,blossom:true},{n:16,centre:4.4,height:2.05,radius:1.5,size:.82,color:0x5f6e39},
-  {n:21,centre:4.55,height:1.9,radius:2.2,size:.93,color:0x3f5a33,trunk:1.2}][kind]},far,full,merged,far?16:kind===2?60:50)
- if(kind===ACACIA)return broadleaf(g,{n:26,centre:4.75,height:.42,radius:2.75,size:.60,color:0x6b7434,seed:4,flat:.35,skirt:-.55,forks:13,trunk:1.12},far,full,merged,far?16:44)
- if(kind===MAPLE)return broadleaf(g,{n:17,centre:4.15,height:2.05,radius:1.75,size:.86,color:0x9c4f28,seed:7},far,full,merged,far?16:52)
+  {n:17,centre:4.3,height:1.95,radius:1.72,size:.84,color:0x5d7034,leaf:LEAF.round},{n:17,centre:4.9,height:2.5,radius:1.30,size:.78,color:0x465e31,leaf:LEAF.birch},
+  {n:15,centre:3.8,height:1.35,radius:1.95,size:.84,color:0xc79592,blossom:true,leaf:LEAF.blossom},{n:16,centre:4.4,height:2.05,radius:1.5,size:.82,color:0x5f6e39,leaf:LEAF.lime},
+  {n:21,centre:4.55,height:1.9,radius:2.2,size:.93,color:0x3f5a33,trunk:1.2,leaf:LEAF.oak}][kind]},far,full,merged,far?16:kind===2?60:50)
+ if(kind===ACACIA)return broadleaf(g,{n:26,centre:4.75,height:.42,radius:2.75,size:.60,color:0x6b7434,leaf:LEAF.acacia,seed:4,flat:.35,skirt:-.55,forks:13,trunk:1.12},far,full,merged,far?16:44)
+ if(kind===MAPLE)return broadleaf(g,{n:17,centre:4.15,height:2.05,radius:1.75,size:.86,color:0x9c4f28,leaf:LEAF.maple,seed:7},far,full,merged,far?16:52)
  if(kind===BIRCH){
-  const parts=broadleaf(g,{n:15,centre:4.5,height:2.35,radius:1.12,size:.72,color:0xab8a3a,seed:11,trunk:.8},far,full,merged,far?16:46)
+  const parts=broadleaf(g,{n:15,centre:4.5,height:2.35,radius:1.12,size:.72,color:0xab8a3a,leaf:LEAF.birch,seed:11,trunk:.8,bark:WHITE,wood:0xbdb6aa},far,full,merged,far?16:46)
   return parts
  }
  if(kind===GIANT){
   if(!far)for(let j=0;j<6;j++){const a=j*1.05;finish(mesh(g,tube([V(.15*cos(a),1.9,.15*sin(a)),V(.36*cos(a),.7,.36*sin(a)),V(.95*cos(a),-.2,.95*sin(a))],[.06,.13,.05],5),0x6e6250),4)}
   finish(cyl(g,0x74695a,0,3.4,0,.36,7.4,far?7:11,.2),4)
-  const list=[...crown({n:14,centre:8.1,height:1.35,radius:3.0,size:1.12,color:0x3d5c24,seed:3,skirt:-.35}),...crown({n:7,centre:6.4,height:.6,radius:2.0,size:.82,color:0x34521f,seed:9})]
+  const list=[...crown({n:14,centre:8.1,height:1.35,radius:3.0,size:1.12,color:0x3d5c24,leaf:LEAF.jungle,seed:3,skirt:-.35}),...crown({n:7,centre:6.4,height:.6,radius:2.0,size:.82,color:0x34521f,leaf:LEAF.jungle,seed:9})]
   for(let j=0;j<8;j++)beam(g,0x6a5f50,V(0,6.3,0),V(...list[j].slice(0,3)),.09)
   if(!far)for(let j=0;j<9;j++){const q=list[j+4],x=q[0]*.8,z=q[2]*.8;finish(mesh(g,tube([V(x,q[1],z),V(x+.1,q[1]-1.7,z),V(x+.03,q[1]-3.3-.4*(j%3),z+.1)],[.022,.018,.008],3),0x4c5a2c),4)}
   const parts=[merged(g)]
@@ -247,19 +265,15 @@ export function flora(kind,far,full,merged){
  }
  if(kind===CYPRESS){
   finish(cyl(g,0x5b4a3a,0,.6,0,.13,1.6,7),4)
-  const list=[];for(let j=0;j<13;j++){const t=j/12,r=.50*sin(PI*(.22+t*.76))**.7;list.push([.08*sin(j*2.4),.75+t*5.2,.08*cos(j*2.4),r+.10,0x2f4427,false])}
+  const list=[];for(let j=0;j<13;j++){const t=j/12,r=.50*sin(PI*(.22+t*.76))**.7;list.push([.08*sin(j*2.4),.75+t*5.2,.08*cos(j*2.4),r+.10,0x2f4427,false,false,LEAF.cypress,[0,.75+t*5.2,0,r*.95,r*1.7]])}
   const parts=[merged(g)]
   if(full)parts.push({geometry:leafCloud(list,far?12:50),material:leafMaterial(),leaves:true})
   return parts
  }
  if(kind===SNOWPINE){
-  finish(cyl(g,0x54483d,0,3.54,0,.177,7.53,8,.029),4)
+  bole(g,0,0,0,.165,7.3,far?5:9)
   if(!full)return [merged(g)]
-  const tree=growPines({x:0,y:0,z:0,s:1},far),c=tree.geometry.attributes.color,u=tree.geometry.attributes.uv,y=tree.geometry.attributes.position
-  for(let i=0;i<c.count;i++){
-   const load=.30+.56*Math.min(1,u.getY(i)*1.2)*(.55+.45*sin(Math.floor(i/6)*4.7))
-   c.setXYZ(i,c.getX(i)*(1-load)+.80*load,c.getY(i)*(1-load)+.86*load,c.getZ(i)*(1-load)+.94*load)
-  }
+  const tree=growPines({x:0,y:0,z:0,s:1},far,1)
   tree.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:tree.material.map,alphaTest:tree.material.alphaTest,side:T.DoubleSide})
   return [merged(g),tree]
  }
@@ -269,13 +283,13 @@ export function flora(kind,far,full,merged){
   return done()
  }
  if(kind===FERN){
-  for(let j=0;j<17;j++){const t=j/17;leaves.add([0,.02,0],j*2.39996,{length:.72+.3*rnd(),width:.33,rise:.95-.55*t,droop:.55+.35*t,cell:0,fold:.25,segs:5,from:0x3f5c22,to:0x6b8a37})}
+  for(let j=0;j<22;j++){const t=j/22;leaves.add([0,.02,0],j*2.39996,{length:.70+.34*rnd(),width:.21,rise:1.0-.62*t,droop:.55+.35*t,photo:j%2,fold:.30,segs:5,from:0x33461c,to:0x586f2e})}
   finish(mesh(g,new T.IcosahedronGeometry(.08,0),0x47402c,0,0,0),2)
-  return done()
+  return [merged(g),...(full?[leaves.part(flora.ferns??=fernMaterial())]:[])]
  }
  if(kind===DRYBUSH||kind===SNOWBUSH||kind===7){
   const tones={[DRYBUSH]:[0x8c7c43,0x77713e,0x9a8a52],[SNOWBUSH]:[0xc3ced3,0x8fa09a,0xdde5ea],7:[0x4c5f2d,0x5e6d32,0x3b5629]}[kind],cloud=[]
-  for(let i=0;i<5;i++){const a=i*2.4;cloud.push([.30*cos(a)*(i?1:0),.26+.10*sin(i*2.1),.26*sin(a)*(i?1:0),.36+.09*sin(i*3.3),tones[i%3],false,true])}
+  for(let i=0;i<5;i++){const a=i*2.4;cloud.push([.30*cos(a)*(i?1:0),.26+.10*sin(i*2.1),.26*sin(a)*(i?1:0),.36+.09*sin(i*3.3),tones[i%3],false,true,kind===DRYBUSH?LEAF.willow:kind===SNOWBUSH?LEAF.frost:i%2?LEAF.round:LEAF.nettle,[0,.16,0,.66,.62]])}
   for(let i=0;i<6;i++)beam(g,0x5b4a36,V(0,-.05,0),V(.36*cos(i*1.05),.42,.36*sin(i*1.05)),.012)
   return full?[merged(g),{geometry:leafCloud(cloud,far?8:kind===DRYBUSH?17:26),material:leafMaterial(),leaves:true}]:[merged(g)]
  }

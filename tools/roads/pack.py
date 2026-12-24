@@ -11,7 +11,7 @@ import sys
 import numpy as np
 from PIL import Image
 
-LAYERS = ['asphalt_04', 'asphalt_pit_lane', 'aerial_asphalt_01', 'gravel_ground_01', 'dry_ground_rocks']
+LAYERS = ['asphalt_pit_lane', 'aerial_asphalt_01', 'gravel_ground_01', 'dry_ground_rocks']
 SIZE, MEAN = 1024, .18
 
 

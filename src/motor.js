@@ -85,6 +85,11 @@ export class Motor{
  this.impacts.adopt(b,c.size)
  this.reset()
  }
+ // How far one can see from here before a building is in the way. Posts, trees and cars do not count.
+ sight(from,dir,far){
+  const hit=this.world.castRay(new R.Ray(from,dir),far,true,undefined,0x00010001,undefined,this.body,c=>{const h=c.halfExtents?.();return h?max(h.x,h.z)>2.5&&h.y>1.5:c.radius?.()>2.5})
+  return hit?max(5,hit.toi-1.2):far
+ }
  // Is there room for the car to stand here, clear of trees, rocks, walls and other cars?
  free(x,z,yaw){
   this.grid.sync(x,z);this.world.updateSceneQueries();const [long,wide]=this.spec.size
