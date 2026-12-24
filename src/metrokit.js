@@ -5,7 +5,7 @@ import {scene} from './art.js'
 import {solid} from './land.js'
 import {Masonry} from './village-models.js'
 import {metro} from './metromap.js'
-import {metroMaterial,moduleOf,tall,wide,tallUV,wideUV,shopUV,shopOf,vendingUV,GLASS,PUNCHED,RIBBON,BALCONY,SHOP,CONCRETE,LOUVRE,ROOF,PAVING,ASPHALT,SIGN,SCREEN,LIGHT,PAINT,BARS,STONE,DECKROAD,LATTICE,PANE,BODYWORK} from './metroface.js'
+import {pierced,metroMaterial,moduleOf,tall,wide,tallUV,wideUV,shopUV,shopOf,vendingUV,GLASS,PUNCHED,RIBBON,BALCONY,SHOP,CONCRETE,LOUVRE,ROOF,PAVING,ASPHALT,SIGN,SCREEN,LIGHT,PAINT,BARS,STONE,DECKROAD,LATTICE,PANE,BODYWORK} from './metroface.js'
 
 const {abs,min,max,floor,round,hypot,PI,sin,cos,atan2,sqrt}=Math
 let seed=90210
@@ -28,7 +28,8 @@ export class Kit extends Masonry{
   g.setIndex(this.ix);g.computeBoundingSphere()
   // The graphics card holds the city; the copy in memory goes once it is uploaded.
   for(const a of [...Object.values(g.attributes),g.index])a.onUpload(function(){this.array=null})
-  const m=new T.Mesh(g,material);m.matrixAutoUpdate=false;m.receiveShadow=true
+  let holes=false;for(let i=2;i<this.finish.length&&!holes;i+=4)holes=pierced(this.finish[i])
+  const m=new T.Mesh(g,holes?material.open:material);m.matrixAutoUpdate=false;m.receiveShadow=true
   return m
  }
 }
