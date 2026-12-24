@@ -2,6 +2,7 @@
 // All layers sit in two texture arrays, so they cost two of the sixteen texture units a surface may use.
 // tools/ground/pack.py makes the pictures. Colours are relative to their mean: the place gives the tone.
 import * as T from 'three'
+import {fineStacks} from './fine.js'
 export const layers=['wall','block','beds','face','moss','crag','scree','litter','turf','sand','dune','snow']
 const uniform=value=>({value}),N=1024
 export const scans={scanMap:uniform(null),scanData:uniform(null)}
@@ -31,6 +32,7 @@ function worker(jobs){
  }).catch(()=>unpack(jobs,N))
 }
 export async function prepareScans(){
+ const fine=await fineStacks('ground');if(fine){[scans.scanMap.value,scans.scanData.value]=fine;return}
  const jobs=layers.map(n=>['','-data'].map(k=>new URL('ground/'+n+k+'.webp?'+__BUILD__,location.href).href)),crew=3
  const map=new Uint8Array(N*N*4*layers.length),data=new Uint8Array(N*N*4*layers.length)
  await Promise.all(Array.from({length:crew},async(_,k)=>{

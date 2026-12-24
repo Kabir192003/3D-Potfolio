@@ -13,7 +13,7 @@ class Model{
   const home=chassis.parent;if(home)home.remove(chassis)
   chassis.updateMatrix();chassis.updateMatrixWorld(true)
   this.lamps=basic(0xffffff);this.tails=basic(0xffffff);this.chassis=chassis.matrix.clone()
-  const inverse=new T.Matrix4(),own=cars[id]?.body?.roof,painted=own===undefined?[extras.paint,extras.roof]:[extras.paint],swap=new Map([[extras.roof,vehicleFinish(own??0xffffff,'paint')],[extras.paint,vehicleFinish(0xffffff,'paint')],[extras.drivingLights,this.lamps],[extras.rearLights,this.tails]])
+  const inverse=new T.Matrix4(),own=cars[id]?.body?.roof,painted=own===undefined?[extras.paint,extras.roof]:[extras.paint],swap=new Map([[extras.roof,vehicleFinish(own??0xffffff,'paint')],[extras.paint,vehicleFinish(0xffffff,'paint')],[extras.drivingLights,this.lamps],[extras.beamLights,this.lamps],[extras.rearLights,this.tails]])
   for(const m of [extras.paint,extras.roof])if(m)swap.get(m).side=m.side
   this.body=[];this.wheels=[]
   const make=(m,list,n,local)=>{
@@ -24,7 +24,7 @@ class Model{
   }
   const rolling=new Set([...wheels,...(hubs||[])])
   const walk=(node,list,n,root,extra)=>{
-   if(!node.visible||node.isSprite||node.isLight)return
+   if(!node.visible||node.isSprite||node.isLight||node.material?.isShaderMaterial)return
    if(node.isMesh&&!(node.material.transparent&&!node.renderOrder))Object.assign(make(node,list,n,new T.Matrix4().multiplyMatrices(inverse.copy(root).invert(),node.matrixWorld)),extra)
    for(const c of node.children)if(!rolling.has(c))walk(c,list,n,root,extra)
   }
@@ -45,13 +45,13 @@ export class Fleet{
  // Bodies are converted on demand, before the countdown.
  async ready(ids){
   await this.crowd.load([...new Set(ids)])
-  for(const id of new Set(ids))if(!this.models.has(id)){const look=await this.wardrobe.load(id,true);if(!this.models.has(id))this.models.set(id,new Model(id,look))}
+  for(const id of new Set(ids))if(!this.models.has(id)){const look=await this.wardrobe.rival(id);if(!this.models.has(id))this.models.set(id,new Model(id,look))}
  }
  hide(){if(this.hidden)return;this.hidden=true;for(const m of this.models.values())for(const k of m.all){k.o.count=0;k.o.visible=false}}
  draw(rivals,eye,extras,night){
   if(!rivals.length)return this.hide()
   this.hidden=false
-  for(const m of this.models.values()){m.n=0;m.lamps.color.copy(extras.drivingLights.color);m.tails.color.setHex(0xffffff)}
+  for(const m of this.models.values()){m.n=0;m.lamps.color.set(0xfff2de).multiplyScalar(2+night*2);m.tails.color.setHex(0xffffff)}
   // Only the closest two show their cabin; the others are one light mesh each.
   const near=rivals.map(r=>[hypot(r.pose.x-eye.x,r.pose.z-eye.z),r]).filter(a=>a[0]<26).sort((a,b)=>a[0]-b[0]).slice(0,2).map(a=>a[1])
   for(const r of rivals){

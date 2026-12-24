@@ -25,7 +25,9 @@ plans={
   dict(at=box(1.91,2.12,.78,1.05,-.45,.45),to='matte'),dict(inside=[box(1.28,1.55,.4,1.2,.44,.66),box(1.28,1.55,.4,1.2,-.66,-.44),box(-1.55,-1.28,.4,1.2,.44,.66),box(-1.55,-1.28,.4,1.2,-.66,-.44)],to='matte')],
  'fortuner':[dict(at=box(-1.87,.40,1.67,1.80,-.54,.54),out=UP,to='roof'),dict(at=box(-2.20,-1.87,1.63,1.77,-.65,.65),to='roof'),dict(at=box(-1.82,-1.64,1.77,1.84,-.03,.03),to='roof')],
  'everest':[dict(at=box(-1.94,.27,1.72,1.84,-.58,.58),out=UP,to='roof'),dict(at=box(-2.32,-1.92,1.66,1.78,-.64,.64),to='roof')],
- 'ranger':[dict(at=box(-1.11,.44,1.70,1.82,-.57,.57),out=UP,to='roof')],
+ # Its daytime lamps are one piece with the chrome round them in the model.
+ 'ranger':[dict(at=box(2.18,2.43,.853,1.129,.472,.797),frm='chrome',to='lamp'),dict(at=box(2.18,2.43,.853,1.129,-.797,-.472),frm='chrome',to='lamp'),
+  dict(at=box(-1.11,.44,1.70,1.82,-.57,.57),out=UP,to='roof')],
  'hilux':[dict(at=box(-1.02,.58,1.68,1.82,-.56,.56),out=UP,to='roof')],
  # A real one leaves the factory with a black roof and spoiler, so these start out as black lacquer.
  'hondae':[dict(at=box(-1.19,.34,1.44,1.53,-.56,.56),frm='gloss',looks=UP,to='roof'),dict(at=box(-1.43,-1.19,1.33,1.49,-.59,.59),frm='gloss',to='roof')],

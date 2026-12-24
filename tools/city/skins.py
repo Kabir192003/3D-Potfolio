@@ -10,7 +10,7 @@ change its line in LAYERS and run this again: the order here is the order of the
 import json,subprocess,sys,os,tempfile
 import numpy as np
 from PIL import Image
-SIZE=1024
+SIZE=int(os.environ.get('SIZE',1024)) # tools/fine/pack.py asks for more
 HERE=os.path.dirname(os.path.abspath(__file__));OUT=os.path.join(HERE,'..','..','textures','city')
 # name, scan (None: made here), metres covered, share of large blotches to take out, colour quality,
 # quality of the measurements and their size
@@ -61,7 +61,7 @@ def ceramic(n):
  grout=(.40+.16*noise(n,96,11))[...,None]*np.array([1,.98,.94]);dirt=np.clip(1-d/9,0,1)*.10
  rgb=grout*(1-edge[...,None])+(glaze-speck[...,None]-dirt[...,None])*edge[...,None]
  tilt=r.normal(0,.35,(2,rows,cols));h=edge*2.4+(noise(n,40,13)-.5)*.35+edge*(tilt[0][row,col]*(u%1-.5)+tilt[1][row,col]*(v%1-.5))+(1-edge)*(noise(n,256,15)-.5)*.6
- h=soft(h,.7);gx=(np.roll(h,-1,1)-np.roll(h,1,1))/(2*mm);gy=(np.roll(h,-1,0)-np.roll(h,1,0))/(2*mm);l=np.sqrt(gx*gx+gy*gy+1)
+ h=soft(h,.7*n/1024);gx=(np.roll(h,-1,1)-np.roll(h,1,1))/(2*mm);gy=(np.roll(h,-1,0)-np.roll(h,1,0))/(2*mm);l=np.sqrt(gx*gx+gy*gy+1)
  rough=.86*(1-edge)+(.24+.16*fire+.05*tone)*edge
  return np.clip(rgb,0,1),-gx/l,gy/l,rough,np.clip(h/2.8,0,1)
 def scan(folder):
@@ -71,11 +71,14 @@ def scan(folder):
 def webp(a,path,quality,grey=False):
  a=np.uint8(np.clip(a,0,1)*255+.5);t=tempfile.mktemp('.png');Image.fromarray(a,'L' if grey else 'RGB').save(t)
  subprocess.run(['cwebp','-quiet','-m','6','-sharp_yuv','-q',str(quality),t,'-o',path],check=True);os.remove(t);return os.path.getsize(path)
+# Colour, lean, roughness and height of one line of the table.
+def surface(line,src):
+ name,scanned,metres,flat,*_=line;c,nx,ny,rough,h=ceramic(SIZE) if scanned is None else scan(os.path.join(src,scanned))
+ l=c.mean(-1);wide=soft(l,SIZE/14);return np.clip(c*((l.mean()/wide)**flat)[...,None],0,1),nx,ny,rough,h
 if __name__=='__main__':
  src=sys.argv[1];os.makedirs(OUT,exist_ok=True);info=[];total=0
- for name,scanned,metres,flat,qc,qd,size in LAYERS:
-  c,nx,ny,rough,h=ceramic(SIZE) if scanned is None else scan(os.path.join(src,scanned))
-  l=c.mean(-1);wide=soft(l,SIZE/14);c=np.clip(c*((l.mean()/wide)**flat)[...,None],0,1)
+ for line in LAYERS:
+  name,scanned,metres,flat,qc,qd,size=line;c,nx,ny,rough,h=surface(line,src)
   if size<SIZE:
    k=SIZE//size;half=lambda v:v.reshape(size,k,size,k).mean((1,3));nx,ny,rough,h=map(half,(nx,ny,rough,h))
   data=np.block([[nx*.5+.5,ny*.5+.5],[rough,h]])

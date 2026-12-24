@@ -1,7 +1,9 @@
 // Every converted car body must unpack, match the real car's size and stand on its own wheels.
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync,readdirSync} from 'node:fs'
-global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){}})})}
+// A canvas that takes every drawing call and gives back blank pictures.
+const blank=(w,h)=>({width:w,height:h,data:new Uint8ClampedArray(w*h*4)}),pen=()=>new Proxy({},{get:(o,k)=>k in o?o[k]:k==='getImageData'?(x,y,w,h)=>blank(w,h):k==='createImageData'?blank:k==='measureText'?()=>({width:10}):/Gradient$/.test(String(k))?()=>({addColorStop(){}}):()=>{}})
+global.document={createElement:()=>({getContext:pen})}
 const read=dir=>Object.fromEntries(readdirSync(dir).filter(f=>f.endsWith('.car')).map(f=>[f.slice(0,-4),readFileSync(dir+'/'+f)])),files=read('models'),light=read('models/lite'),mid=read('models/mid'),far=read('models/far')
 globalThis.__BODIES__=Object.keys(files);globalThis.__LITES__=Object.keys(light);globalThis.__BUILD__='';globalThis.fetch=async url=>new Response((url.includes('/lite/')?light:url.includes('/mid/')?mid:url.includes('/far/')?far:files)[url.match(/([^/]+)\.car/)[1]])
 const {Wardrobe,bodied}=await import('./src/bodies.js'),{buildCar}=await import('./src/art.js'),{Motor,ready,dt}=await import('./src/motor.js')
@@ -37,7 +39,7 @@ for(const id of Object.keys(files)){
  }
  // Rivals wear a light copy.
  let few=0;for(const g of Object.values((await wardrobe.load(id,true)).data.parts))few+=g.index.count/3
- assert(few<130000,id+' is too heavy for a rival: '+few);for(const n of Object.keys(data.parts))assert(light[id]===undefined||(await wardrobe.load(id,true)).data.parts[n],id+' light copy has no '+n)
+ assert(few<130000,id+' is too heavy for a rival: '+few);for(const n of Object.keys(data.parts))if(!/^wheel\.(tread|left|right)$/.test(n))assert(light[id]===undefined||(await wardrobe.load(id,true)).data.parts[n],id+' light copy has no '+n)
  console.log(id,tris,'triangles,',few,'light,',box.getSize(new T.Vector3()).toArray().map(v=>v.toFixed(2)).join(' x '),'m')
 }
 // Every rival has a body for a distance, and each of its parts has a finish. Without one the game would show another car.

@@ -203,14 +203,14 @@ export function vehicleFinish(color,kind){
  // See-through glass: the cabin shows at a steep angle, the sky at a shallow one.
  if(clear)Object.assign(mat,{transparent:true,opacity:kind==='lens'?.12:kind==='taillens'?.72:.5})
  // Paint can be polished, satin, matte, chrome or change colour with the angle.
- const look=paint?{gloss:{value:1},mirror:{value:0},flipping:{value:0},haze:{value:0},flip:{value:new T.Color(color)}}:null
+ const look=paint?{gloss:{value:1},mirror:{value:0},flipping:{value:0},haze:{value:0},spread:{value:3.6},flip:{value:new T.Color(color)}}:null
  mat.userData.look=look
  mat.customProgramCacheKey=()=>kind
  mat.onBeforeCompile=s=>{
   Object.assign(s.uniforms,air,{probe,hasProbe},mirrorSpace,look)
   // Very small triangles would otherwise take their direction from beside themselves and sparkle.
   s.vertexShader=s.vertexShader.replace('#include <normal_pars_vertex>','centroid varying vec3 vNormal;')
-  s.fragmentShader=skyGLSL+reflections+(look?'uniform float gloss,mirror,flipping,haze;uniform vec3 flip;':'')+'\n'+s.fragmentShader.replace('#include <normal_pars_fragment>','centroid varying vec3 vNormal;').replace('#include <opaque_fragment>',`
+  s.fragmentShader=skyGLSL+reflections+(look?'uniform float gloss,mirror,flipping,haze,spread;uniform vec3 flip;':'')+'\n'+s.fragmentShader.replace('#include <normal_pars_fragment>','centroid varying vec3 vNormal;').replace('#include <opaque_fragment>',`
    vec3 eye=normalize(vViewPosition);
    float facing=clamp(dot(eye,normal),0.,1.),slant=1.-facing;
    vec3 R=inverseTransformDirection(reflect(-eye,normal),viewMatrix),N=inverseTransformDirection(normal,viewMatrix);
@@ -224,7 +224,7 @@ export function vehicleFinish(color,kind){
    outgoingLight*=mix(vec3(1.),pigment/max(vec3(.02),diffuseColor.rgb),flipping);
    // Light at an angle passes through more pigment: edges turn deeper and richer.
    vec3 deep=pigment*mix(vec3(1.),pigment/max(.02,max(pigment.r,max(pigment.g,pigment.b))),slant*.7);
-   vec3 around=seen(at,N,5.5),soft=seen(at,R,3.6);
+   vec3 around=seen(at,N,5.5),soft=seen(at,R,spread);
    float flake=metalnessFactor*(.22+1.5*facing*facing);
    outgoingLight=outgoingLight*mix(1.,.62+.5*facing,metalnessFactor)+deep*(around*.34*(1.-metalnessFactor*.6)+soft*flake*1.15);
    float lacquer=(.045+.955*pow(slant,4.6))*gloss;
@@ -247,19 +247,19 @@ export function vehicleFinish(color,kind){
 // Every car that is not the player's: one surface for the whole body, so that a car is a single draw. What a spot
 // is made of comes with the mesh, its paint and which lamps are lit with the instance.
 // tone: colour and how much of it is the owner's paint. trim: metalness, roughness, kind, strength of a lamp.
-export const stuff={plain:0,paint:1,glass:2,metal:3,head:4,tail:5,amber:6}
+export const stuff={plain:0,paint:1,glass:2,metal:3,head:4,tail:5,amber:6,turn:7,headTurn:8,tailTurn:9}
 export function everyday(){
  const mat=new T.MeshPhysicalMaterial({color:0xffffff,metalness:1,roughness:1,clearcoat:1,clearcoatRoughness:.04,side:T.DoubleSide,shadowSide:T.BackSide})
  mat.customProgramCacheKey=()=>'everyday'
  mat.onBeforeCompile=s=>{
   Object.assign(s.uniforms,air,{probe,hasProbe},mirrorSpace)
   s.vertexShader='attribute vec4 tone,trim,signal;varying vec4 vTone,vTrim;varying vec3 vSignal;\n'+s.vertexShader.replace('#include <normal_pars_vertex>','centroid varying vec3 vNormal;').replace('#include <begin_vertex>',`#include <begin_vertex>
-   vTone=vec4(tone.rgb*tone.rgb,tone.a);vTrim=vec4(trim.xy,trim.z*8.,trim.w);
+   vTone=vec4(tone.rgb*tone.rgb,tone.a);vTrim=vec4(trim.xy,trim.z*16.,trim.w);
    // Indicators blink on one side of the car only.
    vSignal=vec3(signal.xy,position.z*signal.z>0.?1.:0.);`)
   s.fragmentShader=skyGLSL+reflections+'varying vec4 vTone,vTrim;varying vec3 vSignal;\n'+s.fragmentShader.replace('#include <normal_pars_fragment>','centroid varying vec3 vNormal;')
   .replace('#include <color_fragment>',`
-   int kind=int(vTrim.z+.5);bool painted=kind==1,glazed=kind==2||kind>3;
+   int kind=int(vTrim.z+.5);bool painted=kind==1,glazed=kind==2||kind>3&&kind!=7;
    #ifdef USE_COLOR
     diffuseColor.rgb=mix(vTone.rgb,vColor.rgb,vTone.a);
    #else
@@ -280,10 +280,12 @@ export function everyday(){
      float flake=metalnessFactor*(.22+1.5*facing*facing),lacquer=.045+.955*pow(slant,4.6);
      outgoingLight=outgoingLight*mix(1.,.62+.5*facing,metalnessFactor)+deep*(seen(at,N,5.5)*.34*(1.-metalnessFactor*.6)+seen(at,R,3.6)*flake*1.15);
      outgoingLight=outgoingLight*(1.-lacquer)+seen(at,R,0.)*lacquer;
-    }else if(kind==3)outgoingLight+=seen(at,R,roughnessFactor*6.5)*mix(diffuseColor.rgb,vec3(1.),pow(slant,5.)*.8)*(.25+.75*metalnessFactor);
+    }else if(kind==3||kind==7)outgoingLight+=seen(at,R,roughnessFactor*6.5)*mix(diffuseColor.rgb,vec3(1.),pow(slant,5.)*.8)*(.25+.75*metalnessFactor);
     else outgoingLight+=seen(at,R,0.)*(.05+.95*pow(slant,4.8));
-    if(kind==4)outgoingLight+=vec3(1.,.93,.82)*vTrim.w*(.12+vSignal.y*2.6);
-    else if(kind==5)outgoingLight+=vec3(1.,.035,.008)*vTrim.w*(.1+vSignal.y*.9+vSignal.x*3.);
+    bool blink=kind>6&&vSignal.z>.01;
+    if(blink)outgoingLight+=vec3(1.,.3,.012)*3.6;
+    else if(kind==4||kind==8)outgoingLight+=vec3(1.,.93,.82)*vTrim.w*(.12+vSignal.y*2.6);
+    else if(kind==5||kind==9)outgoingLight+=vec3(1.,.035,.008)*vTrim.w*(.1+vSignal.y*.9+vSignal.x*3.);
     else if(kind==6)outgoingLight+=vec3(1.,.32,.01)*vTrim.w*(.04+vSignal.z*3.4);
    }
    #include <opaque_fragment>

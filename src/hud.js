@@ -17,7 +17,7 @@ const html=`<div id="racebox" hidden><div id="place" class="num"></div><dl><div 
 <div id="ridgeNav" hidden><canvas id="navigator" width="300" height="152" aria-label="Local trail map"></canvas><div id="terrain"></div></div>
 <div id="sink" role="status" hidden>Sinking<i></i></div><button id="recovery" hidden>Recover +5s</button><button id="prompt" hidden></button>
 <canvas id="mini" width="480" height="480" aria-label="Mini-map. Click to change zoom"></canvas><button id="dest" hidden></button>
-<div id="lamps"><span data-lamp="hand">Handbrake</span><span data-lamp="tc">Traction</span><span data-lamp="aux">Roof lights</span></div>
+<div id="lamps"><span data-lamp="hand">Handbrake</span><span data-lamp="tc">Traction</span><span data-lamp="high">High beam</span></div>
 <div id="gauge"><svg viewBox="0 0 250 226" aria-hidden="true"><path id="tachBack"/><path id="tachRed"/><path id="tach"/><g id="ticks"></g></svg><div class="read"><b id="digits" class="num">0</b><small id="unit">km/h</small></div><b id="gear">N</b></div>
 <div id="rewind" hidden><b class="big">${symbol('M11 5v14L2 12zM21 5v14l-9-7z')}Rewind</b></div>`
 const CX=125,CY=122,R=104,FROM=-128,SWEEP=256
@@ -38,13 +38,13 @@ export class Hud{
   let s='';for(let r=0;r<=this.top;r+=500){const a=turn(r),big=r%1000===0,p=at(big?82:0,a).split(' ');s+=`<path d="M${at(R-9,a)}L${at(R-(big?17:13),a)}" stroke="${r>=c.redline*.955?'#ff7a55':'#ffffffb5'}" stroke-width="${big?2.4:1.2}"/>`;if(big)s+=`<text x="${p[0]}" y="${+p[1]+3.5}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#c9d3d9" font-family="Text,Arial">${r/1000}</text>`}
   this.$('#ticks').innerHTML=s
  }
- drive(m,speed,{hand=false,aux=0}={}){
+ drive(m,speed,{hand=false,high=false}={}){
   const d=m.drive,v=speed*3.6,rev=min(d.rpm,this.top),hot=d.rpm>this.redline*.955
   this.text('#digits',String(round(this.miles?v*.621371:v)));this.text('#gear',d.gear<0?'R':speed<.4&&!m.throttle?'N':m.spec.electric?'D':String(d.gear))
   const a=round((FROM+SWEEP*max(.004,rev/this.top))*2)/2
   if(this.last.rev!==a||this.last.hot!==hot){this.last.rev=a;this.last.hot=hot;const t=this.$('#tach');t.setAttribute('d',arc(R,FROM,a));t.style.stroke=hot?'#ff5427':'#f2f5f6';this.$('#gauge').classList.toggle('red',hot)}
   const lamp=(k,on)=>{if(this.last[k]!==on){this.last[k]=on;this.$('[data-lamp='+k+']').classList.toggle('on',on)}}
-  lamp('hand',!!hand);lamp('tc',m.ground&&m.sliding>.12&&speed>1);lamp('aux',aux===1)
+  lamp('hand',!!hand);lamp('tc',m.ground&&m.sliding>.12&&speed>1);lamp('high',high)
  }
  // Position, lap, gate and the drivers around the player.
  race(r){

@@ -1,6 +1,6 @@
 // The Mac app: shows the built game from its own files, full screen and without the internet.
 const {app,BrowserWindow,Menu,protocol,session,shell,powerSaveBlocker}=require('electron')
-const {readFile}=require('node:fs/promises'),{existsSync}=require('node:fs'),path=require('node:path')
+const {readFile}=require('node:fs/promises'),{existsSync,createReadStream}=require('node:fs'),{Readable}=require('node:stream'),path=require('node:path')
 const packed=path.join(process.resourcesPath,'game'),root=existsSync(packed)?packed:path.join(__dirname,'..','dist')
 const types={'.html':'text/html; charset=utf-8','.webp':'image/webp','.car':'application/octet-stream','.json':'application/json','.js':'text/javascript','.wasm':'application/wasm'}
 const HOME='game://drive/index.html'+(process.env.DRIVE_OPTIONS?'?'+process.env.DRIVE_OPTIONS:'')
@@ -23,6 +23,8 @@ app.whenReady().then(()=>{
  protocol.handle('game',async req=>{
   const file=path.normalize(path.join(root,decodeURIComponent(new URL(req.url).pathname)))
   if(!file.startsWith(root+path.sep))return new Response('',{status:403})
+  // Some surfaces are hundreds of megabytes: hand them over piece by piece.
+  if(file.endsWith('.astc'))return existsSync(file)?new Response(Readable.toWeb(createReadStream(file,{highWaterMark:1<<22})),{headers:{'content-type':'application/octet-stream'}}):new Response('',{status:404})
   try{return new Response(await readFile(file),{headers:{'content-type':types[path.extname(file)]||'application/octet-stream'}})}catch{return new Response('',{status:404})}
  })
  // Nothing in the game needs the internet, a camera or a microphone.

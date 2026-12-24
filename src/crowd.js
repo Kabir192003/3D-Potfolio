@@ -6,6 +6,7 @@ import {everyday,stuff} from './materials.js'
 import {unpack} from './bodies.js'
 import {cars} from './cars.js'
 import {sight} from './detail.js'
+import {units,parted} from './lamps.js'
 
 const REST=.8,CLOSE=78,REACH=430,{hypot,max,min,PI}=Math
 // Colours that these cars are really sold in: whites, blacks and greys first, as on any road.
@@ -30,7 +31,8 @@ const finish=(name,look)=>({
  chrome:[0xd4d8da,.86,.06,stuff.metal],satin:[look.satin??0x3c3f43,.86,.42,stuff.metal],glass:[look.glass??0x0a1013,0,.06,stuff.glass],
  matte:[null,0,.78,stuff.plain],grille:[0x141517,.35,.5,stuff.plain],taillens:[0x7c0508,0,.1,stuff.tail,.22],lamp:[0xc9ced2,0,.12,stuff.head,1],
  carbon:[0x1b1d20,.52,.4,stuff.paint],red:[0x8a0a08,0,.14,stuff.tail,1],amber:[0xc4560a,0,.2,stuff.amber,1],whip:[0x17181a,0,.6,stuff.plain],
- 'wheel.tyre':[0x101113,0,.9,stuff.plain],'wheel.rim':[look.rim??0xb9bdc1,.86,look.shine??.24,stuff.metal],'wheel.dark':[0x2a2c2f,.86,.3,stuff.metal],
+ turn:[0xd4d8da,.86,.1,stuff.turn],lampTurn:[0xc9ced2,0,.12,stuff.headTurn,1],redTurn:[0x8a0a08,0,.14,stuff.tailTurn,1],
+ 'wheel.tyre':[0x101113,0,.9,stuff.plain],'wheel.rim':[look.rim??0xb9bdc1,.74,.42,stuff.paint],'wheel.dark':[0x1b1c1e,.86,.58,stuff.metal],
  'wheel.bright':[0xd4d8da,.86,.12,stuff.metal],'wheel.disc':[0x7d8084,.86,.36,stuff.metal],'wheel.caliper':[look.caliper??0xb01218,.3,.4,stuff.paint]
 })[name]
 const hue=new T.Color()
@@ -46,7 +48,7 @@ function join(list,look){
     const j=n+i;pos[j*3]=p.getX(i)+x;pos[j*3+1]=p.getY(i)+y;pos[j*3+2]=p.getZ(i)*s+z
     nor[j*4]=q.getX(i)*127;nor[j*4+1]=q.getY(i)*127;nor[j*4+2]=q.getZ(i)*127*s
     tone[j*4]=255*Math.sqrt(col?col.getX(i):hue.r);tone[j*4+1]=255*Math.sqrt(col?col.getY(i):hue.g);tone[j*4+2]=255*Math.sqrt(col?col.getZ(i):hue.b);tone[j*4+3]=255*own
-    trim[j*4]=255*metal;trim[j*4+1]=255*rough;trim[j*4+2]=255*kind/8;trim[j*4+3]=255*lamp
+    trim[j*4]=255*metal;trim[j*4+1]=255*rough;trim[j*4+2]=255*kind/16;trim[j*4+3]=255*lamp
    }
    // A mirrored copy runs the other way round.
    const a=geo.index.array;for(let i=0;i<a.length;i+=3){ix[k++]=n+a[i];ix[k++]=n+a[i+(flip?2:1)];ix[k++]=n+a[i+(flip?1:2)]}
@@ -66,8 +68,8 @@ function instances(geo,n){
 const fetched=async f=>{const r=await fetch('cars/'+f+'.car?'+__BUILD__);if(!r.ok)throw Error('No body at '+f+': '+r.status);return unpack(await r.arrayBuffer())}
 // Lamps, shadows and the light on the road are flat cards that all cars share.
 const card=(w,h)=>{const g=new T.PlaneGeometry(w,h);g.rotateX(-PI/2);return g}
-function lights(n,geo,vertex,fragment,options){
- const m=new T.InstancedMesh(geo,new T.ShaderMaterial({vertexShader:`varying vec2 at;varying vec3 tint;void main(){at=uv*2.-1.;tint=instanceColor;${vertex}}`,fragmentShader:`varying vec2 at;varying vec3 tint;void main(){${fragment}}`,transparent:true,depthWrite:false,...options}),n)
+function lights(n,geo,vertex,fragment,options,more=''){
+ const m=new T.InstancedMesh(geo,new T.ShaderMaterial({vertexShader:`${more}varying vec2 at;varying vec3 tint;void main(){at=uv*2.-1.;tint=instanceColor;${vertex}}`,fragmentShader:`${more}varying vec2 at;varying vec3 tint;void main(){${fragment}}`,transparent:true,depthWrite:false,...options}),n)
  m.setColorAt(0,hue.set(0xffffff));m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.instanceColor.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;m.userData.unfaded=true;m.count=0;m.visible=false;scene.add(m);return m
 }
 const mx=new T.Matrix4(),part=new T.Matrix4(),turnm=new T.Matrix4(),spot=new T.Vector3(),one=new T.Vector3(1,1,1),up=new T.Vector3(),e=new T.Euler(0,0,0,'YXZ'),view=new T.Matrix4(),cone=new T.Frustum(),ball=new T.Sphere(),flat=new T.Quaternion(),lamp=new T.Vector3()
@@ -77,10 +79,12 @@ export class Crowd{
  async load(ids=kinds.map(k=>k.id)){
   this.halo??=lights(360,new T.PlaneGeometry(1,1),`
    vec4 p=viewMatrix*modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
-   // Lamps shine to the front: the halo fades as they turn away. Very close it would only blind.
-   float aim=dot(normalize((viewMatrix*modelMatrix*instanceMatrix*vec4(1.,0.,0.,0.)).xyz),normalize(-p.xyz)),size=length(instanceMatrix[1].xyz);
-   tint*=smoothstep(.0,.75,aim);p.xy+=position.xy*size*smoothstep(1.,7.,-p.z)*(1.+min(1.6,-p.z*.012));p.z+=.25;gl_Position=projectionMatrix*p;`,
-   `float d=length(at),k=max(0.,1.-d);gl_FragColor=vec4(tint*(k*k*k*.3+pow(k,14.)*2.2),1.);`,{blending:T.AdditiveBlending})
+   // Lamps shine one way: the haze fades as they turn away. Close by it hugs the outline of the unit; far off, where
+   // the unit is smaller than a pixel, it grows into a point of light.
+   float aim=dot(normalize((viewMatrix*modelMatrix*instanceMatrix*vec4(1.,0.,0.,0.)).xyz),normalize(-p.xyz)),far=-p.z;
+   edge=.07+far*.0062;box=vec2(length(instanceMatrix[2].xyz)*max(.25,aim),length(instanceMatrix[1].xyz));at=position.xy*2.*(box+edge);
+   away=smoothstep(22.,90.,far);tint*=smoothstep(.05,.7,aim)*smoothstep(1.,4.,far)*away;p.xy+=at;p.z+=.12;gl_Position=projectionMatrix*p;`,
+   `float d=max(0.,1.-length(max(abs(at)-box,0.))/edge),c=max(0.,1.-length(at)/(edge+box.y));gl_FragColor=vec4(tint*(d*d*d*.4+pow(c,9.)*2.2*away),1.);`,{blending:T.AdditiveBlending},'varying vec2 box;varying float edge,away;')
   this.pool??=lights(120,card(1,1),'gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.);',
    `float u=at.x*.5+.5,side=abs(at.y),two=exp(-pow((side-.30*(1.-u*.35))/(.2+.34*u),2.)*1.6);gl_FragColor=vec4(tint*two*smoothstep(0.,.13,u)*pow(1.-u,1.7)*smoothstep(1.,.72,side),1.);`,{blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})
   this.shade??=lights(240,card(1,1),'gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.);',
@@ -89,10 +93,14 @@ export class Crowd{
    if(this.models.has(id))return;this.models.set(id,null)
    try{
     const [mid,far]=await Promise.all([fetched('mid/'+id),fetched('far/'+id)]),c=cars[id]||kindOf.get(id),look=c.body||{},x=c.base/2,y=-REST+c.tyre,z=c.track/2
-    const bodyOf=d=>Object.entries(d.parts).filter(([n])=>!n.startsWith('wheel.')&&n!=='lens').map(([name,geo])=>({name,geo,at:[[0,0,0]]}))
+    const blinks=units[id]?.turn||[],bodyOf=d=>Object.entries(d.parts).filter(([n])=>!n.startsWith('wheel.')).flatMap(([name,geo])=>{
+     // The pieces that blink are a material of their own.
+     const own=blinks.filter(b=>b[0]===name),[on,rest]=own.length?parted(geo,own):[null,geo]
+     return [on&&{name:{lamp:'lampTurn',red:'redTurn'}[name]||'turn',geo:on,at:[[0,0,0]]},rest&&name!=='lens'&&{name,geo:rest,at:[[0,0,0]]}].filter(Boolean)
+    })
     const wheelOf=(d,at)=>Object.entries(d.parts).filter(([n])=>n.startsWith('wheel.')).map(([name,geo])=>({name,geo,at}))
     const corner=[[x,y,z],[-x,y,z],[x,y,-z,true],[-x,y,-z,true]],box=new T.Box3();for(const {geo} of bodyOf(mid))box.union(geo.boundingBox)
-    const lampAt=(name,front)=>{const g=mid.parts[name];if(!g)return null;const b=new T.Box3(),p=g.attributes.position;for(let i=0;i<p.count;i++){spot.fromBufferAttribute(p,i);if(spot.x>0===front&&spot.z>box.max.z*.42&&(front||spot.y>-.3))b.expandByPoint(spot)}return b.isEmpty()?null:b.getCenter(new T.Vector3())}
+    const lampAt=(name,front)=>{const g=mid.parts[name];if(!g)return null;const b=new T.Box3(),p=g.attributes.position;for(let i=0;i<p.count;i++){spot.fromBufferAttribute(p,i);if(spot.x>0===front&&spot.z>box.max.z*.42&&(front||spot.y>-.3))b.expandByPoint(spot)}return b.isEmpty()?null:Object.assign(b.getCenter(new T.Vector3()),{half:[(b.max.y-b.min.y)/2,(b.max.z-b.min.z)/2]})}
     this.models.set(id,{id,c,x,y,z,box,long:box.max.x-box.min.x,wide:box.max.z-box.min.z,mid:instances(join(bodyOf(mid),look),40),far:instances(join([...bodyOf(far),...wheelOf(far,corner)],look),120),
      right:instances(join(wheelOf(mid,[[0,0,0]]),look),80),left:instances(join(wheelOf(mid,[[0,0,0,true]]),look),80),
      head:lampAt('lamp',true)||new T.Vector3(box.max.x-.12,-.05,box.max.z*.72),tail:lampAt('red',false)||new T.Vector3(box.min.x+.05,.05,box.max.z*.8)})
@@ -128,12 +136,11 @@ export class Crowd{
    if(state.floor===undefined)spot.set(x,y,z).addScaledVector(up,.045);else spot.set(x,state.floor+.06,z)
    part.compose(spot,q,lamp.set(m.long+.75,1,m.wide+.8));this.write(this.shade,part,0)
   }
-  const far=d>CLOSE*sight.k?1.35:1
   if(lit>.12)for(const s of [1,-1]){
-   part.copy(mx).setPosition(lamp.set(m.head.x+.05,m.head.y,s*m.head.z).applyMatrix4(mx));part.scale(spot.setScalar(1.15*far));this.write(this.halo,part,hue.setRGB(1,.9,.74).multiplyScalar(1.5*lit))
+   part.copy(mx).setPosition(lamp.set(m.head.x+.05,m.head.y,s*m.head.z).applyMatrix4(mx));part.scale(spot.set(1,...(m.head.half||[.06,.12])));this.write(this.halo,part,hue.setRGB(1,.9,.74).multiplyScalar(1.5*lit))
   }
   if(lit>.12||brake)for(const s of [1,-1]){
-   part.makeRotationY(PI).premultiply(mx).setPosition(lamp.set(m.tail.x-.05,m.tail.y,s*m.tail.z).applyMatrix4(mx));part.scale(spot.setScalar((brake?.95:.7)*far));this.write(this.halo,part,hue.setRGB(1,.05,.01).multiplyScalar(brake?1.5:.7*lit))
+   part.makeRotationY(PI).premultiply(mx).setPosition(lamp.set(m.tail.x-.05,m.tail.y,s*m.tail.z).applyMatrix4(mx));part.scale(spot.set(1,...(m.tail.half||[.05,.12])));this.write(this.halo,part,hue.setRGB(1,.05,.01).multiplyScalar(brake?1.5:.7*lit))
   }
   if(lit>.12&&d<200){part.copy(mx).setPosition(lamp.set(m.head.x+8.2,.05-REST,0).applyMatrix4(mx));part.scale(spot.set(17,1,8));this.write(this.pool,part,hue.setRGB(1,.88,.7).multiplyScalar(.13*lit))}
  }

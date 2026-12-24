@@ -1,7 +1,9 @@
 // Car bodies converted from openly licensed models by tools/cars/convert.py.
 // Each file is unpacked the first time its car is driven.
 import * as T from 'three'
-import {basic,glow,group,label} from './art.js'
+import {basic,group,label} from './art.js'
+import {moulded} from './tyres.js'
+import {units,reaching,parted,lit} from './lamps.js'
 import {vehicleFinish} from './materials.js'
 import {cars} from './cars.js'
 import {size,gauge} from './motor.js'
@@ -9,7 +11,7 @@ import {V,max} from './land.js'
 // Bodies are separate files beside the page, fetched when a car is first needed.
 // Most cars have two: a full one with all the detail of the model for the car you drive, and a light one for
 // rivals, shadows and slow computers.
-const REST=.8,fetched=async(id,lite)=>{const r=await fetch('cars/'+(lite?'lite/':'')+id+'.car?'+__BUILD__);if(!r.ok)throw Error('No body for '+id+': '+r.status);return r.arrayBuffer()}
+const REST=.8,fetched=async(id,lite)=>{const r=await fetch('cars/'+(lite?lite===true?'lite/':lite+'/':'')+id+'.car?'+__BUILD__);if(!r.ok)throw Error('No body for '+id+': '+r.status);return r.arrayBuffer()}
 const lites=new Set(typeof __LITES__==='undefined'?[]:__LITES__)
 export const bodied=new Set(typeof __BODIES__==='undefined'?[]:__BODIES__)
 
@@ -145,10 +147,10 @@ function treadOf(kind){
  const map=new T.DataTexture(data,W,H);map.wrapS=T.RepeatWrapping;map.repeat.set(12,1);map.colorSpace=T.SRGBColorSpace;map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;map.generateMipmaps=true;map.anisotropy=8;map.needsUpdate=true
  return treads[kind]=map
 }
-const midpoint=(geo,side,pick)=>{ // middle of the pieces on one side of the car
+const spread=(geo,side,pick)=>{ // box round the pieces on one side of the car
  const p=geo.attributes.position,box=new T.Box3(),v=new T.Vector3()
  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);if(v.z*side>0&&(!pick||pick(v)))box.expandByPoint(v)}
- return box.isEmpty()?null:box.getCenter(new T.Vector3())
+ return box.isEmpty()?null:box
 }
 const half=(geo,keep)=>{ // the triangles whose corners all pass the test
  const p=geo.attributes.position,ix=geo.index.array,out=[],v=new T.Vector3()
@@ -162,8 +164,10 @@ function build(id,{parts,plates,turned,slim},rig,caster){
  const c=cars[id],look=c.body||{},root=new T.Group(),body=group(root)
  const mudColour=new T.Color(0x925332),uniforms={mudAmount:{value:0},mudColour:{value:mudColour},mudLine:{value:look.mudLine??.12}}
  const mud={visible:false,material:{color:mudColour,get opacity(){return uniforms.mudAmount.value},set opacity(v){uniforms.mudAmount.value=v}}}
- const paint=soiled(vehicleFinish(c.paint??0xe43415,'paint'),{uniforms},'paint'),drivingLights=basic(0xffefd7),rearLights=basic(0xff3514)
+ const paint=soiled(vehicleFinish(c.paint??0xe43415,'paint'),{uniforms},'paint'),drivingLights=basic(0xffefd7),beamLights=basic(0xffefd7),rearLights=basic(0xff3514)
  const steel=(color,rough=.3)=>{const m=vehicleFinish(color,'steel');m.roughness=rough;return m}
+ // Alloy wheels are silver paint under lacquer: flakes that shine softly, not a mirror like chrome.
+ const alloy=color=>{const m=vehicleFinish(color,'paint');m.metalness=.74;m.roughness=.46;const l=m.color.r>.12&&m.userData.look;if(l){l.gloss.value=.35;l.spread.value=5.1;l.haze.value=2.9;m.clearcoatRoughness=.3;m.clearcoat=.5}return m}
  const finishes={
   paint,roof:soiled(vehicleFinish(look.roof??c.paint??0xe43415,'paint'),{uniforms},'paint'),gloss:vehicleFinish(0x0b0c0e,'paint'),
   chrome:steel(0xd4d8da,.06),satin:steel(look.satin??0x3c3f43,.42),glass:vehicleFinish(look.glass??0x0c1418,'tint'),lens:vehicleFinish(0x1a1e21,'lens'),
@@ -171,32 +175,31 @@ function build(id,{parts,plates,turned,slim},rig,caster){
   taillens:vehicleFinish(0x8c0508,'taillens'),lamp:drivingLights,red:rearLights,amber:new T.MeshStandardMaterial({color:0xd8650c,roughness:.25,emissive:0x3a1400})
  }
  for(const m of Object.values(finishes))if(m)m.side=T.DoubleSide
- const lights=[],signals=[],reverse=[],flash=basic(0xffb000),put=(g,geo,mat)=>{
+ const lights=[],beam=[],signals=[],reverse=[],put=(g,geo,mat)=>{
   const m=new T.Mesh(geo,mat);m.castShadow=mat===silhouette||!caster&&!mat.isMeshBasicMaterial&&!mat.transparent;m.receiveShadow=!mat.isMeshBasicMaterial
   // Glass is drawn after the sea, so water shows through the windows, and before smoke and spray.
   if(mat.transparent)m.renderOrder=2
   g.add(m);return m
  }
- for(const [name,geo] of Object.entries(parts))if(finishes[name])put(body,geo,finishes[name])
+ const eyes=(units[id]?.beam||[]).filter(b=>b[0]==='lamp')
+ for(const [name,geo] of Object.entries(parts))if(finishes[name]){
+  const [own,rest]=name==='lamp'&&eyes.length?parted(geo,eyes,.004):[null,geo]
+  if(own)put(body,own,beamLights);if(rest)put(body,rest,finishes[name])
+ }
  for(const [name,geo] of Object.entries(caster||{}))if(finishes[name]&&!finishes[name].transparent&&!finishes[name].isMeshBasicMaterial)put(body,geo,silhouette)
  const box=new T.Box3();for(const [n,g] of Object.entries(parts))if(!n.startsWith('wheel.')&&n!=='whip')box.union(g.boundingBox)
- // Beams, glows and indicators sit on the model's own lamps.
- const front=v=>v.x>0,rear=v=>v.x<0
- const head=look.head||(parts.lamp?midpoint(parts.lamp,1,front):null)?.toArray()||[box.max.x-.1,-.1,box.max.z*.7]
- const tail=look.tail||(parts.red?midpoint(parts.red,1,v=>v.x<0&&v.y>-.25&&v.z>box.max.z*.45):null)?.toArray()||[box.min.x,-.05,box.max.z*.7]
+ // Every lamp shines from the model's own unit: its pieces light up and the bloom of the picture follows their
+ // outline.
+ const front=v=>v.x>0,rear=v=>v.x<0,middle=b=>b?.getCenter(new T.Vector3()).toArray()
+ const headBox=parts.lamp&&spread(parts.lamp,1,front),tailBox=parts.red&&spread(parts.red,1,v=>v.x<0&&v.y>-.25&&v.z>box.max.z*.45)
+ const head=look.head||middle(headBox)||[box.max.x-.1,-.1,box.max.z*.7],tail=look.tail||middle(tailBox)||[box.min.x,-.05,box.max.z*.7]
+ const amber=new T.Color(1,.3,.012).multiplyScalar(5),white=new T.Color(.95,.98,1).multiplyScalar(3.6),{turn=[],reverse:back=[],beam:ahead=[]}=units[id]||{}
+ const shine=(geo,colour,b)=>{const m=put(body,geo,lit(colour,b));m.castShadow=m.receiveShadow=m.visible=false;m.renderOrder=1;return m}
  for(const s of [-1,1]){
-  lights.push(glow(body,tail[0]-.12,tail[1],s*tail[2],look.halo??.95,0xff1700))
-  reverse.push(glow(body,tail[0]-.1,tail[1]-.14,s*(tail[2]-.06),.42,0xf4f8ff))
-  for(const pick of [front,rear]){
-   const at=parts.amber&&midpoint(parts.amber,s,pick)
-   if(at){
-    const lit=put(body,half(parts.amber,v=>v.z*s>0&&pick(v)),flash);lit.renderOrder=1
-    flash.polygonOffset=true;flash.polygonOffsetFactor=-2;flash.polygonOffsetUnits=-2
-    signals.push({s,indicator:lit})
-   }
-   const [x,y,z]=at?at.toArray():pick===front?head:tail
-   signals.push({s,indicator:glow(body,x+(pick===front?.08:-.08),y,s*Math.abs(z),.62,0xff8a02)})
-  }
+  for(const b of ahead){const g=b[0]!=='lamp'&&parts[b[0]]&&reaching(parts[b[0]],b,s);if(g)beam.push(shine(g,white,b))}
+  for(const b of back){const g=parts[b[0]]&&reaching(parts[b[0]],b,s);if(g)reverse.push(shine(g,white,b))}
+  for(const b of turn){const g=parts[b[0]]&&reaching(parts[b[0]],b,s);if(g)signals.push({s,indicator:shine(g,amber,b)})}
+  if(parts.amber)signals.push({s,indicator:shine(half(parts.amber,v=>v.z*s>0),amber,[0,-9,9,-9,9,0,9])})
  }
  // Number plates.
  for(const [x,y,w,h,tilt,face] of look.plates||plates||[]){
@@ -211,14 +214,17 @@ function build(id,{parts,plates,turned,slim},rig,caster){
   const lean=group(whip);lean.rotation.z=-.13;lean.add(m)
  }
  // One modelled wheel, turned round for the left side. The caliper steers but does not spin.
- const wheelMats={'wheel.tyre':turned?new T.MeshStandardMaterial({map:treadOf(look.tread||'road'),bumpMap:treadOf(look.tread||'road'),bumpScale:7,roughness:.84}):rubber(),'wheel.rim':steel(look.rim??0xb9bdc1,look.shine??.24),'wheel.dark':steel(0x2a2c2f),'wheel.bright':steel(0xd4d8da,.12),'wheel.disc':steel(0x7d8084,.36),'wheel.caliper':vehicleFinish(look.caliper??0xb01218,'paint')}
- for(const m of Object.values(wheelMats)){m.side=T.DoubleSide;shielded(m)}
+ const wheelMats={'wheel.tyre':turned?new T.MeshStandardMaterial({map:treadOf(look.tread||'road'),bumpMap:treadOf(look.tread||'road'),bumpScale:7,roughness:.84}):rubber(),'wheel.rim':alloy(look.rim??0xb9bdc1),'wheel.dark':steel(0x1b1c1e,.58),'wheel.bright':steel(0xd4d8da,.12),'wheel.disc':steel(0x7d8084,.36),'wheel.caliper':vehicleFinish(look.caliper??0xb01218,'paint')}
+ // The car you drive has moulded tyres; the light bodies keep the smooth ones with a picture on them.
+ const tyre=turned&&caster&&moulded(parts['wheel.tyre'],look.tread||'road',!!globalThis.driveApp)
+ if(tyre){parts['wheel.tread']=tyre.tread;[parts['wheel.right'],parts['wheel.left']]=tyre.walls}
+ for(const m of [...Object.values(wheelMats),...tyre?[tyre.wall,...tyre.face.shielded?[]:[tyre.face]]:[]]){m.shielded=true;m.side=T.DoubleSide;shielded(m)}
  const wheels=[],hubs=[]
  for(const [i,[x,z]] of [[-1,-1],[1,-1],[-1,1],[1,1]].entries()){
   // Smaller front wheels hang lower by as much as they are smaller, so they still touch the road.
   const own=x>0?look.front??1:1,seat=own===1?root:group(root,0,-(1-own)*c.tyre,0)
   const wheel=group(seat,x*c.base/2,-REST+c.tyre,z*c.track/2),hub=group(seat,wheel.position.x,wheel.position.y,wheel.position.z)
-  for(const [name,mat,geo] of [...Object.entries(wheelMats).map(([n,m])=>[n,m,parts[n]]),...Object.keys(caster?wheelMats:{}).map(n=>[n,silhouette,caster[n]])]){
+  for(const [name,mat,geo] of [...Object.entries(wheelMats).flatMap(([n,m])=>tyre&&n==='wheel.tyre'?[[n,tyre.face,tyre.tread],[n,tyre.wall,tyre.walls[z>0?0:1]]]:[[n,m,parts[n]]]),...Object.keys(caster?wheelMats:{}).map(n=>[n,silhouette,caster[n]])]){
    if(!geo)continue
    const m=put(name==='wheel.caliper'?hub:wheel,geo,mat)
    m.scale.x=m.scale.y=own;if(z<0)m.scale.z=-1
@@ -230,25 +236,30 @@ function build(id,{parts,plates,turned,slim},rig,caster){
  }
  const [long,wide]=c.size,ratio=c.tyre/.457
  const pipes=(look.pipes||[[box.min.x,-.42,.4]]).flatMap(p=>[-1,1].map(s=>[p[0],p[1],s*p[2]])).slice(0,2)
- return {chassis:root,body,wheels,hubs,lights,signals,aux:{lens:basic(0xffcc66)},
+ return {chassis:root,body,wheels,hubs,lights,signals,
   // The red light hangs behind the bumper: nothing blocks it, so any closer it would shine on the tyres.
-  layout:{size:1,seat:0,gauge:1,tyre:c.tyre,top:-REST+c.tyre+c.travel[0]+.02,head,tail:[Math.min(tail[0],box.min.x)-.42,tail[1],tail[2]*.85],aux:null,pipes,flame:look.flame??.55,
+  layout:{size:1,seat:0,gauge:1,tyre:c.tyre,top:-REST+c.tyre+c.travel[0]+.02,head,tail:[Math.min(tail[0],box.min.x)-.42,tail[1],tail[2]*.85],pipes,flame:look.flame??.55,
    shade:[long/4.8*size,wide/2.12*gauge],patch:[size*ratio,gauge*ratio]},
   skin:{paint,roof:parts.roof&&finishes.roof,chrome:parts.chrome&&finishes.chrome,rim:parts['wheel.rim']&&wheelMats['wheel.rim'],caliper:parts['wheel.caliper']&&wheelMats['wheel.caliper'],glass:finishes.glass},
-  extras:{paint,roof:parts.roof&&finishes.roof,whip,struts:[],reverse,mud,footprints:rig.extras.footprints,drivingLights,rearLights}}
+  extras:{paint,roof:parts.roof&&finishes.roof,whip,struts:[],reverse,mud,footprints:rig.extras.footprints,drivingLights,beamLights,beam,rearLights}}
 }
 
 // Everything the car can wear. The Highland's own body is always there, the
 // others are unpacked on demand and kept.
 export class Wardrobe{
  constructor(rig){
-  const {chassis,body,wheels,lights,signals,layout,aux,extras,skin}=rig
-  this.full=true;this.rig=rig;this.looks=new Map([['highland',Promise.resolve({chassis,body,wheels,hubs:null,lights,signals,layout,aux,extras,skin})]]);this.on='highland'
+  const {chassis,body,wheels,lights,signals,layout,extras,skin}=rig
+  this.full=true;this.rig=rig;this.looks=new Map([['highland',Promise.resolve({chassis,body,wheels,hubs:null,lights,signals,layout,extras,skin})]]);this.on='highland'
  }
  load(id,lite=false){
   lite&&=lites.has(id);const key=id+(lite?' lite':'')
   if(!this.looks.has(key))this.looks.set(key,Promise.all([fetched(id,lite).then(unpack),!lite&&lites.has(id)?this.load(id,true):null]).then(([data,light])=>({...build(id,data,this.rig,light?.data.parts),data})))
   return this.looks.get(key)
+ }
+ // The body a rival wears close by; the Mac app has a finer one for this.
+ async rival(id){
+  if(globalThis.driveApp&&lites.has(id))try{return build(id,await unpack(await fetched(id,'near')),this.rig)}catch(e){console.warn('No finer body for '+id)}
+  return this.load(id,true)
  }
  // Full bodies are large: only the last few stay in memory.
  async tidy(id){

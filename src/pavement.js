@@ -1,5 +1,6 @@
 // Lay roads directly on the terrain, so there's no offset ribbon to clip
 // through the ground (or a second collision surface at a junction).
+import {fineStacks} from './fine.js'
 import * as T from 'three'
 import {roadLines,bounds} from './land.js'
 import {PAVED} from './mainland.js'
@@ -114,8 +115,8 @@ export function bakeLanes(){
 
 const load=async src=>{const img=new Image();img.src=src;await img.decode();return img}
 export async function preparePavement(){
- const layers=await Promise.all(__ROADS__.map(load))
- Object.assign(pavement,roadScans(layers),bakeLanes(),{cityFrame:uniform(new T.Vector4(...cityFrame)),cityHalf:uniform(new T.Vector2(...cityHalf))})
+ const fine=await fineStacks('road'),roads=fine?{tarMap:uniform(fine[0]),tarNormal:uniform(fine[1])}:roadScans(await Promise.all(__ROADS__.map(load)))
+ Object.assign(pavement,roads,bakeLanes(),{cityFrame:uniform(new T.Vector4(...cityFrame)),cityHalf:uniform(new T.Vector2(...cityHalf))})
 }
 // Two stacks of road scans, one unit each: colour, and the slope of the surface with
 // its roughness. The second arrives as three grey tiles (tools/roads/pack.py).

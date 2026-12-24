@@ -73,7 +73,7 @@ To use an Xbox or PlayStation controller, focus the game and press a button. The
 | Menu | Esc | Menu / Options |
 | Map | M | View / Share |
 | Garage | G | |
-| Roof lights (on, full beam, off) | L | |
+| Lighting (DRLs only, normal beam, high beam) | L | |
 | Horn | H | LB / L1 |
 | Music | N | Press left stick |
 | Look around | Drag, scroll | Right stick |

@@ -59,14 +59,13 @@ export class Daylight {
  this.farDir=V();this.farHalf=0;this.farDue=false
  scene.add(sun,sun.target,far,far.target,this.sky,this.fill)
  this.local=Array.from({length:3},()=>{let b=new T.PointLight(0xffa12f,0,8.4,1.68);scene.add(b);return b})
- this.auxState=0
+ this.beam='normal'
  const pattern=beamPattern()
  this.projectors=[-1,1].map(side=>{
   const head=new T.SpotLight(0xfff1de,0,38,.51,.73,1.43)
   head.map=pattern
-  const halo=glow(rig.body,0,0,0,1.09,0xffebcc),aux=glow(rig.body,0,0,0,.86,0xffc071)
   const tail=new T.PointLight(0xff1d06,0,2.65,1.68)
-  return {side,head,tail,halo,aux}
+  return {side,head,tail}
  })
  this.wear(rig)
  const b=this.beacon=new T.SpotLight(0xffe8a9,0,40,.248,.91,1.18)
@@ -76,32 +75,25 @@ export class Daylight {
  }
  // Lamps, targets and lenses share the sprung body's frame. Their pitch
  // follows braking and the grade, even when the chase camera looks sideways.
- wear({body,extras,aux:roof,layout:{size:scale,head:h,tail:q,aux:a}}){
- this.lenses=extras;this.auxLens=roof.lens
- for(const {side,head,tail,halo,aux} of this.projectors){
+ wear({body,extras,layout:{head:h,tail:q}}){
+ this.lenses=extras
+ for(const {side,head,tail} of this.projectors){
   head.position.set(h[0],h[1],side*h[2])
   head.target.position.set(h[0]+16,h[1]-2.034,side*h[2]*2)
-  halo.position.set(h[0]+.025,h[1],side*h[2]);halo.scale.setScalar(1.09*size/scale)
-  aux.visible=!!a;if(a)aux.position.set(a[0],a[1],side*a[2])
   tail.position.set(q[0],q[1],side*q[2])
-  body.add(head,head.target,halo,aux,tail)
+  body.add(head,head.target,tail)
  }
  this.drop=h[1]
- this.setAux(this.auxState)
- }
- setAux(n){
- this.auxState=n
- this.auxLens.color.setHex(n===2?0x292621:0xffb661).multiplyScalar(n===1?2.12:.9)
  }
  // Studio light for the home screen, borrowed from the lighthouse.
  flatter(car,eye){
  const b=this.beacon,away=V(eye.x-car.x,0,eye.z-car.z).normalize()
  b.position.set(car.x+away.x*5.2-away.z*4.4,car.y+4.6,car.z+away.z*5.2+away.x*4.4);b.target.position.set(car.x,car.y-.1,car.z);b.distance=17;b.angle=.62;b.intensity=300*(.25+.75*this.moon)
- for(const {head,halo} of this.projectors){head.intensity*=.55;halo.material.opacity*=.6}
+ for(const {head} of this.projectors)head.intensity*=.55
  }
  // Lamps turned low indoors.
  indoors(){
- for(const {head,tail,halo,aux} of this.projectors){head.intensity=2.4;halo.material.opacity=.07;aux.material.opacity=0;tail.intensity=.25}
+ for(const {head,tail} of this.projectors){head.intensity=2.4;tail.intensity=.25}
  this.lenses.mud.material.opacity=0
  }
  step(t,follow,brake,car){
@@ -138,16 +130,16 @@ export class Daylight {
  this.fill.position.set(6,4,9)
  scene.fog.color.copy(air.mist.value)
  scene.background.copy(scene.fog.color);setFocus(car)
- const high=this.auxState===1
- const power=high?Math.max(.67,on):on
- this.lenses.drivingLights.color.set(0xfff2de).multiplyScalar(.85+power*3.1)
+ // Only the daytime lamps, dipped beams that come on with the dark, or full beams at any hour.
+ const high=this.beam==='high',power=this.beam==='drl'?0:high?Math.max(.8,on):on
+ this.lenses.drivingLights.color.set(0xfff2de).multiplyScalar(2.7+on*1.1)
+ this.lenses.beamLights?.color.set(0xfff4e4).multiplyScalar(power>.06?3+(high?3:1.6)*power:.32)
+ for(const o of this.lenses.beam||[])o.visible=power>.06
  this.lenses.rearLights.color.set(0xff1606).multiplyScalar(.91+on*1.19+(brake?1.7:0))
- for(const {head,tail,halo,aux} of this.projectors){
-  head.intensity=power*(high?127:91)
-  head.distance=high?53:37
-  head.target.position.y=this.drop-(high?1.394:2.034)
-  halo.material.opacity=.018+.32*power
-  aux.material.opacity=high?.23:this.auxState===2?0:.048*on
+ for(const {head,tail} of this.projectors){
+  head.intensity=power*(high?210:91)
+  head.distance=high?95:37
+  head.target.position.y=this.drop-(high?.75:2.034)
   tail.intensity=brake?.75:.32*on
  }
  this.tower.material.opacity=.31+on*.65

@@ -3,6 +3,7 @@
 // height, lean with roughness, and the rooms behind the windows. A surface is one layer of a stack, so
 // a material needs three texture units for all of them. tools/city makes the pictures.
 import * as T from 'three'
+import {fineStacks} from './fine.js'
 import list from '../textures/city/skins.json' with {type:'json'}
 
 const ROOMS=20,COUNT=list.length
@@ -57,19 +58,19 @@ const picture=async name=>{
 // Start fetching. Called when the first building material is made.
 export function fetchSkins(){
  if(coming||typeof window==='undefined'||typeof createImageBitmap==='undefined'||typeof __BUILD__==='undefined')return
- coming=Promise.all([...list.flatMap(s=>[picture(s.name),picture(s.name+'-d')]),...Array.from({length:ROOMS},(_,i)=>picture('rooms/'+String(i).padStart(2,'0')))])
+ coming=fineStacks('city').then(async fine=>[fine,...await Promise.all([...(fine?[]:list.flatMap(s=>[picture(s.name),picture(s.name+'-d')])),...Array.from({length:ROOMS},(_,i)=>picture('rooms/'+String(i).padStart(2,'0')))])])
  coming.catch(()=>{})
 }
 // Put the pictures into their stacks. One small draw per layer, a few per slice, behind the loading screen.
 export function prepareSkins(renderer,small=false){return done??=stack(renderer,small)}
 async function stack(renderer,small){
  if(!coming||!renderer?.isWebGLRenderer)return
- let pics;try{pics=await coming}catch(e){console.warn('City surfaces are missing:',e.message);return}
+ let pics,fine;try{[fine,...pics]=await coming}catch(e){console.warn('City surfaces are missing:',e.message);return}
  const size=small?512:1024,stackOf=(w,h,n)=>{
   const t=new T.WebGLArrayRenderTarget(w,h,n,{depthBuffer:false}),x=t.texture
   x.format=T.RGBAFormat;x.type=T.UnsignedByteType;x.wrapS=x.wrapT=T.RepeatWrapping;x.minFilter=T.LinearMipmapLinearFilter;x.magFilter=T.LinearFilter;x.anisotropy=small?4:8;x.generateMipmaps=false;return t
  }
- const colour=stackOf(size,size,COUNT),lean=stackOf(size,size,COUNT),rooms=stackOf(size,size/2,ROOMS)
+ const colour=fine?null:stackOf(size,size,COUNT),lean=fine?null:stackOf(size,size,COUNT),walls=fine?0:COUNT,rooms=stackOf(size,size/2,ROOMS)
  rooms.texture.wrapS=rooms.texture.wrapT=T.ClampToEdgeWrapping;rooms.texture.anisotropy=1
  const slot=()=>{const t=new T.Texture();t.minFilter=t.magFilter=T.LinearFilter;t.generateMipmaps=false;t.flipY=false;return t},a=slot(),b=slot()
  const mat=new T.RawShaderMaterial({glslVersion:T.GLSL3,depthTest:false,depthWrite:false,uniforms:{a:{value:a},b:{value:b},mode:{value:0}},
@@ -86,11 +87,11 @@ async function stack(renderer,small){
   renderer.setRenderTarget(target,layer);renderer.render(scene,eye);renderer.setRenderTarget(old);renderer.autoClear=clear;renderer.shadowMap.autoUpdate=shadow
  }
  const load=(t,p)=>{t.dispose();t.image=p;t.needsUpdate=true},rest=()=>new Promise(r=>setTimeout(r))
- for(let i=0;i<COUNT;i++){
+ for(let i=0;i<walls;i++){
   load(a,pics[2*i]);load(b,pics[2*i+1]);mat.uniforms.mode.value=0;shoot(colour,i,i===COUNT-1);mat.uniforms.mode.value=1;shoot(lean,i,i===COUNT-1);if(i%3===2)await rest()
  }
  mat.uniforms.mode.value=2
- for(let i=0;i<ROOMS;i++){load(a,pics[2*COUNT+i]);shoot(rooms,i,i===ROOMS-1);if(i%5===4)await rest()}
+ for(let i=0;i<ROOMS;i++){load(a,pics[2*walls+i]);shoot(rooms,i,i===ROOMS-1);if(i%5===4)await rest()}
  for(const t of [a,b])t.dispose();mat.dispose();tri.dispose();for(const p of pics)p.close();coming=null
- for(const [k,t] of [['skinColour',colour],['skinRelief',lean],['roomViews',rooms]]){skins[k].value.dispose();skins[k].value=t.texture}
+ for(const [k,t] of [['skinColour',fine?.[0]||colour.texture],['skinRelief',fine?.[1]||lean.texture],['roomViews',rooms.texture]]){skins[k].value.dispose();skins[k].value=t}
 }

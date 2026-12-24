@@ -17,13 +17,18 @@
 #   most    {finish: most triangles it may keep in the full body}
 #   inside  most triangles of cabin and underside together
 import math,json
+import os
 import numpy as np
 BLACK=(.022,.023,.026);DARK=(.05,.052,.056)
 weight={'paint':2.6,'accent':2,'roof':2,'carbon':1.5,'gloss':1.2,'chrome':1,'satin':1,'glass':1.5,'matte':1,'lens':1,'taillens':1,'lamp':.9,'red':.9,'amber':.8,'whip':1}
 
 # Most triangles of the light body, of the full one outside and inside, and of one full rim.
 SKIN,INSIDE,RIM=900000,220000,45000
-LITE={'lite':56000,'mid':15000,'far':3400}
+# WHOLE=1 keeps every triangle of the original, for the Mac app.
+WHOLE=bool(os.environ.get('WHOLE'))
+if WHOLE: SKIN=INSIDE=RIM=10**9
+# NEAR=1 makes the light body three times finer: the closest rivals wear it in the Mac app (app/cars/near).
+LITE={'lite':170000 if os.environ.get('NEAR') else 56000,'mid':15000,'far':3400}
 WHEEL={'lite':(3200,300,500,72),'mid':(1100,90,160,30),'far':(150,1,40,12)} # rim, caliper, other parts, steps round the tyre
 def run(k,plan):
     bpy=k.bpy;import mathutils;from mathutils.bvhtree import BVHTree;Vec=mathutils.Vector;bary=mathutils.geometry.barycentric_transform;lite=k.lite;level=k.level;crowd=level in ('mid','far')
@@ -178,13 +183,13 @@ def run(k,plan):
     count={g:sum(len(p) for p,_ in l) for g,l in out.items() if g[0]!='grille'};detail=getattr(plan,'detail',{})
     share={g:n**.62*weight.get(g[0],1)*detail.get(g,detail.get(g[0],1)) for g,n in count.items()};quota={}
     for inside in (False,True):
-        todo={g:v for g,v in share.items() if lite or (g[0]=='matte')==inside};left=LITE[level] if lite else getattr(plan,'inside',INSIDE) if inside else SKIN
+        todo={g:v for g,v in share.items() if lite or (g[0]=='matte')==inside};left=LITE[level] if lite else INSIDE if WHOLE else getattr(plan,'inside',INSIDE) if inside else SKIN
         if lite and inside: break
         while todo: # parts with fewer triangles than their share leave the rest to the others
             total=sum(todo.values());full=[g for g in todo if count[g]<=left*todo[g]/total]
             if not full: quota.update({g:int(left*v/total) for g,v in todo.items()});break
             for g in full: quota[g]=count[g];left-=count[g];del todo[g]
-    if not lite: quota={g:min(n,getattr(plan,'most',{}).get(g[0],n)) for g,n in quota.items()}
+    if not lite and not WHOLE: quota={g:min(n,getattr(plan,'most',{}).get(g[0],n)) for g,n in quota.items()}
     print('QUOTA',{str(g):[count[g],quota[g]] for g in quota})
     put=lambda g,P,Q,col=BLACK,U=None:k.put(g,[P,Q,np.zeros((len(P),3,2),'f4') if U is None else U,np.broadcast_to(np.array(col,'f4'),P.shape).copy()])
     for (g,col),l in sorted(out.items(),key=lambda x:str(x[0])):

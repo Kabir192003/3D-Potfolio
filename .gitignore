@@ -7,3 +7,5 @@ node_modules/
 __pycache__/
 app/out/
 app/work/
+app/surfaces/
+app/cars/

@@ -54,6 +54,7 @@ import {races,startOf} from './series.js'
 import {stunts} from './stunts.js'
 import {paintMap,nearRoad,onRoad,runUp} from './atlas.js'
 import {Quick} from './quick.js'
+import {Lighting,beams} from './beams.js'
 const $=s=>document.querySelector(s),cnv=$('#world'),panel=$('#panel'),load=$('#load')
 const hud=new Hud($('#hud')),prompt=$('#prompt'),race=$('#race')
 const {minX:X0,maxX:X1,minZ:Z0,maxZ:Z1}=bounds
@@ -237,8 +238,9 @@ async function start(){
   const metres=Math.round(info.remaining),text=dest.name+', '+(metres>=1000?(metres/1000).toFixed(1)+' km':metres+' m')+(plan.connected?'':', off-road')
   if(text!==destText){destText=text;destEl.textContent=text+'  ×'}
  }
- const AUX=['Roof lights on','Roof lights on full beam','Roof lights off']
- function cycleAux(){const n=((light.auxState||0)+1)%3;light.setAux(n);note(AUX[n])}
+ const setBeam=v=>{play.options.beam=light.beam=v;play.save()}
+ light.beam=beams.some(b=>b[0]===play.options.beam)?play.options.beam:'normal'
+ const lighting=new Lighting($('#hud'),{get:()=>light.beam,set:setBeam,click:()=>sound.move()})
 
  // ---- quick controls ----
  const daytimes=[['Cycle','auto'],['Day','day'],['Dusk','dusk'],['Night','night']],volumes=[['Off',0],['Quiet',.4],['Normal',.75],['Loud',1]]
@@ -248,7 +250,7 @@ async function start(){
   {name:'Driving line',list:()=>[['Full','full'],['Braking','braking'],['Off','off']],get:()=>play.options.line,set:v=>game.set('line',v)},
   {name:'Engine',list:()=>volumes,get:()=>volumes.reduce((a,b)=>abs(b[1]-sound.level.engine)<abs(a[1]-sound.level.engine)?b:a)[1],set:v=>{sound.level.engine=v;sound.save()}},
   {name:'Music',list:()=>[['Off',false],['On',true]],get:()=>!!music.active,set:()=>toggle()},
-  {name:'Roof lights',list:()=>[['Normal',0],['Full beam',1],['Off',2]],get:()=>light.auxState||0,set:v=>light.setAux(v)},
+  {name:'Headlamps',list:()=>beams.map(b=>[b[1],b[0]]),get:()=>light.beam,set:setBeam},
   {name:'Speed',list:()=>[['km/h',''],['mph','1']],get:()=>play.options.miles?'1':'',set:v=>game.set('miles',v)}
  ],{click:()=>sound.move()})
 
@@ -274,7 +276,7 @@ async function start(){
  const game={
   career,garage,book:play.book,trip,stunts:play.stunts,stuntList:stunts,options:play.options,bodied,sound,prize,span:()=>play.span(),
   get car(){return motor.car},get skin(){return rig.skin||{}},get race(){return play.race},get dest(){return dest},
-  bestChain:()=>play.options.chain,pad:()=>!!pad.current,unquick:()=>quick.toggle(false),view:()=>view,quality:()=>quality?(rapid?'rapid':top?'max':ultra?'ultra':'adaptive'):'low',light:()=>play.options.light,
+  bestChain:()=>play.options.chain,pad:()=>!!pad.current,unquick:()=>{quick.toggle(false);lighting.toggle(false)},view:()=>view,quality:()=>quality?(rapid?'rapid':top?'max':ultra?'ultra':'adaptive'):'low',light:()=>play.options.light,
   where(){const p=motor.body.translation();let best=stops[0].place,d=1e9;for(const [n,q] of [...places.map(p=>[p.name,p]),...stops.map(s=>[s.place,s])]){const k=hypot(q.x-p.x,q.z-p.z);if(k<d){d=k;best=n}}return best},
   scene(tab){
    if(tab!=='garage'&&room?.on){portray();room.close();rig.car.visible=true;if(tab!==null&&dirty)freshen()}
@@ -411,11 +413,11 @@ async function start(){
   if(k==='KeyM')open('map')
   if(k==='KeyG'){e.preventDefault();open('garage')}
   if(k==='KeyN')toggle()
-  if(k==='KeyL')cycleAux()
+  if(k==='KeyL'){quick.toggle(false);lighting.press()}
   if(k==='KeyH')music.horn()
   if(k==='KeyP')photo()
   if(k==='KeyF'){stats.hidden=!stats.hidden;frameCount=0;elapsed=0}
-  if(k==='Escape'){e.preventDefault();if(quick.open)quick.toggle(false);else open('home')}
+  if(k==='Escape'){e.preventDefault();if(quick.open||lighting.open){quick.toggle(false);lighting.toggle(false)}else open('home')}
  },true)
  addEventListener('keyup',e=>keys.delete(e.code))
  addEventListener('blur',clear)
@@ -593,7 +595,7 @@ async function start(){
   const speed=hypot(v.x,v.z),under=(x,z)=>groundBelow(x,z,pos.y),h=max(0,under(pos.x,pos.z))
   const nose=V(1,0,0).applyQuaternion(rig.car.quaternion),heading=Math.atan2(-nose.z,nose.x)
   play.look(pos,heading)
-  hud.drive(motor,speed,{hand:state.brake&&go&&!(event.active&&event.countdown>0),aux:light.auxState})
+  hud.drive(motor,speed,{hand:state.brake&&go&&!(event.active&&event.countdown>0),high:light.beam==='high'})
   sound.draw(motor,{muted:!go&&!alive,pack:play.loud})
   if(home){homeView(delta,pos,under);snap=true}
   else if(view===1||event.active){

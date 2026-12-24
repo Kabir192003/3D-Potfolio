@@ -9,7 +9,7 @@ import sys,os,site
 sys.path.append(site.getusersitepackages())
 import numpy as np
 from PIL import Image
-N=1024
+N=int(os.environ.get('SIZE',1024)) # tools/fine/pack.py asks for more
 here=os.path.dirname(os.path.abspath(__file__));out=os.path.join(here,'../../textures/ground')
 # layer: [scan, evenness of large patches 0..1, share of the own hue 0..1, contrast, quality of colour, of data]
 layers={
@@ -39,7 +39,8 @@ def smooth(x,a,b):x=np.clip((x-a)/(b-a),0,1);return x*x*(3-2*x)
 def raise_(p,q):
  P,Q=np.fft.rfft2(p),np.fft.rfft2(q);u,v=2j*np.pi*fx,2j*np.pi*fy;d=(np.abs(u)**2+np.abs(v)**2);d[0,0]=1
  H=(np.conj(u)*P+np.conj(v)*Q)/d;H[0,0]=0;return np.fft.irfft2(H,(N,N))
-def make(name,src):
+# Colour, and the five measurements, of one layer.
+def layer(name,src):
  scan,even,hue,contrast,qc,qd=layers[name];d=os.path.join(src,scan)
  c=shrink(linear(load(d+'/diff.jpg')));n=load(d+'/nor.jpg')*2-1;arm=shrink(load(d+'/arm.jpg'))
  nz=np.maximum(n[...,2],.16);p=shrink((-n[...,0]/nz)[...,None])[...,0];q=shrink((n[...,1]/nz)[...,None])[...,0]
@@ -47,7 +48,7 @@ def make(name,src):
  lum=c@np.array([.2126,.7152,.0722],np.float32);mask=None
  if name=='crag':
   # Rock against moss, told apart by how saturated the colour is.
-  hi=c.max(2);sat=(hi-c.min(2))/np.maximum(hi,.01);mask=blur(smooth(-blur(sat,1.2),-.80,-.60),.8)
+  hi=c.max(2);sat=(hi-c.min(2))/np.maximum(hi,.01);mask=blur(smooth(-blur(sat,1.2*N/1024),-.80,-.60),.8*N/1024)
  w=(mask if mask is not None else np.ones_like(lum));w=w/w.sum()
  # Even out broad stains, which would give the repeat away, then centre on the mean.
  broad=blur(lum,N/14);lum2=lum*(w*lum).sum()/np.maximum(.02,broad)
@@ -57,11 +58,14 @@ def make(name,src):
  col=np.clip(tone*level[...,None]*.22,0,1)
  lo,hi_=np.percentile(h,[.7,99.3]);size=(hi_-lo)/N;H=np.clip((h-lo)/(hi_-lo),0,1)
  s=1/np.sqrt(1+p*p+q*q);parts=[-p*s*.5+.5,q*s*.5+.5,H if mask is None else mask,arm[...,0],arm[...,1]]
+ return gamma(col),[np.clip(v,0,1) for v in parts],size,np.sqrt((p*p+q*q).mean())
+def make(name,src):
+ scan,*_,qc,qd=layers[name];col,parts,size,steep=layer(name,src)
  os.makedirs(out,exist_ok=True)
  a=os.path.join(out,name+'.webp');b=os.path.join(out,name+'-data.webp')
- Image.fromarray((gamma(col)*255+.5).astype(np.uint8)).save(a,'WEBP',quality=qc,method=6)
- Image.fromarray((np.clip(np.concatenate(parts),0,1)*255+.5).astype(np.uint8)).save(b,'WEBP',quality=qd,method=6)
- print(f"{name:7} {scan:18} colour {os.path.getsize(a)//1024:4} KB  data {os.path.getsize(b)//1024:4} KB  relief {size:.4f} of the width  steepness {np.sqrt((p*p+q*q).mean()):.2f}")
+ Image.fromarray((col*255+.5).astype(np.uint8)).save(a,'WEBP',quality=qc,method=6)
+ Image.fromarray((np.concatenate(parts)*255+.5).astype(np.uint8)).save(b,'WEBP',quality=qd,method=6)
+ print(f"{name:7} {scan:18} colour {os.path.getsize(a)//1024:4} KB  data {os.path.getsize(b)//1024:4} KB  relief {size:.4f} of the width  steepness {steep:.2f}")
  return os.path.getsize(a)+os.path.getsize(b)
 if __name__=='__main__':
  total=sum(make(n,sys.argv[1]) for n in (sys.argv[2:] or layers));print('total',total//1024,'KB')

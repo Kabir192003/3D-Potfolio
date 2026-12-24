@@ -318,7 +318,7 @@ export class Motor{
  const grade=V(ground(p.x-.5,p.z)-ground(p.x+.5,p.z),1,ground(p.x,p.z-.5)-ground(p.x,p.z+.5)).normalize()
  shade.quaternion.setFromUnitVectors(V(0,1,0),grade).multiply(new T.Quaternion().setFromEuler(new T.Euler(-Math.PI/2,new T.Euler().setFromQuaternion(car.quaternion,'YXZ').y,0,'YXZ')))
  shade.material.opacity=max(0,.83-max(car.position.y-h,0)*.171);shade.visible=!this.water
- for(let {s,indicator} of signals)indicator.visible=(this.stuck||this.signal===-s)&&this.phase<.335
+ for(let {s,indicator} of signals){indicator.visible=(this.stuck||this.signal===-s)&&this.phase<.335;indicator.material.userData.sweep?.(this.phase/.2)}
  lights.forEach(o=>o.visible=brake)
  const drop=i=>T.MathUtils.lerp(this.oldHeights[i],this.heights[i],alpha)
  wheels.forEach((w,i)=>{

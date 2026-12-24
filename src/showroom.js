@@ -103,9 +103,9 @@ export class Showroom{
  update(dt,spec,width,height){
   const {rig,camera}=this,rest=REST-(spec.lower||0),l=rig.layout;this.time+=dt
   rig.car.position.set(0,rest,0);rig.car.quaternion.identity()
-  for(const [i,w] of rig.wheels.entries()){const y=(-rest-l.seat)/l.size+l.tyre,turn=i%2&&(this.shot==='wheel'||this.shot==='front'||this.shot==='all')?.32:0;w.position.y=y;w.rotation.set(0,turn,0);if(rig.hubs){rig.hubs[i].position.y=y;rig.hubs[i].rotation.y=turn}}
+  for(const [i,w] of rig.wheels.entries()){const y=(-rest-l.seat)/l.size+l.tyre,turn=i%2&&this.shot==='wheel'?-.3:i%2&&(this.shot==='front'||this.shot==='all')?.32:0;w.position.y=y;w.rotation.set(0,turn,0);if(rig.hubs){rig.hubs[i].position.y=y;rig.hubs[i].rotation.y=turn}}
   for(const o of [...rig.lights,...rig.extras.flames||[]])o.visible=false;for(const o of rig.signals)o.indicator.visible=false;for(const o of rig.extras.reverse)o.visible=false
-  this.light.indoors();rig.extras.drivingLights.color.set(0xfff2de).multiplyScalar(1.7);rig.extras.rearLights.color.set(0xff1606).multiplyScalar(1.1)
+  this.light.indoors();rig.extras.drivingLights.color.set(0xfff2de).multiplyScalar(2.4);rig.extras.beamLights?.color.set(0xfff2de).multiplyScalar(.5);for(const o of rig.extras.beam||[])o.visible=false;rig.extras.rearLights.color.set(0xff1606).multiplyScalar(1.1)
   const s=shots[this.shot],[L,W]=cars[spec.id]?.size||spec.size,want=[s.at[0]*L,s.at[1],s.at[2]*W,s.d*(.62+.38*L/4.8)*this.zoom,s.a+this.turn+sin(this.time*.16)*.07,s.h+this.lift]
   this.under[0].scale.set(L*1.18,W*1.3,1);for(const [i,w] of rig.wheels.entries())this.under[i+1].position.set(w.position.x,.008,w.position.z)
   if(!this.now)this.now=[...want];else{const k=1-exp(-4.2*dt);want.forEach((v,i)=>this.now[i]+=(v-this.now[i])*k)}

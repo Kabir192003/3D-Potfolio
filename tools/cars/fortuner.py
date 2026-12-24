@@ -12,5 +12,6 @@ table={
  'plastic_egg':cream,'leather_egg':cream,'black_metallic_int':dark,'black_int':trim,'seat_leather':soft,'black_second_int':dark,'leather_123_All':trim,'Material_28':soft,
  'leather':trim,'chrome_int':'chrome','Material_20':'drop','acnt_int':dark,'seatbelt':dark,'stitch':'drop','Material_25':dark,'indicator_arrow':'drop','Material_166':'drop','Material_167':'drop',
  'material':'wheel.rim','tire':'wheel.tyre','Material_18':'wheel.tyre','obj:Object009':'wheel.caliper','obj:Object098':'wheel.caliper',
- **{'obj:Object'+n:'wheel.dark' for n in ('084','092','102','110','086','094','104','112')},**{'obj:Object'+n:'wheel.rim' for n in ('085','093','103','111','011','090','100','108')},
+ # Dark pockets behind the spokes.
+ **{'obj:Object'+n:'wheel.dark' for n in ('011','090','100','108','084','092','102','110','086','094','104','112')},**{'obj:Object'+n:'wheel.rim' for n in ('085','093','103','111')},
 }
