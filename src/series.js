@@ -1,6 +1,7 @@
 // The festival calendar: every race, where it runs and what it pays.
 import {districts,pass} from './mainland.js'
 import {roadLines,sampleLand,roadGap} from './land.js'
+import {lap,ring as hoshimi} from './circuitmap.js'
 import {metro,decks,AVENUE,STREET} from './metromap.js'
 import {route} from './nav.js'
 import {course} from './raceline.js'
@@ -52,6 +53,7 @@ export const kinds={
 }
 // laps, credits for a win, light: time of day the race starts in, field: rivals.
 export const races=[
+ {id:'ring',kind:'road',name:'Hoshimi Ring Grand Prix',place:'Hoshimi Ring',laps:3,pay:22000,make:()=>course(lap.map(p=>({x:p.x,z:p.z,y:p.y})),{closed:true,half:hoshimi.half,smooth:1})},
  {id:'rowan',kind:'road',name:'Rowan Sound Circuit',place:'Rowan Sound',laps:2,pay:9000,make:loop(0)},
  {id:'juniper',kind:'road',name:'Juniper Cape Loop',place:'Juniper Cape',laps:2,pay:9500,make:loop(2)},
  {id:'windrush',kind:'road',name:'Windrush Ring',place:'Windrush',laps:2,pay:10500,make:loop(11)},

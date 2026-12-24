@@ -8,6 +8,8 @@ import {metro,metroPoint,metroShore,lines,lots,half as halfOf,wideU,wideV,decks,
 import {metroMaterial,moduleOf,tallUV,wideUV,GLASS,PUNCHED,RIBBON,BALCONY,SHOP,CONCRETE,LOUVRE,ROOF,PAVING,ASPHALT,SIGN,SCREEN,LIGHT,PAINT,BARS,STONE,DECKROAD,LATTICE,PANE} from './metroface.js'
 import {Y,KERB,metroStats,groups,rnd,reseed,span,pick,rect,soft,grow,prism,part,put,side,onWall,batch,finish,drum,signPanel,screenWall,block,shophouse,tower,flats,kit,model,carTones,pavement,tube,useMaterial,vehicles,vehicleMesh} from './metrokit.js'
 import {buildHighway} from './highway.js'
+import {buildRaceway} from './raceway.js'
+import {avenues,ACCESS} from './circuitmap.js'
 import {quarter,moving,parked} from './districts.js'
 import {planMonorail,monorail,portals} from './monorail.js'
 export {metroStats,vehicles,vehicleMesh}
@@ -38,14 +40,22 @@ export function buildMetro(plant,reserve){
  sheet(west-edge,east+edge,north-edge,cv0);sheet(west-edge,east+edge,cv1,south+edge)
  for(let i=0;i<=COLUMNS;i++)sheet(i?lots.find(l=>l.j===4&&l.i===i-1).u1:west-edge,i<COLUMNS?lots.find(l=>l.j===4&&l.i===i).u0:east+edge,cv0,cv1)
  // Quay wall and promenade, open where the two arched bridges land.
- const gate=STREET+.45,line=(w,e,n,s,r)=>{const p=soft(w,e,n,s,r,10),i=p.findIndex((q,k)=>{const o=p[(k+1)%p.length];return abs(q[1]-n)<.01&&abs(o[1]-n)<.01&&q[0]>o[0]+50});p.splice(i+1,0,...[ARCHU+gate,ARCHU-gate,-ARCHU+gate,-ARCHU-gate].map(u=>[ox+u,n]));return p}
+ const way=ACCESS+.6,gate=STREET+.45,line=(w,e,n,s,r)=>{const p=soft(w,e,n,s,r,10),i=p.findIndex((q,k)=>{const o=p[(k+1)%p.length];return abs(q[1]-n)<.01&&abs(o[1]-n)<.01&&q[0]>o[0]+50});p.splice(i+1,0,...[ARCHU+gate,ARCHU-gate,-ARCHU+gate,-ARCHU-gate].map(u=>[ox+u,n]))
+  // The west side has no quay: the city goes on there, with two avenues through to the circuit.
+  const j=p.findIndex((q,k)=>{const o=p[(k+1)%p.length];return abs(q[0]-w)<.01&&abs(o[0]-w)<.01&&o[1]>q[1]+50});p.splice(j+1,0,...avenues.flatMap(z=>[z-way,z+way]).map(z=>[w,z]));return p}
  const outline=line(ox-W,ox+W,oc-D,oc+D,metro.corner),inner=line(ox+west-STREET,ox+east+STREET,oz+north-STREET,oz+south+STREET,26+STREET)
  const open=i=>{const a=outline[i],b=outline[(i+1)%outline.length];return abs(a[1]-b[1])<.01&&a[1]<oc&&abs(abs((a[0]+b[0])/2-ox)-ARCHU)<1}
- prism(g,0x9b978f,CONCRETE,outline,-6,Y+.1,{cap:0});prism(g,0xaaa69d,STONE,grow(outline,.12),Y+.1,Y+.62,{cap:0,skip:open})
- pavement(g,outline,inner,true,open)
+ const west_=i=>{const a=outline[i],b=outline[(i+1)%outline.length];return abs(a[0]-b[0])<.01&&a[0]<ox},through=i=>west_(i)&&avenues.some(z=>abs((outline[i][1]+outline[(i+1)%outline.length][1])/2-z)<1),free=i=>open(i)||west_(i)
+ prism(g,0x9b978f,CONCRETE,outline,-6,Y+.1,{cap:0,skip:west_});prism(g,0xaaa69d,STONE,grow(outline,.12),Y+.1,Y+.62,{cap:0,skip:free})
+ pavement(g,outline,inner,true,i=>open(i)||through(i))
+ for(const z of avenues){
+  g.quad(0xffffff,ASPHALT,[ox-W-2,Y,z+way],[ox+west-edge,Y,z+way],[ox+west-edge,Y,z-way],[ox-W-2,Y,z-way])
+  for(const e of [-1,1]){const q=[[ox-W,Y,z+e*way],[ox+west-STREET,Y,z+e*way],[ox+west-STREET,Y+KERB,z+e*way],[ox-W,Y+KERB,z+e*way]];if(e<0)q.reverse();g.quad(0xb9b6b0,STONE,...q,19,.2)}
+ }
  for(const s of [-1,1]){const u=s*ARCHU;sheet(u-gate,u+gate,north-24,north-edge);for(const e of [-1,1]){const x=ox+u+e*gate,q=[[x,Y,oz+north-24],[x,Y,oz+north-STREET],[x,Y+KERB,oz+north-STREET],[x,Y+KERB,oz+north-24]];if(e>0)q.reverse();g.quad(0xb9b6b0,STONE,...q,18,.2)}}
  const strip=(u0,u1,v0,v1)=>{const nx=max(1,Math.ceil((u1-u0)/30)),nz=max(1,Math.ceil((v1-v0)/30)),a=(u1-u0)/nx,b=(v1-v0)/nz;for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)solid(ox+u0+(i+.5)*a,Y-.5,oz+v0+(j+.5)*b,a,.5+KERB,b)}
- strip(-W,west-7,north+28,south-28);strip(east+7,W,north+28,south-28);strip(west+24,east-24,south+7,south+24)
+ {const cuts=[north+28,...avenues.flatMap(z=>[z-oz-way,z-oz+way]),south-28];for(let i=0;i<cuts.length;i+=2)strip(-W,west-7,cuts[i],cuts[i+1])}
+ strip(east+7,W,north+28,south-28);strip(west+24,east-24,south+7,south+24)
  for(const [a,b] of [[west+24,-ARCHU-gate],[-ARCHU+gate,ARCHU-gate],[ARCHU+gate,east-24]])strip(a,b,north-24,north-7)
  // The pavement round the four wide bends of Bayside Drive: wedges from the kerb out to the quay.
  for(const a of [-1,1])for(const e of [-1,1]){
@@ -57,7 +67,7 @@ export function buildMetro(plant,reserve){
   }
  }
  // The quay parapet keeps cars out of the bay.
- for(let i=0;i<outline.length;i++){const a=outline[i],b=outline[(i+1)%outline.length],len=hypot(b[0]-a[0],b[1]-a[1]),n=Math.ceil(len/28);if(len>.1&&!open(i))for(let j=0;j<n;j++){const f=(j+.5)/n;solid(a[0]+(b[0]-a[0])*f,Y-.2,a[1]+(b[1]-a[1])*f,len/n+.2,1,.4,atan2(-(b[1]-a[1]),b[0]-a[0]))}}
+ for(let i=0;i<outline.length;i++){const a=outline[i],b=outline[(i+1)%outline.length],len=hypot(b[0]-a[0],b[1]-a[1]),n=Math.ceil(len/28);if(len>.1&&!free(i))for(let j=0;j<n;j++){const f=(j+.5)/n;solid(a[0]+(b[0]-a[0])*f,Y-.2,a[1]+(b[1]-a[1])*f,len/n+.2,1,.4,atan2(-(b[1]-a[1]),b[0]-a[0]))}}
 
  planMonorail()
  for(const lot of lots){
@@ -91,6 +101,7 @@ export function buildMetro(plant,reserve){
  expressway()
  monorail()
  promenade(floorKit,plant)
+ buildRaceway(plant,reserve)
  for(const q of groups)if(!q.group)finish(q,q!==floorKit)
 }
 function downtown(kind,q,lot,{x0,x1,z0,z1,cx,cz,w,d},plant){
@@ -179,11 +190,11 @@ function promenade(q,plant){
  for(const [k,L,x,z,depth] of [[0,metro.east-36,A,B,18],[2,metro.east-36,A,B,18],[1,B-42,A,B,20],[3,B-42,A,B,20]]){
   const s=side(ox-x,ox+x,oc-z,oc+z,k),at=(u,o)=>[s.x+cos(s.r)*u+sin(s.r)*o,s.z-sin(s.r)*u+cos(s.r)*o]
   for(let u=-L;u<=L;u+=12){
-   let [x,z]=at(u,depth*.32);if(deckAt(x,z).gap<4)continue
+   let [x,z]=at(u,depth*.32);if(deckAt(x,z).gap<4||k===3&&avenues.some(a=>abs(z-a)<14))continue
    plant(round((u+L)/12)%3?17:2,x,z,span(.8,1.05),y,.3)
    ;[x,z]=at(u+6,depth*.62);if(deckAt(x,z).gap>2)put(g,model('bench'),x,y,z,s.r)
   }
-  for(let u=-L;u<=L;u+=27.3){const [x,z]=at(u,1.1);if(deckAt(x,z).gap<2)continue;put(g,model('lamp'),x,y,z,s.r+PI);solid(x,y,z,.26,8,.26)}
+  for(let u=-L;u<=L;u+=27.3){const [x,z]=at(u,1.1);if(deckAt(x,z).gap<2||k===3&&avenues.some(a=>abs(z-a)<9))continue;put(g,model('lamp'),x,y,z,s.r+PI);solid(x,y,z,.26,8,.26)}
  }
 }
 

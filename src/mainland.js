@@ -1,6 +1,7 @@
 import {prepareBiomes,landform,openness} from './biomes.js'
 import {city,ring,streets,cityPoint,townGround,townLevel} from './citymap.js'
 import {metro,metroShore,metroPoint,grid as cityGrid,expressway,ramps,arches,decks,addDeck,deckAt,DECKHALF,RAMPHALF,STREET} from './metromap.js'
+import {lap,access,behind,ACCESS,pitLane,PITHALF,ring as circuit,ringShore,ringHeight} from './circuitmap.js'
 import {uplands} from './uplands.js'
 import {CatmullRomCurve3,Vector3,MathUtils} from 'three'
 const {cos,sin,abs,min,max,hypot,floor,exp}=Math
@@ -169,13 +170,19 @@ export const highway=road([
  [-530,633],[-420,640],[-290,636],[-150,652],[-40,662],[42,704],[94,784],[126,872],[156,955],[170,1006],[172,1029]
 ])
 highway.paved=highway.highway=true
+// The race circuit on the headland west of the city, its pit lane and the road that leads
+// to it. They bring their own ground (circuitmap.js).
+for(const [points,half] of [[[...lap,lap[0]],circuit.half],[pitLane,PITHALF],[access,ACCESS],[behind,ACCESS]]){
+ const line=points.map(p=>{const v=new Vector3(p.x,p.y,p.z);v.half=half;v.extra=max(0,half-3.95);if(p.line!=null)v.line=p.line;return v})
+ line.paved=line.circuit=true;if(half!==ACCESS)line.raced=true;roads.push(line)
+}
 // Half the width of the tarmac or gravel at every point. A country road has two full
 // lanes and a hard strip, a trail two cars side by side, the highway two carriageways.
 // extra is what a road has gained over the lanes the scenery was laid out for; every
 // distance to a road is measured from there, so verges, trees and banks move with it.
 export const PAVED=3.95,TRAIL=2.95,HIGHWAY=11.4
 for(const [i,line] of roads.entries()){
- if(line.metro)continue
+ if(line.metro||line.circuit)continue
  line.paved??=(i<33&&![5,6,9,12,17,21,25,27,32].includes(i))||i>=54&&i<58
  const lane=line.paved?PAVED:TRAIL,gain=line.highway?HIGHWAY-lane:i>=country?0:line.paved?1.75:1.45
  for(const [k,p] of line.entries()){
@@ -190,7 +197,8 @@ for(const [name,u,v,yaw,side,about] of [
  [metro.name,0,-30,1,13,'The scramble crossing in the heart of the city. Towers and neon all around, the expressway two blocks west and east.'],
  ['Old Hoshimi',-492,490,1,8.2,'Tiled roofs, narrow lanes and power lines. The five-storey pagoda stands one block north-east.'],
  ['Hoshimi Stadium',0,420,1,13,'Take the tunnel on the north or south side and drive out onto the pitch. The city park is across the avenue.'],
- ['Hoshimi Harbour',492,418,-1,8.2,'Container stacks, trucks and a ship under the cranes. The gate is straight ahead.']]){
+ ['Hoshimi Harbour',492,418,-1,8.2,'Container stacks, trucks and a ship under the cranes. The gate is straight ahead.'],
+ [circuit.name,-672,0,2,7.4,'A three-kilometre race circuit at the end of Harbour Avenue: two long straights, a climb of one in six and fourteen corners. Keep left at the pit straight and the lap is yours.']]){
  const [x,z]=metroPoint(u,v);outposts.push({x,z,yaw:yaw*Math.PI/2,name,place:'the southern bay',region:19,metro:true,side,about})}
 prepareBiomes(bounds,districts,roads)
 
@@ -214,7 +222,7 @@ export function register(map,seg,reach,size=SQUARE,key=cell){
  }
 }
 const grid=new Map(),passCells=new Map(),highCells=new Map(),BANK=30
-for(const line of roads)if(!line.metro||line.spur)for(let i=1;i<line.length;i++){
+for(const line of roads)if(!line.circuit&&(!line.metro||line.spur))for(let i=1;i<line.length;i++){
  const a=line[i-1],b=line[i],dx=b.x-a.x,dz=b.z-a.z,extra=a.extra||0
  const seg={x:a.x,z:a.z,a,b,y:a.y,dy:b.y-a.y,dx,dz,inv:1/(dx*dx+dz*dz),extra,wider:(b.extra||0)-extra}
  register(grid,seg,12+max(extra,extra+seg.wider))
@@ -292,7 +300,7 @@ export function coast(x,z,d){
  }
  if(water<30&&z>955)water=max(water,42*villageFootprint(x,z)-12)
  water=max(water,9.3+.68*tide-d*1.21-12*smooth(d,8,12))
- return z>1130?max(water,metroShore(x,z)):water
+ return z>1130?max(water,metroShore(x,z),ringShore(x,z)):water
 }
 function passHeight(x,z,base){
  const set=passCells.get(cell(x,z))
@@ -421,6 +429,7 @@ export function villageFootprint(x,z){
 export function relief(x,z,d,s){
  if(s<=0)return max(-5,s*.31)
  if(z>1180&&metroShore(x,z)>0)return metro.level
+ if(z>1130&&x<circuit.east)return ringHeight(x,z,s)
  let line=grade(x,z),blend=smooth(d,5.3,12)
  const list=sites.get(localKey(x,z))
  if(list)for(const a of list){

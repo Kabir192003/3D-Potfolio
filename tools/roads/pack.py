@@ -12,7 +12,8 @@ import sys
 import numpy as np
 from PIL import Image
 
-LAYERS = ['asphalt_pit_lane', 'aerial_asphalt_01', 'gravel_ground_01', 'dry_ground_rocks']
+# The last three belong to the race circuit: its tarmac, the gravel traps and painted concrete.
+LAYERS = ['asphalt_pit_lane', 'aerial_asphalt_01', 'gravel_ground_01', 'dry_ground_rocks', 'asphalt_track', 'gravel_floor', 'painted_concrete_02']
 SIZE, MEAN = int(os.environ.get('SIZE', 1024)), .18  # tools/fine/pack.py asks for more
 
 

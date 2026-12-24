@@ -46,6 +46,8 @@ const tests={
  // A race from every kind of road.
  loop(){const e=drive('rowan',tuned('highland',empty()),1);assert(e.result,'finished rowan '+JSON.stringify(e));assert(e.home===e.all,'all rivals finish: '+e.home);assert(e.result.pay>0&&e.result.rows.length===8);console.log('rowan',e.result.time.toFixed(1),'place',e.result.place,'off',e.far.toFixed(1))},
  city(){const e=drive('bayside',tuned('highland',empty()),1);assert(e.result,'finished bayside '+JSON.stringify(e));assert(e.home===e.all,'all rivals finish: '+e.home);console.log('bayside',e.result.time.toFixed(1),'place',e.result.place,'off',e.far.toFixed(1))},
+ // Three laps of the race circuit, with the whole field coming home.
+ ring(){const e=drive('ring',tuned('highland',empty()),1);assert(e.result,'finished the ring '+JSON.stringify(e));assert(e.home===e.all,'all rivals finish: '+e.home);assert(e.resets===0,'nobody needs putting back on the track');console.log('ring',e.result.time.toFixed(1),'place',e.result.place,'off',e.far.toFixed(1))},
  dirt(){const e=drive('heather',tuned('highland',empty()),0);assert(e.result,'finished heather '+JSON.stringify(e));console.log('heather',e.result.time.toFixed(1),'place',e.result.place,'off',e.far.toFixed(1))},
  deck(){const e=drive('skyway',tuned('highland',empty()),1);assert(e.result,'finished skyway '+JSON.stringify(e));console.log('skyway',e.result.time.toFixed(1),'place',e.result.place,'off',e.far.toFixed(1))},
  // Upgrades and tuning change how the car really drives.

@@ -216,19 +216,32 @@ def run(k,plan):
     print('PLATES',plates)
     return {'scale':1,'origin':(0,0,0),'hub':(0,0,0),'axes':np.eye(3),'head':{'plates':plates,'tread':tread,'slim':getattr(plan,'slim',1)}}
 
-# A flat dark floor and the inside of each wheel arch, for models whose own underbody is left out.
+# A dark floor and the inside of each wheel arch, for models whose own underbody is left out. The floor
+# follows the outline and the lower edge of the body, a little inside both, so no corner of it comes into view.
 def floor(out,hubs,tyre,np,n=14):
-    body=np.concatenate([p for (g,_),l in out.items() if g=='paint' for p,_ in l]).reshape(-1,3);front,back=np.percentile(body[:,0],99.5)-.12,np.percentile(body[:,0],.5)+.12
+    body=np.concatenate([p for (g,_),l in out.items() if g=='paint' for p,_ in l]).reshape(-1,3)
+    skin=np.concatenate([np.concatenate([p,p.mean(1,keepdims=True)],1) for (g,_),l in out.items() if g not in ('glass','lens','taillens','lamp','whip') for p,_ in l]).reshape(-1,3)
     side=max(abs(h[2]) for h in hubs)-.02;sill=float(np.percentile(body[abs(body[:,0])<.6][:,1],.5))+.05;R=tyre*1.17;inner=side-.24;T=[];N=[]
     def quad(a,b,c,d,way): T.extend([(a,b,c),(a,c,d)]);N.extend([(way,)*3]*2)
-    ends=sorted({round(float(h[0]),3) for h in hubs});cuts=[back]+[v for x in ends for v in (x-R,x+R)]+[front]
-    for i,(x0,x1) in enumerate(zip(cuts,cuts[1:])): # full width between the arches, narrow beside the wheels
-        w=inner if i%2 else side
-        quad((x0,sill,-w),(x1,sill,-w),(x1,sill,w),(x0,sill,w),(0,-1,0))
+    low=skin[skin[:,1]<sill+.42];front,back=np.percentile(low[:,0],99.7)-.10,np.percentile(low[:,0],.3)+.10
+    beside=lambda x:any(abs(x-h[0])<R for h in hubs)
+    ends=[v for h in hubs for v in (h[0]-R,h[0]+R)];cuts=sorted({round(float(v),3) for v in [*np.linspace(back,front,64),*ends] if back<=v<=front})
+    def edge(x): # half the width and the height of the lower edge of the body here
+        near=low[abs(low[:,0]-x)<.05];
+        if len(near)<8: return 0,sill
+        w=np.percentile(abs(near[:,2]),98)-.07;mid=near[abs(near[:,2])<max(w,.2)]
+        # Between the axles the sills set the height. Beyond them the bumpers curve up.
+        y=sill if abs(x)<max(abs(h[0]) for h in hubs)+R*.6 or len(mid)<8 else max(sill,float(np.percentile(mid[:,1],3))+.03)
+        return max(0,min(side,w)),y
+    rows=[(x,*edge(x)) for x in cuts]
+    for (x0,w0,y0),(x1,w1,y1) in zip(rows,rows[1:]):
+        if beside((x0+x1)/2): w0=min(w0,inner);w1=min(w1,inner)
+        if min(w0,w1)>.05: quad((x0,y0,-w0),(x1,y1,-w1),(x1,y1,w1),(x0,y0,w0),(0,-1,0))
     for h in hubs:
         s=np.sign(h[2]);out_=side*s;in_=inner*s;a=np.linspace(-.12,np.pi+.12,n+1);ring=[(h[0]+np.cos(t)*R,max(sill,h[1]+np.sin(t)*R)) for t in a]
         for (x0,y0),(x1,y1),t in zip(ring,ring[1:],(a[1:]+a[:-1])/2):
             quad((x0,y0,in_),(x1,y1,in_),(x1,y1,out_),(x0,y0,out_),(-np.cos(t),-np.sin(t),0));quad((x0,sill,in_),(x1,sill,in_),(x1,y1,in_),(x0,y0,in_),(0,0,s))
+    print('FLOOR sill %.3f from %.2f to %.2f, ends %s %s'%(sill,back,front,np.round(rows[1],2),np.round(rows[-2],2)))
     P=np.array(T,'f4');Q=np.array(N,'f4');turn=(np.cross(P[:,1]-P[:,0],P[:,2]-P[:,0])*Q[:,0]).sum(1)<0;P[turn]=P[turn][:,::-1];out.setdefault(('matte',(.013,.013,.014)),[]).append((P,Q))
 
 # Drops what cannot be seen from outside. Points spread over every surface are drawn into depth pictures

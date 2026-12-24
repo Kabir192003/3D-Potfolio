@@ -2,7 +2,7 @@ import {build} from 'esbuild'
 import {readFileSync as read,writeFileSync as write,mkdirSync,readdirSync,copyFileSync,rmSync} from 'node:fs'
 mkdirSync('dist',{recursive:true})
 // Road scans packed by tools/roads/pack.py: colour and slope of each surface.
-const roads=[0,1,2,3].flatMap(i=>['c','d'].map(k=>'data:image/webp;base64,'+read(`textures/roads/${i}${k}.webp`).toString('base64')))
+const roads=[0,1,2,3,4,5,6].flatMap(i=>['c','d'].map(k=>'data:image/webp;base64,'+read(`textures/roads/${i}${k}.webp`).toString('base64')))
 // Palm leaves drawn by tools/palms/draw.py: colour, cover and slope of each sheet, then the bark scan.
 const palms=['0c','0a','0d','1c','1a','1d','2c','2a','2d','3c','3d'].map(f=>'data:image/webp;base64,'+read(`textures/palms/${f}.webp`).toString('base64'))
 // Twigs, needles and bark made by tools/leaves.

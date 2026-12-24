@@ -148,7 +148,7 @@ function fitWayside(g,kind,clear){
 export function waysides(clear,reserve,stats,full){
  stats.rests=stats.boats=0
  for(const [k,path] of roads.entries()){
-  if(path.metro||path.highway)continue
+  if(path.metro||path.highway||path.circuit)continue
   if(full&&[0,2,5,6,7,10,15,18,23].includes(k))gulls(path[Math.floor(path.length*.64)],k)
   for(let j=17;j<path.length-1;j+=27){
    const p=path[j],next=path[j+1]

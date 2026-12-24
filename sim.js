@@ -1,4 +1,4 @@
-import {buildWorld,gates,floatBuoys} from './src/world.js'
+import {buildWorld,gates} from './src/world.js'
 import {scene,buildCar} from './src/art.js'
 import {Meadow} from './src/nature.js'
 import {Motor,dt,ready} from './src/motor.js'
@@ -10,7 +10,7 @@ global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>(
 await ready
 console.time('world');buildWorld()
 let rig=buildCar(),m=new Motor(),field=new Meadow(),coast=(n,q={})=>{for(let j=0;j<n;j++)m.step(q)}
-m.draw(rig,false);field.tick(rig.car,true,0);floatBuoys(rig.car,0,dt)
+m.draw(rig,false);field.tick(rig.car,true,0)
 console.timeEnd('world');console.log('objects',scene.children.length,m.movers.length)
 for(let i=0;i<stops.length;i++){m.reset(i);coast(100);let p=m.body.translation(); assert(m.ground&&hypot(p.x-stops[i].x,p.z-stops[i].z)<.38);console.log('park',i,p.x.toFixed(2),p.z.toFixed(2),m.ground)}
 for(let i of [0,5,6,9,10]){

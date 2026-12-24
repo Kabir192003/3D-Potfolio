@@ -7,6 +7,7 @@ import {PAVED} from './mainland.js'
 import {decks} from './metromap.js'
 import {cityFrame,cityHalf} from './citymap.js'
 import {openGround,snowGround} from './scans.js'
+import {lap,yard,nearLap,trap,ringSurface} from './circuitmap.js'
 
 const {floor,ceil,min,max,sqrt,cos}=Math
 const pitch=10,steps=24,side=steps+1,VERGE=2.2
@@ -44,10 +45,19 @@ function paintedLines(){
  }
  return lines
 }
+// The gravel beds and the paved yard of the circuit reach further than any road. Which pages hold some of them.
+function circuitPages(pages){
+ const found=new Set(),add=(x,z)=>{const i=floor((x-originX)/pitch),j=floor((z-originZ)/pitch),id=i+j*width;if(i<0||j<0||i>=width||j>=depth)return;found.add(id);if(!pages.has(id))pages.set(id,{x:originX+i*pitch,z:originZ+j*pitch,list:[]})}
+ for(let i=0;i<lap.length;i+=2)for(const k of [0,1]){const t=trap(i,k),q=lap[i],s=k?1:-1;if(t)for(let d=t[0];d<=t[1]+3;d+=3)add(q.x+s*q.nx*d,q.z+s*q.nz*d)}
+ for(let x=-474;x<-390;x+=5)for(let z=1460;z<1808;z+=5)if(yard(x,z)<4)add(x,z)
+ return found
+}
+// In the third channel -10 and below marks the circuit: -10 plus the place of the racing line on its
+// tarmac, -20 for gravel. Other roads keep the phase of their broken line there.
 export function bakeLanes(){
  const pages=new Map(),dx=pitch/steps
- for(const {a,paved,n,metro,highway,before} of paintedLines()){
-  if(n===0||metro||!paved)continue
+ for(const {a,paved,n,metro,highway,before,raced} of paintedLines()){
+  if(metro||!paved)continue
   // No broken line through a tight bend: overtaking is not allowed there.
   const turn=a.map((p,i)=>{const q=a[max(0,i-9)],r=a[min(a.length-1,i+9)],t=Math.atan2(r.z-p.z,r.x-p.x)-Math.atan2(p.z-q.z,p.x-q.x);return highway?0:Math.abs(Math.atan2(Math.sin(t),cos(t)))/(Math.hypot(r.x-q.x,r.z-q.z)||1)*2})
   // Counted from the old first point, so the deck can carry the broken line on in step.
@@ -55,10 +65,10 @@ export function bakeLanes(){
   for(let j=1;j<a.length;j++){
    const p=a[j-1],q=a[j],u=q.x-p.x,v=q.z-p.z,len=Math.hypot(u,v)
    if(len<.001)continue
-   const half=p.half||PAVED,wider=(q.half||half)-half,range=max(half,half+wider)+VERGE
+   const half=p.half||(n===0?5.2:PAVED),wider=(q.half||half)-half,range=max(half,half+wider)+VERGE
    const x0=floor((min(p.x,q.x)-range-originX)/pitch),x1=floor((max(p.x,q.x)+range-originX)/pitch)
    const z0=floor((min(p.z,q.z)-range-originZ)/pitch),z1=floor((max(p.z,q.z)+range-originZ)/pitch)
-   const seg={a,x:p.x,z:p.z,u:u/len,v:v/len,len,station,half,wider:wider/len,range,solid:T.MathUtils.smoothstep(turn[j],.011,.017)}
+   const seg={a,x:p.x,z:p.z,u:u/len,v:v/len,len,station,half,wider:wider/len,range,raced,off:raced?p.line||0:0,turn:raced?((q.line||0)-(p.line||0))/len:0,solid:T.MathUtils.smoothstep(turn[j],.011,.017)}
    for(let z=max(z0,0);z<=min(z1,depth-1);z++)for(let x=max(x0,0);x<=min(x1,width-1);x++){
     const id=x+z*width
     if(!pages.has(id))pages.set(id,{x:originX+x*pitch,z:originZ+z*pitch,list:[]})
@@ -67,6 +77,7 @@ export function bakeLanes(){
    station+=len
   }
  }
+ const gravel=circuitPages(pages)
  const cols=ceil(sqrt(pages.size+1)),dim=side*cols,half=T.DataUtils.toHalfFloat
  const table=new Uint8Array(width*depth*2),field=new Uint16Array(dim*dim*4)
  const edges=new Float32Array(side*side),second=new Float32Array(side*side),phase=new Float32Array(side*side)
@@ -93,10 +104,15 @@ export function bakeLanes(){
       ids[m]=a;edges[m]=d
       const k=4*(base+j*dim+i)
       field[k+1]=half(b*u-l*v)
-      phase[m]=max(cos((station+t)*Math.PI/6),3*s.solid)
+      phase[m]=s.raced?s.off+t*s.turn-10:max(cos((station+t)*Math.PI/6),3*s.solid)
      }else if(d<second[m]&&ids[m]!==a)second[m]=d
     }
    }
+  }
+  if(gravel.has(id))for(let j=0;j<side;j++)for(let i=0;i<side;i++){
+   const x=page.x+i*dx,z=page.z+j*dx,m=j*side+i,y=yard(x,z)
+   if(y<edges[m]){edges[m]=y;phase[m]=-10;field[4*(base+j*dim+i)+1]=half(30)}
+   else if(edges[m]>=VERGE&&ringSurface(x,z)==='gravel')phase[m]=-20
   }
   for(let j=0;j<side;j++)for(let i=0;i<side;i++){
    const k=4*(base+j*dim+i),m=j*side+i
@@ -168,16 +184,18 @@ export const laneSurface=`
  // stripe is no wider on diagonals than it is on a straight.
  float stripeD=abs(signedD);
  float roadHalf=stripeD-past;
- float highway=smoothstep(6.5,7.5,roadHalf)*step(past,2.1);
+ float highway=smoothstep(6.5,7.5,roadHalf)*step(past,2.1)*step(-4.,laneData.b);
+ // The race circuit has its own finer tarmac, clean edges and beds of gravel.
+ float raced=smoothstep(-5.,-5.6,laneData.b),trapBed=smoothstep(-15.,-17.,laneData.b+1.2*(clod.y-.5)+1.4*(grit.z-.5));
  // How far a highway has opened out from the width of a bridge to its full width.
  float opened=smoothstep(8.4,11.3,roadHalf);
  vec3 lanes=mix(vec3(.30,4.35,7.95),vec3(1.35,5.35,9.3),opened);
  float aa=clamp(.65*fwidth(signedD),.012,.36);
  float paintAA=clamp(.65*fwidth(lateral),.012,.32);
  float breakUp=(grit.z-.5)*.11+.23*(clod.w-.5)+.086*(sand.z-.5);
- breakUp*=1.-.75*highway;
+ breakUp*=1.-.75*highway;breakUp*=1.-.9*raced;
  float tar=1.-smoothstep(3.77-paintAA,3.85+paintAA,lateral+breakUp);
- float berm=1.-smoothstep(3.81,4.62,lateral+breakUp*2.);
+ float berm=1.-smoothstep(3.81,4.62,lateral+breakUp*2.);berm*=1.-raced;
  // Wheels run either side of the middle of each lane.
  float driveLine=abs(stripeD-.5*(roadHalf-.5));
  driveLine=mix(driveLine,min(abs(stripeD-.5*(lanes.x+lanes.y)),abs(stripeD-.5*(lanes.y+lanes.z))),highway);
@@ -210,14 +228,24 @@ export const laneSurface=`
  // Gravel transitions into a crumbling, irregular bitumen shoulder.
  soil=mix(soil,mix(roadDust,vec3(.150,.145,.136),.62)*(.44+.86*grit.z),berm*.82);
 
+ // Mown grass runs right up to the white line of the circuit.
+ soil=mix(soil,turfTone*(.82+.3*clod.y),raced*.85);
+ vec2 bedN=vec2(0.);
+ if(trapBed>.002){
+  vec2 at_=p*.4545;float rake=sin(dot(p,vec2(.8,.6))*4.2+2.*cloud.x);
+  soil=mix(soil,mix(roadScan(at_,5.),roadScan(mat2(.8,.6,-.6,.8)*at_*.37,5.),.35)*vec3(.40,.335,.245)*(.86+.2*cloud.y+.05*rake),trapBed);
+  bedN=(texture(tarNormal,vec3(at_,5.)).xy*2.-1.)*1.5*trapBed;groundGrade*=1.-trapBed;wet*=1.-trapBed;
+ }
+
  // One tarmac for every road, bridge and street (metroface.js uses the same scans and
  // tone). A scan 30 m wide lays stains, cracks and old skid marks over it, so no tile is
  // ever seen to repeat. Only its light and dark count: the scan itself has a violet cast.
  vec2 tarFine=p*.5,tarWide=mat2(.94,.342,-.342,.94)*p*.0334;
- vec3 ballast=roadScan(tarFine,0.);
+ float mix_=raced>.5?4.:0.;
+ vec3 ballast=roadScan(tarFine,mix_);
  vec3 stains=vec3(dot(roadScan(tarWide,1.),vec3(.25,.55,.2)));
  float wear=smoothstep(.31,.7,clod.r*.41+cloud.g*.59);
- vec3 tarScan=texture(tarNormal,vec3(tarFine,0.)).xyz;
+ vec3 tarScan=texture(tarNormal,vec3(tarFine,mix_)).xyz;
  vec2 tarN=(tarScan.xy*2.-1.)*1.5+(texture(tarNormal,vec3(tarWide,1.)).xy*2.-1.)*.8;
  float tarR=tarScan.z;
  float worn=stains.x;
@@ -230,17 +258,21 @@ export const laneSurface=`
  // Down the road the fine stones merge, and a coarser grain takes over so the tarmac never goes flat.
  float midway=smoothstep(.02,.10,max(length(dFdx(p)),length(dFdy(p))))*tar;
  if(midway>0.)paving*=mix(1.,clamp(1.+(dot(textureGrad(tarMap,vec3(mat2(.8,.6,-.6,.8)*p*.11,0.),mat2(.8,.6,-.6,.8)*dFdx(p)*.11,mat2(.8,.6,-.6,.8)*dFdy(p)*.11).rgb,vec3(1.85))-1.)*1.4,.5,1.6),midway*.8);
+ // Rubber lies along the racing line, with marbles of it blown to both sides.
+ float groove=raced*(1.-smoothstep(.5,2.9,abs(signedD-laneData.b-10.)+.8*(cloud.x-.5)));
+ tyres*=1.-raced;binder*=1.-raced;
+ paving*=(1.-.44*groove)*(1.+.10*raced);
  paving*=1.-.17*tyres-.15*binder+.12*tarEdge*(1.-highway);
- paving=mix(paving,roadDust,tarEdge*.22*(1.-.6*highway));
+ paving=mix(paving,roadDust,tarEdge*.22*(1.-.6*highway)*(1.-raced));
  // The joint between the two passes of the paving machine.
- float seam=1.-smoothstep(.012,.036+paintAA,abs(signedD-.23+.043*(clod.r-.5)));
+ float seam=1.-smoothstep(.012,.036+paintAA,abs(signedD-.23+.043*(clod.r-.5)));seam*=1.-raced;
  paving*=1.-.43*seam*smoothstep(.23,.66,cloud.r+.18*grit.x);
  float single=1.-highway;
  float dash=smoothstep(.45,.55,laneData.b);
  // One broken yellow line. Through bends it becomes a solid pair.
  float pair=smoothstep(1.4,2.,laneData.b)*smoothstep(4.6,5.4,roadHalf);
  float centre=mix(lineCoverage(stripeD,.075,aa)*dash,lineCoverage(abs(stripeD-.14),.06,aa),pair)*single;
- float edges=lineCoverage(abs(past+.53),.075,paintAA)*single;
+ float edges=lineCoverage(abs(past+mix(.53,.24,raced)),mix(.075,.10,raced),paintAA)*single;
  // Highway: yellow beside the median, a broken white line between the lanes, white at the shoulder.
  float inner=lineCoverage(abs(stripeD-lanes.x),.08,aa)*highway;
  edges+=(lineCoverage(abs(stripeD-lanes.z),.085,aa)+lineCoverage(abs(stripeD-lanes.y),.075,aa)*dash)*highway;
@@ -271,7 +303,7 @@ export const laneSurface=`
  paving=mix(paving,snowTone*.93,snow*gutter*.92);
  paving=mix(paving,bareTone*.93,(1.-bioSoil.a)*(1.-snow)*gutter*.72);
  soil=mix(soil,paving,tar);
- float tarRoughness=clamp(.24+.62*tarR-.12*paint-.10*tyres-.08*binder,.35,.95);
+ float tarRoughness=clamp(.24+.62*tarR-.10*groove-.12*paint-.10*tyres-.08*binder,.35,.95);
  wet=mix(wet,.033+.14*binder,tar);
- vec2 aggregateNormal=mix(looseNormal*.45*dryBank,tarN*.38,tar);
+ vec2 aggregateNormal=mix(looseNormal*.45*dryBank*(1.-raced)+bedN,tarN*.38,tar);
 `

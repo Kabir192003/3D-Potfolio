@@ -16,6 +16,7 @@ import {detailLayer,sight,still} from './detail.js'
 import {plantFar,models} from './forest.js'
 import {townGround} from './citymap.js'
 import {buildCity,cityView,cityStats,cityGroups} from './city.js'
+import {ring,ringShore,wooded} from './circuitmap.js'
 import {buildMetro,metroView,metroStats} from './metro.js'
 import {biomeKind,biomeAt,snowCover,openness,fieldAt,COAST,CANYON,DUNES,SNOW,JUNGLE,TROPIC,BLOOM,AUTUMN,SAVANNA} from './biomes.js'
 import {flora,isTree,lastKind,PALM,FANPALM,SAGUARO,AGAVE,ACACIA,MAPLE,BIRCH,SNOWPINE,GIANT,BANANA,FERN,REDROCK,DRYBUSH,CYPRESS,SNOWBUSH,SNOWROCK,LAVENDER,MARIGOLD,ROSE,SCREE} from './flora.js'
@@ -442,7 +443,7 @@ export function country(links,full){
  waysides(clear,reserve,census,full)
  for(const [k,path] of roads.entries()){
   // The highway brings its own rails and markers.
-  if(path.metro||path.highway)continue
+  if(path.metro||path.highway||path.circuit)continue
   const side=k%2?-1:1
   for(let j=2;j<path.length-1;j++){
    const p=path[j],next=path[j+1],a=Math.atan2(p.z-next.z,next.x-p.x)
@@ -500,5 +501,15 @@ export function country(links,full){
   const stand=.45*sin(x*.084+z*.149)+.34*sin(x*.168-.039*z)+.21*cos(z*.292)
   vegetate(x,z,land,stand)
  }
+ forest()
  bakeCountry()
 }
+// Woodland, clearings and undergrowth round the circuit, up to its fences.
+function forest(){
+ for(let x0=ring.west;x0<-276;x0+=7)for(let z0=ring.north;z0<ring.south;z0+=7){
+  const x=x0+between(1,6),z=z0+between(1,6);if(ringShore(x,z)<7||x>-338&&z>1270||!clear(x,z)||distance(x,z)<8||!wooded(x,z))continue
+  const stand=.5*sin(x*.031+z*.022)+.5*sin(z*.041-x*.017);if(stand<-.55&&chance()<.85)continue
+  vegetate(x,z,{id:2},stand)
+ }
+}
+

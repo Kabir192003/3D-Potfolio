@@ -36,7 +36,7 @@ import {inPlay} from './surfaces.js'
 import {metroShore} from './metromap.js'
 import {route as planRoute} from './nav.js'
 import {stops,V,clamp,sin,cos,PI,TAU,height,min,max,abs,hypot} from './land.js'
-import {buildWorld,gates,links,floatBuoys} from './world.js'
+import {buildWorld,gates,links} from './world.js'
 import {ready,Motor,dt} from './motor.js'
 import {cars} from './cars.js'
 import {savedCar,saveCar} from './garage.js'
@@ -670,7 +670,7 @@ async function start(){
   let hits=0;const previous=meadow.prev,len=previous?previous.distanceTo(pos):0
   if(len>1.3&&len<10&&motor.ground&&!motor.water)for(let q=1.3;q<len;q+=1.3)hits+=meadow.tick({position:previous.clone().lerp(pos,q/len),quaternion:rig.car.quaternion},true,t)
   hits+=meadow.tick(rig.car,motor.ground&&!motor.water,t);meadow.prev=pos.clone()
-  floatBuoys(rig.car,t+idle,delta);fx.update(motor,taking?0:delta,t,hits,state,camera)
+  fx.update(motor,taking?0:delta,t,hits,state,camera)
   renderer.t=t;light.step(t,follow,braking,pos);if(home)light.flatter(pos,camera.position)
   for(const fn of animations)fn(t+idle,delta)
   const eye=vista?V(vista[0],0,vista[2]):pos

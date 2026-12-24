@@ -38,6 +38,8 @@ export function prepareBiomes(bounds,districts,roads){
   x+=34*sin(z*.019+.8)+15*sin(z*.051-x*.021);z+=30*sin(x*.017)+13*sin(x*.047+z*.023)
   for(const [k,q] of districts.entries()){d[k]=sqrt((x-q.x)**2+1.3*(z-q.z)**2);low=min(low,d[k])}
   const o=(j*W+i)*count;let sum=0
+  // Green woodland round the race circuit.
+  if(z0+j*step>1180&&x0+i*step<-262){field[o+COAST]=1;continue}
   for(let k=0;k<d.length;k++){const w=exp((low-d[k])/27);if(w>.004){field[o+assigned[k]]+=w;sum+=w}}
   for(let k=0;k<count;k++)field[o+k]/=sum
  }

@@ -2,6 +2,7 @@ import valley from './valley.json' with {type:'json'}
 import {roads,outposts,outside,transition,approachDistance,coast,relief,villageFootprint,register,PAVED,TRAIL} from './mainland.js'
 import {nearest,route,sector,terrainY,softness,siltDepth} from './trail.js'
 import {metroShore,metro,deckAt} from './metromap.js'
+import {ringSurface,ringShore,onBlock} from './circuitmap.js'
 import * as T from 'three'
 import {valleyEdge,valleyLandHeight,landEdge,landHeight,patchColor,patchBump,patchWeight,setPatches,generatePatches,bounds} from './open.js'
 export const {sin,cos,hypot,abs,min,max,PI,sqrt}=Math,TAU=PI*2
@@ -17,22 +18,22 @@ export function rand(a=0,b=1){seed=(Math.imul(seed,1664525)+1013904223)>>>0;retu
 export const pick=a=>a[Math.floor(rand(0,a.length))]
 export const stops=[
  ['Harbour green','Harbour green',0,2.1,-.155],
- ['Workshop','Studio row',29,2,0],
- ['Station','Old station',-28,2,PI],
- ['Film club','Film club',-23,30,.1],
- ['Post office','Post office',27,139,.1],
+ ['Orchard','Orchard row',29,2,0],
+ ['West lane','West lane',-28,2,PI],
+ ['Blossom rise','Blossom rise',-23,30,.1],
+ ['South shore','South shore',27,139,.1],
  ['Time trial','West Head',-45,70,0],
  ['Lagoon','Saltwater Cove',47,77,-PI/2],
- ['Star watch','Observatory',64,28,0],
- ['Boathouse','Boathouse',83,52,-.27],
+ ['Star field','Stargazers field',64,28,0],
+ ['Lagoon bend','Lagoon bend',83,52,-.27],
  ['Meadow','Gorse Valley',85,115,-.14],
- ['Stunts','Practice yard',-13,17,0],
+ ['Valley','Valley green',-13,17,0],
  ['Lookout','Heather Pass',221,42,0],
  ['Campfire','Pine Hollow',181,118,-.6],
  ['Sea arches','Copper Strand',105,150,0],
- ['Old town','Dublin in miniature',26,30,-.07],
- ['Paint shop','Colour studio',155,43,-.32],
- ['Cliff trail','Hive lookout',211,149,.17],
+ ['Village green','Village green',26,30,-.07],
+ ['Wildflowers','Wildflower hill',155,43,-.32],
+ ['Cliff trail','Cliff lookout',211,149,.17],
  ['Blossom walk','Cherry grove',20,47,-.48],
  ['River crossing','Timber bridge',108,86,0],
  ['Off-road trail','Copper Ridge',108,197,0]
@@ -53,7 +54,7 @@ export const laneHalf=(n,paved)=>n===0?5.86:paved?PAVED:TRAIL
 // backcountry sprints are the unsealed alternatives.
 function addToIndex(n,a){
  const paved=a.paved??[0,1,2,3,4,5,6,8,9].includes(n)
- roadLines.push({n,a,paved,half:a.half,deck:a.deck,metro:a.metro&&!a.spur,highway:a.highway})
+ roadLines.push({n,a,paved,half:a.half,deck:a.deck,metro:a.metro&&!a.spur,highway:a.highway,raced:a.raced,circuit:a.circuit})
  for(let j=1;j<a.length;j++){
  let p=a[j-1],dx=a[j].x-p.x,dz=a[j].z-p.z,d=dx*dx+dz*dz
  // half: from the middle to the edge. extra: how much wider than the lanes the scenery was made for.
@@ -261,9 +262,7 @@ export function green(x,z,d=distance(x,z),s=shore(x,z)){
 function baseGreen(x,z,d,s){
  if(edgeAt(x,z)>-2&&islandShore(x,z)<=0)return smooth(d+.34*sin(x*1.4+z*.16)+.28*sin(z*1.57),3.25,4.52)*smooth(s,.25,2.4)
  if(z>176)return smooth(d+.33*sin(x*1.27+z*.66)+.22*cos(z*1.71),3.7,5.55)*smooth(s,1,3)*smooth(height(x,z),-.24,.56)
- if(approach(x,z)||abs(x-105)<4.96&&abs(z-143.84)<2.06||abs(x-221)<5.2&&abs(z-35.6)<2.12)return 0
- if(abs(x)<6.7&&z>-.95&&z<6.9)return 0
- if(abs(x-14)<2.2&&abs(z-43)<1.9||abs(x-26.6)<2.12&&abs(z-46.6)<1.05)return 0
+ if(approach(x,z))return 0
  if(z>56&&x< -3&&distance(x,z,0)<6.15)return 0
  if(abs(x)<9&&z<.1&&z> -4.6)return .9
  if(z>11&&z<22&&x>-18&&x<16)return 0
@@ -327,6 +326,8 @@ export function groundGeometry(){
   const base=relief(x,z,approach,s)
   y=base+(pw.w?patchBump(x,z)*smooth(base,.15,.9):0)
   g=smooth(d+.34*sin(x*1.4+z*.16)+.28*sin(z*1.57),3.25,4.52)*smooth(s,.25,2.4)*(1-pw.w)
+  // No grass on the gravel beds and the paved yards of the circuit.
+  if(z>1190&&(ringSurface(x,z)||onBlock(x,z)))g=0
  }else{
   s=shore(x,z);y=height(x,z);g=green(x,z,d,s);q=nearest(x,z)
  }
@@ -346,7 +347,7 @@ export function groundGeometry(){
  const tyres=metroShore(a+17.5,b+17.5)>-40?p.array.slice():p.array
  // The paved city slab covers the soil, which drops away behind the quay wall
  // and under the canal.
- if(tyres!==p.array)for(let j=0;j<p.count;j++){const s=metroShore(p.getX(j),p.getZ(j));if(s>0)p.setY(j,metro.level-7.5)}
+ if(tyres!==p.array)for(let j=0;j<p.count;j++){const s=metroShore(p.getX(j),p.getZ(j));if(s>0)p.setY(j,s<2.7&&ringShore(-268,p.getZ(j))>0&&p.getX(j)< -262?metro.level-.06:metro.level-7.5)}
  terrain.push([tyres,new Uint32Array(geo.index.array)])
  let sea=null
  if(depth.some(d=>d>-.073)){

@@ -1,6 +1,6 @@
 """Makes the 4K surfaces of the Mac app, in the format its graphics chip reads directly (ASTC, 4 x 4).
 
-  python3 tools/fine/pack.py <folder with the 4K scans> [layers at the same time]
+  python3 tools/fine/pack.py <folder with the 4K scans> [layers at the same time] [ground,road,city]
 
 Runs on a Mac only: the encoder is part of macOS. The recipes for the surfaces are those of tools/ground,
 tools/roads and tools/city, so both versions of the game look alike. Writes app/surfaces/NAME.astc: every
@@ -72,8 +72,8 @@ def layer(job):
  name=line if isinstance(line,str) else line[0]
  return f'{kind:7}{name:20} colour {write(kind+"Colour",index,n,colour)}  data {write(kind+"Data",index,n,data)} dB'
 if __name__=='__main__':
- src=sys.argv[1];crew=int(sys.argv[2]) if len(sys.argv)>2 else 3;os.makedirs(OUT,exist_ok=True);jobs=[];info={}
- for kind in ('ground','road','city'):
+ src=sys.argv[1];crew=int(sys.argv[2]) if len(sys.argv)>2 else 3;os.makedirs(OUT,exist_ok=True);jobs=[];kinds=sys.argv[3].split(',') if len(sys.argv)>3 else ['ground','road','city'];info=json.load(open(os.path.join(OUT,'list.json'))) if len(kinds)<3 else {}
+ for kind in kinds:
   count=len(recipes(kind,8)[1]);jobs+=[(kind,i,src) for i in range(count)]
   for part in ('Colour','Data'):
    size,srgb=STACKS[kind+part];_,total=offsets(size,count);info[kind+part]={'size':size,'layers':count,'srgb':srgb,'bytes':total}
