@@ -1,10 +1,10 @@
 // The festival calendar: every race, where it runs and what it pays.
 import {districts,pass} from './mainland.js'
-import {roadLines,sampleLand} from './land.js'
+import {roadLines,sampleLand,roadGap} from './land.js'
 import {metro,decks,AVENUE,STREET} from './metromap.js'
 import {route} from './nav.js'
 import {course} from './raceline.js'
-const {hypot,PI,cos,sin,min,abs,atan2}=Math
+const {hypot,PI,cos,sin,min,max,abs,atan2}=Math
 const loop=(id,opt={})=>()=>course(districts[id].line,{closed:true,half:3.3,...opt})
 // A street circuit through the city from corner to corner, with the turns rounded off.
 function streets(corners,{closed=true,half=5}={}){
@@ -28,6 +28,8 @@ function through(points,opt={}){
   for(let i=1;i<at.length;i++){const [a,b,h]=at[i-1],[c,d,k]=at[i],r=route(a,b,c,d,h,k);r.points[0]=at[i-1];r.points[r.points.length-1]=at[i];for(const p of r.points.slice(all.length?1:0))all.push(p)}
   // The planner starts and ends at open ground beside the road: keep to the road itself.
   const line=curve(all.slice(1,-1).filter((p,i,a)=>!i||hypot(p[0]-a[i-1][0],p[1]-a[i-1][1])>3).map(p=>({x:p[0],z:p[1],y:p[2]>5&&p[1]>1000?p[2]:null})))
+  // As wide as the road is there, but no wider than a country road where it crosses a highway.
+  for(const p of line)if(p.y==null)p.half=max(opt.half??3.2,min(5.7,-roadGap(p.x,p.z)))
   return course(line,{half:3.2,smooth:4,...opt})
  }
 }
