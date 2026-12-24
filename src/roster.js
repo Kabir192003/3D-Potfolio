@@ -48,7 +48,7 @@ export const roster={
  // Weight, output, 0-100 and 0-200 km/h, top speed and braking are McLaren's figures. The front wheels are an inch smaller.
  mclaren:car({
   name:'McLaren 765LT',kind:'Supercar',about:'4.0 litre twin-turbo V8, 755 hp and 800 Nm in a carbon tub, seven gears, rear-wheel drive.',
-  sheet:{power:755,weight:1339},mass:1415,front:.42,base:2.67,track:1.59,paint:0xe0530a,body:{roof:0x0d0e10,rim:0x2c2e31,shine:.3,caliper:0xd8480a,tread:'sport',front:.948,pipes:[[-2.2,-.1,.12]]},size:[4.6,1.93,1.16],tyre:.345,
+  sheet:{power:755,weight:1339},mass:1415,front:.42,base:2.67,track:1.59,paint:0xe0530a,body:{roof:0x0d0e10,rim:0x2c2e31,shine:.3,caliper:0xd8480a,tread:'sport',front:.948,halo:.42,pipes:[[-2.2,-.1,.12]]},size:[4.6,1.93,1.16],tyre:.345,
   torque:[[1000,330],[2000,520],[3000,680],[4000,765],[5500,800],[6500,775],[7500,717],[8200,630],[8500,540]],idle:900,redline:8450,launch:4300,
   gears:[3.98,2.61,1.91,1.48,1.16,.91,.69],final:3.6,split:0,drag:.58,lift:-.9,limit:330,grip:[1.29,1.2],hook:1.09,efficiency:.85
  },'super')

@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync,readdirSync} from 'node:fs'
 global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){}})})}
-const read=dir=>Object.fromEntries(readdirSync(dir).filter(f=>f.endsWith('.car')).map(f=>[f.slice(0,-4),readFileSync(dir+'/'+f)])),files=read('models'),light=read('models/lite')
-globalThis.__BODIES__=Object.keys(files);globalThis.__LITES__=Object.keys(light);globalThis.__BUILD__='';globalThis.fetch=async url=>new Response((url.includes('/lite/')?light:files)[url.match(/([^/]+)\.car/)[1]])
+const read=dir=>Object.fromEntries(readdirSync(dir).filter(f=>f.endsWith('.car')).map(f=>[f.slice(0,-4),readFileSync(dir+'/'+f)])),files=read('models'),light=read('models/lite'),mid=read('models/mid'),far=read('models/far')
+globalThis.__BODIES__=Object.keys(files);globalThis.__LITES__=Object.keys(light);globalThis.__BUILD__='';globalThis.fetch=async url=>new Response((url.includes('/lite/')?light:url.includes('/mid/')?mid:url.includes('/far/')?far:files)[url.match(/([^/]+)\.car/)[1]])
 const {Wardrobe,bodied}=await import('./src/bodies.js'),{buildCar}=await import('./src/art.js'),{Motor,ready,dt}=await import('./src/motor.js')
 const {cars}=await import('./src/cars.js'),{contactShadows}=await import('./src/effects.js'),T=await import('three')
 const {groundGeometry}=await import('./src/land.js')
@@ -40,6 +40,13 @@ for(const id of Object.keys(files)){
  assert(few<130000,id+' is too heavy for a rival: '+few);for(const n of Object.keys(data.parts))assert(light[id]===undefined||(await wardrobe.load(id,true)).data.parts[n],id+' light copy has no '+n)
  console.log(id,tris,'triangles,',few,'light,',box.getSize(new T.Vector3()).toArray().map(v=>v.toFixed(2)).join(' x '),'m')
 }
+// Every rival has a body for a distance, and each of its parts has a finish. Without one the game would show another car.
+const {Crowd}=await import('./src/crowd.js'),crowd=new Crowd(),failed=console.error;console.error=e=>{throw e}
+for(const id of Object.keys(files)){
+ await crowd.load([id]);const b=crowd.models.get(id);assert(b,id+' has no body for a distance')
+ const [m,f]=[b.mid,b.far].map(o=>o.geometry.index.count/3);assert(m<30000&&f<16000,id+' is too heavy for a distance: '+m+' and '+f)
+}
+console.error=failed
 // And back into the house car.
 m.setCar('highland');assert(await wardrobe.wear('highland'));m.step({});m.draw(rig,true);assert.equal(rig.wheels.length,4);assert(dt>0)
 process.exit(0)

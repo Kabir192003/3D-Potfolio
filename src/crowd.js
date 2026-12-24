@@ -26,7 +26,7 @@ const finish=(name,look)=>({
  paint:[0xffffff,.52,.4,stuff.paint,0,1],roof:[look.roof??0xffffff,.52,.4,stuff.paint,0,look.roof===undefined?1:0],gloss:[0x0b0c0e,.52,.4,stuff.paint],
  chrome:[0xd4d8da,.86,.06,stuff.metal],satin:[look.satin??0x3c3f43,.86,.42,stuff.metal],glass:[look.glass??0x0a1013,0,.06,stuff.glass],
  matte:[null,0,.78,stuff.plain],grille:[0x141517,.35,.5,stuff.plain],taillens:[0x7c0508,0,.1,stuff.tail,.22],lamp:[0xc9ced2,0,.12,stuff.head,1],
- red:[0x8a0a08,0,.14,stuff.tail,1],amber:[0xc4560a,0,.2,stuff.amber,1],whip:[0x17181a,0,.6,stuff.plain],
+ carbon:[0x1b1d20,.52,.4,stuff.paint],red:[0x8a0a08,0,.14,stuff.tail,1],amber:[0xc4560a,0,.2,stuff.amber,1],whip:[0x17181a,0,.6,stuff.plain],
  'wheel.tyre':[0x101113,0,.9,stuff.plain],'wheel.rim':[look.rim??0xb9bdc1,.86,look.shine??.24,stuff.metal],'wheel.dark':[0x2a2c2f,.86,.3,stuff.metal],
  'wheel.bright':[0xd4d8da,.86,.12,stuff.metal],'wheel.disc':[0x7d8084,.86,.36,stuff.metal],'wheel.caliper':[look.caliper??0xb01218,.3,.4,stuff.paint]
 })[name]

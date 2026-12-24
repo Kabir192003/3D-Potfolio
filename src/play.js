@@ -56,9 +56,9 @@ export class Play{
   else this.hud.toast(name,'+'+points+' XP')
   this.wallet()
  }
- // Rivals drive the five cars closest to yours in performance that have a body of their own.
+ // Rivals drive the five cars closest to yours in performance that have a body of their own. Supercars only meet supercars.
  async grid(id){
-  const e=races.find(r=>r.id===id),mine=this.motor.car,rate=c=>rating(simulate(this.garage.spec(c))),near=rate(mine),others=[...bodied].filter(c=>c!==mine).map(c=>[c,Math.abs(rate(c)-near)]).sort((a,b)=>a[1]-b[1]).slice(0,5).map(c=>c[0]),models=others.length?[...others,mine]:[mine]
+  const e=races.find(r=>r.id===id),mine=this.motor.car,rate=c=>rating(simulate(this.garage.spec(c))),near=rate(mine),fast=c=>cars[c].group==='super',others=[...bodied].filter(c=>c!==mine&&fast(c)===fast(mine)).map(c=>[c,Math.abs(rate(c)-near)]).sort((a,b)=>a[1]-b[1]).slice(0,5).map(c=>c[0]),models=others.length?[...others,mine]:[mine]
   await this.fleet?.ready(models)
   const pose=this.race.start(id,this.garage.spec(mine),this.options.level,mine,models)
   const m=this.race.track.mid[pose.i]

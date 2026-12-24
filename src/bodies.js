@@ -185,7 +185,7 @@ function build(id,{parts,plates,turned,slim},rig,caster){
  const head=look.head||(parts.lamp?midpoint(parts.lamp,1,front):null)?.toArray()||[box.max.x-.1,-.1,box.max.z*.7]
  const tail=look.tail||(parts.red?midpoint(parts.red,1,v=>v.x<0&&v.y>-.25&&v.z>box.max.z*.45):null)?.toArray()||[box.min.x,-.05,box.max.z*.7]
  for(const s of [-1,1]){
-  lights.push(glow(body,tail[0]-.12,tail[1],s*tail[2],.95,0xff1700))
+  lights.push(glow(body,tail[0]-.12,tail[1],s*tail[2],look.halo??.95,0xff1700))
   reverse.push(glow(body,tail[0]-.1,tail[1]-.14,s*(tail[2]-.06),.42,0xf4f8ff))
   for(const pick of [front,rear]){
    const at=parts.amber&&midpoint(parts.amber,s,pick)
