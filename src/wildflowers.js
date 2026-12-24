@@ -3,6 +3,7 @@ import * as T from 'three'
 import {green,sampleLand,distance,shore,smooth} from './land.js'
 import {scene} from './art.js'
 import {air} from './sky.js'
+import {lowPlants} from './foliage.js'
 import {biomeAt,SNOW,DUNES,CANYON} from './biomes.js'
 
 // Keep the world seed (and every obstacle) independent of visual density.
@@ -80,23 +81,26 @@ export function growFlowers(focus){
  }
  const geo=spray(),mat=new T.MeshLambertMaterial({side:T.DoubleSide})
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,{clockTime:air.clockTime,moonlight:air.moonlight,focus})
-  s.vertexShader='uniform float clockTime;uniform vec3 focus;varying vec2 bud;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+  Object.assign(s.uniforms,{clockTime:air.clockTime,moonlight:air.moonlight,focus,heads:{value:lowPlants}})
+  s.vertexShader='uniform float clockTime;uniform vec3 focus;varying vec2 bud;flat varying vec2 head;\n'+s.vertexShader.replace('#include <begin_vertex>',`
    bud=uv;
+   // The colour of the patch decides the flower: daisy, buttercup or dandelion, poppy, aster or cornflower.
+   vec3 tone=instanceColor/max(instanceColor.r,max(instanceColor.g,instanceColor.b));
+   float odd=step(.5,fract(instanceMatrix[3].x*7.3+instanceMatrix[3].z*3.1));
+   head=tone.b>tone.g*1.4?(odd>.5?vec2(0.,1.):vec2(2.,1.)):tone.g<.4?vec2(3.,0.):tone.b<.4?(odd>.5?vec2(1.,1.):vec2(0.,0.)):vec2(2.,0.);
    vec3 base=instanceMatrix[3].xyz;
    float fade=1.-smoothstep(34.,${fadeEnd}.,distance(base.xz,focus.xz));
    float swing=.105*sin(base.x*.55+base.z*.41-clockTime*1.91)+.043*sin(base.x*3.1-clockTime*3.2+base.z);
    vec3 transformed=(position+vec3(swing,.0,.057)*position.y*position.y)*fade;
   `)
-  s.fragmentShader='uniform float moonlight;varying vec2 bud;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+  s.fragmentShader='uniform float moonlight;uniform sampler2D heads;varying vec2 bud;flat varying vec2 head;\n'+s.fragmentShader.replace('#include <color_fragment>',`
    #include <color_fragment>
-   if(bud.x<0.)diffuseColor.rgb=vec3(.11,.237,.035);
+   if(bud.x<0.)diffuseColor.rgb=vec3(.062,.092,.024)*(.8+.4*fract(head.x*.37+vColor.r*9.));
    else{
-    vec2 p=bud*2.-1.;
-    float r=length(p);
-    float shape=.82+.175*cos(9.*atan(p.y,p.x+.00001));
-    if(r>shape)discard;
-    diffuseColor.rgb=mix(vec3(.91,.42,.021),diffuseColor.rgb*(.82+.24*r),smoothstep(.26,.34,r));
+    vec2 at=vec2(.5+(head.x+bud.x)*.125,1.-(head.y+1.-bud.y)*.25);
+    vec4 flower=texture2D(heads,at,-.7);
+    if(flower.a<.42)discard;
+    diffuseColor.rgb=flower.rgb*(.75+.3*fract(vColor.g*13.));
    }
   `).replace('#include <normal_fragment_begin>',`
    #include <normal_fragment_begin>

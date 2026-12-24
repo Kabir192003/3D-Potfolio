@@ -177,7 +177,7 @@ export function tree(x,z,size=1,kind=1,base){
  let p=V(x+cos(a)*r,y+s*(i===4?4.1:rand(2.4,3.44))*(sakura?1.03:1.26),z+sin(a)*r)
  if(limbs)limbs.fork(p,i)
  else beam(batch,0x8e472d,V(x,y+1.37*s,z),p,.084*s)
- crown(...p,s*(i===4?1.26:rand(.89,1.29))*(sakura?1.14:1),kind,[x,y+3.5*s,z,2.1*s,2.1*s])
+ crown(...p,s*(i===4?1.26:rand(.89,1.29))*(sakura?1.14:1),kind,[x,y+3.5*s,z,(sakura?2.45:2.15)*s,2.1*s])
  }
  limbs?.bake()
 }
@@ -212,11 +212,15 @@ export function leafMaterial(){
  diffuseColor.rgb=leafTone(diffuseColor.rgb)*spray.rgb*3.8;
  `).replace('#include <opaque_fragment>',`
  float back=pow(max(0.,dot(normalize(vViewPosition),-(mat3(viewMatrix)*solar))),3.);
- float transmission=.52*(.11+.87*back)*(1.-moonlight);
+ float transmission=.46*(.05+.90*back)*(1.-moonlight);
  outgoingLight+=diffuseColor.rgb*vec3(.99,1.,.65)*transmission;
  #include <opaque_fragment>
  `)
- s.vertexShader='uniform vec3 leafFocus;varying vec2 petal;uniform float time;attribute vec2 offset;attribute float cell;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+ s.vertexShader='uniform vec3 leafFocus;varying vec2 petal;uniform float time;attribute vec2 offset;attribute float cell;\n'+s.vertexShader.replace('#include <defaultnormal_vertex>',`
+ #include <defaultnormal_vertex>
+ // Each spray is lit as a small rounded body, not as one flat card.
+ transformedNormal=normalize(transformedNormal)+vec3(offset*inversesqrt(dot(offset,offset)+.0001)*.62,.12);
+ `).replace('#include <begin_vertex>',`
  vec3 transformed=position;
  int card=gl_VertexID/4;
  vec2 quad=vec2((gl_VertexID%4==0||gl_VertexID%4==3)?0.:1.,gl_VertexID%4<2?0.:1.);
@@ -256,7 +260,7 @@ export function leafCloud(items,count){
  const col=detailed?new Uint8ClampedArray(cards*12):new Float32Array(cards*12)
  const nor=detailed?new Int8Array(cards*12):new Float32Array(cards*12)
  const ix=cards*4>65535?new Uint32Array(cards*6):new Uint16Array(cards*6)
- const tone=new T.Color(),tone2=new T.Color(),evergreen=new T.Color(0x243825),sakuraShade=new T.Color(0x754d4d),petal=new T.Color(0xffe6da)
+ const tone=new T.Color(),tone2=new T.Color(),evergreen=new T.Color(0x243825),sakuraShade=new T.Color(0x8f6a6e),petal=new T.Color(0xffe6da)
  const channel=detailed?255:1
  let base=0
  for(let [x,y,z,r,c,sakura,bush,leaf=LEAF.round,whole] of items){
@@ -276,24 +280,33 @@ export function leafCloud(items,count){
  const k=Math.sqrt(1-v*v),dx=cos(a)*k,dz=sin(a)*k
  // Ragged edges: some twigs reach far out of their cluster, others sit deep inside it.
  const stray=(sin(j*78.23+x*12.99+z*4.1)*43758.5)%1
- const l=r*(reach+(level===1?.201:level===2?-.25:0)+.30*stray)
- const size=rand(.284,.491)*Math.sqrt(r)*(bush?1.28:n<100?1.1:1),b=PI*1.25+(rand(0,PI)-PI/2)*(.62-.34*v)
- const color=tone.set(c).multiplyScalar(rand(.69,1.39)*(.94+.47*v))
- color.lerp(sakura?sakuraShade:evergreen,max(0,-v)*.51)
+ const l=r*(reach+(level===1?.201:level===2?-.25:0)+(whole&&!bush?.62*Math.abs(stray)*(level===2?.3:1):.30*stray))
+ // Three sizes: big sprays inside, middling ones between, fine twigs along the outline.
+ const size=rand(.284,.491)*Math.sqrt(r)*(bush?1.28:n<100?1.1:1)*(whole?[1.02,.66,1.16,.84][level]:1),b=PI*1.25+(rand(0,PI)-PI/2)*(.62-.34*v)
+ // Neighbouring twigs differ a little; the big differences come from their place in the crown.
+ const own=rand(.69,1.39),color=tone.set(c).multiplyScalar(whole?(.72+.30*own)*(1.02+.06*v):own*(.94+.47*v))
+ color.lerp(sakura?sakuraShade:evergreen,max(0,-v)*(whole?.10:.51))
  if(leaf[2])color.set(0x3f4d33).lerp(tone2.set(0xdfe6ec),T.MathUtils.smoothstep(v+.35*sin(j*7.3+x*9),-.25,.75))
- if(sakura)color.lerp(petal,rand(.09,.54)*max(.23,.66+v*.54))
- let nx=dx,ny=v+.18,nz=dz
+ if(sakura)color.lerp(petal,rand(.09,.54)*(whole?.62+.12*v:max(.23,.66+v*.54))+(whole?.22:0))
+ let nx=dx,ny=v+.18,nz=dz,px=x+l*dx,py=y+l*v*.82-.163*r*k*k,pz=z+l*dz
  if(whole){
   // Light the crown as one body rather than as a pile of balls, and keep its heart dark.
-  const qx=(x+l*dx-whole[0])/whole[3],qy=(y+l*v*.82-whole[1])/whole[4],qz=(z+l*dz-whole[2])/whole[3],q=Math.sqrt(qx*qx+qy*qy+qz*qz)
-  nx=.38*nx+.85*qx;ny=.38*ny+.85*qy+.10;nz=.38*nz+.85*qz
-  color.multiplyScalar(.50+.62*T.MathUtils.smoothstep(q,.42,1.12))
+  let qx=(px-whole[0])/whole[3],qy=(py-whole[1])/whole[4],qz=(pz-whole[2])/whole[3],q=Math.sqrt(qx*qx+qy*qy+qz*qz)
+  if(!bush){
+   // One ragged outline for the whole crown: bays let the sky in, and nothing hangs loose outside it.
+   const turn=Math.atan2(qz,qx),edge=1+.13*sin(turn*3+qy*4+x)+.10*sin(turn*7-qy*6+z)+.10*stray
+   if(q>edge){const pull=(edge+.18*(q-edge))/q;px=whole[0]+qx*whole[3]*pull;py=whole[1]+qy*whole[4]*pull;pz=whole[2]+qz*whole[3]*pull;qx*=pull;qy*=pull;qz*=pull;q*=pull}
+  }
+  // Every twig also leans its own way, which breaks up the smooth shading.
+  const lean=sin(j*41.3+z*9.1)
+  nx=.26*nx+.85*qx+.30*lean;ny=.26*ny+.85*qy+.14+.22*sin(j*23.9+x);nz=.26*nz+.85*qz-.30*lean*stray
+  color.multiplyScalar((.46+.62*T.MathUtils.smoothstep(q,.42,1.12))*(1+.16*clamp(qy,-1,1)))
  }
  const normalScale=(detailed?127:1)/Math.max(.01,Math.hypot(nx,ny,nz))
  const ax=size*cos(b),az=size*sin(b)
  for(let i=base;i<base+4;i++){
   const q=3*i
-  p[q]=x+l*dx;p[q+1]=y+l*v*.82-.163*r*k*k;p[q+2]=z+l*dz
+  p[q]=px;p[q+1]=py;p[q+2]=pz
   nor[q]=normalScale*nx;nor[q+1]=normalScale*ny;nor[q+2]=normalScale*nz
   col[q]=color.r*channel;col[q+1]=color.g*channel;col[q+2]=color.b*channel
  }
