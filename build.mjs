@@ -17,7 +17,17 @@ rmSync('dist/ground',{recursive:true,force:true});mkdirSync('dist/ground');for(c
 // Pictures of the cars for the menus, taken by tools/cars/picture.mjs.
 mkdirSync('models/pictures',{recursive:true});for(const f of readdirSync('models/pictures').filter(f=>f.endsWith('.webp')))copyFileSync('models/pictures/'+f,'dist/cars/'+f)
 const tyre='data:image/jpeg;base64,'+read('textures/tyre.jpg').toString('base64')
-const js=(await build({entryPoints:['src/main.js'],define:{__ROADS__:JSON.stringify(roads),__LEAVES__:JSON.stringify(leaves),__PALMS__:JSON.stringify(palms),__BODIES__:JSON.stringify(bodies),__LITES__:JSON.stringify(lites),__BUILD__:JSON.stringify(Date.now().toString(36)),__TYRE__:JSON.stringify(tyre)},bundle:true,format:'esm',target:'es2020',minify:true,write:false})).outputFiles[0].text
+// three.js remembers one set-up of the vertex data per shape. Groups of trees that share a shape and differ in their
+// places then lose it at every draw, two thousand times a picture. Here every group keeps its own.
+const swap=(text,a,b)=>{if(text.split(a).length!==2)throw Error('three.js has changed: '+a);return text.replace(a,b)}
+export const patched={name:'vertex-setups',setup(b){b.onLoad({filter:/three\/build\/three\.module\.js$/},a=>{
+ let text=read(a.path,'utf8')
+ text=swap(text,'const state = getBindingState( geometry, program, material );','const state = getBindingState( geometry, program, material, object );')
+ text=swap(text,'function getBindingState( geometry, program, material ) {','function getBindingState( geometry, program, material, object ) {')
+ text=swap(text,'const wireframe = ( material.wireframe === true );',"const wireframe = object.isInstancedMesh ? 'i' + object.id : material.wireframe === true;")
+ return {contents:text,loader:'js'}
+})}}
+const js=(await build({plugins:[patched],entryPoints:['src/main.js'],define:{__ROADS__:JSON.stringify(roads),__LEAVES__:JSON.stringify(leaves),__PALMS__:JSON.stringify(palms),__BODIES__:JSON.stringify(bodies),__LITES__:JSON.stringify(lites),__BUILD__:JSON.stringify(Date.now().toString(36)),__TYRE__:JSON.stringify(tyre)},bundle:true,format:'esm',target:'es2020',minify:true,write:false})).outputFiles[0].text
 const font=name=>read('node_modules/@fontsource/inter/files/inter-latin-'+name+'.woff2').toString('base64')
 let page=read('src/index.html','utf8').replace('FONTDATA',()=>font('800-normal')).replace('FONTSLANT',()=>font('800-italic')).replace('FONTTEXT',()=>font('600-normal')).replace('DRIVEJS',()=>js.replaceAll('</script','<\\/script'))
 

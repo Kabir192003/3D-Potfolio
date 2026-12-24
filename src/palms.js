@@ -3,6 +3,7 @@
 import * as T from 'three'
 import {sin,cos,PI,TAU,abs} from './land.js'
 import {air} from './sky.js'
+import {crisp} from './temporal.js'
 
 const {min,max,hypot,floor}=Math,random=seed=>()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 const mix=(a,b,t)=>a+(b-a)*t
@@ -140,6 +141,7 @@ function material(stem){
      outgoingLight+=reflectedLight.indirectDiffuse/max(diffuseColor.rgb,vec3(.02))*(.012+.05*slant*slant*slant);
     }
     #include <opaque_fragment>`)
+  crisp(s)
  }
  return mat
 }

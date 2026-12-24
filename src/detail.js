@@ -179,12 +179,11 @@ export class FrameBudget {
  tier=0
  slow=0
  fast=0
- // slow, fast: frame times in ms that call for fewer or allow more pixels. last: the lowest step.
- observe(ms,slow=22,fast=19,last=2){
+ observe(ms){
   if(ms<=0||ms>300)return false
-  this.slow=ms>slow?this.slow+1:Math.max(0,this.slow-1)
-  this.fast=ms<fast?this.fast+1:Math.max(0,this.fast-5)
-  if(this.slow>=14&&this.tier<last)this.tier++
+  this.slow=ms>22?this.slow+1:Math.max(0,this.slow-1)
+  this.fast=ms<19?this.fast+1:Math.max(0,this.fast-5)
+  if(this.slow>=14&&this.tier<2)this.tier++
   else if(this.fast>=180&&this.tier>0)this.tier--
   else return false
   this.slow=this.fast=0

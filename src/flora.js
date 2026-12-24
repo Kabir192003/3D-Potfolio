@@ -9,6 +9,7 @@ import {atlas,LEAF,lowPlants,coverGLSL} from './foliage.js'
 import {BROWN,PINE,WHITE} from './bark.js'
 import {air} from './sky.js'
 import {growPalm} from './palms.js'
+import {crisp} from './temporal.js'
 
 // Plants of the nine landscapes. Kinds 0-10 are the original countryside set.
 export const PALM=11,FANPALM=12,SAGUARO=13,AGAVE=14,ACACIA=15,MAPLE=16,BIRCH=17,SNOWPINE=18,GIANT=19,
@@ -87,6 +88,7 @@ function frondMaterial(){
     vec3 halfway=normalize(normalize(vViewPosition)+mat3(viewMatrix)*solar);
     outgoingLight+=vec3(.9,.95,1.)*pow(max(0.,dot(normal,halfway)),26.)*.11*(1.-moonlight);
     #include <opaque_fragment>`)
+  crisp(s)
  }
  return mat
 }

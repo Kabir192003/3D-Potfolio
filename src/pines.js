@@ -4,6 +4,7 @@ import {sin,cos} from './land.js'
 import {mesh,scene} from './art.js'
 import {air} from './sky.js'
 import {needles,coverGLSL} from './foliage.js'
+import {crisp} from './temporal.js'
 
 // A conifer is a spiral of photographed boughs. Each one is folded along its stem, so its sides hang like a roof,
 // sags under its own weight and lifts at the tip. The young ones at the top reach for the sky.
@@ -52,6 +53,7 @@ export function growPines(sample,sparse=false,snow=0){
    outgoingLight+=diffuseColor.rgb*vec3(.87,.86,.46)*(.11+.28*transmission)*(1.-moonlight)*(1.-load);
    #include <opaque_fragment>
   `)
+  crisp(s)
  }
  for(const tree of sample?[sample]:trees){
   const key=Math.floor(tree.x/17)+','+Math.floor(tree.z/17)

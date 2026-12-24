@@ -5,6 +5,7 @@ import * as T from 'three'
 import {makeSky,air} from './sky.js'
 import {SeaMirror} from './water.js'
 import {near} from './horizon.js'
+import {Temporal,single} from './temporal.js'
 
 // HDR until the final fullscreen triangle. UI and navigational aids remain
 // native elements, and a saved photo uses this identical rendering path.
@@ -91,6 +92,7 @@ const composite=`
  uniform float moonlight,dusk;
  uniform mat4 view;
  uniform vec3 eye,mist,solar;
+ uniform float plain;
 
  // Aerial perspective. Blue light scatters out of the view first, so distant
  // ridges turn blue before they fade, with a warm glow around the sun. The
@@ -141,7 +143,7 @@ const composite=`
  void main(){
   float sceneZ=texture2D(depthTex,uv0).r,away=linearDepth(uv0);
   vec2 soft=softAt(uv0,away);
-  vec3 col=filterEdge(uv0)*(sceneZ<.9999999?soft.r:1.);
+  vec3 col=(plain>.5?texture2D(frame,uv0).rgb:filterEdge(uv0))*(sceneZ<.9999999?soft.r:1.);
   if(sceneZ<.9999999)col=aerial(col,uv0,away);
   col+=texture2D(glowTex,uv0).rgb*(.128+.11*moonlight);
   vec2 toSun=lightUV.xy-uv0;
@@ -203,7 +205,7 @@ export class CoastalRenderer {
     depthTex:uniform(this.frame.depthTexture),pixel:uniform(new T.Vector2()),frustum:uniform(new T.Vector2()),
     planes:uniform(new T.Vector2(camera.near,camera.far)),moonlight:air.moonlight,
     lightUV:uniform(this.lightUV),radiance:air.radiance,dusk:air.dusk,mist:air.mist,solar:air.solar,
-    view:uniform(camera.matrixWorld),eye:uniform(camera.position)}})
+    view:uniform(camera.matrixWorld),eye:uniform(camera.position),plain:uniform(0)}})
   const {depthTex,pixel,frustum,planes,lightUV}=this.combine.uniforms
   this.softener=new T.ShaderMaterial({vertexShader,fragmentShader:soften,depthTest:false,depthWrite:false,uniforms:{depthTex,pixel,frustum,planes,lightUV}})
   const triangle=new T.BufferGeometry()
@@ -212,23 +214,47 @@ export class CoastalRenderer {
   this.screen.frustumCulled=false
   this.ortho=new T.OrthographicCamera()
   renderer.toneMapping=T.ACESFilmicToneMapping
+  // Nearest first and the ground last, so that hidden pixels cost nothing.
+  renderer.setOpaqueSort((a,b)=>a.groupOrder-b.groupOrder||a.renderOrder-b.renderOrder||!!a.material.userData.last-!!b.material.userData.last||a.z-b.z||a.id-b.id)
+  // Buffers of one size of picture. The usual ones serve the garage and everything that is not upscaled.
+  const {frame,horizontal,vertical,soft}=this;this.own=this.set={frame,horizontal,vertical,soft};this.sets=[]
+  this.temporal=this.hdr?new Temporal(renderer,this.ortho,this.screen):null
+ }
+ // Upscaled pictures: one set of buffers for every share of the screen, made in advance. Changing over is free.
+ shares(list){
+  for(const s of this.sets)for(const t of [s.frame,s.horizontal,s.vertical,s.soft,s.out])t.dispose()
+  this.sets=[];this.wanted=list;if(!list||!this.temporal)return
+  const {x:W,y:H}=this.renderer.getDrawingBufferSize(new T.Vector2()),type=T.HalfFloatType,plain=(w,h,o={})=>new T.WebGLRenderTarget(Math.ceil(w),Math.ceil(h),{type,depthBuffer:false,...o}),sharp={minFilter:T.NearestFilter,magFilter:T.NearestFilter}
+  this.sets=list.map(k=>{
+   const w=Math.round(W*k),h=Math.round(H*k),out=plain(w,h,sharp);out.isXRRenderTarget=true;out.texture.colorSpace=T.SRGBColorSpace // tone mapped like the screen
+   return {w,h,out,frame:new T.WebGLRenderTarget(w,h,{type,samples:0,depthTexture:new T.DepthTexture(w,h,T.UnsignedIntType)}),horizontal:plain(w/4,h/4),vertical:plain(w/4,h/4),soft:plain(w/2,h/2,sharp)}
+  })
+  this.temporal.resize(W,H)
+ }
+ use(set){
+  if(this.set===set)return
+  this.set=set;const {frame,horizontal,vertical,soft}=set,u=this.combine.uniforms;Object.assign(this,{frame,horizontal,vertical,soft})
+  u.frame.value=frame.texture;u.depthTex.value=this.softener.uniforms.depthTex.value=frame.depthTexture;u.glowTex.value=vertical.texture;u.softTex.value=soft.texture;u.softSize.value.set(soft.width,soft.height);u.pixel.value.set(1/frame.width,1/frame.height);u.plain.value=+(set!==this.own)
  }
  resize(full,tier=0){
+  this.use(this.own)
   this.shadowTime=-1
   this.tier=tier
   this.full=full
   const {x:w,y:h}=this.renderer.getDrawingBufferSize(new T.Vector2())
+  if(this.sets.length)this.shares(this.wanted)
   this.frame.setSize(full?w:1,full?h:1)
   this.mirror.resize(full?w:1,full?h:1,tier)
   for(const buffer of [this.horizontal,this.vertical])
    buffer.setSize(full?Math.ceil(w/4):1,full?Math.ceil(h/4):1)
   this.combine.uniforms.pixel.value.set(1/w,1/h)
-  this.soft.setSize(full?Math.ceil(w/2):1,full?Math.ceil(h/2):1);this.combine.uniforms.softSize.value.set(this.soft.width,this.soft.height)
+  this.soft.setSize(full?Math.ceil(w/2):1,full?Math.ceil(h/2):1);this.share??=0;this.combine.uniforms.softSize.value.set(this.soft.width,this.soft.height)
  }
  // An indoor scene with its own camera: reflections in the floor, then the same
  // bloom, contact shading and tone mapping as outdoors.
  drawRoom(room,camera){
   const {renderer}=this,{x:w,y:h}=renderer.getDrawingBufferSize(new T.Vector2()),auto=renderer.shadowMap.autoUpdate
+  this.use(this.own);single.value=0
   renderer.toneMappingExposure=1.02
   room.reflect(renderer,camera,w,h)
   if(!this.full){renderer.setRenderTarget(null);renderer.render(room.scene,camera);return}
@@ -240,8 +266,10 @@ export class CoastalRenderer {
   this.finish(camera)
   this.combine.uniforms.view.value=view;this.combine.uniforms.eye.value=eye;planes.set(...old)
  }
- draw(){
-  const {renderer,scene,camera}=this
+ draw(){this.meter?.begin();this.picture();this.meter?.end()}
+ picture(){
+  const {renderer,scene,camera}=this,set=this.full&&this.sets[Math.min(this.share,this.sets.length-1)]||this.own
+  this.use(set);single.value=+(set!==this.own)
   const night=air.moonlight.value
   renderer.toneMappingExposure=.92+.38*night
   updateDetail(camera,renderer.car.position,this.tier)
@@ -254,7 +282,8 @@ export class CoastalRenderer {
   this.turf?.update(camera,this.full?this.tier:2)
   const t=air.clockTime.value,light=night+air.dusk.value*.5
   const moved=this.shadowCar.distanceToSquared(renderer.car.position)
-  const shadowDue=t-this.shadowTime>=(moved>.001?.032:.081)||moved>.42||Math.abs(this.shadowLight-light)>.026||renderer.light.farDue
+  // steady: shadows are drawn anew for every picture, so they never lag behind the car.
+  const shadowDue=this.steady||t-this.shadowTime>=(moved>.001?.032:.081)||moved>.42||Math.abs(this.shadowLight-light)>.026||renderer.light.farDue
   this.probe.capture(renderer,scene,this.full)
   const auto=renderer.shadowMap.autoUpdate
   renderer.shadowMap.autoUpdate=auto&&shadowDue
@@ -268,7 +297,9 @@ export class CoastalRenderer {
   if(reflected)renderer.shadowMap.autoUpdate=false
   if(this.full){fog.near=1e6;fog.far=2e6}
   renderer.setRenderTarget(this.full?this.frame:null)
+  if(set.out)this.temporal.lean(camera,set.w,set.h)
   renderer.render(scene,camera)
+  if(set.out)this.temporal.upright(camera)
   renderer.shadowMap.autoUpdate=auto
   if(wide)crownShadows(false)
   if(!this.full)return
@@ -299,7 +330,8 @@ export class CoastalRenderer {
   renderer.setRenderTarget(this.soft)
   renderer.render(screen,this.ortho)
   screen.material=this.combine
-  renderer.setRenderTarget(null)
+  renderer.setRenderTarget(this.set.out||null)
   renderer.render(screen,this.ortho)
+  if(this.set.out)this.temporal.finish(camera,this.set.out.texture,this.frame.depthTexture,renderer.car)
  }
 }

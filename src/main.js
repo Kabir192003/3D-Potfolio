@@ -15,6 +15,7 @@ import {prepareClimate} from './climate.js'
 import {buildHorizon} from './horizon.js'
 import {CoastalRenderer} from './render.js'
 import {FrameBudget,sight,streamed} from './detail.js'
+import {Pace,Meter} from './pace.js'
 import {Warmer} from './warm.js'
 import {flowerPatches} from './wildflowers.js'
 import {raceMarkers} from './markers.js'
@@ -88,7 +89,7 @@ async function start(){
  motor.setCar(motor.car,false,garage.spec(motor.car));await dress()
  const markers=raceMarkers(scene)
  const cut=clearView(scene,camera,rig.car)
- renderer.car=rig.car;renderer.light=light
+ renderer.carBox=()=>({long:motor.spec.size[0],wide:motor.spec.size[1],high:motor.spec.size[2],rest:motor.rest});renderer.car=rig.car;renderer.light=light
  if(rich)buildHorizon(renderer,{value:rig.car.position})
  const graphics=rich?new CoastalRenderer(renderer,scene,camera):null
  if(graphics)graphics.turf=meadow
@@ -96,27 +97,30 @@ async function start(){
  renderer.debug&&(renderer.debug.checkShaderErrors=options.has('shaders'))
  const warmer=graphics?new Warmer(graphics):null
  const draw=()=>graphics?graphics.draw():renderer.render(scene,camera)
- const budget=new FrameBudget()
+ const budget=new FrameBudget(),pace=new Pace(),MAX=[.8,.73,.67,.6,.54],SMOOTH=[.67,.6,.54,.48,.42]
  let mode=options.get('quality')
  try{mode??=localStorage.getItem('coastal.graphics.v1')}catch{}
  // Max: every pixel of the screen, a longer view and the whole world loaded first. The Mac app starts with it.
  if(!mode&&globalThis.driveApp)mode='max'
  // Rapid: the same view and loading, with as many pixels as leave 120 pictures a second.
  let rapid=mode==='rapid',top=rapid||mode==='max',ultra=top||mode==='ultra',quality=mode!=='low'
- const look=()=>{sight.k=top?1.45:1;const s=top?4096:2048;for(const l of [renderer.light?.sun,renderer.light?.far])if(l&&l.shadow.mapSize.x!==s){l.shadow.mapSize.set(s,s);l.shadow.map?.dispose();l.shadow.map=null}}
+ const look=()=>{sight.k=top?1.45:1;if(graphics)graphics.steady=top;if(renderer.light)renderer.light.steady=top;const s=top?4096:2048;for(const l of [renderer.light?.sun,renderer.light?.far])if(l&&l.shadow.mapSize.x!==s){l.shadow.mapSize.set(s,s);l.shadow.map?.dispose();l.shadow.map=null}}
  const cycle=options.get('light')
  if(['day','dusk','night'].includes(cycle))play.options.light=cycle
  light.mode=play.options.light
+ let meter=null,beat=0
  let zoom=1,angle=0,elevation=.583,orbitArm=1e3,dist=38,wide=38,drive=31
  let baseFov=camera.fov,placeNear=-1
  function resize(){
-  const scale=graphics?(rapid?[.8,.7,.6,.52,.45]:top?[1,1,1]:ultra?[1,.86,.74]:[1,.8,.625])[budget.tier]:1
+  const scale=graphics?(top?[1,1,1,1,1]:ultra?[1,.86,.74]:[1,.8,.625])[budget.tier]:1
   const a=camera.aspect=innerWidth/innerHeight
   baseFov=camera.fov=view===1?lens(a):29+30*clamp((1.01-a)/.62,0,1)
   wide=clamp(54/a,32.5,43);drive=clamp(38/a,29.3,38)
   camera.updateProjectionMatrix();renderer.setPixelRatio(quality?min(ultra?2:1.45,devicePixelRatio,Math.sqrt((top?1e9:ultra?7200000:2850000)/(innerWidth*innerHeight)))*scale:.82);renderer.setSize(innerWidth,innerHeight,false)
   renderer.shadowMap.enabled=quality;look()
-  graphics?.resize(quality,rapid?max(0,budget.tier-2):ultra?0:budget.tier)
+  // Upscaled from these shares of the screen's width; see temporal.js.
+  if(graphics){const list=top&&graphics.temporal?rapid?SMOOTH:MAX:null;pace.reset();graphics.share=0;graphics.meter=list?meter??=new Meter(renderer.getContext()):null;if(String(list)!==String(graphics.wanted??null))graphics.shares(list)}
+  graphics?.resize(quality,ultra?0:budget.tier)
   const full=quality;if(wardrobe.full!==full){wardrobe.full=full;dress()}
   if(menu?.atlas){menu.atlas.size();menu.atlas.draw()}
  }
@@ -533,10 +537,12 @@ async function start(){
  }
  function frame(now){
   requestAnimationFrame(frame)
+  // An even rhythm at the Max and Smooth settings; see pace.js.
+  if(graphics?.sets.length){pace.beat(now-beat);beat=now;if(pace.skip(now-stamp))return}
   const delta=min(rich?.1:.27,max(0,(now-stamp)*.001))
   if(!stats.hidden&&!document.hidden&&now>stamp){
    elapsed+=now-stamp;frameCount++
-   if(elapsed>=1000){stats.textContent=Math.round(1000*frameCount/elapsed)+' FPS, '+(graphics?(quality?(rapid?'Smooth '+[80,70,60,52,45][budget.tier]+'%':top?'Max':ultra?'Ultra':'Adaptive '+[100,80,63][budget.tier]+'%'):'Low'):'Software');frameCount=0;elapsed=0}
+   if(elapsed>=1000){stats.textContent=Math.round(1000*frameCount/elapsed)+' FPS, '+(graphics?(quality?(top?(rapid?'Smooth ':'Max ')+Math.round((graphics.wanted?.[graphics.share]??1)*100)+'%':ultra?'Ultra':'Adaptive '+[100,80,63][budget.tier]+'%'):'Low'):'Software');frameCount=0;elapsed=0}
   }
   stamp=now
   pad.glide=menu.open&&!panel.open&&!!menu.atlas&&document.activeElement?.id==='atlas'
@@ -563,7 +569,8 @@ async function start(){
   const wants=go&&(any('KeyT')||padState.rewind)
   if(wants&&!taking&&!trip.rally&&!run.active&&!lap.active&&!event.finished&&!(event.active&&event.countdown>0)&&play.rewind.start()){taking=true;play.skills.reset();play.stunts.on=null;$('#rewind').hidden=false}
   if(taking&&!wants){play.rewind.stop();taking=false;$('#rewind').hidden=true;acc=0;play.mark()}
-  if(quality&&graphics&&budget.observe(delta*1000,...(rapid?[11,9.6,4]:[])))resize()
+  if(graphics?.sets.length){pace.cost=graphics.meter.ms;if(pace.observe(delta*1000,graphics.wanted))graphics.share=pace.tier}
+  else if(quality&&graphics&&budget.observe(delta*1000))resize()
   if(taking)play.rewind.play(delta)
   else if(go||alive){
    acc+=delta
@@ -575,7 +582,8 @@ async function start(){
    }
   }else idle+=delta
   if(event.active&&event.finished&&!(play.ending>0)&&go){results();return}
-  t=motor.clock
+  // The world moves with every picture, not with the steps of the physics.
+  t=motor.clock-(snap?0:dt*(1-min(1,acc/dt)))
   if(state.gas||state.jump)moved=true
   const braking=motor.brakeAmt>.2
   motor.draw(rig,braking,snap?1:min(1,acc/dt))

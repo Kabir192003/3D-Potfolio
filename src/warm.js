@@ -22,7 +22,9 @@ export class Warmer{
   // The stage borrows the lights of the world, so that programs come out identical.
   this.stage=new T.Scene();this.stage.matrixAutoUpdate=this.stage.matrixWorldAutoUpdate=false
   this.eye=new T.PerspectiveCamera(40,1,.1,10);this.eye.layers.enableAll();this.eye.position.set(0,-4000,0);this.eye.updateMatrixWorld()
-  this.pad=new T.WebGLRenderTarget(4,4,{type:graphics.frame.texture.type,samples:graphics.frame.samples})
+  this.pad=new T.WebGLRenderTarget(4,4,{type:graphics.frame.texture.type,samples:graphics.own.frame.samples})
+  // Upscaled pictures have one sample per pixel, which the graphics card prepares separately.
+  this.plain=this.pad.clone();this.plain.samples=0
  }
  lights(){const list=[];this.scene.traverseVisible(o=>{if(o.isLight)list.push(o)});return list}
  // Draw three corners of each of these once.
@@ -65,7 +67,7 @@ export class Warmer{
   renderer.setRenderTarget(this.pad);let ready
   try{ready=renderer.compileAsync(this.stage,this.eye)}finally{fresh.forEach((o,i)=>o.children=kids[i]);this.stage.children=[];renderer.setRenderTarget(old)}
   await ready
-  this.draw(fresh,true,[this.pad],[graphics.mirror.buffer],[graphics.probe.buffer,0])
+  this.draw(fresh,true,[this.pad],...(graphics.sets.length?[[this.plain]]:[]),[graphics.mirror.buffer],[graphics.probe.buffer,0])
   graphics.shadowTime=-1;if(renderer.light)renderer.light.farHalf=0
   return fresh.length
  }

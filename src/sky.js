@@ -32,8 +32,10 @@ function palette(out,day,sunset,night,w,n){
  return out.set(day).lerp(temp.set(sunset),w).lerp(temp.set(night),n)
 }
 
+// A day in seconds. When the sun races, every shadow edge creeps.
+const DAY=1200
 export function skyState(t,mode){
- const phase=mode==='auto'?(t/205+.66)%1:{day:.49,dusk:.727,night:.927}[mode]
+ const phase=mode==='auto'?(t/DAY+.66)%1:{day:.49,dusk:.727,night:.927}[mode]
  const altitude=sin((phase-.25)*TAU)
  const night=1-smooth(altitude,-.28,.07)
  const warm=1-smooth(Math.abs(altitude),.035,.64)

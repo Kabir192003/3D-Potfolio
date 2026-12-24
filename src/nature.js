@@ -17,10 +17,12 @@ import {stance} from './motor.js'
 import * as T from 'three'
 import {sampleLand,V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,solid,groundGeometry,approach,stops,green,shore,clamp,distance,WATER,smooth,room,settle} from './land.js'
 import {scene,batch,box,cyl,mesh,rock,beam,group,wood,ink,cream,red,animations,mat,blob} from './art.js'
+import {crisp} from './temporal.js'
 const time=air.clockTime,night=air.moonlight,focus={value:V()}
 export function setFocus(car){focus.value.copy(car);localFlowers(car)}
 export function ground(){
  const bed=new T.MeshStandardMaterial({vertexColors:true,roughness:.91,shadowSide:T.BackSide})
+ bed.userData.last=true // the dearest surface, and mostly hidden: drawn after what stands on it
  // A mipmapped noise field sampled at four scales keeps the fine grit stable
  // when the camera moves. The wheel bands follow the actual road network.
  bed.onBeforeCompile=s=>{
@@ -248,6 +250,7 @@ export function leafMaterial(){
  shift=transpose(mat3(instanceMatrix))*shift/length(instanceMatrix[0].xyz)*spread;
  #endif
  transformed+=shift;` )
+  crisp(s)
  }
  return mat
 }

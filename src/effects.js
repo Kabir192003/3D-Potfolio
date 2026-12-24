@@ -112,14 +112,16 @@ export class Daylight {
  // Stabilize the shadow projection on a texel grid while driving.
  const right=V(dir.z,0,-dir.x).normalize(),up=V().crossVectors(dir,right)
  const anchor=sun.target.position.copy(follow),size=64/sun.shadow.mapSize.x
+ // Counted from a fixed point close by: from far away, the slightest turn of the sun would shift the whole grid.
+ const base=V(Math.round(follow.x/64)*64,0,Math.round(follow.z/64)*64)
  for(const axis of [right,up]){
-  const v=anchor.dot(axis)
+  const v=anchor.dot(axis)-base.dot(axis)
   anchor.addScaledVector(axis,Math.round(v/size)*size-v)
  }
  sun.position.copy(anchor).addScaledVector(dir,72)
- const town=metroShore(follow.x,follow.z)>-120,half=town?345:170,far=this.far,grid=town?60:24
+ const town=metroShore(follow.x,follow.z)>-120,wide=this.steady&&!town,half=town?345:wide?215:170,far=this.far,grid=town||wide?60:24
  const cx=Math.round(follow.x/grid)*grid,cz=Math.round(follow.z/grid)*grid
- if(half!==this.farHalf||cx!==far.target.position.x||cz!==far.target.position.z||this.farDir.dot(dir)<.99993){
+ if(half!==this.farHalf||cx!==far.target.position.x||cz!==far.target.position.z||this.farDir.dot(dir)<(this.steady?.99998:.99993)){
   this.farHalf=half;this.farDir.copy(dir)
   far.target.position.set(cx,town?20:follow.y,cz);far.position.copy(far.target.position).addScaledVector(dir,450)
   Object.assign(far.shadow.camera,{left:-half,right:half,top:half,bottom:-half});far.shadow.camera.updateProjectionMatrix()
