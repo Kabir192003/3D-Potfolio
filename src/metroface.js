@@ -224,7 +224,7 @@ export function metroMaterial(){
      vec2 q=deck?p:at.xz-vec2(${f(metro.x)},${f(metro.z)});
      vec2 w=at.xz;
      // Fresh dark tarmac with the stains and cracks of a scan 30 m wide over it.
-     vec3 tar=vec3(.062,.064,.068)*mix(vec3(1.),texture(tarMap,vec3(w*.5,1.)).rgb*5.556,.8)*mix(vec3(1.),vec3(dot(texture(tarMap,vec3(mat2(.94,.342,-.342,.94)*w*.0334,2.)).rgb,vec3(1.85))),.5);tar*=.86+.22*noiseAt(w*.09)+.08*noiseAt(w*.7);
+     vec3 tar=vec3(.060,.062,.066)*mix(vec3(1.),texture(tarMap,vec3(w*.5,0.)).rgb*5.556,.8)*mix(vec3(1.),vec3(dot(texture(tarMap,vec3(mat2(.94,.342,-.342,.94)*w*.0334,1.)).rgb,vec3(1.85))),.5);tar*=.86+.22*noiseAt(w*.09)+.08*noiseAt(w*.7);
      float patchy=step(.70,hash(floor(w/vec2(7.,5.))))*step(.12,fract(w.x/7.))*step(fract(w.x/7.),.62)*step(.2,fract(w.y/5.))*step(fract(w.y/5.),.78);
      tar*=1.-.22*patchy;
      float paint=0.,amber=0.,near=99.,halfW=${f(STREET)};
@@ -279,7 +279,7 @@ export function metroMaterial(){
      }
      float worn=.60+.55*texture2D(noiseMap,w*.35).r;worn*=.72+.4*fine;
      col=mix(col,vec3(.66,.655,.63),clamp(paint*worn,0.,.94));col=mix(col,vec3(.74,.46,.06),clamp(amber*worn,0.,.94));
-     vec3 n=texture(tarNormal,vec3(w*.5,1.)).xyz*2.-1.;gTilt=vec3(n.x,n.y,0.)*.55;
+     vec3 n=texture(tarNormal,vec3(w*.5,0.)).xyz*2.-1.;gTilt=vec3(n.x,n.y,0.)*.55;
      gRough=mix(.80,.60,paint)-.42*evening*smoothstep(.35,.75,noiseAt(w*.13));
     }else if(kind<11.5){
      vec4 t=texture2D(signs,p);col=t.rgb*.75;gRough=.35;

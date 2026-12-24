@@ -26,7 +26,6 @@ function texture(data,w,h,format=T.RGBAFormat,type=T.UnsignedByteType){
 // edge of the tarmac (below zero on the road), the offset from the middle, the phase of
 // the broken line and the distance to the edge of the next road. Where two roads meet, a
 // point belongs to the road it lies deeper in, and lines stop where the other begins.
-// Inside the other road there is no line, so the phase tells whether one is a highway.
 // An extra sample shared at every page seam makes bilinear filtering valid
 // right up to the edge, including where two roads meet on a slope.
 export function bakeLanes(){
@@ -54,13 +53,13 @@ export function bakeLanes(){
  const cols=ceil(sqrt(pages.size+1)),dim=side*cols,half=T.DataUtils.toHalfFloat
  const table=new Uint8Array(width*depth*2),field=new Uint16Array(dim*dim*4)
  const edges=new Float32Array(side*side),second=new Float32Array(side*side),phase=new Float32Array(side*side)
- const ids=new Array(side*side),others=new Array(side*side)
+ const ids=new Array(side*side)
  let slot=0
  for(const [id,page] of pages){
   slot++
   const col=slot%cols,row=floor(slot/cols)
   table[2*id]=col;table[2*id+1]=row
-  edges.fill(VERGE);second.fill(VERGE);ids.fill(null);others.fill(null);phase.fill(0)
+  edges.fill(VERGE);second.fill(VERGE);ids.fill(null);phase.fill(0)
   const base=(row*dim+col)*side
   for(const s of page.list){
    const {x,z,len,u,v,a,station,range}=s
@@ -73,19 +72,19 @@ export function bakeLanes(){
      const l=ox+i*dx,t=clamp(l*u+b*v,0,len),du=l-t*u,dv=b-t*v,d=sqrt(du*du+dv*dv)-s.half-t*s.wider
      const m=j*side+i
      if(d<edges[m]){
-      if(ids[m]&&ids[m]!==a){second[m]=edges[m];others[m]=ids[m]}
+      if(ids[m]&&ids[m]!==a)second[m]=edges[m]
       ids[m]=a;edges[m]=d
       const k=4*(base+j*dim+i)
       field[k+1]=half(b*u-l*v)
       phase[m]=max(cos((station+t)*Math.PI/6),3*s.solid)
-     }else if(d<second[m]&&ids[m]!==a){second[m]=d;others[m]=a}
+     }else if(d<second[m]&&ids[m]!==a)second[m]=d
     }
    }
   }
   for(let j=0;j<side;j++)for(let i=0;i<side;i++){
    const k=4*(base+j*dim+i),m=j*side+i
    field[k]=half(edges[m])
-   field[k+2]=half(second[m]<-.3&&!!others[m]?.highway!==!!ids[m]?.highway?12:phase[m])
+   field[k+2]=half(phase[m])
    field[k+3]=half(second[m])
   }
  }
@@ -153,9 +152,6 @@ export const laneSurface=`
  float stripeD=abs(signedD);
  float roadHalf=stripeD-past;
  float highway=smoothstep(6.5,7.5,roadHalf)*step(past,2.1);
- // Old and new tarmac blend over a few metres where a country road joins a highway.
- float joint=.5*smoothstep(3.5,8.,laneData.b)*(1.-smoothstep(0.,3.2,laneData.a-past+1.6*(cloud.x-.5)));
- float fresh=mix(highway,1.-highway,joint),painted=smoothstep(.2,1.3,laneData.a);
  // How far a highway has opened out from the width of a bridge to its full width.
  float opened=smoothstep(8.4,11.3,roadHalf);
  vec3 lanes=mix(vec3(.30,4.35,7.95),vec3(1.35,5.35,9.3),opened);
@@ -176,8 +172,8 @@ export const laneSurface=`
  // Trails: gravel pressed into the wheel tracks, loose stony earth between and beside them.
  vec2 dirtUV=p*.333+(cloud.yz-.5)*.14,stonyUV=mat2(.83,.557,-.557,.83)*p*.41;
  float packed=clamp(rut*.8+.3*(cloud.y-.4),0.,1.);
- vec3 roadDust=mix(roadScan(stonyUV,4.),roadScan(dirtUV,3.),packed)*vec3(.262,.205,.150);
- vec3 looseScan=mix(texture(tarNormal,vec3(stonyUV,4.)).xyz,texture(tarNormal,vec3(dirtUV,3.)).xyz,packed);
+ vec3 roadDust=mix(roadScan(stonyUV,3.),roadScan(dirtUV,2.),packed)*vec3(.262,.205,.150);
+ vec3 looseScan=mix(texture(tarNormal,vec3(stonyUV,3.)).xyz,texture(tarNormal,vec3(dirtUV,2.)).xyz,packed);
  vec2 looseNormal=(looseScan.xy*2.-1.)*1.9;
  float trackDamp=smoothstep(.59,.82,.59*cloud.a+.32*clod.x+.19*grit.r);
  float trackLine=smoothstep(.32,.68,.39*clod.r+.33*grit.a+.28*sand.b);
@@ -197,26 +193,23 @@ export const laneSurface=`
  // Gravel transitions into a crumbling, irregular bitumen shoulder.
  soil=mix(soil,mix(roadDust,vec3(.150,.145,.136),.62)*(.44+.86*grit.z),berm*.82);
 
- // Country roads are pale, weathered tarmac, highways fresh and dark. A scan 30 m wide
- // lays stains, cracks and old skid marks over both, so no tile is ever seen to repeat.
- vec2 tarUV=p*.26+vec2(.021,-.013)*cloud.g;
- float layer=step(.5,highway+.25*(cloud.x-.5));
- vec2 tarFine=mix(p*.25,p*.5,layer);
- vec3 ballast=roadScan(tarFine,layer);
- // Only its light and dark count: the scan itself has a violet cast.
- vec3 stains=vec3(dot(roadScan(mat2(.94,.342,-.342,.94)*p*.0334,2.),vec3(.25,.55,.2)));
+ // One tarmac for every road, bridge and street (metroface.js uses the same scans and
+ // tone). A scan 30 m wide lays stains, cracks and old skid marks over it, so no tile is
+ // ever seen to repeat. Only its light and dark count: the scan itself has a violet cast.
+ vec2 tarFine=p*.5,tarWide=mat2(.94,.342,-.342,.94)*p*.0334;
+ vec3 ballast=roadScan(tarFine,0.);
+ vec3 stains=vec3(dot(roadScan(tarWide,1.),vec3(.25,.55,.2)));
  float wear=smoothstep(.31,.7,clod.r*.41+cloud.g*.59);
- vec3 tarScan=texture(tarNormal,vec3(tarFine,layer)).xyz;
- vec2 tarN=(tarScan.xy*2.-1.)*mix(2.2,1.5,layer)+(texture(tarNormal,vec3(mat2(.94,.342,-.342,.94)*p*.0334,2.)).xy*2.-1.)*.8;
+ vec3 tarScan=texture(tarNormal,vec3(tarFine,0.)).xyz;
+ vec2 tarN=(tarScan.xy*2.-1.)*1.5+(texture(tarNormal,vec3(tarWide,1.)).xy*2.-1.)*.8;
  float tarR=tarScan.z;
  float worn=stains.x;
+ // Lines stop where another road runs through.
+ float painted=smoothstep(.2,1.3,laneData.a);
  float tarEdge=smoothstep(3.19,3.78,lateral+breakUp);
- // Whole stretches were resurfaced at different times.
- float relaid=smoothstep(.44,.56,texture2D(noiseMap,p*.00041+.37).g);
- vec3 paving=mix(mix(vec3(.102,.102,.103),vec3(.076,.078,.082),relaid),vec3(.058,.060,.064),fresh);
  // The stones stand out up close.
  float grainy=1.+.9*(1.-smoothstep(6.,40.,range));
- paving*=pow(max(ballast,vec3(.02)),vec3(mix(1.25,.8,layer)*grainy))*mix(vec3(1.),stains,.45)*(.90+.2*cloud.g+.1*(clod.r-.5));
+ vec3 paving=vec3(.060,.062,.066)*pow(max(ballast,vec3(.02)),vec3(.8*grainy))*mix(vec3(1.),stains,.45)*(.90+.2*cloud.g+.1*(clod.r-.5));
  paving*=1.-.17*tyres-.15*binder+.12*tarEdge*(1.-highway);
  paving=mix(paving,roadDust,tarEdge*.22*(1.-.6*highway));
  // The joint between the two passes of the paving machine.

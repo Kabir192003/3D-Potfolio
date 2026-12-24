@@ -200,9 +200,9 @@ function expressway(){
    if(!q||hypot(q.x-b.x,q.z-b.z)>60)q=batch(b.x,b.z,320)
    const g=q.base,at=(p,l,y)=>[p.x+p.nx*l,p.y+y,p.z+p.nz*l],len=b.s-a.s
    // The first metres lie on the coast road and follow its surface.
-   const start=min(b.s,arch?1e9:pts[pts.length-1].s-a.s)<10,lie=(p,l)=>{const q=at(p,l,0);if(start&&min(p.s,arch?1e9:pts[pts.length-1].s-p.s)<9)q[1]=height(q[0],q[2])+.03;return q}
+   const start=min(b.s,arch?1e9:pts[pts.length-1].s-a.s)<10,lie=(p,l)=>{const q=at(p,l,0);if(start&&min(p.s,arch?1e9:pts[pts.length-1].s-p.s)<9)q[1]=height(q[0],q[2])+.05;return q}
    g.seed=half
-   for(let n=0,m=start?6:1;n<m;n++){
+   for(let n=0,m=start?16:1;n<m;n++){
     const l=half-2*half*n/m,r=half-2*half*(n+1)/m;g.quad(0xffffff,DECKROAD,lie(a,l),lie(b,l),lie(b,r),lie(a,r));const k=g.finish.length/4-4;[[l,a.s],[l,b.s],[r,b.s],[r,a.s]].forEach((v,n)=>{g.finish[(k+n)*4]=v[0];g.finish[(k+n)*4+1]=v[1]})
    }
    g.seed=.6

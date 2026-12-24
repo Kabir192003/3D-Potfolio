@@ -2,7 +2,7 @@ import {build} from 'esbuild'
 import {readFileSync as read,writeFileSync as write,mkdirSync,readdirSync,copyFileSync,rmSync} from 'node:fs'
 mkdirSync('dist',{recursive:true})
 // Road scans packed by tools/roads/pack.py: colour and slope of each surface.
-const roads=[0,1,2,3,4].flatMap(i=>['c','d'].map(k=>'data:image/webp;base64,'+read(`textures/roads/${i}${k}.webp`).toString('base64')))
+const roads=[0,1,2,3].flatMap(i=>['c','d'].map(k=>'data:image/webp;base64,'+read(`textures/roads/${i}${k}.webp`).toString('base64')))
 // Car bodies made by tools/cars/convert.py.
 const list=dir=>readdirSync(dir).filter(f=>f.endsWith('.car')).map(f=>f.slice(0,-4)),bodies=list('models'),lites=list('models/lite').filter(id=>bodies.includes(id)),crowd=['mid','far'].flatMap(d=>list('models/'+d).map(id=>d+'/'+id))
 rmSync('dist/cars',{recursive:true,force:true});for(const d of ['lite','mid','far'])mkdirSync('dist/cars/'+d,{recursive:true});for(const f of [...bodies,...lites.map(id=>'lite/'+id),...crowd])copyFileSync('models/'+f+'.car','dist/cars/'+f+'.car')
