@@ -451,7 +451,8 @@ export function relief(x,z,d,s){
  // The coast road and its verges meet the expressway deck at one level. The ground
  // then drops away under the span.
  const met=below+(q.y-.03-below)*(1-smooth(q.gap,.6,24))*smooth(q.r,-7,0)*(1-smooth(q.r,14,30))
- return met+(min(met,below,q.y-.43)-met)*smooth(q.r,9,13)*(1-smooth(q.gap,.5,1.6))
+ // It drops only underneath, so a road that joins from the side meets the deck level.
+ return met+(min(met,below,q.y-.43)-met)*smooth(q.r,12,16)*(1-smooth(q.gap,-1.4,-.4))
 }
 // Survey the highway: the ground it crosses, smoothed until no slope is steeper than
 // about one in eighteen and no crest unsettles a fast car.

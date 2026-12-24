@@ -35,16 +35,23 @@ export function nearRoad(x,z,y=null){
  return best
 }
 const facing=(a,b)=>atan2(-(b.z-a.z),b.x-a.x)
+// The middle of the lane on the left, where traffic drives in this country. On the
+// highway the middle line is a concrete barrier.
+function inLane(line,p,yaw){
+ const half=p.half||line.half||0;if(half<5||line.metro&&!line.deck)return {x:p.x,z:p.z}
+ const open=Math.min(1,Math.max(0,(half-8.4)/2.9)),off=line.highway||half>8?2.35+open:(half-.5)/2
+ return {x:p.x-off*Math.sin(yaw),z:p.z-off*Math.cos(yaw)}
+}
 // A place to stand on the road, facing along it, closest to the given heading.
 export function onRoad(x,z,y,yaw){
  const {line,i}=nearRoad(x,z,y),a=line.a,p=a[i],q=a[min(i+1,a.length-1)],r=a[max(0,i-1)];let turn=facing(r,q)
  if(yaw!=null&&Math.cos(turn-yaw)<0)turn+=Math.PI
- return {x:p.x,z:p.z,y:line.deck?p.y:null,yaw:turn}
+ return {...inLane(line,p,turn),y:line.deck?p.y:null,yaw:turn}
 }
 // Somewhere to start from with room to build up speed before a stunt.
 export function runUp(s,metres){
  const {line,i}=nearRoad(s.x,s.z,s.y),a=line.a,n=a.length,loop=hypot(a[0].x-a[n-1].x,a[0].z-a[n-1].z)<3
  const at=k=>a[loop?(k%(n-1)+(n-1))%(n-1):min(n-1,max(0,k))],way=Math.cos(facing(at(i-1),at(i+1))-s.yaw)>0?-1:1
  let d=0,k=i;while(d<metres&&(loop?abs(k-i)<n/2:k>0&&k<n-1)){const p=at(k),q=at(k+way);d+=hypot(p.x-q.x,p.z-q.z);k+=way}
- const p=at(k),q=at(k-way);return {x:p.x,z:p.z,y:line.deck?p.y:null,yaw:facing(p,q),name:s.name}
+ const p=at(k),q=at(k-way),yaw=facing(p,q);return {...inLane(line,p,yaw),y:line.deck?p.y:null,yaw,name:s.name}
 }

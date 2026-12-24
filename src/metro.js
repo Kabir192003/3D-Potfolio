@@ -3,6 +3,7 @@
 // canal, a park, a stadium and a container port, all inside a three-kilometre
 // expressway loop. Four bridges join it to the coast.
 import {solid,room,roadLines,height} from './land.js'
+import {highway} from './mainland.js'
 import {metro,metroPoint,metroShore,lines,lots,half as halfOf,wideU,wideV,decks,deckAt,landmark,COLUMNS,ROWS,ARCHU,AVENUE,STREET,WALK,DECKHALF} from './metromap.js'
 import {metroMaterial,moduleOf,tallUV,wideUV,GLASS,PUNCHED,RIBBON,BALCONY,SHOP,CONCRETE,LOUVRE,ROOF,PAVING,ASPHALT,SIGN,SCREEN,LIGHT,PAINT,BARS,STONE,DECKROAD,LATTICE,PANE} from './metroface.js'
 import {Y,KERB,metroStats,groups,rnd,reseed,span,pick,rect,soft,grow,prism,part,put,side,onWall,batch,finish,drum,signPanel,screenWall,block,shophouse,tower,flats,kit,model,carTones,pavement,tube,useMaterial,vehicles,vehicleMesh} from './metrokit.js'
@@ -189,6 +190,8 @@ function expressway(){
   pts.forEach((p,i)=>{const a=pts[max(0,i-1)],b=pts[min(pts.length-1,i+1)],l=hypot(b.x-a.x,b.z-a.z)||1;p.nx=-(b.z-a.z)/l;p.nz=(b.x-a.x)/l})
   // The arched bridges end at the quay, where the street takes over.
   const arch=half===STREET,open=[true,true];let q=null,due=false
+  // Where the broken line stands when it reaches the bridge.
+  let dashes=2;if(!arch)for(let i=1;i<highway.length;i++)dashes+=hypot(highway[i].x-highway[i-1].x,highway[i].z-highway[i-1].z)
   for(let i=1;i<pts.length;i++){
    const a=pts[i-1];let b=pts[i]
    if(arch&&metroShore(b.x,b.z)>.4){
@@ -199,11 +202,17 @@ function expressway(){
    }
    if(!q||hypot(q.x-b.x,q.z-b.z)>60)q=batch(b.x,b.z,320)
    const g=q.base,at=(p,l,y)=>[p.x+p.nx*l,p.y+y,p.z+p.nz*l],len=b.s-a.s
-   // The first metres lie on the coast road and follow its surface.
-   const start=min(b.s,arch?1e9:pts[pts.length-1].s-a.s)<10,lie=(p,l)=>{const q=at(p,l,0);if(start&&min(p.s,arch?1e9:pts[pts.length-1].s-p.s)<9)q[1]=height(q[0],q[2])+.03;return q}
+   // The road itself runs on under the first metres (pavement.js). The deck rises through it
+   // at a shallow angle, already carrying the same tarmac and lines, so there is no edge.
+   const T=pts[pts.length-1].s,r0=arch?a.s:min(a.s,T-a.s),r1=arch?b.s:min(b.s,T-b.s),start=min(r0,r1)<13,resting=max(r0,r1)<10,cuts=start?max(1,Math.ceil(len)):1
+   const step=a.s<T/2||arch?dashes:2-T,rise=r=>-.14*(1-min(1,max(0,(r-8)/2.4)))
    g.seed=half
-   for(let n=0,m=start?6:1;n<m;n++){
-    const l=half-2*half*n/m,r=half-2*half*(n+1)/m;g.quad(0xffffff,DECKROAD,lie(a,l),lie(b,l),lie(b,r),lie(a,r));const k=g.finish.length/4-4;[[l,a.s],[l,b.s],[r,b.s],[r,a.s]].forEach((v,n)=>{g.finish[(k+n)*4]=v[0];g.finish[(k+n)*4+1]=v[1]})
+   for(let n=0;n<cuts;n++){
+    const f=n/cuts,h=(n+1)/cuts,ra=r0+(r1-r0)*f,rb=r0+(r1-r0)*h;if(start&&max(ra,rb)<=8)continue
+    const mix=(l,k,r)=>{const u=at(a,l,0),v=at(b,l,0);return [u[0]+(v[0]-u[0])*k,u[1]+(v[1]-u[1])*k+(start?rise(r):0),u[2]+(v[2]-u[2])*k]},sa=a.s+len*f+step,sb=a.s+len*h+step
+    g.quad(0xffffff,DECKROAD,mix(half,f,ra),mix(half,h,rb),mix(-half,h,rb),mix(-half,f,ra));const k=g.finish.length/4-4;[[half,sa],[half,sb],[-half,sb],[-half,sa]].forEach((v,n)=>{g.finish[(k+n)*4]=v[0];g.finish[(k+n)*4+1]=v[1]})
+    // Lit like the level deck, or the ramp would show as a darker band.
+    if(start){const e=(b.y-a.y)/(len*len),up=[-(b.x-a.x)*e,1,-(b.z-a.z)*e],m=hypot(...up);for(let i=0;i<4;i++)up.forEach((w,j)=>{g.norm[(k+i)*3+j]=w/m})}
    }
    g.seed=.6
    // On land the approach stands on a solid abutment, closed towards the water.
@@ -211,7 +220,7 @@ function expressway(){
    const lift=min(a.y,b.y)>Y+1.9||shoreward||a.z<1230
    if(bank){
     const low=min(under(a),under(b))-1.6
-    for(const s of [-1,1]){const w=[at(a,s*(half+.45),start?-.3:0),at(b,s*(half+.45),start?-.12:0)],lo=w.map(p=>[p[0],low,p[2]]),f=s>0?[lo[1],lo[0],w[0],w[1]]:[lo[0],lo[1],w[1],w[0]];f.reverse();g.quad(0xa5a49e,CONCRETE,f[3],f[2],f[1],f[0],len,4,a.s)}
+    for(const s of [-1,1]){const w=[at(a,s*(half+.45),resting?-.3:0),at(b,s*(half+.45),resting?-.12:0)],lo=w.map(p=>[p[0],low,p[2]]),f=s>0?[lo[1],lo[0],w[0],w[1]]:[lo[0],lo[1],w[1],w[0]];f.reverse();g.quad(0xa5a49e,CONCRETE,f[3],f[2],f[1],f[0],len,4,a.s)}
     for(const [p,way] of [[a,-1],[b,1]]){const e=[at(p,half+.45,-.05),at(p,-half-.45,-.05)],d=e.map(q=>[q[0],low,q[2]]),f=way>0?[d[0],d[1],e[1],e[0]]:[d[1],d[0],e[0],e[1]];g.quad(0x9b9a94,CONCRETE,...f,2*half,4)}
    }else if(lift){
     // Box girder: sloping webs and a broad soffit.
@@ -234,7 +243,7 @@ function expressway(){
     const cx=(p0[0]+p2[0])/2,cz=(p0[2]+p2[2])/2,yaw=atan2(-(b.z-a.z),b.x-a.x);solid(cx,(a.y+b.y)/2-.1,cz,hypot(p1[0]-p0[0],p1[2]-p0[2])+.15,1.15,.45,yaw,atan2(b.y-a.y,len))
     if(i%2===0)q.near.box(s>0?0xffb347:0xf4f6f6,...at(b,s*(half-.03),.62),.09,.12,.09,LIGHT)
    }
-   if(!start)solid((a.x+b.x)/2,(a.y+b.y)/2-.62,(a.z+b.z)/2,len+.5,.6,2*half+.9,atan2(-(b.z-a.z),b.x-a.x),atan2(b.y-a.y,len))
+   if(!resting)solid((a.x+b.x)/2,(a.y+b.y)/2-.62,(a.z+b.z)/2,len+.5,.6,2*half+.9,atan2(-(b.z-a.z),b.x-a.x),atan2(b.y-a.y,len))
    // Lamps on the deck, alternating sides.
    if(i%8===4){const s=i%16===4?1:-1,p=at(b,s*(half+.25),.9);if(deckAt(p[0],p[2],half).gap>1||!deckAt(p[0],p[2],half).s)put(q.near,model('lamp'),p[0],p[1],p[2],atan2(-b.nx*s,-b.nz*s))}
    // Portal piers over the streets, twin legs in the bay.
