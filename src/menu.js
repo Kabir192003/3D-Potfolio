@@ -13,7 +13,7 @@ import {palette,rims,tints,trims} from './showroom.js'
 import {picture} from './pictures.js'
 import {coats} from './materials.js'
 import {icons} from './signs.js'
-const {round,min,max,abs,hypot,floor}=Math,hex=c=>'#'+c.toString(16).padStart(6,'0')
+const {round,min,max,abs,hypot,floor,ceil}=Math,hex=c=>'#'+c.toString(16).padStart(6,'0')
 const tabs=[['home','Home'],['races','Festival'],['garage','Garage'],['map','Map'],['driver','Driver'],['settings','Settings']]
 const tone={D:'#3f7fc4',C:'#2a9d5c',B:'#d08a12',A:'#d5482b',S:'#8d3fd1',X:'#d61f6e'}
 export const badge=pi=>'<span class="badge" style="--c:'+tone[classOf(pi)]+'"><b>'+classOf(pi)+'</b><span>'+pi+'</span></span>'
@@ -23,6 +23,8 @@ const views={Power:'nose',Grip:'wheel',Handling:'low',Drivetrain:'rear',Tyres:'w
 const closer={engine:'nose',intake:'rear',boost:'nose',tyres:'wheel',brakes:'wheel',suspension:'wheel',bars:'low',weight:'side',gearbox:'low',differential:'rear',drive:'low',aero:'rear'}
 const bays=[['cars','Cars'],['upgrades','Upgrades'],['tuning','Tuning'],['paint','Paint']]
 const draw={engine:'M4 9h3l2-2h6v3h3l2-2v9l-2-1h-3l-2 2H9l-2-2H4zM9 4h5M11.5 4v3',intake:'M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7a2.5 2.5 0 1 1-2.5 2.5',boost:'M12 7a6 6 0 1 0 6 6V4h3M12 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',tyres:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',brakes:'M12 5a8 8 0 1 0 8 8M12 10a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM15 3a9 9 0 0 1 6 6l-3.5 1.2a5.5 5.5 0 0 0-3.7-3.7z',suspension:'M12 2v3M12 19v3M7 5h10M7 19h10M8 8l8 2.4-8 2.6 8 2.6',bars:'M4 7v6a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V7M2 7h4M18 7h4',weight:'M7 9h10l3 11H4zM9.5 9a2.5 2.5 0 1 1 5 0',gearbox:'M5 4v16M12 4v16M19 4v8H5',differential:'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1',drive:'M6 4v5M6 15v5M18 4v5M18 15v5M6 12h12M6 9v6M18 9v6',aero:'M3 7h18l-2 4H5zM7 11v6M17 11v6M5 17h14'}
+// Torque is known in steps, so its peak reads a little under the published power.
+const hp=v=>ceil(v-.05)
 const driven=c=>c.split===1?'Front':c.split===0?'Rear':'All wheels'
 const known=new Map()
 // Figures for a set-up, kept because working them out takes a few milliseconds.
@@ -97,7 +99,7 @@ export class Menu{
  }
 // The garage: four rooms along the top, what can be done on the left, the car in the space that is left.
  garage(){
-  const b=this.bay,own=[['↑ ↓ ← →','Move','Stick'],['Enter',b==='cars'?'Choose, again to drive':b==='tuning'?'':'Select','A'],...(b==='tuning'?[['← →','Change','Stick']]:[]),...(b==='paint'?[['Z','Undo','X']]:[]),['[ ]','Next room','LT RT'],['Drag','Turn the car','Right stick'],['Esc',b==='upgrades'&&this.part?'Back':'Close','B']]
+  const b=this.bay,own=[['↑ ↓ ← →','Move','Stick'],['Enter',b==='cars'?'Choose, then drive':b==='tuning'?'':'Select','A'],...(b==='tuning'?[['← →','Change','Stick']]:[]),...(b==='paint'?[['Z','Undo','X']]:[]),['[ ]','Next room','LT RT'],['Drag','Turn the car','Right stick'],['Esc',b==='upgrades'&&this.part?'Back':'Close','B']]
   this.hints=own
   return '<div class="bay '+b+'"><div class="subbar"><div class="sub" role="tablist" aria-label="Garage">'+keycap('[','LT')+bays.map(([k,n])=>'<button role="tab" data-do="bay:'+k+'" aria-selected="'+(k===b)+'">'+n+'</button>').join('')+keycap(']','RT')+'</div><button class="act" data-do="rev">Rev the engine</button><button class="act main" data-do="drive">Drive</button></div>'+this[b]()+'</div>'
  }
@@ -106,7 +108,7 @@ export class Menu{
  heads(list,on,cols=3){return '<div class="heads" style="--n:'+cols+'">'+list.map(([k,n,small,dot])=>'<button data-do="group:'+k+'"'+press(k===on)+'>'+(dot?'<i class="dot" style="'+dot+'"></i>':'')+'<span>'+n+'</span>'+(small?'<small>'+small+'</small>':'')+'</button>').join('')+'</div>'}
  cars(){
   const g=this.game,{garage}=g,id=g.car,c=cars[id],f=figures(garage.spec(id)),[maker,...model]=c.name.split(' ')
-  const card=({k,v,f})=>{const cost=garage.cost(k),on=k===id,[m,...n]=v.name.split(' ');return '<button class="car" data-do="car:'+k+'" style="--c:'+tone[classOf(f.pi)]+'"'+press(on)+(on?' data-first':'')+(this.fetching===k?' aria-busy="true"':'')+'><img data-pic="'+k+'" src="'+picture(k)+'" alt="" draggable="false">'+badge(f.pi)+'<span class="state '+(cost?'locked':on?'on':'')+'">'+(this.fetching===k?'Fetching':cost?symbol('M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3')+credits(cost):on?'In use':'Owned')+'</span><small>'+m+'</small><h3>'+n.join(' ')+'</h3><dl>'+fact('Power',round(f.power)+' hp')+fact('Top speed',round(f.top)+' km/h')+fact('0 to 100',f.zero.toFixed(1)+' s')+fact('Drive',driven(garage.spec(k)))+'</dl></button>'}
+  const card=({k,v,f})=>{const cost=garage.cost(k),on=k===id,[m,...n]=v.name.split(' ');return '<button class="car" data-do="car:'+k+'" style="--c:'+tone[classOf(f.pi)]+'"'+press(on)+(on?' data-first':'')+(this.fetching===k?' aria-busy="true"':'')+'><img data-pic="'+k+'" src="'+picture(k)+'" alt="" draggable="false">'+badge(f.pi)+'<span class="state '+(cost?'locked':on?'on':'')+'">'+(this.fetching===k?'Fetching':cost?symbol('M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3')+credits(cost):on?'In use':'Owned')+'</span><small>'+m+'</small><h3>'+n.join(' ')+'</h3><dl>'+fact('Power',hp(f.power)+' hp')+fact('Top speed',round(f.top)+' km/h')+fact('0 to 100',f.zero.toFixed(1)+' s')+fact('Drive',driven(garage.spec(k)))+'</dl></button>'}
   return '<div class="hero"><section>'+this.crumbs('Cars')+'<small>'+maker+'</small><h2>'+model.join(' ')+'</h2><p>'+badge(f.pi)+c.kind+'</p><p>'+c.about+'</p>'+this.meters(f)+(c.credit&&g.bodied.has(id)?'<p class="credit">3D model: '+c.credit+'</p>':'')+'</section><div class="gap"></div></div><div class="strip" style="--n:'+min(7,choices.length)+'">'+choices.map(k=>({k,v:cars[k],f:figures(garage.spec(k))})).sort((x,y)=>x.f.pi-y.f.pi).map(card).join('')+'</div>'
  }
  upgrades(){
@@ -153,7 +155,7 @@ export class Menu{
   const a=figures(spec),b=next?figures(next):a,say=(v,digits)=>v.toFixed(digits).replace(/\B(?=(\d{3})+(?!\d))/g,',')
   const row=(name,x,y,unit,digits=0,less=false)=>{const p=say(x,digits),q=say(y,digits),d=p===q?'':(y>x)!==less?'up':'down';return '<tr><th>'+name+'<small>'+unit+'</small></th>'+(next?'<td>'+p+'</td>':'')+'<td class="'+d+'">'+q+(d?'<i>'+(y>x?'▲':'▼')+'</i>':'')+'</td></tr>'}
   const da=driven(spec),db=driven(next||spec)
-  return '<div class="top"><h3>'+cars[this.game.car].name+'</h3><p>'+(next?badge(a.pi)+'<i>›</i>':'')+badge(b.pi)+'</p></div>'+this.meters(a,b)+'<table class="figures"><thead><tr><th></th>'+(next?'<td>'+was+'</td><td>'+will+'</td>':'<td>'+was+'</td>')+'</tr></thead><tbody>'+row('Power',a.power,b.power,'hp')+row('Torque',a.torque,b.torque,'Nm')+row('Weight',spec.mass,(next||spec).mass,'kg',0,true)+row('Top speed',a.top,b.top,'km/h')+row('0 to 100',a.zero,b.zero,'s',1,true)+row('100 to 0',a.stop,b.stop,'m',1,true)+row('Cornering',a.lateral,b.lateral,'g',2)+'<tr><th>Drive</th>'+(next?'<td>'+da+'</td>':'')+'<td'+(da!==db?' class="up"':'')+'>'+db+'</td></tr></tbody></table>'
+  return '<div class="top"><h3>'+cars[this.game.car].name+'</h3><p>'+(a.pi!==b.pi?badge(a.pi)+'<i>›</i>':'')+badge(b.pi)+'</p></div>'+this.meters(a,b)+'<table class="figures"><thead><tr><th></th>'+(next?'<td>'+was+'</td><td>'+will+'</td>':'<td>'+was+'</td>')+'</tr></thead><tbody>'+row('Power',hp(a.power),hp(b.power),'hp')+row('Torque',a.torque,b.torque,'Nm')+row('Weight',spec.mass,(next||spec).mass,'kg',0,true)+row('Top speed',a.top,b.top,'km/h')+row('0 to 100',a.zero,b.zero,'s',1,true)+row('100 to 0',a.stop,b.stop,'m',1,true)+row('Cornering',a.lateral,b.lateral,'g',2)+'<tr><th>Drive</th>'+(next?'<td>'+da+'</td>':'')+'<td'+(da!==db?' class="up"':'')+'>'+db+'</td></tr></tbody></table>'
  }
  // The sliders against the factory settings of the same parts.
  setup(){const g=this.game,id=g.car,s=g.garage.setup[id],spec=g.garage.spec(id);return Object.values(s.tune).some(v=>v)?this.sheet(fitted(id,s),spec,'Factory','Yours'):this.sheet(spec,null,'Factory')}
