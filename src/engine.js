@@ -127,6 +127,8 @@ registerProcessor('engine',Engine)`
 const even=n=>Array.from({length:n},(_,i)=>i/n)
 // Which exhaust each firing goes to, in firing order.
 const layouts={
+ // Flat-plane V8: the sides take turns, so both pipes sing one clean, high note.
+ flat:{fire:even(8),bank:[0,1,0,1,0,1,0,1]},
  // Cross-plane V8: two puffs in a row on one side, then the other. That is the burble.
  cross:{fire:even(8),bank:[0,1,1,0,1,0,0,1]},
  // The turbo gathers all six puffs before they reach the exhaust.
@@ -149,6 +151,8 @@ const block=[[420,1.1],[820,1.3],[1500,1.2]]
 const diesel=(layout,own)=>voice(layout,{pulse:[.9,4.6],puff:[.34,1],push:.2,echo:.16,box:[6.7,9.1,12.7,16.3],stay:.36,damp:.2,open:.42,dark:[.034,.085],low:.004,hiss:.2,tick:.026,modes:block,snap:.9965,fan:.13,murmur:.84,lift:2.2,air:.6,breath:[.09,.2],idle:.62,turbo:.5,...own})
 const v8=own=>voice('cross',{pulse:[.45,3.4],puff:[.36,1],push:.16,pipe:[.0061,.0074],echo:.36,sides:[.6,.44],box:[4.3,6.1,8.9,11.3],stay:.5,damp:.4,open:.5,dark:[.055,.26],low:.0045,hiss:.16,uneven:.1,rough:.1,jitter:.005,
  tick:.012,modes:[[900,1.2],[2300,1.4]],snap:.996,fan:.07,murmur:.76,lift:3.4,air:1.1,breath:[.16,.16],idle:.72,grit:1.1,turbo:.4,crackle:.45,cut:.07,crack:.35,clunk:.2,...own})
+const flat=own=>voice('flat',{pulse:[.32,2.3],puff:[.34,1],push:.12,pipe:[.0036,.0039],echo:.38,sides:[.54,.5],box:[2.9,4.1,5.3,6.9],stay:.46,damp:.42,open:.5,dark:[.05,.28],low:.0055,hiss:.15,uneven:.05,rough:.06,jitter:.003,
+ tick:.008,modes:[[1200,1.2],[2700,1.4]],snap:.996,fan:.06,murmur:.74,lift:3,air:.9,breath:[.18,.18],idle:.5,grit:1,turbo:.7,crackle:.35,cut:.05,crack:.3,clunk:.1,...own})
 export const voices={
  highland:v8({pipe:[.0068,.0079],crackle:.2,gain:.9}),
  g63:v8({gain:1.05}),
@@ -156,5 +160,6 @@ export const voices={
  hilux:diesel('four',{pipe:[.0101,.0101],box:[7.1,9.9,13.1,17.3],tick:.031,gain:.84}),
  everest:diesel('six',{pipe:[.0088,.0091],tick:.02,rough:.06,gain:.92}),
  ranger:diesel('six',{pipe:[.0096,.0099],box:[6.3,9.5,12.1,17.9],tick:.024,gain:.92}),
- hondae:{electric:true,fire:[0],bank:[0],gain:.17}
+ hondae:{electric:true,fire:[0],bank:[0],gain:.17},
+ mclaren:flat({gain:.76})
 }
