@@ -3,6 +3,7 @@
 import * as T from 'three'
 import {roadLines,bounds} from './land.js'
 import {PAVED} from './mainland.js'
+import {decks} from './metromap.js'
 import {cityFrame,cityHalf} from './citymap.js'
 import {openGround,snowGround} from './scans.js'
 
@@ -28,13 +29,28 @@ function texture(data,w,h,format=T.RGBAFormat,type=T.UnsignedByteType){
 // point belongs to the road it lies deeper in, and lines stop where the other begins.
 // An extra sample shared at every page seam makes bilinear filtering valid
 // right up to the edge, including where two roads meet on a slope.
+// The road runs on under the first metres of every bridge, with the same tarmac and lines.
+// Only then does the deck take over, so no edge is seen where they meet.
+function paintedLines(){
+ const lines=roadLines.map(r=>({...r}))
+ for(const [n,{line,half}] of decks.entries())for(const way of n?[line]:[line,[...line].reverse()]){
+  if(way[0].z>1100)continue
+  const lead=[];let r=0;for(let i=0;i<way.length&&r<16;i++){if(i)r+=Math.hypot(way[i].x-way[i-1].x,way[i].z-way[i-1].z);lead.push({x:way[i].x,z:way[i].z,half})}
+  const big=lines.find(l=>l.highway&&[l.a[0],l.a[l.a.length-1]].some(p=>Math.hypot(p.x-way[0].x,p.z-way[0].z)<1))
+  if(!big)lines.push({a:lead,paved:true,n:-1})
+  else if(Math.hypot(big.a[0].x-way[0].x,big.a[0].z-way[0].z)<1){big.before=lead.length-1;big.a=[...lead.slice(1).reverse(),...big.a]}
+  else big.a=[...big.a,...lead.slice(1)]
+ }
+ return lines
+}
 export function bakeLanes(){
  const pages=new Map(),dx=pitch/steps
- for(const {a,paved,n,metro,highway} of roadLines){
+ for(const {a,paved,n,metro,highway,before} of paintedLines()){
   if(n===0||metro||!paved)continue
   // No broken line through a tight bend: overtaking is not allowed there.
   const turn=a.map((p,i)=>{const q=a[max(0,i-9)],r=a[min(a.length-1,i+9)],t=Math.atan2(r.z-p.z,r.x-p.x)-Math.atan2(p.z-q.z,p.x-q.x);return highway?0:Math.abs(Math.atan2(Math.sin(t),cos(t)))/(Math.hypot(r.x-q.x,r.z-q.z)||1)*2})
-  let station=0
+  // Counted from the old first point, so the deck can carry the broken line on in step.
+  let station=0;for(let j=1;j<=(before||0);j++)station-=Math.hypot(a[j].x-a[j-1].x,a[j].z-a[j-1].z)
   for(let j=1;j<a.length;j++){
    const p=a[j-1],q=a[j],u=q.x-p.x,v=q.z-p.z,len=Math.hypot(u,v)
    if(len<.001)continue

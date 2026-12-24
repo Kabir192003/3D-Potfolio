@@ -232,9 +232,9 @@ export function metroMaterial(){
       float x=abs(q.x),edge=seed;
       // The main deck carries the lanes of the highway, the arched bridges one each way.
       bool wide=edge>7.;
-      paint=stripe(abs(x-edge+(wide?.35:.75)),.08,fw.x);
+      paint=stripe(abs(x-edge+(wide?.35:.53)),.08,fw.x);
       if(wide){paint=max(paint,stripe(abs(x-4.35),.075,fw.x)*step(fract(q.y/12.),.33));amber=stripe(abs(x-.3),.07,fw.x);}
-      else if(edge>5.)paint=max(paint,stripe(x,.07,fw.x)*step(fract(q.y/12.),.5));
+      else if(edge>5.)amber=stripe(x,.075,fw.x)*step(fract(q.y/12.),.33);
       float lane_=wide?min(abs(x-2.35),abs(x-6.15)):abs(x-(edge>5.?2.7:0.)),polish=exp(-pow(abs(lane_-.78),2.)*7.);tar*=1.-.14*polish;
       tar*=1.-.55*stripe(abs(mod(q.y,40.)-20.),.10,fw.y);
       col=tar;
@@ -279,8 +279,8 @@ export function metroMaterial(){
      }
      float worn=.60+.55*texture2D(noiseMap,w*.35).r;worn*=.72+.4*fine;
      col=mix(col,vec3(.66,.655,.63),clamp(paint*worn,0.,.94));col=mix(col,vec3(.74,.46,.06),clamp(amber*worn,0.,.94));
-     vec3 n=texture(tarNormal,vec3(w*.5,0.)).xyz*2.-1.;gTilt=vec3(n.x,n.y,0.)*.55;
-     gRough=mix(.80,.60,paint)-.42*evening*smoothstep(.35,.75,noiseAt(w*.13));
+     vec3 scan=texture(tarNormal,vec3(w*.5,0.)).xyz,n=scan*2.-1.;gTilt=vec3(n.x,n.y,0.)*.57;
+     gRough=clamp(.24+.62*scan.z-.12*paint,.35,.95)-.42*evening*smoothstep(.35,.75,noiseAt(w*.13));
     }else if(kind<11.5){
      vec4 t=texture2D(signs,p);col=t.rgb*.75;gRough=.35;
      float flick=seed>.93?.55+.45*step(.12,fract(sin(floor(clockTime*13.))*91.7)):1.;

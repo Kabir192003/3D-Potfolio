@@ -48,6 +48,7 @@ import {Showroom,applyLook} from './showroom.js'
 import {races,startOf} from './series.js'
 import {stunts} from './stunts.js'
 import {paintMap,nearRoad,onRoad,runUp} from './atlas.js'
+import {Quick} from './quick.js'
 const $=s=>document.querySelector(s),cnv=$('#world'),panel=$('#panel'),load=$('#load')
 const hud=new Hud($('#hud')),prompt=$('#prompt'),race=$('#race')
 const {minX:X0,maxX:X1,minZ:Z0,maxZ:Z1}=bounds
@@ -227,6 +228,18 @@ async function start(){
  const AUX=['Roof lights on','Roof lights on full beam','Roof lights off']
  function cycleAux(){const n=((light.auxState||0)+1)%3;light.setAux(n);note(AUX[n])}
 
+ // ---- quick controls ----
+ const daytimes=[['Cycle','auto'],['Day','day'],['Dusk','dusk'],['Night','night']],volumes=[['Off',0],['Quiet',.4],['Normal',.75],['Loud',1]]
+ const quick=new Quick($('#hud'),[
+  {name:'Time of day',list:()=>daytimes,get:()=>play.options.light,set:v=>game.set('light',v),off:()=>play.race.active&&'Set by the race'},
+  {name:'Camera',list:()=>[['Chase',1],['Orbit',0],['Overview',2]],get:()=>view,set:v=>game.set('view',v)},
+  {name:'Driving line',list:()=>[['Full','full'],['Braking','braking'],['Off','off']],get:()=>play.options.line,set:v=>game.set('line',v)},
+  {name:'Engine',list:()=>volumes,get:()=>volumes.reduce((a,b)=>abs(b[1]-sound.level.engine)<abs(a[1]-sound.level.engine)?b:a)[1],set:v=>{sound.level.engine=v;sound.save()}},
+  {name:'Music',list:()=>[['Off',false],['On',true]],get:()=>!!music.active,set:()=>toggle()},
+  {name:'Roof lights',list:()=>[['Normal',0],['Full beam',1],['Off',2]],get:()=>light.auxState||0,set:v=>light.setAux(v)},
+  {name:'Speed',list:()=>[['km/h',''],['mph','1']],get:()=>play.options.miles?'1':'',set:v=>game.set('miles',v)}
+ ],{click:()=>sound.move()})
+
  // ---- races ----
  const fade=document.createElement('div');fade.style.cssText='position:fixed;inset:0;z-index:9;background:#0a0f14;opacity:0;pointer-events:none;transition:opacity .28s';document.body.append(fade)
  const dark=async work=>{fade.style.opacity=1;await new Promise(r=>setTimeout(r,300));try{return await work()}finally{setTimeout(()=>fade.style.opacity=0,120)}}
@@ -374,6 +387,7 @@ async function start(){
   }
   if(k.startsWith('Arrow')||k==='Space')e.preventDefault()
   keys.add(k);if(e.repeat)return
+  if(quick.key(k))return
   if(k==='KeyJ')pressed=true
   if(k==='KeyR')resetCar()
   if(k==='KeyC'&&view===1){rear.reset();rear.save();snap=true}
@@ -384,7 +398,7 @@ async function start(){
   if(k==='KeyH')music.horn()
   if(k==='KeyP')photo()
   if(k==='KeyF'){stats.hidden=!stats.hidden;frameCount=0;elapsed=0}
-  if(k==='Escape'){e.preventDefault();open('home')}
+  if(k==='Escape'){e.preventDefault();if(quick.open)quick.toggle(false);else open('home')}
  },true)
  addEventListener('keyup',e=>keys.delete(e.code))
  addEventListener('blur',clear)
@@ -440,6 +454,7 @@ async function start(){
    if(action==='back'||action==='menu')menu.back()
    return
   }
+  if(way)return quick.pad(action)
   if(action==='menu')open('home')
   if(action==='map')open('map')
   if(action==='accept'&&motor.stuck)return resetCar()

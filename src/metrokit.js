@@ -66,6 +66,11 @@ export const wallTones=[0xb9b2a6,0xa79c8c,0x8f8b86,0xc9c4ba,0x7d6a5c,0x9a7f6b,0x
 export const groups=[]
 let material
 export const useMaterial=m=>{material=m}
+// These meshes are drawn from both sides, so without a slope offset in the shadow map every
+// flat deck and roof would lay faint stripes on itself.
+const caster=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide})
+// The map holds its depth as a colour, so the offset belongs in the shader.
+caster.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace(/(float fragCoordZ = [^;]+;)/,'$1fragCoordZ=min(1.,fragCoordZ+.00006+2.2*(abs(dFdx(fragCoordZ))+abs(dFdy(fragCoordZ))));')}
 export function batch(x,z,reach){const q={near:new Kit(),trim:new Kit(),base:new Kit(),x,z,reach};groups.push(q);return q}
 
 // Things that collect on every flat roof.
@@ -346,6 +351,6 @@ export function finish(q,cast=true){
  if(!material)return
  const group=q.group=new T.Group();group.matrixAutoUpdate=false
  for(const k of ['base','trim','near']){if(!q[k].ix.length){q[k]=null;continue}
-  const m=q[k].mesh(material);m.castShadow=k!=='near'&&cast;m.userData.unfaded=true;q[k]=m;group.add(m)}
+  const m=q[k].mesh(material);m.castShadow=k!=='near'&&cast;m.customDepthMaterial=caster;m.userData.unfaded=true;q[k]=m;group.add(m)}
  scene.add(group)
 }
