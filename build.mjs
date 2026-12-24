@@ -8,6 +8,8 @@ const list=dir=>readdirSync(dir).filter(f=>f.endsWith('.car')).map(f=>f.slice(0,
 rmSync('dist/cars',{recursive:true,force:true});for(const d of ['lite','mid','far'])mkdirSync('dist/cars/'+d,{recursive:true});for(const f of [...bodies,...lites.map(id=>'lite/'+id),...crowd])copyFileSync('models/'+f+'.car','dist/cars/'+f+'.car')
 // Photo layers of the ground and rock, made by tools/ground/pack.py.
 rmSync('dist/ground',{recursive:true,force:true});mkdirSync('dist/ground');for(const f of readdirSync('textures/ground'))copyFileSync('textures/ground/'+f,'dist/ground/'+f)
+// Pictures of the cars for the menus, taken with room().portrait() in the showroom (?debug).
+mkdirSync('models/pictures',{recursive:true});for(const f of readdirSync('models/pictures').filter(f=>f.endsWith('.webp')))copyFileSync('models/pictures/'+f,'dist/cars/'+f)
 const tyre='data:image/jpeg;base64,'+read('textures/tyre.jpg').toString('base64')
 const js=(await build({entryPoints:['src/main.js'],define:{__ROADS__:JSON.stringify(roads),__BODIES__:JSON.stringify(bodies),__LITES__:JSON.stringify(lites),__BUILD__:JSON.stringify(Date.now().toString(36)),__TYRE__:JSON.stringify(tyre)},bundle:true,format:'esm',target:'es2020',minify:true,write:false})).outputFiles[0].text
 const font=name=>read('node_modules/@fontsource/inter/files/inter-latin-'+name+'.woff2').toString('base64')

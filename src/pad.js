@@ -1,6 +1,6 @@
 // The browser maps Xbox and PlayStation layouts to the same physical positions.
 export const axis=(v=0,d=.14)=>Math.sign(v)*Math.max(0,(Math.abs(v)-d)/(1-d))
-const actions=['accept','back','jump','reset','horn','boost','','','map','menu','music','centre','up','down','left','right']
+const actions=['accept','back','jump','reset','horn','boost','prev','next','map','menu','music','centre','up','down','left','right']
 const zero=()=>({turn:0,gas:0,look:0,tilt:0,boost:false,brake:false,rewind:false,events:[]})
 export class Pad{
  constructor(){this.buttons=[];this.index=-1;this.nextPulse=0;this.nextMove=0}

@@ -5,7 +5,7 @@ import {Drivetrain} from './drivetrain.js'
 const {min,max,abs,round,sqrt,PI}=Math,clamp=(v,a,b)=>min(b,max(a,v)),mix=(a,b,t)=>a+(b-a)*t
 const scale=(list,k)=>list.map(v=>v*k)
 
-// Parts. Each level lists its name, price in credits and what it does to the car.
+// Parts. Each level lists its name, price in credits, what it does to the car and, where it is a choice, what it is for.
 const torque=(c,f)=>{c.torque=c.torque.map(([rpm,nm])=>[rpm,nm*f(rpm/c.redline)])}
 export const parts={
  engine:{name:'Engine',group:'Power',about:'Forged internals, camshafts and valves. More torque and a higher rev limit.',levels:[
@@ -16,12 +16,12 @@ export const parts={
  boost:{name:'Turbocharger',group:'Power',when:c=>!c.electric,about:'A bigger compressor. Strong in the mid range, slower to build pressure.',levels:[
   ['Stage 1',15000,c=>boost(c,.12,.05)],['Stage 2',32000,c=>boost(c,.24,.12)],['Stage 3',60000,c=>boost(c,.4,.22)]]},
  tyres:{name:'Tyre compound',group:'Grip',about:'The biggest change to grip. Choose for the surface you race on.',choice:true,levels:[
-  ['Sport',8000,c=>rubber(c,1.06,1)],['Semi-slick',19000,c=>rubber(c,1.13,.92)],['Slick',38000,c=>rubber(c,1.22,.8)],
-  ['Rally',12000,c=>rubber(c,.98,1.26)],['Off-road',12000,c=>rubber(c,.91,1.45)]]},
+  ['Sport',8000,c=>rubber(c,1.06,1),'A little more grip everywhere.'],['Semi-slick',19000,c=>rubber(c,1.13,.92),'Strong on asphalt, weaker on gravel.'],['Slick',38000,c=>rubber(c,1.22,.8),'The most grip on asphalt. Poor on gravel and grass.'],
+  ['Rally',12000,c=>rubber(c,.98,1.26),'Holds on gravel and dirt, close to standard on asphalt.'],['Off-road',12000,c=>rubber(c,.91,1.45),'Digs into sand, mud and grass. Less grip on asphalt.']]},
  brakes:{name:'Brakes',group:'Grip',about:'Larger discs and harder pads. Shorter stops, lighter wheels.',levels:[
   ['Street pads',4000,c=>{c.brakes*=1.07;c.grip[0]*=1.015}],['Sport discs',10000,c=>{c.brakes*=1.15;c.grip[0]*=1.03}],['Carbon ceramic',26000,c=>{c.brakes*=1.25;c.grip[0]*=1.05;c.mass-=20;c.wheelInertia*=.9}]]},
  suspension:{name:'Suspension',group:'Handling',about:'Springs and dampers. Lower and stiffer for asphalt, or long travel for rough ground.',choice:true,levels:[
-  ['Sport',7000,c=>springs(c,1.14,.8,.018,1.015)],['Race',20000,c=>springs(c,1.32,.6,.034,1.035)],['Rally',18000,c=>springs(c,1.05,.85,-.02,.995,1.3,1.1)],['Off-road',14000,c=>springs(c,.9,1.05,-.05,.98,1.7,1.16)]]},
+  ['Sport',7000,c=>springs(c,1.14,.8,.018,1.015),'A little lower and firmer, for the road.'],['Race',20000,c=>springs(c,1.32,.6,.034,1.035),'Low and stiff, for smooth asphalt.'],['Rally',18000,c=>springs(c,1.05,.85,-.02,.995,1.3,1.1),'More travel, for gravel and jumps.'],['Off-road',14000,c=>springs(c,.9,1.05,-.05,.98,1.7,1.16),'High and soft, for rocks and ruts.']]},
  bars:{name:'Anti-roll bars',group:'Handling',about:'Less body roll, so the tyres stay flat on the road in corners.',levels:[
   ['Sport',4000,c=>{c.lean*=.84;c.grip[1]*=1.01}],['Race',10000,c=>{c.lean*=.68;c.grip[1]*=1.022}]]},
  weight:{name:'Weight reduction',group:'Handling',about:'A stripped cabin and lighter panels help everywhere.',levels:[
@@ -32,9 +32,9 @@ export const parts={
  differential:{name:'Differential',group:'Drivetrain',about:'Sends drive to the wheel that can use it.',levels:[
   ['Sport',6000,c=>{c.lock=max(c.lock,.5)}],['Race',14000,c=>{c.lock=max(c.lock,.68)}]]},
  drive:{name:'Drive conversion',group:'Drivetrain',about:'Change which wheels are driven.',choice:true,levels:[
-  ['Rear-wheel drive',30000,c=>{c.mass-=c.split>0&&c.split<1?45:0;c.split=0}],['All-wheel drive',36000,c=>{c.mass+=c.split>0&&c.split<1?0:48;if(!(c.split>0&&c.split<1))c.split=.38}]]},
+  ['Rear-wheel drive',30000,c=>{c.mass-=c.split>0&&c.split<1?45:0;c.split=0},'Livelier: the tail slides more easily.'],['All-wheel drive',36000,c=>{c.mass+=c.split>0&&c.split<1?0:48;if(!(c.split>0&&c.split<1))c.split=.38},'Better starts and more grip on loose ground.']]},
  aero:{name:'Aerodynamics',group:'Handling',about:'Splitter and rear wing. Grip that grows with speed, at a small cost in top speed.',levels:[
-  ['Street kit',8000,c=>wing(c,.22,.03)],['Race kit',22000,c=>wing(c,.55,.075)]]}
+  ['Street kit',8000,c=>wing(c,.22,.03),'A small splitter and spoiler.'],['Race kit',22000,c=>wing(c,.55,.075),'A deep splitter and a tall wing.']]}
 }
 // The parts a car can take, with the words that suit it.
 export const partsOf=c=>Object.fromEntries(Object.entries(parts).filter(([,p])=>!p.when||p.when(c)).map(([k,p])=>[k,c.electric&&p.ev?{...p,...p.ev,levels:p.levels.map((l,i)=>[p.ev.levels?.[i]??l[0],...l.slice(1)])}:p]))
@@ -48,25 +48,27 @@ function wing(c,force,drag){c.lift-=force;c.drag+=drag}
 // Sliders: value from -1 to 1 (0 is how the car left the factory), except where a unit is given.
 export const sliders=[
  {id:'pressF',group:'Tyres',name:'Front pressure',unit:v=>(2.2+.7*v).toFixed(2)+' bar',hint:'Lower grips better on loose ground. Higher rolls easier.'},
- {id:'pressR',group:'Tyres',name:'Rear pressure',unit:v=>(2.2+.7*v).toFixed(2)+' bar'},
+ {id:'pressR',group:'Tyres',name:'Rear pressure',unit:v=>(2.2+.7*v).toFixed(2)+' bar',hint:'The same for the rear tyres.'},
  {id:'final',group:'Gearing',name:'Final drive',unit:(v,c)=>(c.final*(1+.35*v)).toFixed(2),low:'Top speed',high:'Acceleration',hint:'Shorter gearing accelerates harder and tops out sooner.'},
- {id:'spread',group:'Gearing',name:'Gear spacing',unit:v=>v===0?'Standard':(v>0?'+':'')+round(v*100)+'%',low:'Close',high:'Wide',when:c=>c.gears.length>1},
+ {id:'spread',group:'Gearing',name:'Gear spacing',unit:v=>v===0?'Standard':(v>0?'+':'')+round(v*100)+'%',low:'Close',high:'Wide',when:c=>c.gears.length>1,hint:'Close gears keep the engine pulling. Wide gears change less often.'},
  {id:'camberF',group:'Alignment',name:'Front camber',unit:v=>(-1.2-1.8*v).toFixed(1)+'°',hint:'A little more negative camber helps mid-corner. Too much costs braking.'},
- {id:'camberR',group:'Alignment',name:'Rear camber',unit:v=>(-1.0-1.8*v).toFixed(1)+'°'},
- {id:'toe',group:'Alignment',name:'Front toe',unit:v=>(-.3*v).toFixed(2)+'°',low:'Stable',high:'Quick turn-in'},
+ {id:'camberR',group:'Alignment',name:'Rear camber',unit:v=>(-1.0-1.8*v).toFixed(1)+'°',hint:'The same for the rear wheels. It steadies the tail in corners.'},
+ {id:'toe',group:'Alignment',name:'Front toe',unit:v=>(-.3*v).toFixed(2)+'°',low:'Stable',high:'Quick turn-in',hint:'Quick turn-in reacts sooner. Stable runs straighter.'},
  {id:'barF',group:'Anti-roll bars',name:'Front bar',unit:v=>round(20+16*v)+' N/mm',low:'Soft',high:'Stiff',hint:'A stiffer front bar understeers, a stiffer rear bar oversteers.'},
- {id:'barR',group:'Anti-roll bars',name:'Rear bar',unit:v=>round(20+16*v)+' N/mm',low:'Soft',high:'Stiff'},
- {id:'springF',group:'Springs',name:'Front springs',unit:(v,c)=>(c.ride[0]*(1+.3*v)).toFixed(2)+' Hz',low:'Soft',high:'Stiff'},
- {id:'springR',group:'Springs',name:'Rear springs',unit:(v,c)=>(c.ride[1]*(1+.3*v)).toFixed(2)+' Hz',low:'Soft',high:'Stiff'},
+ {id:'barR',group:'Anti-roll bars',name:'Rear bar',unit:v=>round(20+16*v)+' N/mm',low:'Soft',high:'Stiff',hint:'Stiffer lets the tail slide sooner. Softer holds it.'},
+ {id:'springF',group:'Springs',name:'Front springs',unit:(v,c)=>(c.ride[0]*(1+.3*v)).toFixed(2)+' Hz',low:'Soft',high:'Stiff',hint:'Stiffer keeps the nose up under braking. Softer soaks up bumps.'},
+ {id:'springR',group:'Springs',name:'Rear springs',unit:(v,c)=>(c.ride[1]*(1+.3*v)).toFixed(2)+' Hz',low:'Soft',high:'Stiff',hint:'Stiffer stops the tail sinking when you accelerate.'},
  {id:'height',group:'Springs',name:'Ride height',unit:v=>(v>0?'+':'')+round(v*45)+' mm',low:'Low',high:'High',hint:'Lower corners flatter. Higher clears rocks and kerbs.'},
- {id:'bump',group:'Damping',name:'Bump',unit:v=>round(50+40*v)+'%',low:'Soft',high:'Stiff'},
- {id:'rebound',group:'Damping',name:'Rebound',unit:v=>round(50+40*v)+'%',low:'Soft',high:'Stiff'},
- {id:'balance',group:'Brakes',name:'Brake balance',unit:(v,c)=>round((c.bias+.12*v)*100)+'% front',low:'Rear',high:'Front'},
- {id:'pressure',group:'Brakes',name:'Brake pressure',unit:v=>round(100+30*v)+'%',low:'Light',high:'Strong'},
+ {id:'bump',group:'Damping',name:'Bump',unit:v=>round(50+40*v)+'%',low:'Soft',high:'Stiff',hint:'How firmly the car resists when a wheel is pushed up.'},
+ {id:'rebound',group:'Damping',name:'Rebound',unit:v=>round(50+40*v)+'%',low:'Soft',high:'Stiff',hint:'How quickly it settles again afterwards.'},
+ {id:'balance',group:'Brakes',name:'Brake balance',unit:(v,c)=>round((c.bias+.12*v)*100)+'% front',low:'Rear',high:'Front',hint:'More to the front stops straighter. More to the rear helps the car turn in.'},
+ {id:'pressure',group:'Brakes',name:'Brake pressure',unit:v=>round(100+30*v)+'%',low:'Light',high:'Strong',hint:'How hard the brakes bite when you press them.'},
  {id:'lock',group:'Differential',name:'Lock',unit:(v,c)=>round(clamp(c.lock+.3*v,.05,.95)*100)+'%',low:'Open',high:'Locked',hint:'More lock drives harder out of corners and slides more easily.'},
- {id:'split',group:'Differential',name:'Drive to the front',unit:(v,c)=>round(clamp(c.split+.28*v,.08,.7)*100)+'%',low:'Rear',high:'Front',when:c=>c.split>0&&c.split<1},
- {id:'wing',group:'Aero',name:'Downforce',unit:(v,c)=>round(-(c.lift*(1+.6*v))*.5*1.2*55.6**2/G)+' kg at 200 km/h',low:'Speed',high:'Grip',when:c=>c.lift<-.1}
+ {id:'split',group:'Differential',name:'Drive to the front',unit:(v,c)=>round(clamp(c.split+.28*v,.08,.7)*100)+'%',low:'Rear',high:'Front',when:c=>c.split>0&&c.split<1,hint:'More to the front pulls you out of corners. More to the rear lets the tail move.'},
+ {id:'wing',group:'Aero',name:'Downforce',unit:(v,c)=>round(-(c.lift*(1+.6*v))*.5*1.2*55.6**2/G)+' kg at 200 km/h',low:'Speed',high:'Grip',when:c=>c.lift<-.1,hint:'More grip in fast corners, for a little top speed.'}
 ]
+// What each group of sliders is about.
+export const setups={Tyres:'Air pressure decides how the rubber sits on the ground.',Gearing:'Trade top speed for acceleration.',Alignment:'The angle of the wheels, for grip in corners.','Anti-roll bars':'They hold the body level and decide which end slides first.',Springs:'How stiff the car is and how high it stands.',Damping:'How the car settles after a bump.',Brakes:'How hard they bite, and which end does more of the work.',Differential:'How the drive is shared between the wheels.',Aero:'Air that presses the car onto the road at speed.'}
 const copy=c=>({...c,torque:c.torque.map(t=>[...t]),gears:[...c.gears],grip:[...c.grip],peak:[...c.peak],ride:[...c.ride],damp:[...c.damp],travel:[...c.travel]})
 export const empty=()=>({parts:{},tune:{}})
 export function fitted(id,{parts:has={}}=empty()){
@@ -142,10 +144,11 @@ export const bars=r=>[
 const key='coastal.garage.v1'
 export class Garage{
  constructor(){
-  this.credits=60000;this.own={};this.setup={};this.look={}
+  this.credits=60000;this.mine=new Set();this.own={};this.setup={};this.look={}
   try{
    const d=JSON.parse(localStorage.getItem(key))||{}
    if(Number.isFinite(d.credits)&&d.credits>=0)this.credits=round(d.credits)
+   if(Array.isArray(d.mine))this.mine=new Set(d.mine.filter(id=>cars[id]))
    for(const id of Object.keys(cars)){
     const s=d.setup?.[id],p={},t={}
     for(const k of Object.keys(parts)){const v=s?.parts?.[k];if(Number.isInteger(v)&&v>=0&&v<=parts[k].levels.length)p[k]=v}
@@ -157,9 +160,12 @@ export class Garage{
   }catch{}
   for(const id of Object.keys(cars)){this.setup[id]??=empty();this.own[id]??=new Set();this.look[id]??={}}
  }
- save(){try{localStorage.setItem(key,JSON.stringify({credits:this.credits,own:Object.fromEntries(Object.entries(this.own).map(([k,v])=>[k,[...v]])),setup:this.setup,look:this.look}))}catch{}}
+ save(){try{localStorage.setItem(key,JSON.stringify({credits:this.credits,mine:[...this.mine],own:Object.fromEntries(Object.entries(this.own).map(([k,v])=>[k,[...v]])),setup:this.setup,look:this.look}))}catch{}}
  earn(n){this.credits+=round(n);this.save()}
  spec(id){return tuned(id,this.setup[id])}
+ // A car with a price in cars.js has to be bought first. None has one so far.
+ cost(id){return cars[id].price&&!this.mine.has(id)?cars[id].price:0}
+ buy(id){const n=this.cost(id);if(n>this.credits)return false;if(n){this.credits-=n;this.mine.add(id);this.save()}return true}
  price(id,part,level){return !level||this.own[id].has(part+'.'+level)?0:parts[part].levels[level-1][1]}
  // Buys the part when it is new, then fits it. Level 0 refits the factory part.
  fit(id,part,level){

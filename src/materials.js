@@ -292,7 +292,7 @@ export function everyday(){
 // Finishes for the paint in the garage.
 export const coats={
  gloss:{name:'Gloss',metalness:.52,roughness:.4,clearcoat:1,gloss:1},metallic:{name:'Metallic',metalness:.72,roughness:.36,clearcoat:1,gloss:1},
- pearl:{name:'Pearl shift',metalness:.6,roughness:.36,clearcoat:1,gloss:1,flip:1},satin:{name:'Satin',metalness:.45,roughness:.5,clearcoat:.1,gloss:.5,haze:3.1},
+ pearl:{name:'Pearl',metalness:.6,roughness:.36,clearcoat:1,gloss:1,flip:1},satin:{name:'Satin',metalness:.45,roughness:.5,clearcoat:.1,gloss:.5,haze:3.1},
  matte:{name:'Matte',metalness:.1,roughness:.8,clearcoat:0,gloss:.16,haze:4.6},chrome:{name:'Chrome',metalness:.9,roughness:.12,clearcoat:1,gloss:1,mirror:.95}
 }
 export function coat(mat,kind='gloss'){

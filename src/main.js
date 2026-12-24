@@ -44,7 +44,8 @@ import {Lap,clock} from './lap.js'
 import {Hud} from './hud.js'
 import {Menu} from './menu.js'
 import {Play,prize} from './play.js'
-import {Showroom,applyLook} from './showroom.js'
+import {Showroom,applyLook,worn} from './showroom.js'
+import {snap as pose,picture} from './pictures.js'
 import {races,startOf} from './series.js'
 import {stunts} from './stunts.js'
 import {paintMap,nearRoad,onRoad,runUp} from './atlas.js'
@@ -242,6 +243,8 @@ async function start(){
 
  // ---- menus ----
  let dirty=false,homeTurn=0,room=null
+ // The menus show the car as it is painted now.
+ const portray=()=>{const id=motor.car;if(room?.now)pose(room,renderer,id,garage.look[id]).then(changed=>{if(changed)for(const o of $('#menu').querySelectorAll('[data-pic='+id+']'))o.src=picture(id)}).catch(()=>{})}
  const freshen=()=>{dirty=false;applyCar()}
  const enter=k=>k.split('=').map((v,i)=>i?+v:v)
  const game={
@@ -250,17 +253,18 @@ async function start(){
   bestChain:()=>play.options.chain,pad:()=>!!pad.current,view:()=>view,quality:()=>quality?(ultra?'ultra':'adaptive'):'low',light:()=>play.options.light,
   where(){const p=motor.body.translation();let best=stops[0].place,d=1e9;for(const [n,q] of [...places.map(p=>[p.name,p]),...stops.map(s=>[s.place,s])]){const k=hypot(q.x-p.x,q.z-p.z);if(k<d){d=k;best=n}}return best},
   scene(tab){
-   if(tab!=='garage'&&room?.on){room.close();rig.car.visible=true;if(tab!==null&&dirty)freshen()}
+   if(tab!=='garage'&&room?.on){portray();room.close();rig.car.visible=true;if(tab!==null&&dirty)freshen()}
    if(tab===null){clear();if(dirty)freshen();shift=0;camera.clearViewOffset();if(menu.first){blend={p:camera.position.clone(),q:camera.quaternion.clone(),f:camera.fov,t:0};light.mode=play.options.light}else snap=true;return}
-   if(tab==='garage'&&graphics){if(play.race.active)play.leave();room??=new Showroom(light);if(!room.on)room.open(renderer,rig);room.look('all')}
+   if(tab==='garage'&&graphics){if(play.race.active)play.leave();room??=new Showroom(light);if(!room.on){room.open(renderer,rig);setTimeout(()=>room.on&&portray(),700)}menu.aim()}
    if(tab==='home')homeTurn=0
   },
   shot:n=>room?.look(n),
   fit(part,level){const ok=garage.fit(motor.car,part,level);if(ok){dirty=true;play.wallet()}return ok},
-  tune(k,v){garage.set(motor.car,k,v);dirty=true},untune(){garage.clearTune(motor.car);dirty=true},
-  async choose(id){const p=stand();motor.setCar(id,false,garage.spec(id));motor.reset(motor.last,p);dirty=true;await dress()},
+  tune(k,v){garage.set(motor.car,k,v);dirty=true},untune(list){if(list)for(const k of list)garage.set(motor.car,k,0);else garage.clearTune(motor.car);dirty=true},
+  async choose(id){portray();const p=stand();motor.setCar(id,false,garage.spec(id));motor.reset(motor.last,p);dirty=true;await dress()},
   look(k,v){garage.look[motor.car][k]=isNaN(v)?v:+v;garage.save();repaint()},wear(l){garage.look[motor.car]={...l};garage.save();repaint()},
-  finishes:()=>'<div class="swatches">'+finishes.map(([n,c,rallies,stamps,rank],i)=>{const ok=trip.unlocked(i),why=ok?n:n+': '+[rallies&&rallies+' time trials',stamps&&stamps+' places found',rank&&'level '+rank].filter(Boolean).join(', ');return '<button style="--c:#'+c.toString(16).padStart(6,'0')+'" title="'+why+'" aria-label="'+why+'" data-do="look:paint='+c+'"'+(ok?'':' disabled')+'></button>'}).join('')+'</div>',
+  worn:()=>worn(motor.car,garage.look[motor.car],factory()),factory:()=>worn(motor.car,{},factory()),portray:()=>portray(),
+  colours:()=>finishes.map(([name,colour,rallies,stamps,rank],i)=>{const ok=trip.unlocked(i);return {name,colour,ok,why:ok?name:name+': '+[rallies&&rallies+' time trials',stamps&&stamps+' places found',rank&&'level '+rank].filter(Boolean).join(', ')}}),
   trials:()=>Array.from({length:eventCount},(_,i)=>{let r;try{r=eventRoute(i,stops)}catch{}return r?'<button class="card" style="--c:#9fb3bf;min-height:104px" data-do="trial:'+i+'"><h3>'+r.name.replace(' rally','')+'</h3><p>'+(trip.records[i]?'Best '+clock(trip.records[i]):'No time yet')+'</p></button>':''}).join('')+'<button class="card" style="--c:#9fb3bf;min-height:104px" data-do="lap:5"><h3>West Head lap</h3><p>'+(isFinite(lap.best)?'Best '+clock(lap.best):'No time yet')+'</p></button><button class="card" style="--c:#9fb3bf;min-height:104px" data-do="lap:'+trailStop+'"><h3>Copper Ridge trail</h3><p>'+(isFinite(run.best)?'Best '+clock(run.best):'No time yet')+'</p></button>',
   chart(){const p=stand();return {backing,starts:races.map(r=>({race:r,...startOf(r.id)})),stunts,car:{x:p.x,z:p.z,turn:-p.yaw},dest,plan,stars:s=>play.stunts.stars(s),won:id=>play.book.best[id]?.place}},
   set(k,v){
@@ -293,10 +297,10 @@ async function start(){
  const open=(tab,opt)=>{if(starting||play.race.countdown>0&&play.race.active&&tab!=='home')return;clear();menu.show(tab,opt)}
  // Drag anywhere beside the panels to turn the car in the garage.
  let grab=null
- $('#menu').addEventListener('pointerdown',e=>{if(menu.tab==='garage'&&!e.target.closest('button,input,.shelf,.sheet')){grab=[e.clientX,e.clientY];$('#menu').setPointerCapture(e.pointerId)}})
+ $('#menu').addEventListener('pointerdown',e=>{if(menu.tab==='garage'&&!e.target.closest('button,input,a,.panel,.sheet,.strip')){grab=[e.clientX,e.clientY];$('#menu').setPointerCapture(e.pointerId)}})
  $('#menu').addEventListener('pointermove',e=>{if(!grab)return;room?.drag(e.clientX-grab[0],e.clientY-grab[1]);grab=[e.clientX,e.clientY]})
  for(const k of ['pointerup','pointercancel'])$('#menu').addEventListener(k,()=>grab=null)
- $('#menu').addEventListener('wheel',e=>{if(menu.tab==='garage'&&room&&!e.target.closest('.shelf'))room.zoom=clamp(room.zoom*Math.exp(e.deltaY*.0008),.62,1.35)},{passive:true})
+ $('#menu').addEventListener('wheel',e=>{if(menu.tab==='garage'&&room&&!e.target.closest('.panel,.strip'))room.zoom=clamp(room.zoom*Math.exp(e.deltaY*.0008),.62,1.35)},{passive:true})
  $('#career').onclick=()=>open('driver');$('#garage').onclick=()=>open('garage');$('#help').onclick=()=>open('home');$('#sound').onclick=toggle;$('#map').onclick=()=>open('map')
  const enterPrompt=()=>{if(play.here)menu.tab='',open('races',{kind:play.here.kind,race:play.here.id});else if(near>=0)read(near);else if(placeNear>=0)readPlace(placeNear)}
  $('#close').onclick=()=>panel.close();prompt.onclick=enterPrompt
@@ -356,6 +360,8 @@ async function start(){
    const dir={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',KeyW:'up',KeyS:'down',KeyA:'left',KeyD:'right'}[k]
    if(dir){e.preventDefault();menu.step(dir)}
    else if(k==='KeyQ'||k==='KeyE'){e.preventDefault();menu.turn(k==='KeyQ'?-1:1)}
+   else if(k==='BracketLeft'||k==='BracketRight'){e.preventDefault();menu.side(k==='BracketLeft'?-1:1)}
+   else if(k==='KeyZ')menu.undo()
    else if(k==='Escape'||k==='Backspace'||k==='KeyM'&&menu.tab==='map'||k==='KeyG'&&menu.tab==='garage'){e.preventDefault();if(!e.repeat)menu.back()}
    else if(enterKey&&e.repeat)e.preventDefault()
    else if(enterKey&&!menu.el.contains(document.activeElement)){e.preventDefault();if(menu.tab==='garage')toRoad();else menu.focus()}
@@ -437,6 +443,8 @@ async function start(){
    if(way)menu.step(action)
    if(action==='accept'){if(menu.el.contains(document.activeElement)&&document.activeElement!==menu.el)document.activeElement.click();else menu.focus()}
    if(action==='horn'||action==='boost')menu.turn(action==='horn'?-1:1)
+   if(action==='prev'||action==='next')menu.side(action==='prev'?-1:1)
+   if(action==='jump')menu.undo()
    if(action==='back'||action==='menu')menu.back()
    return
   }
@@ -515,7 +523,7 @@ async function start(){
    sound.draw(motor,{muted:true})
    if(!document.hidden&&menu.open&&menu.tab==='garage'&&room?.on){
     if(padState.look||padState.tilt)room.drag(padState.look*9,padState.tilt*6)
-    room.left=(440-330)/innerWidth*(innerWidth>1080?1:3);room.free=innerWidth>1080?(innerWidth-440-330-50)/innerWidth:.6;room.update(delta,garage.spec(motor.car),innerWidth,innerHeight);graphics.drawRoom(room,room.camera)
+    Object.assign(room,menu.gap);room.update(delta,garage.spec(motor.car),innerWidth,innerHeight);graphics.drawRoom(room,room.camera)
    }
    return
   }

@@ -217,7 +217,7 @@ function build(id,{parts,plates,turned,slim},rig,caster){
   // The red light hangs behind the bumper: nothing blocks it, so any closer it would shine on the tyres.
   layout:{size:1,seat:0,gauge:1,tyre:c.tyre,top:-REST+c.tyre+c.travel[0]+.02,head,tail:[Math.min(tail[0],box.min.x)-.42,tail[1],tail[2]*.85],aux:null,pipes,flame:look.flame??.55,
    shade:[long/4.8*size,wide/2.12*gauge],patch:[size*ratio,gauge*ratio]},
-  skin:{paint,roof:parts.roof&&finishes.roof,chrome:parts.chrome&&finishes.chrome,rim:wheelMats['wheel.rim'],caliper:wheelMats['wheel.caliper'],glass:finishes.glass},
+  skin:{paint,roof:parts.roof&&finishes.roof,chrome:parts.chrome&&finishes.chrome,rim:parts['wheel.rim']&&wheelMats['wheel.rim'],caliper:parts['wheel.caliper']&&wheelMats['wheel.caliper'],glass:finishes.glass},
   extras:{paint,roof:parts.roof&&finishes.roof,whip,struts:[],reverse,mud,footprints:rig.extras.footprints,drivingLights,rearLights}}
 }
 
