@@ -4,6 +4,7 @@ import * as T from 'three'
 import {scene,basic} from './art.js'
 import {vehicleFinish} from './materials.js'
 import {groundBelow} from './land.js'
+import {cars} from './cars.js'
 const REST=.8,MAX=2,{hypot}=Math
 const pose=new T.Matrix4(),base=new T.Matrix4(),part=new T.Matrix4(),spin=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(0,0,0,'YXZ'),p=new T.Vector3(),one=new T.Vector3(1,1,1),tint=new T.Color()
 class Model{
@@ -12,14 +13,14 @@ class Model{
   const home=chassis.parent;if(home)home.remove(chassis)
   chassis.updateMatrix();chassis.updateMatrixWorld(true)
   this.lamps=basic(0xffffff);this.tails=basic(0xffffff);this.chassis=chassis.matrix.clone()
-  const inverse=new T.Matrix4(),swap=new Map([[extras.paint,vehicleFinish(0xffffff,'paint')],[extras.drivingLights,this.lamps],[extras.rearLights,this.tails]])
-  swap.get(extras.paint).side=extras.paint.side
+  const inverse=new T.Matrix4(),own=cars[id]?.body?.roof,painted=own===undefined?[extras.paint,extras.roof]:[extras.paint],swap=new Map([[extras.roof,vehicleFinish(own??0xffffff,'paint')],[extras.paint,vehicleFinish(0xffffff,'paint')],[extras.drivingLights,this.lamps],[extras.rearLights,this.tails]])
+  for(const m of [extras.paint,extras.roof])if(m)swap.get(m).side=m.side
   this.body=[];this.wheels=[]
   const make=(m,list,n,local)=>{
    const mat=swap.get(m.material)||m.material,o=new T.InstancedMesh(m.geometry,mat,n)
    o.castShadow=m.castShadow;o.receiveShadow=m.receiveShadow;o.renderOrder=m.renderOrder;o.frustumCulled=false;o.userData.unfaded=true;o.count=0
-   if(mat!==m.material)o.setColorAt(0,tint.setHex(0xffffff))
-   scene.add(o);list.push({o,local,kind:m.material===extras.paint?'paint':m.material===extras.rearLights?'tail':mat===this.lamps?'lamp':null});return list.at(-1)
+   if(mat!==m.material&&!(mat===swap.get(extras.roof)&&own!==undefined))o.setColorAt(0,tint.setHex(0xffffff))
+   scene.add(o);list.push({o,local,kind:painted.includes(m.material)?'paint':m.material===extras.rearLights?'tail':mat===this.lamps?'lamp':null});return list.at(-1)
   }
   const rolling=new Set([...wheels,...(hubs||[])])
   const walk=(node,list,n,root,extra)=>{

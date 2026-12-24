@@ -8,7 +8,7 @@ import {levels} from './race.js'
 import {clock} from './lap.js'
 import {credits,stars,nth,symbol} from './hud.js'
 import {WorldMap} from './worldmap.js'
-import {palette,rims,tints} from './showroom.js'
+import {palette,rims,tints,worn} from './showroom.js'
 import {coats} from './materials.js'
 import {icons} from './signs.js'
 const {round,min,max,abs,hypot,floor}=Math,hex=c=>'#'+c.toString(16).padStart(6,'0')
@@ -99,9 +99,9 @@ export class Menu{
    shelf+='<button class="act" data-do="untune">Back to factory settings</button>'
   }
   if(b==='paint'){
-   const l=garage.look[id],row=(key,list,cur)=>'<div class="pick">'+list.map(([n,v])=>'<button data-do="look:'+key+'='+v+'"'+press(v===cur)+'>'+n+'</button>').join('')+'</div>',sw=(key,list,cur)=>'<div class="swatches">'+list.map(([n,v])=>'<button style="--c:'+hex(v)+'" title="'+n+'" aria-label="'+n+'" data-do="look:'+key+'='+v+'"'+press(v===cur)+'></button>').join('')+'</div>',b0=c.body||{}
+   const l=garage.look[id],row=(key,list,cur)=>'<div class="pick">'+list.map(([n,v])=>'<button data-do="look:'+key+'='+v+'"'+press(v===cur)+'>'+n+'</button>').join('')+'</div>',sw=(key,list,cur)=>'<div class="swatches">'+list.map(([n,v])=>'<button style="--c:'+hex(v)+'" title="'+n+'" aria-label="'+n+'" data-do="look:'+key+'='+v+'"'+press(v===cur)+'></button>').join('')+'</div>',b0=c.body||{},w=worn(id,l,c.paint)
    shelf='<div class="group">Colour</div>'+sw('paint',palette,l.paint??c.paint??0xe43415)+'<div class="group">Finish</div>'+row('finish',Object.entries(coats).map(([k,v])=>[v.name,k]),l.finish||'gloss')+
-    (g.skin.accent?'<div class="group">Roof, mirrors and stripes</div>'+sw('accent',palette,l.accent??b0.accent):'')+'<div class="group">Wheels</div>'+sw('rim',rims,l.rim??b0.rim??0x939698)+(g.skin.caliper?'<div class="group">Brake calipers</div>'+sw('caliper',palette,l.caliper??b0.caliper??0xb01218):'')+(g.skin.glass?.transparent?'<div class="group">Window tint</div>'+row('tint',tints,l.tint??.5):'')+'<div class="group">Earned colours</div>'+g.finishes()+'<button class="act" data-do="look:reset=1">Factory look</button>'
+    (g.skin.roof?'<div class="group">Roof</div>'+row('roof',[['Same as body','body']],w.roof)+sw('roof',palette,w.roof):'')+'<div class="group">Wheels</div>'+sw('rim',rims,l.rim??b0.rim??0x939698)+(g.skin.caliper?'<div class="group">Brake calipers</div>'+sw('caliper',palette,l.caliper??b0.caliper??0xb01218):'')+(g.skin.glass?.transparent?'<div class="group">Window tint</div>'+row('tint',tints,l.tint??.5):'')+'<div class="group">Earned colours</div>'+g.finishes()+'<button class="act" data-do="look:reset=1">Factory look</button>'
   }
   this.hints=[['↑↓','Move'],['Enter',b==='cars'?'Choose, then drive':'Select'],['Drag','Turn the car'],['Esc',b==='upgrades'&&this.part?'Back':'Close']]
   return '<div class="work"><div class="shelf"><div class="sub" role="tablist">'+[['cars','Cars'],['upgrades','Upgrades'],['tuning','Tuning'],['paint','Paint']].map(([k,n])=>'<button data-do="bay:'+k+'"'+press(k===b)+'>'+n+'</button>').join('')+'</div>'+shelf+'</div><div></div><div class="sheet">'+this.sheet(spec)+'</div></div>'
@@ -172,7 +172,7 @@ export class Menu{
   // Enter chooses a car. Enter again takes it out on the road, from where the last one stood.
   if(f==='car'){if(a!==g.car){s.accept();s.listen(a);g.choose(a).then(()=>this.open&&this.tab==='garage'&&this.render(true))}else if(keyed){s.accept();g.drive()}return}
   if(f==='untune'){g.untune();s.accept();this.render(true);return}
-  if(f==='look'){const [k,v]=a.split('=');g.look(k,v);s.move();if(k==='rim'||k==='caliper')g.shot('wheel');else g.shot('all');this.render(true);return}
+  if(f==='look'){const [k,v]=a.split('=');if(k==='reset')g.wear({});else g.look(k,v);s.move();if(k==='rim'||k==='caliper')g.shot('wheel');else g.shot(k==='roof'?'top':'all');this.render(true);return}
   if(f==='filter'){this.filter[a]=!this.filter[a];s.move();this.render(true);return}
   if(f==='set'){const [k,v]=a.split('=');g.set(k,v);s.move();this.render(true);return}
   if(f==='go'){s.accept();return g.go(this.mark)}

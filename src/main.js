@@ -3,6 +3,7 @@ import {Career} from './career.js'
 import {RearCamera,lens,preferences,clearView} from './chase.js'
 import {Expedition,finishes} from './expedition.js'
 import {preparePavement} from './pavement.js'
+import {prepareScans} from './scans.js'
 import {eventRoute,eventCount} from './events.js'
 import {surroundings,comings} from './backcountry.js'
 import {visibleHeight,groundBelow} from './land.js'
@@ -67,7 +68,7 @@ async function start(){
  let view=prefs.view
  const camera=new T.PerspectiveCamera(36,1,.24,5200)
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
- await Promise.all([ready,rich?prepareSky():null,rich?preparePavement():null,document.fonts.load('800 32px Coast'),document.fonts.load('italic 800 32px Coast'),document.fonts.load('600 16px Text')])
+ await Promise.all([ready,rich?prepareSky():null,rich?preparePavement():null,rich?prepareScans():null,document.fonts.load('800 32px Coast'),document.fonts.load('italic 800 32px Coast'),document.fonts.load('600 16px Text')])
  setDetail(rich)
  if(rich)prepareClimate()
  buildWorld()
@@ -258,7 +259,7 @@ async function start(){
   fit(part,level){const ok=garage.fit(motor.car,part,level);if(ok){dirty=true;play.wallet()}return ok},
   tune(k,v){garage.set(motor.car,k,v);dirty=true},untune(){garage.clearTune(motor.car);dirty=true},
   async choose(id){const p=stand();motor.setCar(id,false,garage.spec(id));motor.reset(motor.last,p);dirty=true;await dress()},
-  look(k,v){const l=garage.look[motor.car];if(k==='reset')garage.look[motor.car]={};else l[k]=k==='finish'?v:+v;garage.save();repaint()},
+  look(k,v){garage.look[motor.car][k]=isNaN(v)?v:+v;garage.save();repaint()},wear(l){garage.look[motor.car]={...l};garage.save();repaint()},
   finishes:()=>'<div class="swatches">'+finishes.map(([n,c,rallies,stamps,rank],i)=>{const ok=trip.unlocked(i),why=ok?n:n+': '+[rallies&&rallies+' time trials',stamps&&stamps+' places found',rank&&'level '+rank].filter(Boolean).join(', ');return '<button style="--c:#'+c.toString(16).padStart(6,'0')+'" title="'+why+'" aria-label="'+why+'" data-do="look:paint='+c+'"'+(ok?'':' disabled')+'></button>'}).join('')+'</div>',
   trials:()=>Array.from({length:eventCount},(_,i)=>{let r;try{r=eventRoute(i,stops)}catch{}return r?'<button class="card" style="--c:#9fb3bf;min-height:104px" data-do="trial:'+i+'"><h3>'+r.name.replace(' rally','')+'</h3><p>'+(trip.records[i]?'Best '+clock(trip.records[i]):'No time yet')+'</p></button>':''}).join('')+'<button class="card" style="--c:#9fb3bf;min-height:104px" data-do="lap:5"><h3>West Head lap</h3><p>'+(isFinite(lap.best)?'Best '+clock(lap.best):'No time yet')+'</p></button><button class="card" style="--c:#9fb3bf;min-height:104px" data-do="lap:'+trailStop+'"><h3>Copper Ridge trail</h3><p>'+(isFinite(run.best)?'Best '+clock(run.best):'No time yet')+'</p></button>',
   chart(){const p=stand();return {backing,starts:races.map(r=>({race:r,...startOf(r.id)})),stunts,car:{x:p.x,z:p.z,turn:-p.yaw},dest,plan,stars:s=>play.stunts.stars(s),won:id=>play.book.best[id]?.place}},

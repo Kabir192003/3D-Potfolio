@@ -40,7 +40,7 @@ export const roster={
  // 113 kW from 3,400 rpm up; one gear, and the motor drives the rear wheels.
  hondae:car({
   name:'Honda e Advance',kind:'Electric city car',about:'Electric motor in the back, 152 hp and 315 Nm, one gear, rear-wheel drive.',electric:true,
-  sheet:{power:152,weight:1543},mass:1620,front:.5,cg:.5,base:2.538,track:1.505,paint:0xf1f2ef,body:{rim:0x141516,shine:.4,tread:'road',pipes:[]},size:[3.894,1.752,1.512],tyre:.3155,
+  sheet:{power:152,weight:1543},mass:1620,front:.5,cg:.5,base:2.538,track:1.505,paint:0xf1f2ef,body:{roof:0x0b0c0e,rim:0x141516,shine:.4,tread:'road',pipes:[]},size:[3.894,1.752,1.512],tyre:.3155,
   torque:[[0,315],[3425,315],[4500,240],[6000,180],[8000,135],[10000,108],[12000,90]],idle:60,redline:12400,launch:60,spool:1,lag:.02,shift:.05,inertia:.05,
   gears:[9.54],final:1,split:0,drag:.68,limit:145,grip:[1.02,.95],hook:1.1,efficiency:.87,steer:.68,lean:3.6
  },'hatch')

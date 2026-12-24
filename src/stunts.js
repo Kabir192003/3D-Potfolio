@@ -3,7 +3,8 @@ import {districts,pass} from './mainland.js'
 import {course,pace,locate} from './raceline.js'
 import {tuned,parts} from './tuning.js'
 import {metro,decks} from './metromap.js'
-const {hypot,round,max,min,abs,atan2,PI,floor}=Math
+import {roadGap} from './land.js'
+const {hypot,round,max,min,abs,atan2,PI,floor,sin,cos}=Math
 const mid=a=>a.map(p=>({x:p.x,z:p.z}))
 const city=(u0,v0,u1,v1)=>[{x:metro.x+u0,z:metro.z+v0,y:metro.level},{x:metro.x+u1,z:metro.z+v1,y:metro.level}]
 export const types={trap:{name:'Speed trap',colour:'#24d6ff',hex:0x24d6ff,unit:'km/h'},zone:{name:'Speed zone',colour:'#52f29a',hex:0x3fe88c,unit:'km/h average'},drift:{name:'Drift zone',colour:'#d56bff',hex:0xc94bff,unit:'points'}}
@@ -26,16 +27,27 @@ export function prepareStunts(){
  districts.forEach((d,i)=>{
   const t=course(d.line,{closed:true}),p=pace(t,quick);let k=0;for(let j=60;j<t.count-60;j++)if(p.v[j]>p.v[k]||k<60)k=j
   const c=t.mid[k],v=p.v[k]*3.6
-  stunts.push({id:'trap'+i,type:'trap',name:d.name,x:c.x,z:c.z,yaw:atan2(-c.tz,c.tx),half:3.3,goals:[.5,.68,.88].map(k=>round(v*k/5)*5)})
+  stunts.push({id:'trap'+i,type:'trap',name:d.name,x:c.x,z:c.z,yaw:atan2(-c.tz,c.tx),half:c.half,goals:[.5,.68,.88].map(k=>round(v*k/5)*5)})
  })
  for(const [name,u,v,yaw,goals] of [['Harbour Avenue',160,0,0,[140,190,245]],['Bayside south',0,712,0,[150,200,255]],['Central Avenue',0,200,PI/2,[120,165,210]]])stunts.push({id:'trap'+name,type:'trap',name,x:metro.x+u,z:metro.z+v,yaw,half:u===0&&v===712?5:8.4,y:metro.level,goals})
  for(const [name,type,make] of zones){
   const line=make();if(!line?.length)continue
-  const t=course(line,{half:3.3}),a=t.mid[0],b=t.mid.at(-1),p=type==='zone'?pace(t,quick):null
+  // Posts stand beside the tarmac, however wide the road is there.
+  const t=course(line,{half:decks[0].line.includes(line[0])?7.4:line[0].y!=null?5:3.3}),a=t.mid[0],b=t.mid.at(-1),p=type==='zone'?pace(t,quick):null
   let time=0;if(p)for(let i=1;i<t.count;i++)time+=t.step/max(8,p.limit[i]);const avg=p?t.length/time*3.6:0
-  stunts.push({id:type+name,type,name,track:t,length:t.length,x:a.x,z:a.z,yaw:atan2(-a.tz,a.tx),end:{x:b.x,z:b.z,yaw:atan2(-b.tz,b.tx)},half:line[0].y!=null?5:3.3,y:line[0].y,goals:type==='drift'?drifts.map(g=>round(g*min(1.4,t.length/330)/500)*500):[.45,.64,.84].map(k=>round(avg*k/5)*5)})
+  stunts.push({id:type+name,type,name,track:t,length:t.length,x:a.x,z:a.z,yaw:atan2(-a.tz,a.tx),end:{x:b.x,z:b.z,yaw:atan2(-b.tz,b.tx),half:b.half},half:a.half,y:line[0].y,goals:type==='drift'?drifts.map(g=>round(g*min(1.4,t.length/330)/500)*500):[.45,.64,.84].map(k=>round(avg*k/5)*5)})
  }
  return stunts
+}
+// Where the two posts of a stunt stand: beside the tarmac and clear of every other road
+// that meets it there. A side without room gets none.
+export function posts(s){
+ const out=[]
+ for(const side of [-1,1])for(let w=s.half+1.35;w<s.half+13;w+=.5){
+  const x=s.x+side*w*sin(s.yaw),z=s.z+side*w*cos(s.yaw)
+  if(s.y>5||roadGap(x,z)>.3){out.push([x,z]);break}
+ }
+ return out
 }
 export class Stunts{
  constructor(){
