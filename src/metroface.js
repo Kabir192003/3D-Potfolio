@@ -113,13 +113,19 @@ function surfaces(signs,part){
     float evening=smoothstep(.12,.62,moonlight+dusk*.62),out_=max(dot(R.xz,n),.05),slide=dot(R.xz,s),along=dot(p.xz,s),eye=length(p-cameraPosition);
     // The road between.
     float road=(p.y-3.1)/max(-R.y,.0001);if(R.y<0.&&road*out_<25.)return horizon*mix(.10,.17,step(.5,fract(road*out_/9.)))*.8+vec3(1.,.8,.55)*evening*.05;
-    vec3 col=vec3(0.);float open_=1.;
     // Nearest first, and what is hidden is never worked out.
-    for(int i=0;i<2&&open_>.01;i++){
-     bool near=i==0;float t=(near?25.:105.)/out_;vec2 w=vec2(along+slide*t,p.y+R.y*t-3.15);if(w.y>(near?42.:176.))continue;
-     float W=near?14.7:33.,k=floor(w.x/W)+(near?3.:301.),h=hash(vec2(k,5.)),high=near?mix(13.,41.,h*h):mix(30.,175.,h*h),far=(t+eye)*.0012+.02;
-     float mask=(1.-smoothstep(high-far,high+far,w.y))*step(near?.10:.22,hash(vec2(k,9.)));
-     if(mask>.002){col+=open_*mask*mix(across(w,k,far,evening),horizon*.85,near?.03:.26);open_*=1.-mask;}
+    vec3 col=vec3(0.);float open_=1.;
+    {
+     float t=25./out_;vec2 w=vec2(along+slide*t,p.y+R.y*t-3.15);
+     if(w.y<42.){float k=floor(w.x/14.7)+3.,h=hash(vec2(k,5.)),high=mix(13.,41.,h*h),far=(t+eye)*.0012+.02,mask=(1.-smoothstep(high-far,high+far,w.y))*step(.10,hash(vec2(k,9.)));
+      if(mask>.002){col=mask*mix(across(w,k,far,evening),horizon*.85,.03);open_=1.-mask;}}
+    }
+    if(open_>.01){
+     // Taller ones in the haze behind: a tone and a grid of windows.
+     float t=105./out_;vec2 w=vec2(along+slide*t,p.y+R.y*t-3.15);
+     if(w.y<176.){float k=floor(w.x/33.)+301.,h=hash(vec2(k,5.)),high=mix(30.,175.,h*h),far=(t+eye)*.0012+.02,mask=(1.-smoothstep(high-far,high+far,w.y))*step(.22,hash(vec2(k,9.)));
+      vec2 g=w/vec2(2.6,3.7);vec3 tall=mix(vec3(.17,.17,.175),vec3(.50,.47,.42),hash(vec2(k,2.)))*(horizon*.44+radiance*.08)+horizon*.15+vec3(1.,.80,.55)*evening*.24*step(.55,hash(floor(g)+k*17.))*step(.2,fract(g.y));
+      col+=open_*mask*mix(tall,horizon*.85,.26);open_*=1.-mask;}
     }
     if(open_>.01){
      vec3 sky=atmosphere(vec3(R.x,max(R.y,.012),R.z));vec2 cp=R.xz/(max(R.y,0.)+.16);
