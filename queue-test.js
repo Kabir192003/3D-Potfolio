@@ -17,7 +17,9 @@ for(let k=0;k<11*5400;k++){
  if(k%360===0){const g=new Map();for(const c of t.cars){const q=Math.floor(c.x/14)*9999+Math.floor(c.z/14);(g.get(q)||g.set(q,[]).get(q)).push(c)}
   for(const c of t.cars)for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const o of g.get((Math.floor(c.x/14)+a)*9999+Math.floor(c.z/14)+b)||[])if(o.n>c.n&&abs(o.y-c.y)<3&&!apart(corners(c.x,c.z,c.yaw,c.v.L,c.v.W),corners(o.x,o.z,o.yaw,o.v.L,o.v.W)))overlaps++}
  if(k>7*5400)for(const c of t.cars)if(hypot(c.x-X,c.z-Z)<140){
-  const on=c.slow>0,l=lamp.get(c)||lamp.set(c,{on,at:-999}).get(c);if(on!==l.on){if(!on&&k-l.at<45)flashes++;l.on=on;l.at=k}
+  const on=c.slow>0,l=lamp.get(c)||lamp.set(c,{on,at:-999,k}).get(c);
+  // A car that comes back into the circle starts afresh: nobody watched its lights meanwhile.
+  if(k-l.k>1)l.on=on,l.at=-999;l.k=k;if(on!==l.on){if(!on&&k-l.at<45)flashes++;l.on=on;l.at=k}
   if(k%90===0&&!c.loose){seen++;const mid=groundBelow(c.x,c.z,c.y+1.2);if(c.y<mid-.12)sunk++}
  }
 }

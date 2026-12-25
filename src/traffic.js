@@ -246,14 +246,16 @@ export class Traffic{
    const near=d<150,came=near!==!!c.near;c.near=near
    if(came)this.place(c)
    if(c.speed>.01){c.s+=c.speed*dt;if(open)this.pass(c);else c.s%=c.lane.length;c.spin+=c.speed*dt/.36;if(c.spin>1e3){c.spin-=320*PI;c.ospin-=320*PI}if(d<430||(tick+c.n)%24===0)this.place(c)}
+   // Brake lights follow the driver's right foot, as far off as a car can be seen: on for a real brake, held until it
+   // stops slowing down, never in short flashes. slow runs down after the last push; wish has to build up first.
+   if(d<440){
+    const slowing=(was-c.speed)/dt;c.wish=slowing>1.4?(c.wish||0)+dt:max(0,(c.wish||0)-dt)
+    c.slow=c.speed<.3||c.wish>.12||c.slow>0&&slowing>.3?.8:max(0,c.slow-dt)
+   }
    // The body dives under braking and leans out of a bend, on soft springs.
    if(d<150){
     const bend=wrap(c.yaw-facing)*c.speed/dt,k=1-Math.exp(-5*dt)
     c.dive+=(max(-.05,min(.03,(c.speed-was)/dt*.005))-c.dive)*k;c.lean+=(max(-.05,min(.05,bend*.007))-c.lean)*k
-    // Brake lights follow the driver's right foot: on for a real brake, held until the car stops slowing down, never in
-    // short flashes. slow runs down after the last push; wish has to build up first.
-    const slowing=(was-c.speed)/dt;c.wish=slowing>1.4?(c.wish||0)+dt:max(0,(c.wish||0)-dt)
-    c.slow=c.speed<.3||c.wish>.12||c.slow>0&&slowing>.3?.8:max(0,c.slow-dt)
    }
    if(d<42&&!c.slot)this.take(c);else if(c.slot&&d>52)this.free(c)
    if(!c.slot)continue
