@@ -264,7 +264,7 @@ async function start(){
   note(!motor.manual?'Automatic gearbox':motor.spec.gears.length<2?'Manual gearbox. This car has a single gear':'Manual gearbox. '+(document.body.classList.contains('pad')?label('A')+' shifts up, '+label('X')+' down':'E shifts up, X down'))
  }
  // A refused gear is felt in the hand rather than read.
- function changeGear(way){if(motor.manual&&motor.spec.gears.length>1&&motor.drive.change(way,motor.speed)==='fast'){pad.pulse(.3,70);note('Too fast for that gear')}}
+ function changeGear(way){if(motor.manual&&motor.spec.gears.length>1)motor.drive.change(way)}
 
  // ---- quick controls ----
  const daytimes=[['Cycle','auto'],['Day','day'],['Dusk','dusk'],['Night','night']],volumes=[['Off',0],['Quiet',.4],['Normal',.75],['Loud',1]]
@@ -755,7 +755,7 @@ async function start(){
  else if(!at&&!vista&&!target){light.mode=cycle||'dusk';open('home')}
  else menu.first=false
  sound.trains=passing
- if(options.has('debug'))window.game={vista,sight,warmer,crowd,play,motor,menu,game,hud,camera,light,rear,traffic,keys,renderer,graphics,scene,rig,room:()=>room,state:()=>({speed:motor.speed*3.6})}
+ if(options.has('debug'))window.game={sound,vista,sight,warmer,crowd,play,motor,menu,game,hud,camera,light,rear,traffic,keys,renderer,graphics,scene,rig,room:()=>room,state:()=>({speed:motor.speed*3.6})}
  if(warmer){
   // Everything the drive can show is prepared now, behind the loading screen.
   const at=motor.body.translation(),groups=comings();await crowd.load();draw();for(const g of groups){cut.prepare(g);g.updateMatrixWorld()}

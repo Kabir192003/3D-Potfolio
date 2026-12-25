@@ -87,14 +87,17 @@ const stopping=mode=>{
 const pedal=stopping({gas:-1}),handbrake=stopping({brake:true})
 // 15% shorter than on road tyres of its class: the game's brakes bite harder on purpose.
 assert(pedal>24&&pedal<31.5&&handbrake>pedal&&handbrake<110)
-// By hand the car stays in the gear it is given, up to the limiter, and refuses one that would over-rev.
+// By hand the car stays in the gear it is given, up to the limiter, and takes any lower one at any speed.
 {
  const hold=(n,gas)=>{for(let i=0;i<n;i++){m.step({gas});const p=m.body.translation();if(p.x>-26)m.body.setTranslation(V(-45,p.y,p.z),true)}}
  m.reset(5);m.byHand(true);hold(60,0);hold(450,1)
  const first=m.speed*3.6
  assert.equal(m.drive.gear,1);assert(first<66&&m.drive.rpm>m.spec.redline*.96&&m.drive.rpm<m.spec.redline*1.03,'held on the limiter in first')
  assert.equal(m.drive.change(1,m.speed),'');hold(200,1);assert.equal(m.drive.gear,2);assert(m.speed*3.6>first+15,'second goes on where first ran out')
- assert.equal(m.drive.change(-1,m.speed),'fast');assert.equal(m.drive.gear,2)
+ // Down again at full speed: the wheels drag the engine past its red line, and it holds the car back until the speed fits.
+ const free=m.speed;hold(45,0);const lost=free-m.speed;hold(200,1);assert.equal(m.drive.change(-1),'');const quick=m.speed;hold(12,0)
+ assert.equal(m.drive.gear,1);assert(m.drive.rpm>m.spec.redline*1.05&&m.drive.rpm<m.spec.redline*1.34,'over the red line: '+m.drive.rpm);hold(33,0);assert(quick-m.speed>lost*1.5,'the engine brakes harder: '+(quick-m.speed)+' against '+lost)
+ hold(1100,1);assert(m.drive.rpm<m.spec.redline*1.03,'and settles on the limiter');assert.equal(m.drive.change(1),'');hold(200,1)
  for(let i=0;i<9;i++)m.drive.change(1,m.speed)
  assert.equal(m.drive.gear,m.spec.gears.length);assert.equal(m.drive.change(1,m.speed),'top')
  const slow=m.speed;hold(90,1);assert(m.speed-slow<2.5,'top gear pulls weakly at town speed')

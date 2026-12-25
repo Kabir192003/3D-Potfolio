@@ -1,6 +1,6 @@
 // Engine, tyres, wind and menu sounds, all made in the browser. Each car's
 // engine is in engine.js.
-import {worklet,voices} from './engine.js'
+import {worklet,voices,reel} from './engine.js'
 import {cars} from './cars.js'
 const {min,max,abs,PI,exp}=Math,clamp=(v,a,b)=>min(b,max(a,v))
 export const volumes={master:.8,engine:.75,effects:.8,music:.6}
@@ -24,8 +24,17 @@ export class Sound{
  }
  car(id){
   this.id=id;if(!this.own||!id)return
-  if(this.own.id!==id){this.own.id=id;this.own.n.port.postMessage({spec:voices[id]||voices.highland})}
+  if(this.own.id!==id){this.own.id=id;this.own.n.port.postMessage({spec:voices[id]||voices.highland});this.tape(id)}
   this.lit=this.c.currentTime;this.gear=1
+ }
+ // The recording of the real engine, where there is one. Until it is there, and without it, the worked-out engine plays.
+ async tape(id){
+  if(typeof __BUILD__==='undefined')return
+  try{
+   const get=async f=>{const r=await fetch('sounds/'+f+'?'+__BUILD__);if(!r.ok)throw Error(f+' '+r.status);return r}
+   this.tapes||=get('tapes.json').then(r=>r.json());const t=(await this.tapes)[id];if(!t)return
+   const b=await this.c.decodeAudioData(await (await get(id+'.flac')).arrayBuffer());if(this.own.id===id)this.own.n.port.postMessage({tape:reel(id,t,b.getChannelData(0),b.sampleRate)})
+  }catch(e){this.tapes=null;console.warn('No recording of '+id,e)}
  }
  // Garage: start a car's engine and rev it twice.
  listen(id){if(!this.c)return;this.car(id);this.solo=this.c.currentTime+4.6}

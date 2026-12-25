@@ -19,3 +19,21 @@ const models={
 }
 const link=(url,text)=>'<a href="'+url+'" target="_blank" rel="noopener">'+text+'</a>'
 export const credits=Object.fromEntries(Object.entries(models).map(([id,[title,uid,by,terms='by']])=>[id,title+' by '+link('https://sketchfab.com/3d-models/'+uid,by)+', '+link('https://creativecommons.org/licenses/'+terms+'/4.0/','CC '+terms.toUpperCase()+' 4.0')+', repainted and simplified']))
+
+// Recordings of real engines: [what, link on Wikimedia Commons or Freesound, who]. CC BY 3.0, or CC0 where it says so.
+const at='https://commons.wikimedia.org/wiki/File:'
+const takes={
+ m4:['BMW M4 Competition','BMW_M4_Competition_-_engine_and_exhaust_sound_(YouTube_cURoZmhp53c).opus','LA VLOGS'],
+ m3:['BMW M3 (G80) Competition','BMW_M3_(G80)_Competition_with_Fi_Exhaust_-_engine_and_exhaust_sound_(YouTube_qv_a5bJeFPg).opus','FiExhaust'],
+ mclaren:['McLaren 765LT','McLaren_765LT_with_Fi_Exhaust_-_engine_and_exhaust_sound_(YouTube_oBSbWk46miI).opus','FiExhaust'],
+ rs7:['Audi RS7','Audi_RS7_-_engine_and_exhaust_sound_(YouTube_yhPxJkpXjcc).opus','Mehmet AÇIKBAŞ'],
+ defender:['Land Rover Defender','Land_Rover_Defender_with_Fi_Exhaust_-_engine_and_exhaust_sound_(YouTube_WBXa7ncTz1A).opus','FiExhaust'],
+ sp3:['Ferrari Daytona SP3','Ferrari_Daytona_SP3_with_Novitec_exhaust_-_engine_and_exhaust_sound_(YouTube_owXTB3BlLX4).opus','NOVITEC'],
+ g63:['Mercedes-Benz G 63 AMG','Mercedes-Benz_G_63_AMG_(W463)_with_Fi_Exhaust_-_engine_and_exhaust_sound_(YouTube_mb8DYaIiRr4).opus','FiExhaust'],
+ hilux:['Toyota Hilux diesel','https://freesound.org/s/379914/','Alex_hears_things',true],
+ c63:['Mercedes-Benz C 63 AMG','Mercedes-Benz_C_63_AMG_(W205)_-_engine_and_exhaust_sound_(YouTube_vF6zks1NLtI).opus','cabal_89']
+}
+// Which recordings each car is heard with.
+export const tapes={m4:['m4'],csl:['m3','m4'],mclaren:['mclaren'],rs7:['rs7'],defender:['defender'],wrangler:['defender'],sp3:['sp3'],hilux:['hilux'],fortuner:['hilux'],g63:['g63'],gls:['c63']}
+const heard=k=>{const [what,file,who,free]=takes[k];return link(free?file:at+encodeURI(file),what)+' by '+who+', '+(free?'CC0':link('https://creativecommons.org/licenses/by/3.0/','CC BY 3.0'))}
+for(const id in tapes)credits[id]+='. Engine sound cut from '+tapes[id].map(heard).join(' and ')

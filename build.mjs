@@ -14,6 +14,8 @@ rmSync('dist/cars',{recursive:true,force:true});for(const d of ['lite','mid','fa
 rmSync('dist/city',{recursive:true,force:true});mkdirSync('dist/city/rooms',{recursive:true});for(const d of ['','rooms/'])for(const f of readdirSync('textures/city/'+d))if(f.endsWith('.webp'))copyFileSync('textures/city/'+d+f,'dist/city/'+d+f)
 // Photo layers of the ground and rock, made by tools/ground/pack.py.
 rmSync('dist/ground',{recursive:true,force:true});mkdirSync('dist/ground');for(const f of readdirSync('textures/ground'))copyFileSync('textures/ground/'+f,'dist/ground/'+f)
+// Recordings of real engines, cut by tools/sound/tape.py.
+rmSync('dist/sounds',{recursive:true,force:true});mkdirSync('dist/sounds');for(const f of readdirSync('sounds'))copyFileSync('sounds/'+f,'dist/sounds/'+f)
 // Pictures of the cars for the menus, taken by tools/cars/picture.mjs.
 mkdirSync('models/pictures',{recursive:true});for(const f of readdirSync('models/pictures').filter(f=>f.endsWith('.webp')))copyFileSync('models/pictures/'+f,'dist/cars/'+f)
 const tyre='data:image/jpeg;base64,'+read('textures/tyre.jpg').toString('base64')
@@ -32,7 +34,7 @@ const font=name=>read('node_modules/@fontsource/inter/files/inter-latin-'+name+'
 let page=read('src/index.html','utf8').replace('FONTDATA',()=>font('800-normal')).replace('FONTSLANT',()=>font('800-italic')).replace('FONTTEXT',()=>font('600-normal')).replace('DRIVEJS',()=>js.replaceAll('</script','<\\/script'))
 
 // Keep redistribution notices with the self-contained file, including offline copies.
-const notices = ['three.txt', 'helvetiker.txt', 'inter.txt', 'rapier.txt','surfaces.txt','cars.txt']
+const notices = ['three.txt', 'helvetiker.txt', 'inter.txt', 'rapier.txt','surfaces.txt','cars.txt','sounds.txt']
   .map(name => name + '\n' + read('licenses/' + name, 'utf8'))
   .join('\n\n')
   .replaceAll('&', '&amp;').replaceAll('<', '&lt;')

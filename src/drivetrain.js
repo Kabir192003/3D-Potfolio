@@ -22,13 +22,12 @@ export class Drivetrain{
  ratio(k=this.gear){const c=this.spec;return k<0?-c.reverse*c.final:c.gears[k-1]*c.final}
  // Pull at the wheels in a given gear, used to choose the best one.
  pull(k,axle){const r=this.ratio(k),rpm=abs(axle*r)*RPM;return rpm>this.spec.redline?0:this.torqueAt(max(rpm,this.spec.idle*1.6))*r}
- // One gear up or down by hand. Returns why not when the gearbox refuses: a gear that would
- // spin the engine past its red line at this speed stays out.
- change(way,speed=0){
+ // One gear up or down by hand, at any speed: too low a gear drags the engine past its red line,
+ // see step(). Returns why not when there is no such gear.
+ change(way){
   const c=this.spec,k=this.gear+way
   if(this.gear<0||k<1)return 'low'
   if(k>c.gears.length)return 'top'
-  if(way<0&&max(speed,0)/c.tyre*this.ratio(k)*RPM>c.redline*1.02)return 'fast'
   this.gear=k;this.shifting=way>0?c.shift:min(.09,c.shift*.6);this.hold=0;this.down=way<0
   return ''
  }
@@ -69,7 +68,10 @@ export class Drivetrain{
   const ratio=this.ratio(),locked=axle*ratio*RPM
   // A slipping clutch or converter lets the engine rev ahead of the wheels at a start.
   const stall=c.idle+(c.launch-c.idle)*this.throttle*(sport?1.15:1),want=max(c.idle,locked,stall)
-  this.rpm+=(min(want,c.redline*1.02)-this.rpm)*(1-exp(-(locked>stall?70:34)*dt))
+  // Wheels turning faster than the gear allows drag the engine past its red line. The clutch slips more and more,
+  // so it ends a third above, and the engine holds the car back hard until the speed fits the gear.
+  const over=max(0,locked/c.redline-1.02),top=c.redline*(1.02+.3*(1-exp(-over*1.6)))
+  this.rpm+=(min(want,top)-this.rpm)*(1-exp(-(locked>stall?70:34)*dt))
   this.clutch=clamp(locked/max(this.rpm,1),0,1)
   const multiply=1+(c.converter-1)*clamp(1-this.clutch/.86,0,1)
   // Turbochargers need time to build pressure. The base torque is there at once.
@@ -80,8 +82,10 @@ export class Drivetrain{
   engine*=clamp((c.limit/3.6+.1-speed)/.5,0,1)*(reverse?clamp((11+speed)/2,0,1):1)
   const cut=this.shifting>0?(this.down?.8:c.shift<.08?.82:.42):1
   // Engine braking on a closed throttle.
-  const coast=(1-this.throttle)*(.045+.05*this.rpm/c.redline)*c.torque.reduce((a,t)=>max(a,t[1]),0)*clamp(abs(locked)/c.idle-.6,0,1)
-  let drive=hand?0:(engine*cut-coast*sign(axle*ratio||1))*ratio*c.efficiency
+  const coast=max(1-this.throttle,min(1,over*8))*(1+5*min(over,1.2))*(.045+.05*this.rpm/c.redline)*c.torque.reduce((a,t)=>max(a,t[1]),0)*clamp(abs(locked)/c.idle-.6,0,1)
+  // It never drags so hard that the driven tyres break away by themselves.
+  const drag=min(coast*abs(ratio),c.mass*9.81*R*.24)/abs(ratio)
+  let drive=hand?0:(engine*cut-drag*sign(axle*ratio||1))*ratio*c.efficiency
   const peak=c.mass*9.81*R*c.brakes*this.pedal
   const out=wheels.map(()=>({fx:0,fy:0,slide:0}))
   const h=dt/SUB

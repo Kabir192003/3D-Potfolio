@@ -2,7 +2,7 @@
 const {app,BrowserWindow,ipcMain,Menu,protocol,session,shell,powerSaveBlocker}=require('electron')
 const {readFile}=require('node:fs/promises'),{spawn}=require('node:child_process'),{existsSync,createReadStream}=require('node:fs'),{Readable}=require('node:stream'),path=require('node:path')
 const packed=path.join(process.resourcesPath,'game'),root=existsSync(packed)?packed:path.join(__dirname,'..','dist')
-const types={'.html':'text/html; charset=utf-8','.webp':'image/webp','.car':'application/octet-stream','.json':'application/json','.js':'text/javascript','.wasm':'application/wasm'}
+const types={'.html':'text/html; charset=utf-8','.webp':'image/webp','.car':'application/octet-stream','.flac':'audio/flac','.json':'application/json','.js':'text/javascript','.wasm':'application/wasm'}
 const HOME='game://drive/index.html'+(process.env.DRIVE_OPTIONS?'?'+process.env.DRIVE_OPTIONS:'')
 // A proper origin of its own, so that saved progress stays with the app.
 protocol.registerSchemesAsPrivileged([{scheme:'game',privileges:{standard:true,secure:true,supportFetchAPI:true,stream:true}}])
