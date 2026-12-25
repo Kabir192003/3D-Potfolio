@@ -5,6 +5,7 @@ import {scene,basic} from './art.js'
 import {vehicleFinish} from './materials.js'
 import {groundBelow} from './land.js'
 import {cars} from './cars.js'
+import {footing} from './crowd.js'
 const REST=.8,MAX=2,{hypot}=Math
 const pose=new T.Matrix4(),base=new T.Matrix4(),part=new T.Matrix4(),spin=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(0,0,0,'YXZ'),p=new T.Vector3(),one=new T.Vector3(1,1,1),tint=new T.Color()
 class Model{
@@ -39,7 +40,7 @@ class Model{
   this.all=[...this.body,...this.wheels]
  }
 }
-const lean=new T.Quaternion()
+const lean=new T.Quaternion(),hub=new T.Vector3()
 export class Fleet{
  constructor(wardrobe,crowd){this.wardrobe=wardrobe;this.crowd=crowd;this.models=new Map()}
  // Bodies are converted on demand, before the countdown.
@@ -64,8 +65,9 @@ export class Fleet{
     if(b.kind==='paint')b.o.setColorAt(n,tint.setHex(r.colour))
     if(b.kind==='tail')b.o.setColorAt(n,tint.setHex(0xff1606).multiplyScalar(s.brake?3.4:.8+night*1.2))
    }
+   const lift=m.spots.map(at=>footing(hub.copy(at).applyMatrix4(base),cars[r.id].tyre))
    for(const w of m.wheels){
-    spin.makeRotationFromEuler(e.set(0,w.i%2?s.steer:0,w.turns?s.spin:0,'YXZ')).setPosition(m.spots[w.i])
+    spin.makeRotationFromEuler(e.set(0,w.i%2?s.steer:0,w.turns?s.spin:0,'YXZ')).setPosition(m.spots[w.i]);spin.elements[13]+=lift[w.i]
     w.o.setMatrixAt(n,part.multiplyMatrices(base,spin).multiply(w.local))
    }
   }

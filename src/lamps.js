@@ -50,3 +50,31 @@ export function lit(colour,[,x0,x1,y0,y1,z0,z1,sweep]){
  if(sweep)mat.userData.sweep=k=>{mat.uniforms.run.value=sweep[0]+(sweep[1]-sweep[0])*Math.min(1,k)}
  return mat
 }
+
+// The brake lamp above the rear window is two centimetres high: from the driver's place behind it that is less than a
+// pixel, so it would come and go from picture to picture. Its corners remember how far they are from its middle, and
+// the graphics card never draws it thinner than a pixel and a half.
+const TOP=.05,sliver={value:1/900}
+export const pictureHeight=h=>{sliver.value=1.6/h}
+export function slender(geo){
+ const p=geo.attributes.position,ix=geo.index.array,up=Int32Array.from({length:p.count},(_,i)=>i),find=i=>{while(up[i]!==i)i=up[i]=up[up[i]];return i},same=new Map(),box=new Map()
+ for(let i=0;i<p.count;i++){const k=Math.round(p.getX(i)*500)+','+Math.round(p.getY(i)*500)+','+Math.round(p.getZ(i)*500);if(same.has(k))up[find(i)]=find(same.get(k));else same.set(k,i)}
+ for(let i=0;i<ix.length;i+=3){up[find(ix[i])]=find(ix[i+1]);up[find(ix[i+1])]=find(ix[i+2])}
+ for(let i=0;i<p.count;i++){const r=find(i);let b=box.get(r);if(!b)box.set(r,b=[9,-9,0,-9]);const y=p.getY(i);b[0]=Math.min(b[0],y);b[1]=Math.max(b[1],y);b[2]=Math.max(b[2],Math.abs(p.getZ(i)));b[3]=Math.max(b[3],p.getX(i))}
+ const thin=new Int8Array(p.count*4);let n=0
+ for(let i=0;i<p.count;i++){const [a,b,z,x]=box.get(find(i)),half=(b-a)/2;if(x>0||z>.5||a<.2||half>TOP||half<.0005)continue;thin[i*4]=Math.round((p.getY(i)-(a+b)/2)/half*127);thin[i*4+1]=Math.max(1,Math.round(half/TOP*127));n++}
+ geo.setAttribute('thin',new T.BufferAttribute(thin,4,true));return n
+}
+export function steady(s){
+ s.uniforms.sliver=sliver
+ s.vertexShader='attribute vec4 thin;uniform float sliver;\n'+s.vertexShader.replace('#include <project_vertex>',`
+  if(thin.y>0.){
+   vec4 seat=vec4(transformed,1.);
+   #ifdef USE_INSTANCING
+    seat=instanceMatrix*seat;
+   #endif
+   float half_=thin.y*.05,least=min(.045,sliver*-(modelViewMatrix*seat).z/projectionMatrix[1][1]),more=max(0.,least-half_);
+   transformed.y+=sign(thin.x)*abs(thin.x)*more;transformed.x-=min(.014,more*2.);
+  }
+  #include <project_vertex>`)
+}

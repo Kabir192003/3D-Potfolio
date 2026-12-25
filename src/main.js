@@ -327,6 +327,7 @@ async function start(){
    if(k==='miles'){play.options.miles=!!v;hud.miles=!!v;$('#unit').textContent=v?'mph':'km/h'}
    if(k==='manual')setManual(v)
    if(k==='slim')setSlim(v)
+   if(k==='blur'){play.options.blur=v==='on';play.save()}
    if(k==='wet'){play.options.wet=v==='on';air.wetRoads.value=+play.options.wet;play.save()}
    if(k==='rumble'){play.options.rumble=v;pad.rumble.level=+v;play.save();pad.pulse(.6,180)}
    if(k==='beam')setBeam(v)
@@ -655,9 +656,9 @@ async function start(){
    if(out){const k=out*out*(3-2*out);rear.yaw+=k*2.3;rear.zoom*=1-.2*k}
    angle=rear.update(camera,follow,rig.car,under,delta,snap,motor)
    rear.yaw=yaw;rear.tilt=tilt;rear.zoom=reach
-   // The view opens up with speed and trembles a little when flat out.
+   // The view opens up with speed. Only a real knock moves the camera.
    const fast=clamp((speed-5)/62,0,1)**.8,fov=lens(camera.aspect)+fast*21+clamp(motor.ax,-9,9)*.32+(state.boost&&state.gas>0?1.6:0);camera.fov+=(fov-camera.fov)*(snap?1:1-Math.exp(-4.2*delta))
-   const shake=(fast*fast*.02+min(.012,motor.roughness*.5*fast)+kick*.6)*(motor.ground?1:.3);camera.position.y+=sin(t*61)*shake;camera.position.x+=sin(t*47+1)*shake*.7
+   const shake=kick*.6;camera.position.y+=sin(t*61)*shake;camera.position.x+=sin(t*47+1)*shake*.7
    camera.updateProjectionMatrix();kick*=Math.exp(-9*delta);snap=false
   }else if(view===2){
    follow.copy(pos);camera.position.copy(pos).add(V(0,43,23));angle=0;camera.lookAt(follow);snap=false
@@ -694,6 +695,8 @@ async function start(){
   if(len>1.3&&len<10&&motor.ground&&!motor.water)for(let q=1.3;q<len;q+=1.3)hits+=meadow.tick({position:previous.clone().lerp(pos,q/len),quaternion:rig.car.quaternion},true,t)
   hits+=meadow.tick(rig.car,motor.ground&&!motor.water,t);meadow.prev=pos.clone()
   fx.update(motor,delta,t,hits,state,camera)
+  // Speed blur, from about 60 km/h, full at 160.
+  graphics?.rush.copy(v).multiplyScalar(view===1&&!home&&go&&!vista&&play.options.blur!==false?clamp((speed-15)/30,0,1)*.0075:0)
   renderer.t=t;light.step(t,follow,braking,pos);if(home)light.flatter(pos,camera.position)
   for(const fn of animations)fn(t+idle,delta)
   const eye=vista?V(vista[0],0,vista[2]):pos

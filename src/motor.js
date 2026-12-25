@@ -7,7 +7,7 @@ import {Drivetrain} from './drivetrain.js'
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
 import {bounds,V,solids,props,terrain,trailBodies,stops,clamp,tide,distance,height,roadHeight,groundBelow,FORD,WATER,abs,hypot,min,max} from './land.js'
-const sinusoid=t=>Math.sin(12*t),tint=new T.Color()
+const sinusoid=t=>Math.sin(12*t),tint=new T.Color(),foot=new T.Vector3()
 export const ready=R.init(),dt=1/90,radius=.621,extension=.5,axle=1.34+extension
 // The truck is modelled a quarter larger than life. Draw it at the size of a
 // real long-wheelbase off-roader about its contact patches: 4.8 m by 2.2 m on
@@ -340,6 +340,12 @@ export class Motor{
  wheels.forEach((w,i)=>{
   const turn=i%2?T.MathUtils.lerp(this.oldSteer,this.steer,alpha):0
   w.position.y=(drop(i)-radius-layout.seat)/layout.size+layout.tyre
+  // On a rough or slanting spot the road can be higher under one edge of a tyre than under its middle.
+  if(!this.silt&&!this.water){
+   const r=layout.tyre*layout.size,[ax,az]=this.anchors[i],hub=drop(i)-radius+r;let up=0
+   for(const f of [-.24,0,.24])for(const s of [-.1,.1]){foot.set(ax+Math.sin(f)*r,hub-Math.cos(f)*r,az+s).applyQuaternion(car.quaternion).add(p);up=max(up,ground(foot.x,foot.z)-foot.y)}
+   w.position.y+=min(up,.16)/layout.size
+  }
   if(hubs){hubs[i].position.y=w.position.y;hubs[i].rotation.y=turn}
   w.rotation.set(0,turn,T.MathUtils.lerp(this.oldSpins[i],this.spins[i],alpha),'YXZ')
  })

@@ -4,6 +4,7 @@ import {bounds,V,solids,clamp,sin,cos} from './land.js'
 import {climate,climateGLSL} from './climate.js'
 import {scans,scanGLSL} from './scans.js'
 import {bark,barkGLSL} from './bark.js'
+import {steady} from './lamps.js'
 
 // Ground-level sky visibility from the footprints of the actual colliders.
 // Bake once after world assembly. The contact skirt is independent of sun
@@ -226,7 +227,7 @@ export function vehicleFinish(color,kind){
  mat.userData.look=look
  mat.customProgramCacheKey=()=>kind
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,air,{probe,hasProbe},mirrorSpace,look)
+  Object.assign(s.uniforms,air,{probe,hasProbe},mirrorSpace,look);if(kind==='taillens')steady(s)
   // Very small triangles would otherwise take their direction from beside themselves and sparkle.
   s.vertexShader=(paint?'varying vec3 paintAt;\n':'')+s.vertexShader.replace('#include <normal_pars_vertex>','centroid varying vec3 vNormal;').replace('#include <begin_vertex>','#include <begin_vertex>'+(paint?'\npaintAt=position;':''))
   s.fragmentShader=skyGLSL+reflections+(look?'varying vec3 paintAt;uniform float gloss,mirror,flipping,haze,spread;uniform vec3 flip;':'')+'\n'+s.fragmentShader.replace('#include <normal_pars_fragment>','centroid varying vec3 vNormal;').replace('#include <opaque_fragment>',`
@@ -282,7 +283,7 @@ export function everyday(){
  const mat=new T.MeshPhysicalMaterial({color:0xffffff,metalness:1,roughness:1,clearcoat:1,clearcoatRoughness:.04,side:T.DoubleSide,shadowSide:T.BackSide})
  mat.customProgramCacheKey=()=>'everyday'
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,air,{probe,hasProbe},mirrorSpace)
+  Object.assign(s.uniforms,air,{probe,hasProbe},mirrorSpace);steady(s)
   s.vertexShader='attribute vec4 tone,trim,signal;varying vec4 vTone,vTrim;varying vec3 vSignal;\n'+s.vertexShader.replace('#include <normal_pars_vertex>','centroid varying vec3 vNormal;').replace('#include <begin_vertex>',`#include <begin_vertex>
    vTone=vec4(tone.rgb*tone.rgb,tone.a);vTrim=vec4(trim.xy,trim.z*16.,trim.w);
    // Indicators blink on one side of the car only.

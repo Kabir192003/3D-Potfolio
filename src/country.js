@@ -27,6 +27,11 @@ export function countryLanes(){
   let best=9,at=-1;q.a.forEach((o,k)=>{const d=gap(o,p);if(d<best){best=d;at=k}})
   if(at>5&&at<q.a.length-6)cuts.get(q).set(at,nodeAt(p))
  }
+ // Two roads can also cross in the middle of both.
+ for(const [i,r] of lines.entries())for(const q of lines.slice(i+1)){
+  let best=9,at=null;r.a.forEach((o,j)=>{if(j>5&&j<r.a.length-6)q.a.forEach((p,k)=>{if(k>5&&k<q.a.length-6){const d=gap(o,p);if(d<best){best=d;at=[j,k]}}})})
+  if(at&&![...cuts.get(r).values()].some(n=>gap(n,r.a[at[0]])<40)){const n=nodeAt(r.a[at[0]]);cuts.get(r).set(at[0],n);cuts.get(q).set(at[1],n)}
+ }
  let edges=[]
  for(const r of lines){const c=[...cuts.get(r)].sort((a,b)=>a[0]-b[0]);for(let i=1;i<c.length;i++){const a=r.a.slice(c[i-1][0],c[i][0]+1);if(c[i-1][1]!==c[i][1]&&length(a)>40)edges.push({a,from:c[i-1][1],to:c[i][1],half:r.half||4})}}
  // Dead ends have nowhere to go on to.
@@ -61,7 +66,10 @@ export function countryLanes(){
   // Cars wait far enough back, and count as gone only once they are clear of every other curve.
   const swept=(l,own)=>{let most=0;l.pts.forEach((x,i)=>{if(i%4)return;const s=i/4*l.step,to=l.to===node?l.length-s:s;if(to<45&&to>most&&node.turns.some(q=>!own(q)&&q.pts.some((y,j)=>j%4===0&&hypot(x-y,l.pts[i+1]-q.pts[j+1])<3.1)))most=to});return most}
   for(const l of ins)l.wait=swept(l,q=>q.from===l);for(const l of outs)l.free=swept(l,q=>q.into===l)
-  for(const q of node.turns)q.foes=new Set(node.turns.filter(r=>{if(r===q||r.from===q.from)return false;for(let i=0;i<=q.n;i++)for(let j=0;j<=r.n;j++)if(hypot(q.pts[i*4]-r.pts[j*4],q.pts[i*4+1]-r.pts[j*4+1])<3.1)return true;return false}))
+  // The first stretch of the road it leads into belongs to a curve as well.
+  const course=q=>{const p=[];for(let i=0;i<=q.n;i++)p.push(q.pts[i*4],q.pts[i*4+1]);const l=q.into;for(let i=1;i<=l.n&&i*l.step<l.free+4;i++)p.push(l.pts[i*4],l.pts[i*4+1]);return p}
+  for(const q of node.turns)q.course=course(q)
+  for(const q of node.turns)q.foes=new Set(node.turns.filter(r=>{if(r===q||r.from===q.from)return false;const a=q.course,b=r.course;for(let i=0;i<a.length;i+=2)for(let j=0;j<b.length;j+=2)if(hypot(a[i]-b[j],a[i+1]-b[j+1])<3.1)return true;return false}))
  }
  return {roads:lanes,turns:nodes.flatMap(n=>n.turns||[])}
 }

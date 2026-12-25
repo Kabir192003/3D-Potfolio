@@ -19,7 +19,7 @@ export class Play{
  constructor({motor,career,hud,wardrobe,traffic,light,rich,crowd}){
   Object.assign(this,{motor,career,hud,traffic,light})
   this.garage=new Garage();this.race=new Race(motor);this.book=new RaceBook();this.stunts=new Stunts();this.skills=new Skills();this.sound=new Sound()
-  this.options={level:1,line:'full',miles:false,manual:false,slim:false,light:'auto',chain:0,rumble:'1',wet:false}
+  this.options={level:1,line:'full',miles:false,manual:false,slim:false,light:'auto',chain:0,rumble:'1',wet:false,blur:true}
   try{const d=JSON.parse(localStorage.getItem(key))||{};if(levels[d.level])this.options.level=d.level;if(['full','braking','off'].includes(d.line))this.options.line=d.line;if(['auto','day','dusk','night'].includes(d.light))this.options.light=d.light;this.options.miles=!!d.miles;this.options.wet=!!d.wet;this.options.manual=!!d.manual;this.options.slim=!!d.slim;if(['1','0.5','0'].includes(d.rumble))this.options.rumble=d.rumble;if(d.chain>0)this.options.chain=round(d.chain)}catch{}
   // The marks in the world need the full renderer.
   if(rich){this.signs=new Signs();this.fleet=new Fleet(wardrobe,crowd);this.line=new DriveLine();this.gates=new Gates()}

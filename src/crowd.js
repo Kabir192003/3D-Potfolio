@@ -7,8 +7,9 @@ import {everyday,stuff} from './materials.js'
 import {unpack} from './bodies.js'
 import {cars} from './cars.js'
 import {sight} from './detail.js'
-import {units,parted} from './lamps.js'
+import {units,parted,slender} from './lamps.js'
 import {Plates} from './plates.js'
+import {groundBelow} from './land.js'
 
 const REST=.8,CLOSE=78,REACH=430,{hypot,max,min,PI}=Math
 // Colours that these cars are really sold in: whites, blacks and greys first, as on any road.
@@ -41,11 +42,14 @@ const hue=new T.Color()
 // Joins parts into one mesh. at: where to put copies of it, each as [x, y, z, mirrored].
 function join(list,look){
  let v=0,t=0;for(const {geo,at} of list){v+=geo.attributes.position.count*at.length;t+=geo.index.count*at.length}
- const pos=new Float32Array(v*3),nor=new Int8Array(v*4),tone=new Uint8Array(v*4),trim=new Uint8Array(v*4),ix=new (v>65535?Uint32Array:Uint16Array)(t);let n=0,k=0
+ const pos=new Float32Array(v*3),nor=new Int8Array(v*4),tone=new Uint8Array(v*4),trim=new Uint8Array(v*4),fine=new Int8Array(v*4),ix=new (v>65535?Uint32Array:Uint16Array)(t);let n=0,k=0
+ const top=k=>k===stuff.tail||k===stuff.tailTurn
  for(const {name,geo,at} of list){
   const [c,metal,rough,kind,lamp=0,own=0]=finish(name,look),p=geo.attributes.position,q=geo.attributes.normal,col=c===null&&geo.attributes.color;hue.set(c??0x1a1b1d)
+  if(top(kind)&&!geo.attributes.thin)slender(geo);const thin=top(kind)&&geo.attributes.thin?.array
   for(const [x,y,z,flip] of at){
    const s=flip?-1:1
+   if(thin)fine.set(thin,n*4)
    for(let i=0;i<p.count;i++){
     const j=n+i;pos[j*3]=p.getX(i)+x;pos[j*3+1]=p.getY(i)+y;pos[j*3+2]=p.getZ(i)*s+z
     nor[j*4]=q.getX(i)*127;nor[j*4+1]=q.getY(i)*127;nor[j*4+2]=q.getZ(i)*127*s
@@ -57,7 +61,7 @@ function join(list,look){
    n+=p.count
   }
  }
- const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('normal',new T.BufferAttribute(nor,4,true));g.setAttribute('tone',new T.BufferAttribute(tone,4,true));g.setAttribute('trim',new T.BufferAttribute(trim,4,true))
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('normal',new T.BufferAttribute(nor,4,true));g.setAttribute('tone',new T.BufferAttribute(tone,4,true));g.setAttribute('trim',new T.BufferAttribute(trim,4,true));g.setAttribute('thin',new T.BufferAttribute(fine,4,true))
  g.setIndex(new T.BufferAttribute(ix,1));g.computeBoundingSphere();return g
 }
 let surface
@@ -76,6 +80,9 @@ function lights(n,geo,vertex,fragment,options,more=''){
 }
 const mx=new T.Matrix4(),part=new T.Matrix4(),turnm=new T.Matrix4(),spot=new T.Vector3(),one=new T.Vector3(1,1,1),up=new T.Vector3(),e=new T.Euler(0,0,0,'YXZ'),view=new T.Matrix4(),cone=new T.Frustum(),ball=new T.Sphere(),flat=new T.Quaternion(),lamp=new T.Vector3()
 
+// The body dives and leans on its springs, the tyres stay on the road: how far the middle of a wheel has to move up or
+// down, as far as the arch allows. at: the middle of the wheel. tyre: its radius.
+export const footing=(at,tyre)=>max(-.09,min(.17,groundBelow(at.x,at.z,at.y+.3)+tyre+.004-at.y))
 export class Crowd{
  constructor(){this.models=new Map();this.n=0}
  async load(ids=kinds.map(k=>k.id)){
@@ -132,7 +139,7 @@ export class Crowd{
    if(d>CLOSE*sight.k)this.write(m.far,mx,colour,brake,lit,blink)
    else{
     this.write(m.mid,mx,colour,brake,lit,blink)
-    for(let i=0;i<4;i++){const s=i<2?1:-1,front=i%2===0;part.multiplyMatrices(mx,turnm.makeRotationFromEuler(e.set(0,front?state.steer||0:0,-(state.spin||0),'YXZ')).setPosition(front?m.x:-m.x,m.y,s*m.z));this.write(s>0?m.right:m.left,part,0xffffff,0,0,0)}
+    for(let i=0;i<4;i++){const s=i<2?1:-1,front=i%2===0;const hub=lamp.set(front?m.x:-m.x,m.y,s*m.z).applyMatrix4(mx),go=up.y>.5?footing(hub,m.c.tyre):0;part.multiplyMatrices(mx,turnm.makeRotationFromEuler(e.set(0,front?state.steer||0:0,-(state.spin||0),'YXZ')).setPosition(front?m.x:-m.x,m.y+go,s*m.z));this.write(s>0?m.right:m.left,part,0xffffff,0,0,0)}
    }
   }
   if(d<75)for(const [rear,at] of m.plates)this.plates.put(rear,part.multiplyMatrices(mx,at),state.plate??Math.abs(x*7+z*31)|0,m.id==='hondae')

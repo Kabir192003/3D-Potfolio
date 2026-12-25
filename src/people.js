@@ -68,18 +68,28 @@ function runs(p,q,least,make){
 }
 // The car you drive, set every picture: heading, speed, half its length and half its width.
 export const driven={x:0,z:0,yaw:0,v:0,l:2.4,w:1}
-// People keep clear of the whole car, not of its middle: whoever it comes towards steps to the side
-// in time, faster the closer it is, and nobody ever stands inside its outline.
+// How far the nose or tail of the car reaches over the kerb of this person's pavement, now or in a third of a second.
+// Negative while the car stays on the road.
+const KERBSIDE=WALK-.45
+function mounted(p,x,z){
+ const [nx,nz]=p.out,c=cos(driven.yaw),s=sin(driven.yaw),along=c*nx-s*nz,across=s*nx+c*nz
+ const out=(driven.x-x)*nx+(driven.z-z)*nz+p.edge,reach=abs(along)*driven.l+abs(across)*driven.w
+ return WALK-(out-reach+min(0,along*driven.v)*.35)
+}
+// People keep clear of the whole car, not of its middle: whoever it really comes towards steps to the side
+// in time, faster the closer it is, and nobody ever stands inside its outline. A car that keeps to the road
+// leaves them walking on, and nobody steps off the kerb into the traffic.
 export function clear(p,x,z,dt){
  const pos=driven
  const c=cos(driven.yaw),s=sin(driven.yaw),rx=x-pos.x,rz=z-pos.z,ahead=driven.v<-.5?-1:1,speed=abs(driven.v)
  let u=((rx+p.px)*c-(rz+p.pz)*s)*ahead,w=(rx+p.px)*s+(rz+p.pz)*c
  const front=driven.l+1.2+min(20,speed*.85),wide=driven.w+.8
- if(u<front&&u>-driven.l-1&&abs(w)<wide+2){
+ if(u<front&&u>-driven.l-1&&abs(w)<wide+(p.side?.6:.3)&&(!p.out||mounted(p,x,z)>-.2)){
   // The nearer side, unless a wall stands there.
-  if(!p.side){p.side=w<0?-1:1;const at=k=>blocked(pos.x+c*u*ahead+s*k*wide,pos.z-s*u*ahead+c*k*wide,.2);if(at(p.side)&&!at(-p.side))p.side*=-1}
+  if(!p.side){p.side=w<0?-1:1;const at=k=>{const X=pos.x+c*u*ahead+s*k*wide,Z=pos.z-s*u*ahead+c*k*wide;return blocked(X,Z,.2)||!!p.out&&(X-x)*p.out[0]+(Z-z)*p.out[1]+p.edge>KERBSIDE};if(at(p.side)&&!at(-p.side))p.side*=-1}
   const near=min(1,(front-u)/2.2),short=wide*near-w*p.side
   if(short>0){const go=min(short,(1.6+4.4*min(1,speed/8))*dt)*p.side;p.px+=s*go;p.pz+=c*go;w+=go}
+  if(p.out){const over=p.px*p.out[0]+p.pz*p.out[1]+p.edge-KERBSIDE;if(over>0){p.px-=p.out[0]*over;p.pz-=p.out[1]*over;w=(x+p.px-pos.x)*s+(z+p.pz-pos.z)*c}}
   if(u<driven.l+.3&&u>-driven.l-.3&&abs(w)<driven.w+.3){const go=p.side*(driven.w+.3)-w;p.px+=s*go;p.pz+=c*go}
   return true
  }
@@ -90,7 +100,7 @@ export function populate(busy){
  survey();const blocks=[]
  for(const [n,lot] of lots.entries()){
   const list=[],x0=metro.x+lot.u0,x1=metro.x+lot.u1,z0=metro.z+lot.v0,z1=metro.z+lot.v1,most=busy(lot)
-  if(most)for(const row of [1.15,2.35])for(const [p,q] of [[[x0-1,z1+row],[x1+1,z1+row]],[[x0-1,z0-row],[x1+1,z0-row]],[[x1+row,z0-1],[x1+row,z1+1]],[[x0-row,z0-1],[x0-row,z1+1]]])runs(p,q,9,(a,b,l)=>{for(let i=round(l/62*most*span(.7,1.3));i>0;i--)list.push(person(a,b))})
+  if(most)for(const row of [1.15,2.35])for(const [p,q,out] of [[[x0-1,z1+row],[x1+1,z1+row],[0,1]],[[x0-1,z0-row],[x1+1,z0-row],[0,-1]],[[x1+row,z0-1],[x1+row,z1+1],[1,0]],[[x0-row,z0-1],[x0-row,z1+1],[-1,0]]])runs(p,q,9,(a,b,l)=>{for(let i=round(l/62*most*span(.7,1.3));i>0;i--){const one=person(a,b);one.out=out;const h=atan2(a[1]-b[1],b[0]-a[0]);one.edge=row+one.off*(sin(h)*out[0]+cos(h)*out[1]);list.push(one)}})
   if(list.length)blocks.push({x:(x0+x1)/2,z:(z0+z1)/2,R:hypot(x1-x0,z1-z0)/2+WALK,list})
  }
  // Along both sides of the lane, and a few who stand in front of a door.

@@ -75,7 +75,7 @@ class Rival{
   // Speed along the way to the aim point, held back by grip.
   const speed=hypot(this.vx,this.vz),power=thrust(race.pace.tables[m.kind],speed)*(.82+.18*this.skill)*(race.boost??1),grip=race.pace.brake[at.i]*1.06
   let a=clamp((want-speed)*5,-grip,power);if(!go)a=-speed*4
-  p.brake=a<-2.2||!go
+  this.lamp=a<-2.2||!go?.45:max(0,(this.lamp||0)-dt);p.brake=this.lamp>0
   const next=max(0,speed+a*dt),dirx=tx/tl,dirz=tz/tl
   let dx=dirx*next-this.vx,dz=dirz*next-this.vz,need=hypot(dx,dz);const cap=(grip*1.7+3)*dt*(this.hit>0?.45:1);if(need>cap){dx*=cap/need;dz*=cap/need}
   if(this.hit>0)this.hit-=dt

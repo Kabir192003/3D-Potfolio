@@ -4,7 +4,7 @@ import * as T from 'three'
 import {basic,group} from './art.js'
 import {plate} from './plates.js'
 import {moulded} from './tyres.js'
-import {units,reaching,parted,lit} from './lamps.js'
+import {units,reaching,parted,lit,slender,steady} from './lamps.js'
 import {vehicleFinish} from './materials.js'
 import {cars} from './cars.js'
 import {size,gauge} from './motor.js'
@@ -165,7 +165,7 @@ function build(id,{parts,plates,turned,slim},rig,caster){
  const c=cars[id],look=c.body||{},root=new T.Group(),body=group(root)
  const mudColour=new T.Color(0x925332),uniforms={mudAmount:{value:0},mudColour:{value:mudColour},mudLine:{value:look.mudLine??.12}}
  const mud={visible:false,material:{color:mudColour,get opacity(){return uniforms.mudAmount.value},set opacity(v){uniforms.mudAmount.value=v}}}
- const paint=soiled(vehicleFinish(c.paint??0xe43415,'paint'),{uniforms},'paint'),drivingLights=basic(0xffefd7),beamLights=basic(0xffefd7),rearLights=basic(0xff3514)
+ const paint=soiled(vehicleFinish(c.paint??0xe43415,'paint'),{uniforms},'paint'),drivingLights=basic(0xffefd7),beamLights=basic(0xffefd7),rearLights=basic(0xff3514);rearLights.onBeforeCompile=steady;rearLights.customProgramCacheKey=()=>'rear lamps';for(const g of [parts.red,parts.taillens])if(g)slender(g)
  const steel=(color,rough=.3)=>{const m=vehicleFinish(color,'steel');m.roughness=rough;return m}
  // Alloy wheels are silver paint under lacquer: flakes that shine softly, not a mirror like chrome.
  const alloy=color=>{const m=vehicleFinish(color,'paint');m.metalness=.74;m.roughness=.46;const l=m.color.r>.12&&m.userData.look;if(l){l.gloss.value=.35;l.spread.value=5.1;l.haze.value=2.9;m.clearcoatRoughness=.3;m.clearcoat=.5}return m}

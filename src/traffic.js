@@ -6,9 +6,9 @@ import {metro,metroShore,lots,decks,lines,half,ramped,AVENUE,STREET} from './met
 import {kinds} from './crowd.js'
 import {G} from './cars.js'
 import {countryLanes} from './country.js'
-import {roadLines,height} from './land.js'
+import {roadLines,height,groundBelow} from './land.js'
 
-const {hypot,atan2,PI,cos,sin,min,max,abs,floor,sqrt}=Math,wrap=a=>atan2(sin(a),cos(a))
+const {hypot,atan2,PI,cos,sin,min,max,abs,floor,round,sqrt}=Math,wrap=a=>atan2(sin(a),cos(a))
 let seed=4711
 const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
 const STEP=1.5,NEAR=430,POOL=10
@@ -89,6 +89,11 @@ export function lanes(){
 }
 // Room in metres that makes a driver brake evenly to a stop, instead of late and hard.
 const gently=d=>min(d,sqrt(max(0,d)*8)/.9)
+// Behind a car that moves, the room it needs to stop itself counts too. Never less than none.
+const behind=(d,o)=>o.loose?gently(d):min(max(0,d),sqrt(max(0,d)*7+o.speed*o.speed*.85)/.9)
+// Is there space for the whole car behind this one, or will there be by the time it gets there?
+const leaves=(o,from,c)=>!o||o.speed>5||o.s-o.v.L/2-from>c.v.L+3.5
+const full=l=>l.cars.length*24>l.length+24
 // Where country lanes cross the highway at the same level.
 function crossings(lanes,mains){
  const cells=new Map(),key=(x,z)=>floor(x/8)*8192+floor(z/8)
@@ -101,12 +106,13 @@ function crossings(lanes,mains){
   l.crosses=[x]
  }
 }
-// Most drivers stay on the road they are on.
-function pickTurn(l){let k=rnd()*l.exits.reduce((a,q)=>a+q.odds,0);return l.exits.find(q=>(k-=q.odds)<=0)||l.exits[0]}
+// Most drivers stay on the road they are on, and few turn into one that is busy: so cars never gather in one corner.
+const appeal=q=>q.odds/(1+(q.into.cars.length*75/q.into.length)**2)
+function pickTurn(l){let k=rnd()*l.exits.reduce((a,q)=>a+appeal(q),0);return l.exits.find(q=>(k-=appeal(q))<=0)||l.exits[0]}
 function fresh(v,lane,s,n){const eager=.94+.12*rnd();return {v,lane,s,speed:lane.open?8:lane.speed,want:lane.speed*eager,eager,x:0,y:0,z:0,yaw:0,tilt:0,ox:0,oy:0,oz:0,oyaw:0,otilt:0,olean:0,ospin:0,osteer:0,slot:null,loose:0,dive:0,lean:0,spin:0,steer:0,slow:0,colour:v.colours[floor(rnd()*v.colours.length)],n}}
 export class Traffic{
  constructor(motor){
-  this.motor=motor;this.lanes=lanes();const {roads,turns}=countryLanes();this.turns=turns;crossings([...roads,...turns],this.lanes.filter(l=>l.speed>24))
+  this.motor=motor;this.lanes=lanes();const {roads,turns}=countryLanes();this.roads=roads;this.turns=turns;crossings([...roads,...turns],this.lanes.filter(l=>l.speed>24))
   this.cars=[];this.pool=[];this.pos=new T.Vector3(Infinity,0,0)
   const total=kinds.reduce((a,v)=>a+v.city,0)
   const choose=short=>{for(;;){let k=rnd()*total;const v=kinds.find(v=>(k-=v.city)<=0)||kinds[0];if(!(short&&v.L>6))return v}}
@@ -137,10 +143,16 @@ export class Traffic{
   // At a junction the front axle is already on the next lane, or the back one still on the last.
   const l=c.lane,h=c.v.L*.3;if(l.open&&c.s+h>l.length)along(c.turn,c.s+h-l.length,nose);else along(l,c.s+h,nose);if(l.open&&c.s<h&&c.last)along(c.last,c.last.length+c.s-h,tail);else along(l,c.s-h,tail)
   const dx=nose.x-tail.x,dz=nose.z-tail.z
-  c.x=(nose.x+tail.x)/2;c.z=(nose.z+tail.z)/2;c.y=(nose.y+tail.y)/2;c.yaw=atan2(-dz,dx);c.tilt=atan2(nose.y-tail.y,hypot(dx,dz)||1);c.steer=wrap(atan2(-nose.tz,nose.tx)-c.yaw)
+  c.x=(nose.x+tail.x)/2;c.z=(nose.z+tail.z)/2;c.y=(nose.y+tail.y)/2;c.yaw=atan2(-dz,dx);c.tilt=atan2(nose.y-tail.y,hypot(dx,dz)||1);c.roll=0
+  // In sight it stands on the ground under its four wheels, and leans with the slope of the road.
+  if(c.near){
+   const u=c.v.L*.3,w=c.v.W*.42,cs=cos(c.yaw),sn=sin(c.yaw),on=(a,b)=>groundBelow(c.x+cs*a+sn*b,c.z-sn*a+cs*b,c.y+1),a=on(u,w),b=on(u,-w),d=on(-u,w),e=on(-u,-w)
+   const y=(a+b+d+e)/4;if(abs(y-c.y)<.6){c.y=y;c.tilt=atan2(a+b-d-e,4*u);c.roll=atan2(b+e-a-d,4*w)}
+  }
+  c.steer=wrap(atan2(-nose.tz,nose.tx)-c.yaw)
  }
  // The pose before a step. Frames fall between two steps, so they show a blend of both.
- keep(c){c.ox=c.x;c.oy=c.y;c.oz=c.z;c.oyaw=c.yaw;c.otilt=c.tilt+c.dive;c.olean=c.lean;c.ospin=c.spin;c.osteer=c.steer}
+ keep(c){c.ox=c.x;c.oy=c.y;c.oz=c.z;c.oyaw=c.yaw;c.otilt=c.tilt+c.dive;c.olean=c.lean+c.roll;c.ospin=c.spin;c.osteer=c.steer}
  take(c){
   const s=this.pool.find(s=>!s.car);if(!s)return
   const {L,W,H}=c.v;s.car=c;c.slot=s
@@ -155,18 +167,23 @@ export class Traffic{
  space(c){
   const l=c.lane,left=l.length-c.s,reach=c.v.L/2;let next=l.cars[c.at+1],way=0
   if(next)way=next.s-c.s;else{const a=c.turn,b=a.into||null;if(a.cars.length){next=a.cars[0];way=left+next.s}else if(b?.cars.length){next=b.cars[0];way=left+a.length+next.s}}
-  let room=next?way-(next.v.L+c.v.L)/2-2:999
+  let gap=next?way-(next.v.L+c.v.L)/2:999,room=next?behind(gap-2,next):999
   // Somebody who has just turned off the same lane may still be in the way.
-  if(!next||l.into||way>left)for(const q of (l.into?l.from:l).exits)if(q!==l)for(const o of q.cars)if(o!==c&&o.s<14&&(!l.into||o.s>c.s||o.s===c.s&&o.n<c.n))room=min(room,(l.into?-c.s:left)+o.s-(o.v.L+c.v.L)/2-2)
-  // The highway has the right of way: wait for a gap wide enough to get across.
+  if(!next||l.into||way>left)for(const q of (l.into?l.from:l).exits)if(q!==l)for(const o of q.cars)if(o!==c&&o.s<14&&(!l.into||o.s>c.s||o.s===c.s&&o.n<c.n))room=min(room,behind((l.into?-c.s:left)+o.s-(o.v.L+c.v.L)/2-2,o))
+  // The highway has the right of way: wait for a gap wide enough to get across. Only the first in the queue may go, and
+  // only once there is space for it on the far side: a car that claims the crossing and cannot use it stops everybody.
   for(const x of l.crosses||[])if(!x.in.has(c)){
    const to=x.s0-c.s-reach;if(to<-1||to>c.speed*c.speed/4+16)continue
-   if(x.main.every(({lane,s})=>lane.cars.every(o=>{const d=(s-o.s+lane.length)%lane.length;return d>95&&d<lane.length-14})))x.in.add(c);else room=min(room,gently(to-1))
+   const ahead=l.cars[c.at+1],first=!ahead||ahead.s>x.s1||x.in.has(ahead)&&ahead.speed>3
+   if(first&&leaves(ahead,x.s1,c)&&x.main.every(({lane,s})=>lane.cars.every(o=>{const d=(s-o.s+lane.length)%lane.length;return d>95&&d<lane.length-14})))x.in.add(c);else room=min(room,gently(to-1))
   }
-  if(l.into)return [next,room]
-  if(left-l.wait<c.speed*c.speed/4+14&&!c.pass){const holds=c.turn.node.holds;if(!holds.some(o=>c.turn.foes.has(o.pass)))holds.push(c),c.pass=c.turn}
+  if(l.into)return [next,room,gap]
+  // The same at a junction: first in the queue, and never into a road that is full.
+  if(left-l.wait<c.speed*c.speed/4+14&&!c.pass&&c.at===l.cars.length-1&&!c.turn.cars.some(o=>o.speed<2)&&!full(c.turn.into)&&leaves(c.turn.into.cars[0],c.turn.into.free||0,c)){const holds=c.turn.node.holds;if(!holds.some(o=>c.turn.foes.has(o.pass)))holds.push(c),c.pass=c.turn}
+  // Whoever waits for a road that stays full takes another one.
+  if(!c.pass&&c.speed<.3&&c.at===l.cars.length-1&&full(c.turn.into)&&(this.tick+c.n*7)%180<8&&c.s+c.v.L*.3<l.length)c.turn=pickTurn(l)
   if(!c.pass)room=min(room,gently(left-l.wait-reach-1))
-  return [next,room]
+  return [next,room,gap]
  }
  // On to the next lane. The junction is free again once the whole car has left it.
  pass(c){
@@ -175,6 +192,17 @@ export class Traffic{
   if(c.pass&&!l.into&&c.last===c.pass&&c.s>c.v.L/2+1+l.free){const h=c.pass.node.holds;h.splice(h.indexOf(c),1);c.pass=null}
   if(c.s<l.length)return
   const to=c.turn;c.s-=l.length;l.cars.pop();c.lane=to;c.last=l;to.cars.unshift(c);to.cars.forEach((o,i)=>{o.at=i});c.turn=to.into||pickTurn(to)
+ }
+ // A queue behind a parked player would grow for ever. Whoever has stood in it for a while, too far off to be drawn,
+ // carries on from another road, also out of sight.
+ elsewhere(c,p){
+  for(let i=0;i<6;i++){
+   const l=this.roads[floor(rnd()*this.roads.length)],s=20+rnd()*(l.length-40),k=round(s/l.step)*F
+   if(full(l)||l.length<120||l.crosses?.some(x=>s>x.s0-40&&s<x.s1+12)||hypot(l.pts[k]-p.x,l.pts[k+1]-p.z)<NEAR+60||l.cars.some(o=>abs(o.s-s)<40))continue
+   const from=c.lane;from.cars.splice(c.at,1);from.cars.forEach((o,j)=>{o.at=j});for(const q of [from,c.last])for(const x of q?.crosses||[])x.in.delete(c)
+   if(c.pass){const h=c.pass.node.holds;h.splice(h.indexOf(c),1);c.pass=null}
+   c.lane=l;c.last=null;c.s=s;c.stood=0;l.cars.push(c);l.cars.sort((a,b)=>a.s-b.s);l.cars.forEach((o,j)=>{o.at=j});c.turn=pickTurn(l);this.place(c);this.keep(c);return
+  }
  }
  free(c){const s=c.slot;if(!s)return;s.b.setEnabled(false);s.car=null;c.slot=null;c.loose=0}
  middle(c){return {x:c.x,y:c.y+.34+(c.v.H-.34)/2,z:c.z}}
@@ -191,20 +219,21 @@ export class Traffic{
    if(!c.slot&&abs(p.x-c.x)+abs(p.z-c.z)>900){if((tick+c.n)%8)continue;dt=one*8}else dt=one
    if(c.loose){this.drift(c,p,dt);continue}
    this.keep(c)
+   c.stood=c.speed<.3?(c.stood||0)+dt:0;if(c.stood>50&&c.lane.open&&!c.lane.into&&hypot(p.x-c.x,p.z-c.z)>NEAR+20)this.elsewhere(c,p)
    const dx=p.x-c.x,dz=p.z-c.z,d=hypot(dx,dz),fx=cos(c.yaw),fz=-sin(c.yaw)
    // Keep a gap to the next car in the lane, and to the player when in the way.
-   const list=c.lane.cars,open=c.lane.open;let next=list[(c.at+1)%list.length],room
-   if(open)[next,room]=this.space(c);else room=list.length<2?999:(next.s-c.s+c.lane.length)%c.lane.length-(next.v.L+c.v.L)/2-2
+   const list=c.lane.cars,open=c.lane.open;let next=list[(c.at+1)%list.length],room,gap=999
+   if(open)[next,room,gap]=this.space(c);else if(list.length>1){gap=(next.s-c.s+c.lane.length)%c.lane.length-(next.v.L+c.v.L)/2;room=behind(gap-2,next)}
    // On the highway drivers brake for a car that is still crossing.
    if(!open&&c.lane.crosses)for(const {s,x} of c.lane.crosses)if(x.in.size){const to=(s-c.s+c.lane.length)%c.lane.length;if(to<140&&to>c.v.L/2+2)room=min(room,gently(to-c.v.L/2-7))}
    if(next?.loose)room=min(room,hypot(next.x-c.x,next.z-c.z)>14?99:0)
-   if(d<34&&abs(p.y-c.y)<3.5){const ahead=dx*fx+dz*fz,across=abs(dx*fz-dz*fx);if(ahead>0&&across<2.5)room=min(room,ahead-c.v.L/2-4.4)}
+   if(d<34&&abs(p.y-c.y)<3.5){const ahead=dx*fx+dz*fz,across=abs(dx*fz-dz*fx);if(ahead>0&&across<2.5)room=min(room,gently(ahead-c.v.L/2-4.4))}
    // Drivers stop for a crash on the road, and one who can't becomes part of it.
    let hit=false
    if(d<150)for(const w of wrecks){
     const x=w.x-c.x,z=w.z-c.z,ahead=x*fx+z*fz,across=abs(x*fz-z*fx);if(ahead<0||ahead>70||abs(w.y-c.y)>3)continue
     const turned=abs(sin(w.yaw-c.yaw)),long=w.v.L/2*(1-turned)+w.v.W/2*turned,wide=w.v.W/2*(1-turned)+w.v.L/2*turned,gap=ahead-c.v.L/2-long
-    if(across<c.v.W/2+wide+.25){room=min(room,gap-1.2);if(gap<.25+c.speed*dt*3&&c.speed>.4)hit=true}
+    if(across<c.v.W/2+wide+.25){room=min(room,gently(gap-1.2));if(gap<.25+c.speed*dt*3&&c.speed>.4)hit=true}
    }
    const unit=c.lane.step||STEP,wrap_=c.lane.n+(open?1:0),q=floor(c.s/unit),e=c.s/unit-q,bend=c.lane.pts;let ease=bend[q%wrap_*F+3]*(1-e)+bend[(q+1)%wrap_*F+3]*e
    // Slow down in time for the curve through the next junction.
@@ -212,13 +241,19 @@ export class Traffic{
    const want=min(open?ease*c.eager:c.want*ease/c.lane.speed,max(0,room)*.9),slow=want<c.speed
    const was=c.speed,facing=c.yaw
    c.speed+=max(-9*dt,min(2.4*dt,want-c.speed));if(slow&&room<=0)c.speed=max(0,c.speed-9*dt)
+   // Whatever happens, nobody drives into the car ahead.
+   if(c.speed*dt>gap-.6)c.speed=max(0,(gap-.6)/dt)
+   const near=d<150,came=near!==!!c.near;c.near=near
+   if(came)this.place(c)
    if(c.speed>.01){c.s+=c.speed*dt;if(open)this.pass(c);else c.s%=c.lane.length;c.spin+=c.speed*dt/.36;if(c.spin>1e3){c.spin-=320*PI;c.ospin-=320*PI}if(d<430||(tick+c.n)%24===0)this.place(c)}
    // The body dives under braking and leans out of a bend, on soft springs.
    if(d<150){
     const bend=wrap(c.yaw-facing)*c.speed/dt,k=1-Math.exp(-5*dt)
     c.dive+=(max(-.05,min(.03,(c.speed-was)/dt*.005))-c.dive)*k;c.lean+=(max(-.05,min(.05,bend*.007))-c.lean)*k
-    // Brake lights follow the driver's right foot.
-    c.slow=(was-c.speed)/dt>1.2||c.speed<.3?.35:max(0,c.slow-dt)
+    // Brake lights follow the driver's right foot: on for a real brake, held until the car stops slowing down, never in
+    // short flashes. slow runs down after the last push; wish has to build up first.
+    const slowing=(was-c.speed)/dt;c.wish=slowing>1.4?(c.wish||0)+dt:max(0,(c.wish||0)-dt)
+    c.slow=c.speed<.3||c.wish>.12||c.slow>0&&slowing>.3?.8:max(0,c.slow-dt)
    }
    if(d<42&&!c.slot)this.take(c);else if(c.slot&&d>52)this.free(c)
    if(!c.slot)continue
@@ -270,7 +305,7 @@ export class Traffic{
    if(c.loose){const b=c.slot.b,h=.34+(c.v.H-.34)/2;spin.copy(c.was.q).slerp(whole.copy(b.rotation()),k);spot.set(0,-h,0).applyQuaternion(spin).add(shift.copy(c.was.p).lerp(b.translation(),k))}
    else{
     spot.set(c.ox+(c.x-c.ox)*k,c.oy+(c.y-c.oy)*k+.01,c.oz+(c.z-c.oz)*k)
-    euler.set(c.olean+(c.lean-c.olean)*k,c.oyaw+wrap(c.yaw-c.oyaw)*k,c.otilt+(c.tilt+c.dive-c.otilt)*k);spin.setFromEuler(euler)
+    euler.set(c.olean+(c.lean+c.roll-c.olean)*k,c.oyaw+wrap(c.yaw-c.oyaw)*k,c.otilt+(c.tilt+c.dive-c.otilt)*k);spin.setFromEuler(euler)
    }
    state.plate=c.n;state.spin=c.ospin+(c.spin-c.ospin)*k;state.steer=c.osteer+(c.steer-c.osteer)*k;state.brake=c.loose||c.slow>0?1:0;crowd.put(c.v.id,spot.x,spot.y,spot.z,spin,c.colour,state)
   }
@@ -293,4 +328,4 @@ function blocks(c,from,to){
  return true
 }
 const euler=new T.Euler(0,0,0,'YXZ'),spin=new T.Quaternion()
-function turn(c){euler.set(c.lean||0,c.yaw,c.tilt+(c.dive||0));return spin.setFromEuler(euler)}
+function turn(c){euler.set((c.lean||0)+(c.roll||0),c.yaw,c.tilt+(c.dive||0));return spin.setFromEuler(euler)}

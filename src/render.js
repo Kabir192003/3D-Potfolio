@@ -7,6 +7,7 @@ import {SeaMirror} from './water.js'
 import {near} from './horizon.js'
 import {metro} from './metromap.js'
 import {Temporal,single} from './temporal.js'
+import {pictureHeight} from './lamps.js'
 
 // HDR until the final fullscreen triangle. UI and navigational aids remain
 // native elements, and a saved photo uses this identical rendering path.
@@ -147,6 +148,7 @@ const composite=`
  uniform mat4 view;
  uniform vec3 eye,mist,solar;
  uniform float plain;
+ uniform vec4 rush;uniform mat4 toCar;uniform vec3 carLow,carHigh;
 
  // Aerial perspective. Blue light scatters out of the view first, so distant
  // ridges turn blue before they fade, with a warm glow around the sun. The
@@ -201,10 +203,26 @@ const composite=`
   }
   gleam/=all;return softened;
  }
+ bool ours(vec2 uv,float z){vec3 p=(toCar*vec4((uv*2.-1.)*frustum*z,-z,1.)).xyz;return all(greaterThan(p,carLow))&&all(lessThan(p,carHigh));}
+ // Speed. What a camera sees while its shutter is open: everything streams out from the point the car heads for, the
+ // roadside most, the far hills hardly at all. The car travels with the camera and stays sharp.
+ vec3 streaked(vec3 col,vec2 uv,float z){
+  if(z<4.5||ours(uv,z))return col;
+  vec3 p=vec3((uv*2.-1.)*frustum*z,-z)-rush.xyz;vec2 go=p.xy/max(-p.z,1.)/frustum*.5+.5-uv;
+  float l=length(go*vec2(pixel.y/pixel.x,1.));go*=min(1.,.045/max(l,1e-5));if(l<.0012)return col;
+  float at=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))),n=1.;vec3 sum=col;
+  for(int i=0;i<8;i++){
+   vec2 q=uv+go*((float(i)+at)/8.-.5);if(any(lessThan(q,vec2(0.)))||any(greaterThan(q,vec2(1.))))continue;
+   float d=linearDepth(q);if(d<z*.6&&ours(q,d))continue;
+   sum+=min(texture2D(frame,q).rgb,vec3(12.));n++;
+  }
+  return mix(col,sum/n,smoothstep(.0012,.004,l));
+ }
  void main(){
   float sceneZ=texture2D(depthTex,uv0).r,away=linearDepth(uv0);
   vec2 soft=softAt(uv0,away);
   vec3 col=(plain>.5?texture2D(frame,uv0).rgb:filterEdge(uv0))*(sceneZ<.9999999?soft.r:1.);
+  if(rush.w>.5&&sceneZ<.9999999)col=streaked(col/max(soft.r,.05),uv0,away)*soft.r;
   if(gleams&&sceneZ<.9999999)col=col*(1.-gleam.a)+gleam.rgb;
   if(sceneZ<.9999999)col=aerial(col,uv0,away);
   col+=texture2D(glowTex,uv0).rgb*(.128+.11*moonlight);
@@ -267,7 +285,8 @@ export class CoastalRenderer {
     depthTex:uniform(this.frame.depthTexture),pixel:uniform(new T.Vector2()),frustum:uniform(new T.Vector2()),
     planes:uniform(new T.Vector2(camera.near,camera.far)),moonlight:air.moonlight,
     lightUV:uniform(this.lightUV),radiance:air.radiance,dusk:air.dusk,mist:air.mist,solar:air.solar,
-    view:uniform(camera.matrixWorld),eye:uniform(camera.position),plain:uniform(0)}})
+    view:uniform(camera.matrixWorld),eye:uniform(camera.position),plain:uniform(0),rush:uniform(new T.Vector4()),toCar:uniform(new T.Matrix4()),carLow:uniform(new T.Vector3()),carHigh:uniform(new T.Vector3())}})
+  this.rush=new T.Vector3()
   const {depthTex,pixel,frustum,planes,lightUV}=this.combine.uniforms
   this.softener=new T.ShaderMaterial({vertexShader,fragmentShader:soften,depthTest:false,depthWrite:false,uniforms:{depthTex,pixel,frustum,planes,lightUV}})
   {const {frame,view,eye}=this.combine.uniforms;this.shiner=new T.ShaderMaterial({vertexShader,fragmentShader:mirrored,depthTest:false,depthWrite:false,uniforms:{frame,depthTex,pixel,frustum,planes,view,eye,clockTime:air.clockTime,ground:uniform(metro.level),town:uniform(new T.Vector4(metro.x,metro.z+metro.cv,metro.halfU+30,metro.halfV+30))}})}
@@ -331,7 +350,7 @@ export class CoastalRenderer {
  draw(){this.meter?.begin();this.picture();this.meter?.end()}
  picture(){
   const {renderer,scene,camera}=this,set=this.full&&this.sets[Math.min(this.share,this.sets.length-1)]||this.own
-  this.use(set);single.value=+(set!==this.own)
+  this.use(set);single.value=+(set!==this.own);pictureHeight(this.full?set.frame.height:renderer.getDrawingBufferSize(new T.Vector2()).y)
   const night=air.moonlight.value
   renderer.toneMappingExposure=.92+.38*night
   updateDetail(camera,renderer.car.position,this.tier)
@@ -365,7 +384,10 @@ export class CoastalRenderer {
    p.applyMatrix4(camera.projectionMatrix).multiplyScalar(.5).addScalar(.5)
    p.z=(1-night)*T.MathUtils.clamp((.59-Math.max(Math.abs(p.x-.5),Math.abs(p.y-.5)))*10,0,1)
   }else p.z=0
-  this.finish(camera)
+  // How far the camera travels while the shutter is open, as the camera sees it.
+  {const u=this.combine.uniforms,r=this.rush,b=renderer.carBox?.();u.rush.value.set(r.x,r.y,r.z,0).applyMatrix4(camera.matrixWorldInverse).setW(+(r.lengthSq()>1e-4&&!!b))
+   if(b){u.toCar.value.copy(renderer.car.matrixWorld).invert().multiply(camera.matrixWorld);u.carLow.value.set(-b.long/2-.2,-9,-b.wide/2-.2);u.carLow.value.y=.05-b.rest;u.carHigh.value.set(b.long/2+.2,b.high-b.rest+.2,b.wide/2+.2)}}
+  this.finish(camera);this.combine.uniforms.rush.value.w=0
  }
  // Bloom, then everything on one triangle.
  finish(camera){

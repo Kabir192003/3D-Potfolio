@@ -129,12 +129,12 @@ export function register(map,seg,reach,size=SQUARE,key=cell){
   const k=key(a+x,b+z);if(!map.has(k))map.set(k,[]);map.get(k).push(seg)
  }
 }
-const grid=new Map(),passCells=new Map(),highCells=new Map(),BANK=30
+const grid=new Map(),passCells=new Map(),highCells=new Map(),joinCells=new Map(),BANK=30,RAMP=80
 for(const line of roads)if(!line.circuit&&(!line.metro||line.spur))for(let i=1;i<line.length;i++){
  const a=line[i-1],b=line[i],dx=b.x-a.x,dz=b.z-a.z,extra=a.extra||0
  const seg={x:a.x,z:a.z,a,b,y:a.y,dy:b.y-a.y,dx,dz,inv:1/(dx*dx+dz*dz),extra,wider:(b.extra||0)-extra}
  register(grid,seg,12+max(extra,extra+seg.wider))
- if(line.highway)register(highCells,seg,BANK+HIGHWAY)
+ if(line.highway)register(highCells,seg,RAMP+HIGHWAY)
  else if(a.y>.01||b.y>.01)register(passCells,seg,24)
 }
 // Distance to the nearest road, less what that road has gained in width.
@@ -148,8 +148,18 @@ export function approachDistance(x,z){
  }
  return best
 }
+// Country roads that come near the highway.
+for(const line of roads)if(!line.circuit&&!line.metro&&!line.highway)for(let i=1;i<line.length;i++){
+ const a=line[i-1],b=line[i],dx=b.x-a.x,dz=b.z-a.z;if(highCells.has(cell(a.x,a.z)))register(joinCells,{x:a.x,z:a.z,dx,dz,inv:1/(dx*dx+dz*dz)},28)
+}
+// 1 on a country road, 0 well away from it.
+function joining(x,z){
+ const list=joinCells.get(cell(x,z));if(!list)return 0
+ let best=784;for(const s of list){const u=x-s.x,v=z-s.z,t=clamp((u*s.dx+v*s.dz)*s.inv,0,1);best=min(best,(u-t*s.dx)**2+(v-t*s.dz)**2)}
+ return 1-smooth(Math.sqrt(best),8,28)
+}
 // The highway is level from edge to edge and rises gently. The country falls or climbs
-// to it over a grassy bank.
+// to it over a grassy bank, a road over a long ramp that a car can take at speed.
 function graded(x,z,base){
  const list=highCells.get(cell(x,z));if(!list||highway.level!==true)return base
  let best=1e9,y=0,half=0
@@ -157,7 +167,8 @@ function graded(x,z,base){
   const u=x-s.x,v=z-s.z,t=clamp((u*s.dx+v*s.dz)*s.inv,0,1),d=(u-t*s.dx)**2+(v-t*s.dz)**2
   if(d<best){best=d;y=s.a.y+t*(s.b.y-s.a.y);half=s.a.half+t*(s.b.half-s.a.half)}
  }
- return y+(base-y)*smooth(Math.sqrt(best)-half,1.4,BANK)
+ const off=Math.sqrt(best)-half;if(off>=RAMP)return base
+ return y+(base-y)*smooth(off,1.4,off<=1.4?BANK:BANK+(RAMP-BANK)*joining(x,z))
 }
 function hollow(x,z,a,b,w,h){
  const u=(x-a)/w,v=(z-b)/h
@@ -387,4 +398,17 @@ export function relief(x,z,d,s){
  for(let k=0;k<420;k++){const o=y;y=o.map((v,i)=>i<8?ends[0]:i>n-9?ends[1]:(o[i-1]+2*v+o[i+1])/4+.04*(o[max(0,i-4)]+o[min(n-1,i+4)]-2*v))}
  highway.forEach((p,i)=>{p.y=y[i]});}else{for(let i=0;i<14;i++){highway[i].y=BRIDGE[1];highway.at(-1-i).y=BRIDGE[0]}}
  highway.level=true
+}
+// Country roads that simply lie on the land take its short steep steps with them. Survey those too: no more than
+// about one in seven, and both ends stay where they meet other roads. Only the stretches that change are laid anew.
+for(const line of roads){
+ if(!line.paved||line.metro||line.circuit||line.highway||line.length<30||line.some(p=>p.y>.01))continue
+ const n=line.length,ground=line.map(p=>relief(p.x,p.z,0,30)),gap=line.map((p,i)=>i?hypot(p.x-line[i-1].x,p.z-line[i-1].z):0);let y=[...ground]
+ for(let k=0;k<400;k++)for(let i=1;i<n;i++){
+  const most=.13*gap[i],over=y[i]-y[i-1],push=(abs(over)-most)/2*(over>0?1:-1);if(abs(over)<=most)continue
+  if(i-1<6)y[i]-=2*push;else if(i>n-7)y[i-1]+=2*push;else{y[i]-=push;y[i-1]+=push}
+ }
+ for(let k=0;k<24;k++)y=y.map((v,i)=>i<6||i>n-7?v:(y[i-1]+2*v+y[i+1])/4)
+ const moved=y.map((v,i)=>abs(v-ground[i])>.06),laid=moved.map((_,i)=>moved.slice(max(0,i-14),i+15).some(Boolean))
+ for(let i=1;i<n;i++)if(laid[i]||laid[i-1]){const a=line[i-1],b=line[i],dx=b.x-a.x,dz=b.z-a.z;register(passCells,{x:a.x,z:a.z,y:y[i-1],dy:y[i]-y[i-1],dx,dz,inv:1/(dx*dx+dz*dz)},24)}
 }
