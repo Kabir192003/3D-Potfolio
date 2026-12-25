@@ -29,11 +29,14 @@ const takes={
  rs7:['Audi RS7','Audi_RS7_-_engine_and_exhaust_sound_(YouTube_yhPxJkpXjcc).opus','Mehmet AÇIKBAŞ'],
  defender:['Land Rover Defender','Land_Rover_Defender_with_Fi_Exhaust_-_engine_and_exhaust_sound_(YouTube_WBXa7ncTz1A).opus','FiExhaust'],
  sp3:['Ferrari Daytona SP3','Ferrari_Daytona_SP3_with_Novitec_exhaust_-_engine_and_exhaust_sound_(YouTube_owXTB3BlLX4).opus','NOVITEC'],
- g63:['Mercedes-Benz G 63 AMG','Mercedes-Benz_G_63_AMG_(W463)_with_Fi_Exhaust_-_engine_and_exhaust_sound_(YouTube_mb8DYaIiRr4).opus','FiExhaust'],
+ g63:['Mercedes-Benz G63','Mercedes-Benz_G63_-_engine_and_exhaust_sound_(YouTube_gQpcuxAI_6U).opus','DEXi'],
  hilux:['Toyota Hilux diesel','https://freesound.org/s/379914/','Alex_hears_things',true],
+ s63:['Mercedes-Benz S 63 AMG','Mercedes-Benz_S63_AMG_with_Fi_Exhaust_-_engine_and_exhaust_sound_(YouTube_BVp7JsiPc84).opus','FiExhaust'],
+ huayra:['Pagani Huayra (AMG V12)','Pagani_Huayra_-_engine_and_exhaust_sound_(YouTube_FbglaI_pVV8).opus','TvdL Films'],
+ gt3rs:['Porsche 911 GT3 RS','Porsche_911_GT3_RS_-_engine_and_exhaust_sound_(YouTube_hpwTF8TXcaA).opus','NEW CARS 2015 Official'],
  c63:['Mercedes-Benz C 63 AMG','Mercedes-Benz_C_63_AMG_(W205)_-_engine_and_exhaust_sound_(YouTube_vF6zks1NLtI).opus','cabal_89']
 }
 // Which recordings each car is heard with.
-export const tapes={m4:['m4'],csl:['m3','m4'],mclaren:['mclaren'],rs7:['rs7'],defender:['defender'],wrangler:['defender'],sp3:['sp3'],hilux:['hilux'],fortuner:['hilux'],g63:['g63'],gls:['c63']}
+export const tapes={m4:['m4'],csl:['m3','m4'],mclaren:['mclaren'],rs7:['rs7'],defender:['defender'],wrangler:['defender'],sp3:['sp3'],hilux:['hilux'],fortuner:['hilux'],g63:['g63'],gls:['c63','s63'],s65:['huayra'],gt3rs:['gt3rs']}
 const heard=k=>{const [what,file,who,free]=takes[k];return link(free?file:at+encodeURI(file),what)+' by '+who+', '+(free?'CC0':link('https://creativecommons.org/licenses/by/3.0/','CC BY 3.0'))}
 for(const id in tapes)credits[id]+='. Engine sound cut from '+tapes[id].map(heard).join(' and ')

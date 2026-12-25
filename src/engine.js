@@ -208,7 +208,7 @@ const petrol=(layout,own)=>voice(layout,{pulse:[.4,3],puff:[.34,1],push:.14,pipe
  tick:.008,modes:[[1000,1.2],[2500,1.4]],snap:.996,fan:.06,murmur:.76,lift:3,air:1,breath:[.17,.17],idle:.54,grit:.9,turbo:.6,crackle:.25,cut:.055,crack:.25,clunk:.12,...own})
 export const voices={
  highland:v8({pipe:[.0068,.0079],crackle:.2,gain:.9}),
- g63:v8({gain:1.05}),
+ g63:v8({gain:1.05,tape:.55,coast:.27}),
  fortuner:diesel('four',{coast:.2,still:.12,tape:.5,pipe:[.0092,.0092],gain:.86}),
  hilux:diesel('four',{coast:.2,still:.12,tape:.55,pipe:[.0101,.0101],box:[7.1,9.9,13.1,17.3],tick:.031,gain:.84}),
  everest:diesel('six',{pipe:[.0088,.0091],tick:.02,rough:.06,gain:.92}),

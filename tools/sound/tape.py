@@ -14,15 +14,18 @@ pulls={
  # Its idle shows a four-cylinder (the 2.0 turbo Defender): the bright line is order 2.
  'defender':[('def2.opus',2,'73.9:100,74.8:148'),('def2.opus',2,'75.7:128,77.9:190'),('def2.opus',2,'78.8:143,82:180')],
  'sp3':[('sp3.opus',6,'103.3:420,108.5:800'),('sp3.opus',6,'153.7:540,157.6:960')],
- 'g63':[('g63a.opus',1.5,'90.35:117,91:138,91.8:152'),('g63a.opus',1.5,'92.4:118,93.9:155'),('g63a.opus',1.5,'100.3:120,101.1:155'),('g63a.opus',1.5,'101.5:112,102:125,103.1:156'),('g63a.opus',3,'107:234,109.4:294')],
+ 'g63':[('g63b.opus',1.5,'28.05:62,29:101,30:146,30.2:149'),('g63b.opus',1.5,'30.65:110,32.3:150')],
  'gls':[('c63.opus',1.5,'114.1:62,116:85,118:110,120:131,122:153,124.7:173')],
+ # Mercedes-AMG's twin-turbo V12, here in a Pagani Huayra.
+ 's65':[('huayra.opus',3,'14:60,15:77,16:117,17:168,18.25:246')],
+ 'gt3rs':[('gt3rs2.opus',3,'88.4:230,91.3:338'),('gt3rs2.opus',3,'45:262,46.7:343'),('gt3rs2.opus',3,'96.9:275,98:310,99.75:422')],
  # A Hilux on the drive, revved gently: up to 1900 only. The same 2.8 diesel is in the Fortuner.
  'hilux':[('fs379914.mp3',2,'26.6:31,27.15:62,28.0:28,28.65:62,29.7:26')],
 }
 # The Jeep's engine is a two-litre turbo four too, and there is no clean recording of one.
 pulls['wrangler']=pulls['defender'];pulls['fortuner']=pulls['hilux']
 # The engine left to idle, where a recording has that.
-idles={'m4':('m4.opus',3,'2.7:59,4.85:59'),'csl':('m4.opus',3,'2.7:59,4.85:59'),'mclaren':('mc2.opus',4,'10.4:48,14.5:48'),'defender':('def2.opus',4,'50.6:47.4,52.1:47.4'),'gls':('c63.opus',4,'1.2:73,6.2:73'),'hilux':('fs379914.mp3',2,'29.9:26,31.7:26')}
+idles={'m4':('m4.opus',3,'2.7:59,4.85:59'),'csl':('m4.opus',3,'2.7:59,4.85:59'),'mclaren':('mc2.opus',4,'10.4:48,14.5:48'),'defender':('def2.opus',4,'50.6:47.4,52.1:47.4'),'g63':('g63b.opus',8,'142.6:116,144:115,146.2:115'),'s65':('huayra.opus',6,'10.2:91,11:97,12:96,12.7:92'),'gls':('s63fi.opus',8,'5.5:94,9:94'),'hilux':('fs379914.mp3',2,'29.9:26,31.7:26')}
 idles['wrangler']=idles['defender'];idles['fortuner']=idles['hilux']
 def high(x,hz):   # nothing below the engine: wind and handling noise
     n=len(x);X=np.fft.rfft(x);f=np.fft.rfftfreq(n,1/SR);X*=1/(1+(hz/np.maximum(f,1e-3))**6);return np.fft.irfft(X,n)
