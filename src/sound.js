@@ -68,6 +68,7 @@ export class Sound{
   const t=c.currentTime+after,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(hz,t);o.frequency.exponentialRampToValueAtTime(hz*slide,t+len)
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain*this.level.effects*this.level.master,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+len+.02)
  }
+ relay(on){this.tone(on?1500:1050,.022,.075,'square',0,.45)} // the click of the blinker, higher when the lamps come on
  move(){this.tone(880,.035,.035,'square')}
  accept(){this.tone(620,.07,.09);this.tone(930,.09,.09,'triangle',.05)}
  back(){this.tone(560,.08,.07,'triangle',0,.75)}

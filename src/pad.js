@@ -49,9 +49,11 @@ export class Pad{
  for(let i=0;i<12;i++)if(actions[i]&&held[i]&&!this.buttons[i])state.events.push(actions[i])
  // Back to the road needs the cross held to the left for a moment, so that a slip never does it.
  if(!held[14])this.left=0;else if(!this.buttons[14])this.left=now+550;else if(this.left&&now>=this.left){this.left=0;state.events.push('reset')}
+ // On the road the cross sets the blinkers: held to the right it is the hazards, and it never repeats.
+ if(!held[15])this.right=0;else if(!this.buttons[15])this.right=this.road?now+550:0;else if(this.right&&now>=this.right){this.right=0;state.events.push('hazard')}
  // glide: the stick steers the car or moves the map, so only the cross goes step by step.
  const s=this.glide?0:1,move=held[12]||y*s<-.55?'up':held[13]||y*s>.55?'down':held[14]||x*s<-.65?'left':held[15]||x*s>.65?'right':''
- if(move&&(move!==this.move||now>=this.nextMove)){
+ if(move&&(move!==this.move||now>=this.nextMove&&!(this.road&&(move==='left'||move==='right')))){
  state.events.push(move);this.nextMove=now+(this.move===move?160:350)
  }
  this.move=move;this.buttons=held

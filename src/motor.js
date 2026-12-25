@@ -112,7 +112,7 @@ export class Motor{
  b.setTranslation(V(s.x,this.rest+.03+min(rest,level+.9),s.z),true)
  b.setRotation(new T.Quaternion().setFromAxisAngle(V(0,1,0),s.yaw),true)
  b.setLinvel(V(),true);b.setAngvel(V(),true)
- this.signal=this.phase=this.depth=this.submerged=this.turn=this.speed=this.spin=this.upset=this.bonk=this.slip=this.throttle=0
+ this.blink=this.swung=this.signal=this.phase=this.depth=this.submerged=this.turn=this.speed=this.spin=this.upset=this.bonk=this.slip=this.throttle=0
  this.brakeAmt=this.pitch=this.pitchV=this.roll=this.rollV=this.ax=this.ay=this.lastSpeed=0;this.steer=this.oldSteer=0;this.spins=[0,0,0,0];this.oldSpins=[0,0,0,0];this.surface='dirt';this.dirt=0;this.sliding=0;this.contacts=[];this.roughness=0
  this.heights=Array(4).fill(radius-this.rest);this.water=this.road=this.ground=false;this.remember()
  }
@@ -241,7 +241,9 @@ export class Motor{
  const aim=clamp(turn?clamp(turn*c.steer,heading-bite*abs(turn),heading+bite*abs(turn)):v>3?-drift*.9*clamp((abs(drift)-.05)*12,0,1):0,-c.steer,c.steer)
  const wind=(turn?7.5:8.5)*dt;this.steer+=clamp(aim-this.steer,-wind,wind);this.turn=clamp(this.steer/.48,-1.2,1.2)
  this.throttle+=(gas-this.throttle)*(1-Math.exp(-(gas?64:59)*dt))
- let signal=abs(turn)>.14?Math.sign(turn):0
+ // Hazards first, then the blinker the driver set, which cancels once the bend is behind the car. Left is 1.
+ if(this.blink){this.swung+=yawRate*dt*this.blink;if(this.swung>.5&&turn*this.blink<.1&&abs(yawRate)<.12)this.blink=0}
+ let signal=this.hazard?2:this.blink||(this.auto!==false&&abs(turn)>.14?Math.sign(turn):0)
  this.phase=signal===this.signal?(this.phase+dt)%.62:0;this.signal=signal
  if(this.stuck)return
  // One pedal axis: against the direction of travel it brakes, then it selects reverse.
@@ -322,7 +324,7 @@ export class Motor{
  const grade=V(ground(p.x-.5,p.z)-ground(p.x+.5,p.z),1,ground(p.x,p.z-.5)-ground(p.x,p.z+.5)).normalize()
  shade.quaternion.setFromUnitVectors(V(0,1,0),grade).multiply(new T.Quaternion().setFromEuler(new T.Euler(-Math.PI/2,new T.Euler().setFromQuaternion(car.quaternion,'YXZ').y,0,'YXZ')))
  shade.material.opacity=max(0,.83-max(car.position.y-h,0)*.171);shade.visible=!this.water
- for(let {s,indicator} of signals){indicator.visible=(this.stuck||this.signal===-s)&&this.phase<.335;indicator.material.userData.sweep?.(this.phase/.2)}
+ for(let {s,indicator} of signals){indicator.visible=(this.stuck||this.signal===2||this.signal===-s)&&this.phase<.335;indicator.material.userData.sweep?.(this.phase/.2)}
  lights.forEach(o=>o.visible=brake)
  const drop=i=>T.MathUtils.lerp(this.oldHeights[i],this.heights[i],alpha)
  wheels.forEach((w,i)=>{

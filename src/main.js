@@ -239,9 +239,15 @@ async function start(){
   const metres=Math.round(info.remaining),text=dest.name+', '+(metres>=1000?(metres/1000).toFixed(1)+' km':metres+' m')+(plan.connected?'':', off-road')
   if(text!==destText){destText=text;destEl.textContent=text+'  ×'}
  }
+ let ticking=false
  const setBeam=v=>{play.options.beam=light.beam=v;play.save()}
  light.beam=beams.some(b=>b[0]===play.options.beam)?play.options.beam:'normal'
- const lighting=new Lighting($('#hud'),{get:()=>light.beam,set:setBeam,click:()=>sound.move()})
+ // Blinkers: 1 left, -1 right, 2 hazards. The same one again switches it off.
+ const blinking=()=>motor.hazard?2:motor.blink||0
+ const signal=k=>{const on=blinking()!==k;motor.hazard=on&&k===2;motor.blink=on&&k!==2?k:0;motor.swung=0;motor.phase=0}
+ const setBlink=v=>{if(v!==blinking())signal(v||blinking());lighting.draw()}
+ motor.auto=!play.options.byHand
+ const lighting=new Lighting($('#hud'),{get:()=>light.beam,set:setBeam,click:()=>sound.move(),blinking,signal})
 
  // ---- gearbox and display ----
  const setManual=v=>{motor.byHand(v);play.options.manual=!!v;play.save()}
@@ -266,7 +272,9 @@ async function start(){
   {name:'Engine',list:()=>volumes,get:()=>volumes.reduce((a,b)=>abs(b[1]-sound.level.engine)<abs(a[1]-sound.level.engine)?b:a)[1],set:v=>{sound.level.engine=v;sound.save()}},
   {name:'Music',list:()=>[['Off',false],['On',true]],get:()=>!!music.active,set:()=>toggle()},
   {name:'Headlamps',list:()=>beams.map(b=>[b[1],b[0]]),get:()=>light.beam,set:setBeam},
-  {name:'Speed',list:()=>[['km/h',''],['mph','1']],get:()=>play.options.miles?'1':'',set:v=>game.set('miles',v)}
+  {name:'Indicators',list:()=>[['Off',0],['Left',1],['Right',-1],['Hazards',2]],get:blinking,set:setBlink},
+  {name:'Speed',list:()=>[['km/h',''],['mph','1']],get:()=>play.options.miles?'1':'',set:v=>game.set('miles',v)},
+  {name:'All settings',list:()=>[['Open','1']],get:()=>'1',set:()=>open('settings')}
  ],{click:()=>sound.move()})
 
  // ---- races ----
@@ -291,7 +299,7 @@ async function start(){
  const game={
   career,garage,book:play.book,trip,stunts:play.stunts,stuntList:stunts,options:play.options,bodied,sound,prize,span:()=>play.span(),
   get car(){return motor.car},get skin(){return rig.skin||{}},get race(){return play.race},get dest(){return dest},
-  bestChain:()=>play.options.chain,pad:()=>!!pad.current,unquick:()=>{quick.toggle(false);lighting.toggle(false)},view:()=>view,quality:()=>quality?(rapid?'rapid':top?'max':ultra?'ultra':'adaptive'):'low',light:()=>play.options.light,
+  bestChain:()=>play.options.chain,pad:()=>!!pad.current,unquick:()=>{quick.toggle(false);lighting.toggle(false)},view:()=>view,beam:()=>light.beam,music:()=>!!music.active,quality:()=>quality?(rapid?'rapid':top?'max':ultra?'ultra':'adaptive'):'low',light:()=>play.options.light,
   where(){const p=motor.body.translation();let best=stops[0].place,d=1e9;for(const [n,q] of [...places.map(p=>[p.name,p]),...stops.map(s=>[s.place,s])]){const k=hypot(q.x-p.x,q.z-p.z);if(k<d){d=k;best=n}}return best},
   scene(tab){
    if(tab!=='garage'&&room?.on){portray();room.close();rig.car.visible=true;if(tab!==null&&dirty)freshen()}
@@ -314,6 +322,9 @@ async function start(){
    if(k==='miles'){play.options.miles=!!v;hud.miles=!!v;$('#unit').textContent=v?'mph':'km/h'}
    if(k==='manual')setManual(v)
    if(k==='slim')setSlim(v)
+   if(k==='beam')setBeam(v)
+   if(k==='byHand'){play.options.byHand=v;motor.auto=!v;play.save()}
+   if(k==='music'&&!!v!==!!music.active)toggle()
    if(k==='light'){play.options.light=v;if(!play.race.active)light.mode=v}
    if(k==='view'){view=+v;prefs.save(view);snap=true;zoom=1;elevation=.583;resize()}
    if(k==='quality'){quality=v!=='low';budget.tier=0;rapid=v==='rapid';top=rapid||v==='max';ultra=top||v==='ultra';try{localStorage.setItem('coastal.graphics.v1',v)}catch{}resize()}
@@ -344,7 +355,7 @@ async function start(){
  $('#menu').addEventListener('pointermove',e=>{if(!grab)return;room?.drag(e.clientX-grab[0],e.clientY-grab[1]);grab=[e.clientX,e.clientY]})
  for(const k of ['pointerup','pointercancel'])$('#menu').addEventListener(k,()=>grab=null)
  $('#menu').addEventListener('wheel',e=>{if(menu.tab==='garage'&&room&&!e.target.closest('.panel,.strip'))room.zoom=clamp(room.zoom*Math.exp(e.deltaY*.0008),.62,1.35)},{passive:true})
- $('#career').onclick=()=>open('driver');$('#garage').onclick=()=>open('garage');$('#help').onclick=()=>open('home');$('#sound').onclick=toggle;mini.onclick=()=>open('map')
+ $('#career').onclick=()=>open('driver');$('#garage').onclick=()=>open('garage');$('#help').onclick=()=>open('home');$('#settings').onclick=()=>open('settings');$('#sound').onclick=toggle;mini.onclick=()=>open('map')
  const enterPrompt=()=>{if(play.here)menu.tab='',open('races',{kind:play.here.kind,race:play.here.id});else if(near>=0)read(near);else if(placeNear>=0)readPlace(placeNear)}
  $('#close').onclick=()=>panel.close();prompt.onclick=enterPrompt
  panel.onclose=()=>{clear();tabNav=false;if(menu.open)menu.focus();else cnv.focus({preventScroll:true})}
@@ -404,7 +415,7 @@ async function start(){
    else if(k==='KeyQ'||k==='KeyE'){e.preventDefault();menu.turn(k==='KeyQ'?-1:1)}
    else if(k==='BracketLeft'||k==='BracketRight'){e.preventDefault();menu.side(k==='BracketLeft'?-1:1)}
    else if(k==='KeyZ')menu.undo()
-   else if(k==='Escape'||k==='Backspace'||k==='KeyM'&&menu.tab==='map'||k==='KeyG'&&menu.tab==='garage'){e.preventDefault();if(!e.repeat)menu.back()}
+   else if(k==='Escape'||k==='Backspace'||k==='KeyM'&&menu.tab==='map'||k==='KeyG'&&menu.tab==='garage'||k==='KeyT'&&menu.tab==='settings'){e.preventDefault();if(!e.repeat)menu.back()}
    else if(enterKey&&e.repeat)e.preventDefault()
    else if(enterKey&&!menu.el.contains(document.activeElement)){e.preventDefault();if(menu.tab==='garage')toRoad();else menu.focus()}
    return
@@ -431,9 +442,11 @@ async function start(){
   if(k==='KeyC'&&view===1){rear.reset();rear.save();snap=true}
   if(k==='KeyM')open('map')
   if(k==='KeyG'){e.preventDefault();open('garage')}
+  if(k==='KeyT')open('settings')
   if(k==='KeyN')toggle()
   if(k==='KeyL'){quick.toggle(false);lighting.press()}
   if(k==='KeyH')music.horn()
+  if(k==='BracketLeft'||k==='BracketRight'||k==='KeyJ'){signal(k==='KeyJ'?2:k==='BracketLeft'?1:-1);lighting.draw()}
   if(k==='KeyP')photo()
   if(k==='KeyF'){stats.hidden=!stats.hidden;frameCount=0;elapsed=0}
   if(k==='Escape'){e.preventDefault();if(quick.open||lighting.open){quick.toggle(false);lighting.toggle(false)}else open('home')}
@@ -497,7 +510,8 @@ async function start(){
   }
   if(action==='down'&&!quick.open)return music.horn()
   if(action==='reset')return quick.open?undefined:resetCar()
-  if(action==='left'&&!quick.open)return
+  if(!quick.open&&['left','right','hazard'].includes(action)){signal(action==='hazard'?2:action==='left'?1:-1);lighting.draw();return}
+  if(action==='hazard')return
   if(way)return quick.pad(action)
   if(action==='menu')open('home')
   if(action==='map')open('map')
@@ -573,10 +587,10 @@ async function start(){
   }
   stamp=now
   const atlas=menu.open&&!panel.open&&!!menu.atlas&&document.activeElement?.id==='atlas'
-  pad.glide=atlas||!menu.open&&!panel.open
+  pad.glide=atlas||!menu.open&&!panel.open;pad.road=!menu.open&&!panel.open&&!quick.open
   padState=document.hidden||!document.hasFocus()?{gas:0,turn:0,x:0,y:0,look:0,tilt:0}:pad.poll(now)
   for(const event of padState.events||[])padAction(event)
-  const home=menu.open&&menu.tab==='home',alive=home&&menu.first
+  const home=menu.open&&menu.tab==='home'&&!play.race.active,alive=home&&menu.first
   if(document.hidden||panel.open||menu.open&&!home){
    sound.draw(motor,{muted:true})
    if(!document.hidden&&atlas)menu.atlas.glide(padState.x,padState.y,padState.gas-padState.tilt,delta)
@@ -618,7 +632,10 @@ async function start(){
   const speed=hypot(v.x,v.z),under=(x,z)=>groundBelow(x,z,pos.y),h=max(0,under(pos.x,pos.z))
   const nose=V(1,0,0).applyQuaternion(rig.car.quaternion),heading=Math.atan2(-nose.z,nose.x)
   play.look(pos,heading)
-  hud.drive(motor,speed,{hand:state.brake&&go&&!(event.active&&event.countdown>0),high:light.beam==='high'})
+  const lamps=!!motor.signal&&!motor.stuck&&motor.phase<.335
+  hud.drive(motor,speed,{hand:state.brake&&go&&!(event.active&&event.countdown>0),high:light.beam==='high',left:lamps&&motor.signal!==-1,right:lamps&&motor.signal!==1})
+  // Only a blinker the driver set ticks: one that follows the wheel would click in every bend.
+  const tick=lamps&&!!blinking();if(tick!==ticking){ticking=tick;if(go&&(tick||blinking()))sound.relay(tick)}
   sound.draw(motor,{muted:!go&&!alive,pack:play.loud})
   if(home){homeView(delta,pos,under);snap=true}
   else if(view===1||event.active){

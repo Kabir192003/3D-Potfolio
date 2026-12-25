@@ -14,6 +14,7 @@ import {picture} from './pictures.js'
 import {coats,sheen} from './materials.js'
 import {Color} from 'three'
 import {icons} from './signs.js'
+import {beams} from './beams.js'
 const {round,min,max,abs,hypot,floor}=Math,hex=c=>'#'+c.toString(16).padStart(6,'0')
 const tabs=[['home','Home'],['races','Festival'],['garage','Garage'],['map','Map'],['driver','Driver'],['settings','Settings']]
 const tone={D:'#3f7fc4',C:'#2a9d5c',B:'#d08a12',A:'#d5482b',S:'#8d3fd1',X:'#d61f6e'}
@@ -38,16 +39,23 @@ export function outline(id,cls='outline'){
 const km=m=>m>=950?(m/1000).toFixed(1)+' km':round(m)+' m'
 const fact=(a,b)=>'<div><dt>'+a+'</dt><dd>'+b+'</dd></div>'
 const press=(on)=>' aria-pressed="'+!!on+'"'
-const icon={home:'M3 11l9-8 9 8M5 10v10h14V10',map:'M2 5l6-3 8 3 6-3v17l-6 3-8-3-6 3zM8 2v17m8 3V5',garage:'M3 21V9l9-5 9 5v12M7 21v-8h10v8M7 17h10'}
+const icon={go:'M8 5l11 7-11 7z',again:'M5 12a7 7 0 1 0 2-5M5 4v4h4',leave:'M10 4H5v16h5M14 8l5 4-5 4M19 12H9',driver:'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7',settings:'M10.4 5.1L10.6 2.5L13.4 2.5L13.6 5.1L15.8 6.0L17.7 4.3L19.7 6.3L18.0 8.2L18.9 10.4L21.5 10.6L21.5 13.4L18.9 13.6L18.0 15.8L19.7 17.7L17.7 19.7L15.8 18.0L13.6 18.9L13.4 21.5L10.6 21.5L10.4 18.9L8.2 18.0L6.3 19.7L4.3 17.7L6.0 15.8L5.1 13.6L2.5 13.4L2.5 10.6L5.1 10.4L6.0 8.2L4.3 6.3L6.3 4.3L8.2 6.0zM12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z',map:'M2 5l6-3 8 3 6-3v17l-6 3-8-3-6 3zM8 2v17m8 3V5',garage:'M3 21V9l9-5 9 5v12M7 21v-8h10v8M7 17h10'}
 // A key, with the gamepad's button for the same thing shown instead while one is in use.
 const keycap=(k,p)=>'<kbd class="key">'+k+'</kbd>'+(p?'<kbd class="btn">'+label(p)+'</kbd>':'')
+// The maker and the model of a car, for names in two sizes.
+const split=n=>/^(Land Rover|\S+) (.+)$/.exec(n).slice(1)
+const sections=[['drive','Driving'],['screen','Display'],['sound','Sound'],['controls','Controls']]
+const drivingLine='The coloured line on the road that shows where to drive and where to brake.'
 export class Menu{
  constructor(el,game){
-  this.el=el;this.game=game;this.tab='home';this.kind='road';this.race='rowan';this.bay='cars';this.part=null;this.group={upgrades:'Power',tuning:'Tyres',paint:'body'};this.past=[];this.gap={left:0,rise:0,free:1,tall:1};this.filter={races:true,stunts:true,places:true};this.first=true
-  el.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(!b||b.disabled||b.type==='range')return;const [f,...a]=b.dataset.do.split(':');this.act(f,a.join(':'),!e.detail)})
+  this.el=el;this.game=game;this.tab='home';this.kind='road';this.race='';this.bay='cars';this.part=null;this.group={upgrades:'Power',tuning:'Tyres',paint:'body'};this.past=[];this.gap={left:0,rise:0,free:1,tall:1};this.filter={races:true,stunts:true,places:true};this.first=true;this.from='home';this.section='drive';this.last_={}
+  el.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(!b||b.disabled||b.type==='range')return;const [f,...a]=b.dataset.do.split(':');this.act(f,a.join(':'),!e.detail,+(e.target.closest('[data-way]')?.dataset.way||1))})
   el.addEventListener('input',e=>{const b=e.target;if(b.type!=='range')return;b.style.setProperty('--at',(b.value-b.min)/(b.max-b.min)*100+'%');const [f,a]=b.dataset.do.split(':');this.slide(f,a,+b.value,b)})
-  const hint=e=>{const b=e.target.closest?.('[data-peek]');if(b)this.peek(b.dataset.peek);this.name(e.target.closest?.('[data-name]')?.dataset.name)};el.addEventListener('focusin',hint);el.addEventListener('pointerover',hint)
+  const hint=e=>{const b=e.target.closest?.('[data-peek]');if(b)this.peek(b.dataset.peek);if(e.type==='focusin')this.focused(e.target);this.name(e.target.closest?.('[data-name]')?.dataset.name)};el.addEventListener('focusin',hint);el.addEventListener('pointerover',hint)
   el.addEventListener('pointerdown',()=>document.body.classList.remove('keys'))
+  // The mouse, the keys and the gamepad all move the same highlight.
+  el.addEventListener('pointermove',e=>{if(!e.movementX&&!e.movementY)return;document.body.classList.remove('keys');const b=e.target.closest('[data-card],[data-opt]');if(b&&!e.buttons&&!b.contains(document.activeElement))(b.matches('label')?b.querySelector('input'):b).focus({preventScroll:true})})
+  el.addEventListener('wheel',e=>{const o=e.target.closest('.strip');if(o&&!e.deltaX)o.scrollLeft+=e.deltaY},{passive:true})
   addEventListener('resize',()=>{this.scale();this.measure()});this.scale()
  }
  get open(){return !this.el.hidden}
@@ -57,60 +65,105 @@ export class Menu{
  measure(){const r=this.el.querySelector('.gap')?.getBoundingClientRect(),g=this.gap;if(!r?.width)return;g.left=(r.left+r.right)/innerWidth-1;g.rise=1-(r.top+r.bottom)/innerHeight;g.free=r.width/innerWidth;g.tall=r.height/innerHeight}
  // A race can be paused, not left halfway for the garage.
  get tabs(){return this.game.race.active?tabs.filter(t=>t[0]==='home'||t[0]==='settings'):tabs}
+ // Pages slide in from the side they lie on. A page opened from the road closes back to the road.
  show(tab=this.tab,opt={}){
-  const was=this.open?this.tab:null;this.tab=tab;if(!was)this.game.unquick?.();Object.assign(this,opt);this.el.hidden=false;document.body.classList.add('quiet')
-  this.game.scene(tab);this.render();if(was!==tab)this.focus()
+  const was=this.open?this.tab:null,at=t=>tabs.findIndex(q=>q[0]===t)
+  if(was===null){this.from=tab==='home'?'home':'road';this.game.unquick?.()}else this.keep()
+  this.tab=tab;Object.assign(this,opt);this.el.hidden=false;document.body.classList.add('quiet')
+  this.el.style.setProperty('--dir',was===null||was===tab?0:Math.sign(at(tab)-at(was))||0);this.fresh=was!==tab;this.opening=was===null
+  this.game.scene(tab);this.render();if(was!==tab)this.focus(was===null?null:this.last_[tab]);this.fresh=this.opening=false
  }
- hide(){if(!this.open)return;this.el.hidden=true;document.body.classList.remove('quiet');this.first=false;this.atlas=null;this.game.scene(null)}
- focus(sel){const b=(sel&&this.el.querySelector(sel))||this.el.querySelector('[data-first]')||this.el.querySelector('.page [data-do]:not(:disabled)');b?.focus({preventScroll:true})}
+ // Remembers what was chosen on a page for the next visit.
+ keep(){const o=document.activeElement?.dataset?.do;if(o&&this.el.contains(document.activeElement)&&!o.startsWith('tab:'+this.tab))this.last_[this.tab]=(document.activeElement.closest('.page')?'.page ':'')+'[data-do="'+o+'"]'}
+ hide(){if(!this.open)return;this.settle();this.el.hidden=true;document.body.classList.remove('quiet');this.first=false;this.atlas=null;this.last_={};this.sure=null;this.game.scene(null)}
+ focus(sel){const b=(sel&&this.el.querySelector(sel))||this.el.querySelector('[data-first]')||this.el.querySelector('.page [data-do]:not(:disabled)');b?.focus({preventScroll:true});if(b)this.focused(b);b?.closest('.list,.cards,.kinds')&&b.scrollIntoView({block:'nearest'})}
+ // Where the back button leads from here.
+ get exit(){const road=this.game.race.active?'Back to the race':'Back to the road';return this.tab==='home'?this.first?'':road:this.tab==='garage'&&this.part||this.from==='home'?'Back':road}
  render(keep){
-  const g=this.game,{career,garage}=g,own=keep&&document.activeElement?.dataset?.do,scroll=keep?[...this.el.querySelectorAll('.page,.list,.cards')].map(o=>o.scrollTop):null
-  this.el.className='menu '+({home:'view',garage:'garage',map:'chart'}[this.tab]||'')
-  const result=this.tab==='result'
-  this.el.innerHTML='<header><div class="brand">Downtown <i>Drive</i></div>'+(result?'':'<nav aria-label="Menu">'+keycap('Q','LB')+this.tabs.map(([k,n])=>'<button class="tab" data-do="tab:'+k+'"'+(k===this.tab?' aria-current="page"':'')+' tabindex="-1">'+n+'</button>').join('')+keycap('E','RB')+'</nav>')+'<div class="money"><span class="chip">Level '+career.level+'</span><span class="chip"><em>'+credits(garage.credits)+'</em></span></div></header><div class="page">'+this[this.tab]()+'</div><footer>'+(this.hints||[['↑ ↓ ← →','Move','Stick'],['Enter','Select','A'],['Esc',this.first?'':'Back to the road','B'],['Q E','Next page','LB RB']]).filter(h=>h[1]).map(([k,t,p])=>'<span'+(p===''?' class="nopad"':'')+'>'+keycap(k,p||k)+t+'</span>').join('')+'</footer>'
+  const g=this.game,{career,garage}=g,own=keep&&document.activeElement?.dataset?.do,scroll=keep?[...this.el.querySelectorAll('.page,.list,.cards,.strip')].map(o=>[o.scrollTop,o.scrollLeft]):null
+  this.hints=null
+  const result=this.tab==='result',page=this[this.tab](),hints=this.hints||[['↑ ↓ ← →','Move','Stick'],['Enter','Select','A']]
+  this.el.className='menu '+({home:'view',garage:'garage',map:'chart'}[this.tab]||'')+(this.fresh?' fresh':'')+(this.opening?' opening':'')
+  const say=([k,t,p,f])=>{const inner=keycap(k,p||k)+t,none=p===''?' class="nopad"':'';return f?'<button data-do="'+f+'" tabindex="-1"'+none+'>'+inner+'</button>':'<span'+none+'>'+inner+'</span>'}
+  this.el.innerHTML='<header><div class="brand">Downtown <i>Drive</i></div>'+(result?'':'<nav aria-label="Menu">'+keycap('Q','LB')+this.tabs.map(([k,n])=>'<button class="tab" data-do="tab:'+k+'"'+(k===this.tab?' aria-current="page"':'')+' tabindex="-1">'+n+'</button>').join('')+keycap('E','RB')+'</nav>')+'<div class="money"><span class="chip">Level '+career.level+'</span><span class="chip"><em>'+credits(garage.credits)+'</em></span></div></header><div class="page">'+page+'</div><footer>'+[...hints,...(result?[]:[['Q E','Next page','LB RB'],['Esc',this.exit,'B','back']])].filter(h=>h[1]).map(say).join('')+'</footer>'
   for(const r of this.el.querySelectorAll('input[type=range]'))r.style.setProperty('--at',(r.value-r.min)/(r.max-r.min)*100+'%')
-  if(keep){[...this.el.querySelectorAll('.page,.list,.cards')].forEach((o,i)=>{if(scroll[i])o.scrollTop=scroll[i]});if(own)this.el.querySelector('[data-do="'+own+'"]')?.focus({preventScroll:true})}
+  if(keep){[...this.el.querySelectorAll('.page,.list,.cards,.strip')].forEach((o,i)=>{if(scroll[i]?.[0])o.scrollTop=scroll[i][0];if(scroll[i]?.[1])o.scrollLeft=scroll[i][1]});if(own)(this.el.querySelector('.page [data-do="'+own+'"]')||this.el.querySelector('[data-do="'+own+'"]'))?.focus({preventScroll:true})}
+  const strip=this.el.querySelector('.strip'),on=strip?.querySelector('[aria-pressed=true]')
+  if(on&&!strip.scrollLeft)strip.scrollLeft=on.offsetLeft-strip.offsetLeft-(strip.clientWidth-on.offsetWidth)/2
   if(this.tab==='map')this.openAtlas()
   this.measure()
  }
- // ---- pages ----
- home(){
-  if(this.game.race.active){const r=this.game.race;return '<div class="home"><h1 style="font-size:clamp(3rem,6.4vw,6.2rem)">'+r.event.name+'</h1><div class="tiles" style="grid-template-columns:1.2fr 1fr 1fr 1.4fr"><button class="tile go" data-do="drive" data-first><h2>Continue</h2><p>'+(r.running?'Place '+r.place+' of '+r.count:'On the grid')+'</p></button><button class="tile" data-do="again"><h2>Restart</h2><p>Back to the grid</p></button><button class="tile" data-do="quit"><h2>Leave the race</h2><p>Nothing is saved</p></button></div></div>'}
-  const g=this.game,next=races.find(r=>g.book.best[r.id]?.place!==1)||races[0],spec=g.garage.spec(g.car),f=figures(spec),won=g.book.wins
-  return '<div class="home"><h1>Downtown<br><i>Drive</i></h1><div class="tiles"><button class="tile go" data-do="drive" data-first><h2>'+(this.first?'Drive':'Continue')+'</h2><p>'+(this.first?'Out on the road in Hoshimi City':'Back to '+g.where())+'</p></button>'+
-   '<button class="tile" data-do="event:'+next.id+'">'+outline(next.id)+'<h2>Next race</h2><p>'+next.name+'</p></button>'+
-   '<button class="tile shot" data-do="tab:garage"><img data-pic="'+g.car+'" src="'+picture(g.car)+'" alt=""><h2>Garage</h2><p>'+cars[g.car].name+' '+badge(f.pi)+'</p></button>'+
-   '<button class="tile" data-do="tab:races">'+symbol(kinds.tour.icon,'sym')+'<h2>Festival</h2><p>'+won+' of '+races.length+' won, '+g.stunts.total+' of '+g.stuntList.length*3+' stars</p></button>'+
-   '<button class="tile" data-do="tab:map">'+symbol(icon.map,'sym')+'<h2>Map</h2><p>'+g.trip.visited.size+' places found</p></button></div></div>'
+ // What the page shows for the control that now has the highlight.
+ focused(o){
+  const d=o.closest?.('[data-do],[data-opt]')?.dataset;if(!d)return
+  if(this.sure&&d.do!==this.sure){this.sure=null;const q=this.el.querySelector('[data-do=quit] small');if(q)q.textContent='Nothing is saved'}
+  if(d.card){const c=this.el.querySelector('.live');if(c&&c.dataset.of!==d.card){c.dataset.of=d.card;c.innerHTML=this.card(d.card)}}
+  const opt=o.closest('[data-opt]')?.dataset.opt;if(opt){this.opt=opt;const q=this.el.querySelector('.says');if(q)q.innerHTML=this.says(opt)}
+  if(!document.body.classList.contains('keys'))return
+  const [f,a]=(d.do||'').split(':')
+  if(f==='car'){const q=this.el.querySelector('.hero section');if(q)q.innerHTML=this.about(a)}
+  if((f==='race'||f==='stunt')&&this[f]!==a){this[f]=a;for(const c of this.el.querySelectorAll('.cards [aria-pressed]'))c.setAttribute('aria-pressed',c===o);const q=this.el.querySelector('.split .info');if(q)q.outerHTML=f==='race'?this.raceInfo():this.stuntInfo()}
  }
+ // ---- pages ----
+ // The start screen, the pause screen and the pause in a race are one list with a card for the chosen line.
+ home(){
+  const g=this.game,race=g.race,next=this.next
+  const list=race.active?[['drive','go','Continue',race.running?'Place '+race.place+' of '+race.count:'On the grid','race'],['again','again','Restart','Back to the grid','race'],['tab:settings','settings','Settings','Graphics, sound and controls','settings'],['quit','leave','Leave the race',this.sure==='quit'?'Press again to leave':'Nothing is saved','race']]
+   :[['drive','go',this.first?'Drive':'Continue',this.first?'Out on the road in '+g.where():'Back to '+g.where(),'car'],['event:'+next.id,'flag','Next race',next.name,'next'],['tab:races','star','Festival',g.book.wins+' of '+races.length+' races won','races'],['tab:garage','garage','Garage',cars[g.car].name,'garage'],['tab:map','map','Map',g.dest?'Route to '+g.dest.name:g.trip.visited.size+' places found','map'],['tab:driver','driver','Driver','Level '+g.career.level,'driver'],['tab:settings','settings','Settings','Graphics, sound and controls','settings']]
+  const art={...icon,flag:kinds.road.icon,star:kinds.tour.icon},of=list[0][4]
+  return '<div class="hub"><section><p class="kicker">'+(race.active?'Race paused':this.first?'Open world driving':'Paused')+'</p><h1'+(race.active||!this.first?' class="small"':'')+'>'+(race.active?race.event.name:this.first?'Downtown<br><i>Drive</i>':g.where())+'</h1><div class="rows">'+list.map(([f,a,n,t,c],i)=>'<button class="row" style="--i:'+i+'" data-do="'+f+'" data-card="'+c+'"'+(i?'':' data-first')+'>'+symbol(art[a])+'<b>'+n+'</b><small>'+t+'</small></button>').join('')+'</div></section><aside class="live" data-of="'+of+'">'+this.card(of)+'</aside></div>'
+ }
+ get next(){return races.find(r=>this.game.book.best[r.id]?.place!==1)||races[0]}
+ card(k){
+  const g=this.game,head=(a,b)=>'<p>'+a+'</p><h2>'+b+'</h2>',f=figures(g.garage.spec(g.car)),bar=(a,b)=>'<div class="meter"><i style="width:'+(100*a/b).toFixed(1)+'%"></i></div>'
+  if(k==='car'||k==='garage')return (k==='car'?'':'<img data-pic="'+g.car+'" src="'+picture(g.car)+'" alt="">')+head(k==='car'?'Your car':choices.length+' cars in the garage',cars[g.car].name)+'<dl class="facts three">'+fact('Class',badge(f.pi))+fact('Power',hp(g.car,f.power)+' hp')+fact('0 to 100',f.zero.toFixed(1)+' s')+'</dl>'
+  if(k==='next'){const e=this.next;return '<div style="color:'+kinds[e.kind].colour+'">'+outline(e.id)+'</div>'+head(kinds[e.kind].name+' race',e.name)+'<dl class="facts three">'+fact('Distance',km(lengthOf(e)))+fact('Laps',e.laps)+fact('For the win',credits(e.pay*levels[g.options.level][2]))+'</dl>'}
+  if(k==='races')return head('Festival',g.book.wins+' of '+races.length+' won')+this.series()
+  if(k==='map')return head('Map',g.dest?'Route to '+g.dest.name:g.where())+'<p>Choose any spot on the map and drive there or go straight to it.</p><dl class="facts">'+fact('Places found',g.trip.visited.size)+fact('Stunt stars',g.stunts.total+' of '+g.stuntList.length*3)+'</dl>'
+  if(k==='driver'){const [lo,hi]=g.span();return head('Driver','Level '+g.career.level)+bar(g.career.xp-lo,hi-lo)+'<p>'+(hi-g.career.xp).toLocaleString('en-GB')+' XP to the next level</p><dl class="facts">'+fact('Driven',(g.career.metres/1000).toFixed(1)+' km')+fact('Credits',credits(g.garage.credits))+'</dl>'}
+  if(k==='settings'){const all=this.options(),now=n=>{const o=all[n];return o.list.find(l=>String(l[1])===String(o.now))?.[0]||''};return head('Settings','As it is now')+'<dl class="facts">'+['quality','light','level','manual','view','line'].map(n=>fact(all[n].name,now(n))).join('')+'</dl>'}
+  const r=g.race;return head(r.event.laps>1?'Lap '+min(r.event.laps,floor(r.player.gate/r.track.gates.length)+1)+' of '+r.event.laps:kinds[r.event.kind].name+' race',r.event.name)+'<dl class="facts">'+fact('Place',r.running?r.place+' of '+r.count:'On the grid')+fact('Your car',badge(f.pi))+'</dl>'
+ }
+ // How far each kind of race has been won.
+ series(){const g=this.game;return '<div class="bars">'+Object.entries(kinds).map(([id,v])=>{const all=races.filter(r=>r.kind===id),won=all.filter(r=>g.book.best[r.id]?.place===1).length;return '<div><span>'+v.name+'</span><b>'+won+' of '+all.length+'</b><i style="--a:0%;--b:'+100*won/all.length+'%;--d:'+v.colour+'"></i></div>'}).join('')+'</div>'}
  races(){
   const g=this.game,k=this.kind,list=[...Object.entries(kinds).map(([id,v])=>[id,v.name,v.icon,v.colour,races.filter(r=>r.kind===id).filter(r=>g.book.best[r.id]?.place===1).length+'/'+races.filter(r=>r.kind===id).length]),...Object.entries(types).map(([id,v])=>[id,v.name+'s',icons[id],v.colour,g.stuntList.filter(s=>s.type===id).reduce((a,s)=>a+g.stunts.stars(s),0)+'/'+g.stuntList.filter(s=>s.type===id).length*3]),['trial','Time trials','M12 7v6l4 2M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM9 2h6','#9fb3bf',Object.keys(g.trip.records).length+'']]
   let cards='',info=''
   if(kinds[k]){
    const set=races.filter(r=>r.kind===k),e=set.find(r=>r.id===this.race)||set[0];this.race=e.id
    cards=set.map(r=>{const b=g.book.best[r.id];return '<button class="card" style="--c:'+kinds[k].colour+'" data-do="race:'+r.id+'"'+press(r===e)+'>'+outline(r.id)+(b?'<span class="won">'+nth(b.place)+'</span>':'')+'<h3>'+r.name+'</h3><p>'+r.place+', '+km(lengthOf(r))+'</p></button>'}).join('')
-   const b=g.book.best[e.id],f=figures(g.garage.spec(g.car))
-   info='<div class="info" style="--c:'+kinds[k].colour+'">'+outline(e.id)+'<h2>'+e.name+'</h2><p>'+kinds[k].about+'. '+(e.field??7)+' rivals in cars matched to yours.</p><dl class="facts">'+fact('Distance',km(lengthOf(e)))+fact('Laps',e.laps)+fact('Best place',b?nth(b.place):'Not raced')+fact('Best time',b?clock(b.time):'Not raced')+fact('For the win',credits(e.pay*levels[g.options.level][2]))+fact('Your car',badge(f.pi))+'</dl><div class="pick" role="group" aria-label="Rival skill">'+levels.map((l,i)=>'<button data-do="level:'+i+'"'+press(i===g.options.level)+'>'+l[0]+'</button>').join('')+'</div><button class="act main" data-do="start:'+e.id+'" data-first>Race</button><button class="act" data-do="route:'+e.id+'">Set a route to the start</button></div>'
+   info=this.raceInfo()
   }else if(types[k]){
-   const set=g.stuntList.filter(s=>s.type===k),e=set.find(s=>s.id===this.stunt)||set[0];this.stunt=e.id;const v=g.stunts.best[e.id],u=k==='drift'?'':' km/h'
+   const set=g.stuntList.filter(s=>s.type===k),e=set.find(s=>s.id===this.stunt)||set[0];this.stunt=e.id;const u=k==='drift'?'':' km/h'
    cards=set.map(s=>'<button class="card" style="--c:'+types[k].colour+';min-height:104px" data-do="stunt:'+s.id+'"'+press(s===e)+'>'+stars(g.stunts.stars(s))+'<h3>'+s.name+'</h3><p>'+(g.stunts.best[s.id]?'Best '+g.stunts.best[s.id].toLocaleString('en-GB')+u:'Not tried yet')+'</p></button>').join('')
-   info='<div class="info" style="--c:'+types[k].colour+'"><h2>'+e.name+'</h2><p>'+({trap:'Cross the line between the posts as fast as you can.',zone:'Keep your average speed high from the first posts to the last.',drift:'Slide from the first posts to the last. Bigger angles at higher speed score more.'})[k]+'</p><dl class="facts">'+e.goals.map((q,i)=>fact(stars(i+1),q.toLocaleString('en-GB')+u)).join('')+fact('Your best',v?v.toLocaleString('en-GB')+u:'None yet')+'</dl><button class="act main" data-do="travel:'+e.id+'" data-first>Go there</button><button class="act" data-do="routeStunt:'+e.id+'">Set a route</button></div>'
+   info=this.stuntInfo()
   }else{cards=g.trials();info='<div class="info"><h2>Time trials</h2><p>You against the clock, with no rivals on the road. Drive through the gates in order. Your best time is saved.</p></div>'}
+  this.hints=[['↑ ↓ ← →','Move','Stick'],['Enter','Select','A'],['[ ]','Next kind','LT RT']]
   return '<div class="split"><div class="kinds">'+list.map(([id,n,p,c,s])=>'<button data-do="kind:'+id+'" style="--c:'+c+'"'+press(id===k)+'>'+symbol(p)+'<span>'+n+'</span><small>'+s+'</small></button>').join('')+'</div><div class="cards">'+cards+'</div>'+info+'</div>'
+ }
+ raceInfo(){
+  const g=this.game,e=races.find(r=>r.id===this.race),b=g.book.best[e.id],f=figures(g.garage.spec(g.car))
+  return '<div class="info" style="--c:'+kinds[e.kind].colour+'">'+outline(e.id)+'<h2>'+e.name+'</h2><p>'+kinds[e.kind].about+'. '+(e.field??7)+' rivals in cars matched to yours.</p><dl class="facts">'+fact('Distance',km(lengthOf(e)))+fact('Laps',e.laps)+fact('Best place',b?nth(b.place):'Not raced')+fact('Best time',b?clock(b.time):'Not raced')+fact('For the win',credits(e.pay*levels[g.options.level][2]))+fact('Your car',badge(f.pi))+'</dl><div class="pick" role="group" aria-label="Rival skill">'+levels.map((l,i)=>'<button data-do="level:'+i+'"'+press(i===g.options.level)+'>'+l[0]+'</button>').join('')+'</div><button class="act main" data-do="start:'+e.id+'" data-first>Race</button><button class="act" data-do="route:'+e.id+'">Set a route to the start</button></div>'
+ }
+ stuntInfo(){
+  const g=this.game,e=g.stuntList.find(s=>s.id===this.stunt),k=e.type,v=g.stunts.best[e.id],u=k==='drift'?'':' km/h'
+  return '<div class="info" style="--c:'+types[k].colour+'"><h2>'+e.name+'</h2><p>'+({trap:'Cross the line between the posts as fast as you can.',zone:'Keep your average speed high from the first posts to the last.',drift:'Slide from the first posts to the last. Bigger angles at higher speed score more.'})[k]+'</p><dl class="facts">'+e.goals.map((q,i)=>fact(stars(i+1),q.toLocaleString('en-GB')+u)).join('')+fact('Your best',v?v.toLocaleString('en-GB')+u:'None yet')+'</dl><button class="act main" data-do="travel:'+e.id+'" data-first>Go there</button><button class="act" data-do="routeStunt:'+e.id+'">Set a route</button></div>'
  }
 // The garage: four rooms along the top, what can be done on the left, the car in the space that is left.
  garage(){
-  const b=this.bay,own=[['↑ ↓ ← →','Move','Stick'],['Enter',b==='cars'?'Choose, then drive':b==='tuning'?'':'Select','A'],...(b==='tuning'?[['← →','Change','Stick']]:[]),...(b==='paint'?[['Z','Undo','X']]:[]),['[ ]','Next room','LT RT'],['Drag','Turn the car','Right stick'],['Esc',b==='upgrades'&&this.part?'Back':'Close','B']]
+  const b=this.bay,own=[['↑ ↓ ← →','Move','Stick'],['Enter',b==='cars'?'Choose, then drive':b==='tuning'?'':'Select','A'],...(b==='tuning'?[['← →','Change','Stick']]:[]),...(b==='paint'?[['Z','Undo','X']]:[]),['[ ]','Next room','LT RT'],['Drag','Turn the car','Right stick']]
   this.hints=own
   return '<div class="bay '+b+'"><div class="subbar"><div class="sub" role="tablist" aria-label="Garage">'+keycap('[','LT')+bays.map(([k,n])=>'<button role="tab" data-do="bay:'+k+'" aria-selected="'+(k===b)+'">'+n+'</button>').join('')+keycap(']','RT')+'</div><button class="act" data-do="rev">Rev the engine</button><button class="act main" data-do="drive">Drive</button></div>'+this[b]()+'</div>'
  }
  crumbs(...list){return '<p class="crumbs">'+['Garage',...list].map((c,i,a)=>typeof c==='string'?'<span>'+c+'</span>':'<button data-do="'+c[1]+'">'+c[0]+'</button>').join('<i>›</i>')+'</p>'}
  // Buttons for the groups of a room, all the same size.
  heads(list,on,cols=3){return '<div class="heads" style="--n:'+cols+'">'+list.map(([k,n,small,dot])=>'<button data-do="group:'+k+'"'+press(k===on)+'>'+(dot?'<i class="dot" style="'+dot+'"></i>':'')+'<span>'+n+'</span>'+(small?'<small>'+small+'</small>':'')+'</button>').join('')+'</div>'}
+ // The car in words and bars, against the one that is out.
+ about(id){const g=this.game,c=cars[id],f=figures(g.garage.spec(id)),[maker,model]=split(c.name),other=id!==g.car;return this.crumbs('Cars')+'<small>'+maker+'</small><h2>'+model+'</h2><p>'+badge(f.pi)+c.kind+'</p><p>'+c.about+'</p>'+this.meters(other?figures(g.garage.spec(g.car)):f,f)+(other?'<p>Compared with your '+cars[g.car].name+'</p>':c.credit&&g.bodied.has(id)?'<p class="credit">3D model: '+c.credit+'</p>':'')}
  cars(){
-  const g=this.game,{garage}=g,id=g.car,c=cars[id],f=figures(garage.spec(id)),[maker,...model]=c.name.split(' ')
-  const card=({k,v,f})=>{const cost=garage.cost(k),on=k===id,[m,...n]=v.name.split(' ');return '<button class="car" data-do="car:'+k+'" style="--c:'+tone[classOf(f.pi)]+'"'+press(on)+(on?' data-first':'')+(this.fetching===k?' aria-busy="true"':'')+'><img data-pic="'+k+'" src="'+picture(k)+'" alt="" draggable="false">'+badge(f.pi)+'<span class="state '+(cost?'locked':on?'on':'')+'">'+(this.fetching===k?'Fetching':cost?symbol('M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3')+credits(cost):on?'In use':'Owned')+'</span><small>'+m+'</small><h3>'+n.join(' ')+'</h3><dl>'+fact('Power',hp(k,f.power)+' hp')+fact('Top speed',round(f.top)+' km/h')+fact('0 to 100',f.zero.toFixed(1)+' s')+fact('Drive',driven(garage.spec(k)))+'</dl></button>'}
-  return '<div class="hero"><section>'+this.crumbs('Cars')+'<small>'+maker+'</small><h2>'+model.join(' ')+'</h2><p>'+badge(f.pi)+c.kind+'</p><p>'+c.about+'</p>'+this.meters(f)+(c.credit&&g.bodied.has(id)?'<p class="credit">3D model: '+c.credit+'</p>':'')+'</section><div class="gap"></div></div><div class="strip'+(choices.length>6?' many':'')+'" style="--n:'+min(7,choices.length)+'">'+choices.map(k=>({k,v:cars[k],f:figures(garage.spec(k))})).sort((x,y)=>x.f.pi-y.f.pi).map(card).join('')+'</div>'
+  const g=this.game,{garage}=g,id=g.car
+  const card=({k,v,f})=>{const cost=garage.cost(k),on=k===id,[m,n]=split(v.name);return '<button class="car" data-do="car:'+k+'" style="--c:'+tone[classOf(f.pi)]+'"'+press(on)+(on?' data-first':'')+(this.fetching===k?' aria-busy="true"':'')+'><img data-pic="'+k+'" src="'+picture(k)+'" alt="" draggable="false">'+badge(f.pi)+'<span class="state '+(cost?'locked':on?'on':'')+'">'+(this.fetching===k?'Fetching':cost?symbol('M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3')+credits(cost):on?'In use':'Owned')+'</span><small>'+m+'</small><h3>'+n+'</h3><dl>'+fact('Power',hp(k,f.power)+' hp')+fact('Top speed',round(f.top)+' km/h')+fact('0 to 100',f.zero.toFixed(1)+' s')+fact('Drive',driven(garage.spec(k)))+'</dl></button>'}
+  return '<div class="hero"><section>'+this.about(id)+'</section><div class="gap"></div></div><div class="strip'+(choices.length>6?' many':'')+'" style="--n:'+min(7,choices.length)+'">'+choices.map(k=>({k,v:cars[k],f:figures(garage.spec(k))})).sort((x,y)=>x.f.pi-y.f.pi).map(card).join('')+'</div>'
  }
  upgrades(){
   const g=this.game,{garage}=g,id=g.car,spec=garage.spec(id),now=garage.setup[id].parts,parts=partsOf(cars[id]),pips=(l,n)=>'<span class="pips">'+Array.from({length:n},(_,i)=>'<i'+(i<l?' class="on"':'')+'></i>').join('')+'</span>'
@@ -165,7 +218,7 @@ export class Menu{
  name(n){const o=this.el.querySelector('.said');if(o&&o.textContent!==(n||this.said))o.textContent=n||this.said}
  // The map fills the screen. What was clicked opens in a card beside it.
  map(){
-  const f=this.filter,held=this.game.dest;this.hints=[['Drag','Move','Stick'],['Scroll','Zoom','LT RT'],['Click','Choose any spot','A'],['Esc','Close','B']]
+  const f=this.filter,held=this.game.dest;this.hints=[['Drag','Move','Stick'],['Scroll','Zoom','LT RT'],['Click','Choose any spot','A']]
   return '<canvas id="atlas" aria-label="World map. Arrow keys move it, Enter chooses the spot in the middle." tabindex="0" data-first></canvas><div class="over pick">'+[['races','Races'],['stunts','Stunts'],['places','Places']].map(([k,n])=>'<button data-do="filter:'+k+'"'+press(f[k])+'>'+n+'</button>').join('')+(held?'<button class="end" data-do="clear">End the route to '+held.name+'</button>':'')+'</div><div id="spot" class="spot" hidden></div>'
  }
  spot(m){
@@ -194,26 +247,72 @@ export class Menu{
  unpick(){if(!this.mark)return false;this.mark=this.atlas.mark=null;const box=this.el.querySelector('#spot');box.hidden=true;box.innerHTML='';this.el.querySelector('#atlas').focus({preventScroll:true});this.atlas.draw();return true}
  driver(){
   const g=this.game,{career}=g,[lo,hi]=g.span()
-  return '<h2 style="font-size:2.6rem;margin-bottom:12px">Level '+career.level+'</h2><div class="meter" style="max-width:640px"><i style="width:'+((career.xp-lo)/(hi-lo)*100).toFixed(1)+'%"></i></div><p style="margin:9px 0 24px">'+(hi-career.xp).toLocaleString('en-GB')+' XP to level '+(career.level+1)+', worth '+credits(g.prize(career.level+1))+'</p><div class="stat">'+[[g.book.wins+' / '+races.length,'Races won'],[g.stunts.total+' / '+g.stuntList.length*3,'Stunt stars'],[(career.metres/1000).toFixed(1)+' km','Driven'],[g.trip.visited.size,'Places found'],[Object.keys(g.trip.records).length,'Time trials finished'],[g.bestChain().toLocaleString('en-GB'),'Best skill chain']].map(([a,b])=>'<div><b>'+a+'</b><span>'+b+'</span></div>').join('')+'</div>'
+  this.hints=[]
+  return '<div class="driver"><section><p class="kicker">Driver</p><h1 class="small">Level '+career.level+'</h1><div class="meter"><i style="width:'+((career.xp-lo)/(hi-lo)*100).toFixed(1)+'%"></i></div><p>'+(hi-career.xp).toLocaleString('en-GB')+' XP to level '+(career.level+1)+', worth '+credits(g.prize(career.level+1))+'</p><div class="stat">'+[[g.book.wins+' / '+races.length,'Races won'],[g.stunts.total+' / '+g.stuntList.length*3,'Stunt stars'],[(career.metres/1000).toFixed(1)+' km','Driven'],[g.trip.visited.size,'Places found'],[Object.keys(g.trip.records).length,'Time trials finished'],[g.bestChain().toLocaleString('en-GB'),'Best skill chain']].map(([a,b])=>'<div><b>'+a+'</b><span>'+b+'</span></div>').join('')+'</div></section><section class="live">'+this.card('garage')+'<h3>Races won</h3>'+this.series()+'</section></div>'
+ }
+ // Every option with its choices: [name, value, what it does].
+ options(){
+  const g=this.game,o=g.options
+  return {
+   level:{name:'Rival skill',about:'How fast the other drivers are. Faster rivals pay more.',now:o.level,list:levels.map((l,i)=>[l[0],i,'Pays '+round(l[2]*100)+'% of the prize.'])},
+   line:{name:'Driving line',about:drivingLine,now:o.line,list:[['Full','full','Shown all the way round.'],['Braking only','braking','Shown only where you need to slow down.'],['Off','off','Never shown.']]},
+   manual:{name:'Gearbox',about:'Who changes gear. You can also switch on the road with Q, or Y on a controller.',now:o.manual?'1':'',list:[['Automatic','','The car changes gear by itself.'],['Manual','1','You change gear with E and X, or A and X on a controller.']]},
+   beam:{name:'Headlamps',about:'The lamps at the front. L changes them on the road.',now:g.beam(),list:beams.map(b=>[b[1],b[0],{drl:'Only the daytime running lights.',normal:'Dipped beam, for driving with others on the road.',high:'Reaches far ahead on dark roads.'}[b[0]]])},
+   byHand:{name:'Indicators',about:'The blinkers of your car. A blinker you set yourself goes off after the bend.',now:o.byHand?'1':'',list:[['Follow the wheel','','They blink when you steer. You can still set one yourself.'],['By hand','1','They blink only when you set them, with [ and ], or left and right on the D-pad.']]},
+   view:{name:'Camera',about:'Where you watch the car from.',now:g.view(),list:[['Chase',1,'Follows behind the car. Drag, or use the right stick, to look around.'],['Orbit',0,'From further away. Drag to turn round the car.'],['Overview',2,'From high above.']]},
+   quality:{name:'Graphics',about:'The balance between picture and frame rate.',now:this.wanted??g.quality(),list:[['Max','max','Full resolution and every effect. For strong computers.'],['Smooth','rapid','Every effect on a lighter picture that is sharpened again, for the highest frame rate.'],['Ultra','ultra','Every effect at a high resolution, lowered a little when the frame rate drops.'],['Adaptive','adaptive','Changes the resolution by itself to keep the frame rate up.'],['Low','low','No shadows or extra effects. For older computers.']]},
+   light:{name:'Time of day',about:'Races set their own time.',now:g.light(),list:[['Cycle','auto','Day turns into dusk and night as you drive.'],['Day','day','Always daylight.'],['Dusk','dusk','Always just after sunset.'],['Night','night','Always dark, with the city lit up.']]},
+   slim:{name:'Driving display',about:'What is on the screen while you drive. U switches it on the road.',now:o.slim?'1':'',list:[['Full','','Map, rev counter and speed.'],['Minimal','1','Only a small map, the speed and a thin rev bar.']]},
+   miles:{name:'Speed',about:'The unit of the speedometer.',now:o.miles?'1':'',list:[['km/h','','Kilometres per hour.'],['mph','1','Miles per hour.']]},
+   music:{name:'Music',about:'N switches it on the road.',now:g.music()?'1':'',list:[['Off','','Only the car and the road.'],['On','1','The game plays its own music.']]}
+  }
+ }
+ says(k){
+  const v={master:['Overall','All the sound of the game together.'],engine:['Engine','Your car: engine, exhaust and gearbox.'],effects:['Road and effects','Tyres, wind, rain, bumps and the world around you.']}[k]
+  if(v)return '<h2>'+v[0]+'</h2><p>'+v[1]+'</p>'
+  const o=this.options()[k];if(!o)return ''
+  return '<h2>'+o.name+'</h2><p>'+o.about+'</p><ul>'+o.list.map(([n,v,t])=>'<li'+(String(v)===String(o.now)?' class="on"':'')+'><b>'+n+'</b><span>'+t+'</span></li>').join('')+'</ul>'
  }
  settings(){
-  const o=this.game.options,row=(name,key,list,cur)=>'<h3>'+name+'</h3><div class="pick">'+list.map(([n,v])=>'<button data-do="set:'+key+'='+v+'"'+press(String(v)===String(cur))+'>'+n+'</button>').join('')+'</div>',vol=(n,k)=>'<label class="slider"><span>'+n+'</span><b data-value="'+k+'">'+round(this.game.sound.level[k]*100)+'%</b><input type="range" min="0" max="1" step=".05" value="'+this.game.sound.level[k]+'" data-do="volume:'+k+'" aria-label="'+n+'"></label>'
-  const pad=this.game.pad(),keys=[['Accelerate, brake','W S or ↑ ↓','RT, LT'],['Steer','A D or ← →','Left stick'],['Handbrake','Space','LB'],['Sport mode','Shift','RB'],['Manual or automatic gearbox','Q','Y'],['Shift up, down (manual)','E, X','A, X'],['Select, start a race','Enter','A'],['Back to the road','R','Hold D-pad left'],['Menu','Esc','Menu'],['Map','M','View'],['Garage','G',''],['Quick controls','O','D-pad up'],['Minimise the display','U',''],['Lighting: DRLs, normal, high beam','L',''],['Horn, music','H, N','D-pad down, L3'],['Look around, centre','Drag, C','Right stick'],['Photo, frame rate','P, F','']]
-  return '<div class="sets"><section>'+row('Rival skill','level',levels.map((l,i)=>[l[0],i]),o.level)+row('Driving line','line',[['Full','full'],['Braking only','braking'],['Off','off']],o.line)+row('Speed','miles',[['km/h',''],['mph','1']],o.miles?'1':'')+row('Gearbox','manual',[['Automatic',''],['Manual','1']],o.manual?'1':'')+row('Display','slim',[['Full',''],['Minimal','1']],o.slim?'1':'')+row('Camera','view',[['Chase',1],['Orbit',0],['Overview',2]],this.game.view())+'</section><section>'+row('Graphics','quality',[['Max','max'],['Smooth','rapid'],['Ultra','ultra'],['Adaptive','adaptive'],['Low','low']],this.game.quality())+row('Time of day','light',[['Cycle','auto'],['Day','day'],['Dusk','dusk'],['Night','night']],this.game.light())+'<h3>Sound</h3>'+vol('Overall','master')+vol('Engine','engine')+vol('Road and effects','effects')+'</section><section><h3>Controls</h3><div class="keys">'+keys.map(([a,b,c])=>'<span>'+a+'</span><span>'+[b,pad&&label(c)].filter(Boolean).map(k=>'<kbd>'+k+'</kbd>').join(' ')+'</span>').join('')+'</div><p>'+(pad?'Controller connected.':'Connect an Xbox or PlayStation controller and press any button to use it.')+'</p><div class="pick"><button data-do="photo">Save a photo</button><button data-do="restore">Restore the world</button><button data-do="centre">Reset the camera</button></div></section></div>'
+  const all=this.options(),k=this.section,vol=(n,k,i)=>{const v=this.game.sound.level[k];return '<label class="opt vol" data-opt="'+k+'"><span>'+n+'</span><input type="range" min="0" max="1" step=".05" value="'+v+'" data-do="volume:'+k+'" aria-label="'+n+'"'+(i?'':' data-first')+'><b data-value="'+k+'">'+round(v*100)+'%</b></label>'}
+  const row=(n,i)=>{const o=all[n],at=max(0,o.list.findIndex(l=>String(l[1])===String(o.now)));return '<button class="opt" data-opt="'+n+'" data-do="next:'+n+'"'+(i?'':' data-first')+'><span>'+o.name+'</span><i data-way="-1">‹</i><b>'+o.list[at][0]+'<small>'+o.list.map((_,j)=>'<u'+(j===at?' class="on"':'')+'></u>').join('')+'</small></b><i data-way="1">›</i></button>'}
+  const rows={drive:['level','line','manual','beam','byHand','view'],screen:['quality','light','slim','miles']}[k]
+  const first=rows?rows[0]:'master';if(!(rows||['master','engine','effects','music']).includes(this.opt))this.opt=first
+  this.hints=k==='controls'?[['[ ]','Next section','LT RT']]:[['↑ ↓','Move','Stick'],['← →','Change','Stick'],['[ ]','Next section','LT RT']]
+  const list=k==='controls'?this.controls():'<div class="opts">'+(rows?rows.map(row).join(''):vol('Overall','master',0)+vol('Engine','engine',1)+vol('Road and effects','effects',2)+row('music',3))+(k==='drive'?'<div class="pick"><button data-do="centre">Reset the camera</button><button data-do="restore">Restore the world</button><button data-do="photo">Save a photo</button></div>':'')+'</div><aside class="says">'+this.says(this.opt)+'</aside>'
+  return '<div class="set"><div class="subbar"><div class="sub" role="tablist" aria-label="Settings">'+keycap('[','LT')+sections.map(([q,n])=>'<button role="tab" data-do="section:'+q+'" aria-selected="'+(q===k)+'">'+n+'</button>').join('')+keycap(']','RT')+'</div></div><div class="setting '+k+'">'+list+'</div></div>'
  }
+ controls(){
+  const pad=this.game.pad(),box=(name,keys)=>'<section><h3>'+name+'</h3><div class="keys">'+keys.map(([a,b,c])=>'<span>'+a+'</span><span>'+b.split(', ').map(k=>'<kbd>'+k+'</kbd>').join(' ')+'</span><span>'+(c?c.split(', ').map(k=>'<kbd>'+label(k)+'</kbd>').join(' '):'')+'</span>').join('')+'</div></section>'
+  return box('Driving',[['Accelerate, brake','W S, ↑ ↓','RT, LT'],['Steer','A D, ← →','Left stick'],['Handbrake','Space','LB'],['Sport mode','Shift','RB'],['Automatic or manual','Q','Y'],['Shift up, down','E, X','A, X'],['Lights','L',''],['Left, right blinker','[, ]','D-pad left, D-pad right'],['Hazard lights','J','Hold D-pad right'],['Horn','H','D-pad down'],['Back to the road','R','Hold D-pad left']])+
+   box('On the road',[['Menu','Esc','Menu'],['Map','M','View'],['Garage','G',''],['Settings','T',''],['Quick controls','O','D-pad up'],['Select, start a race','Enter','A'],['Look around','Drag','Right stick'],['Centre the camera','C','R3'],['Small display','U',''],['Music','N','L3'],['Photo, frame rate','P, F','']])+
+   box('In the menus',[['Move, change','↑ ↓ ← →','Stick'],['Select','Enter','A'],['Back','Esc','B'],['Next page','Q, E','LB, RB'],['Next section','[, ]','LT, RT'],['Undo paint','Z','X']])+'<p>'+(pad?'Controller connected.':'Connect an Xbox or PlayStation controller and press any button to use it.')+'</p>'
+ }
+ // The graphics change only once the choice has settled, so stepping past one does not rebuild the picture.
+ change(k,way){
+  const g=this.game,o=this.options()[k],at=o.list.findIndex(l=>String(l[1])===String(o.now)),v=o.list[(at+way+o.list.length)%o.list.length][1]
+  if(k==='quality'){this.wanted=v;clearTimeout(this.soon);this.soon=setTimeout(()=>this.settle(),650)}else g.set(k,v)
+  g.sound.move();this.render(true)
+ }
+ settle(){clearTimeout(this.soon);const v=this.wanted;this.wanted=null;if(v!=null&&v!==this.game.quality())this.game.set('quality',v)}
  result(){
-  const r=this.last,e=r.event;this.hints=[['Enter','Continue','A']]
+  const r=this.last,e=r.event;this.hints=[['↑ ↓ ← →','Move','Stick'],['Enter','Select','A']]
   return '<div class="result"><div><p>'+e.name+'</p><div class="place">'+nth(r.place)+'</div><div class="pay"><div><b>'+clock(r.time)+'</b><p>'+(r.faster?(r.first?'First finish':'Your best time'):'Your time')+'</p></div><div><b>+'+credits(r.pay)+'</b><p>'+levels[r.level][0]+' rivals</p></div><div><b>+'+r.xp+' XP</b><p>Level '+this.game.career.level+'</p></div></div><div class="pick"><button class="act main" data-do="drive" data-first>Continue</button><button class="act" data-do="start:'+e.id+'">Race again</button><button class="act" data-do="tab:races">All races</button></div></div><table class="table"><tbody>'+r.rows.map((q,i)=>'<tr class="'+(q.you?'you':'')+'" style="--c:'+hex(q.colour??0xff5427)+'"><td>'+(i+1)+'</td><td>'+q.name+'</td><td>'+(q.you?cars[this.game.car].name:cars[q.car].name)+'</td><td>'+clock(q.time)+'</td></tr>').join('')+'</tbody></table></div>'
  }
  // ---- actions ----
  // keyed: chosen with the keyboard or gamepad instead of the mouse.
- act(f,a,keyed){
-  const g=this.game,s=g.sound;this.hints=null;this.peeked=null
-  if(f==='tab'){this.part=null;this.past=[];if(a==='map')this.mark=null;s.move();return this.show(a)}
-  if(f==='kind'){this.kind=a;s.move();this.render(true);return}
-  if(f==='race'){this.race=a;s.move();this.render(true);return}
-  if(f==='stunt'){this.stunt=a;s.move();this.render(true);return}
-  if(f==='event'){s.accept();this.kind=races.find(r=>r.id===a).kind;this.race=a;this.tab='';return this.show('races')}
+ act(f,a,keyed,way=1){
+  const g=this.game,s=g.sound;this.peeked=null
+  if(f==='back')return this.back()
+  if(f==='next')return this.change(a,way)
+  if(f==='section'){this.section=a;s.move();this.render(true);if(keyed)this.focus('[data-do="section:'+a+'"]');return}
+  // A race is only left on the second press.
+  if(f==='quit'&&this.sure!==f){this.sure=f;s.back();this.render(true);return}
+  if(f==='tab'){this.part=null;this.past=[];if(a==='map')this.mark=null;s.move();if(a===this.tab)return;return this.show(a)}
+  if(f==='kind'){this.kind=a;s.move();this.render(true);this.el.querySelector('.cards').scrollTop=0;return}
+  if(f==='race'){this.race=a;s.move();this.render(true);if(keyed)this.focus('.info .main');return}
+  if(f==='stunt'){this.stunt=a;s.move();this.render(true);if(keyed)this.focus('.info .main');return}
+  if(f==='event'){s.accept();this.kind=races.find(r=>r.id===a).kind;this.race=a;return this.show('races')}
   if(f==='level'){g.set('level',+a);s.move();this.render(true);return}
   if(f==='bay'){if(this.bay==='paint')g.portray();this.bay=a;this.part=null;this.past=[];s.move();this.aim();this.render(true);if(keyed)this.focus('[data-do="bay:'+a+'"]');return}
   if(f==='group'){this.group[this.bay]=a;s.move();this.aim();this.render(true);return}
@@ -251,6 +350,7 @@ export class Menu{
   document.body.classList.add('keys')
   const now=document.activeElement,all=[...this.el.querySelectorAll('.page [data-do]:not(:disabled)')].filter(o=>o.getClientRects().length)
   if(!this.el.contains(now)||now===this.el||!all.includes(now)){if(now?.id==='atlas'&&this.atlas){this.atlas.pan(dir==='left'?-1:dir==='right'?1:0,dir==='up'?-1:dir==='down'?1:0);return}return this.focus()}
+  if(now.matches('.opt')&&(dir==='left'||dir==='right'))return this.change(now.dataset.opt,dir==='left'?-1:1)
   if(now.type==='range'&&(dir==='left'||dir==='right')){now.value=+now.value+(dir==='left'?-1:1)*+now.step;now.dispatchEvent(new Event('input',{bubbles:true}));return}
   const a=now.getBoundingClientRect(),ax=(a.left+a.right)/2,ay=(a.top+a.bottom)/2;let best=null,score=Infinity
   for(const o of all){
@@ -260,16 +360,22 @@ export class Menu{
    const side=dir==='left'||dir==='right'?max(0,b.top-a.bottom,a.top-b.bottom)*3+abs((b.top+b.bottom)/2-ay)*.3:max(0,b.left-a.right,a.left-b.right)*3+abs((b.left+b.right)/2-ax)*.3
    const d=max(0,over)+side;if(d<score){score=d;best=o}
   }
-  if(best){best.focus({preventScroll:true});best.scrollIntoView({block:'nearest'});this.game.sound.move()}
+  if(best){best.focus({preventScroll:true});this.focused(best);best.scrollIntoView(best.matches('.car')?{block:'nearest',inline:'center',behavior:'smooth'}:{block:'nearest'});this.game.sound.move()}
  }
  turn(n){if(this.tab==='result')return;const {tabs}=this,i=tabs.findIndex(t=>t[0]===this.tab);this.act('tab',tabs[(i+n+tabs.length)%tabs.length][0])}
  // The rooms of the garage, and the pages of the festival.
- side(n){if(this.tab!=='garage')return;const i=bays.findIndex(b=>b[0]===this.bay);this.act('bay',bays[(i+n+bays.length)%bays.length][0]);this.focus()}
+ side(n){
+  const go=(list,now,f,then)=>{const i=list.indexOf(now);this.act(f,list[(i+n+list.length)%list.length]);this.focus(then)}
+  if(this.tab==='settings')return go(sections.map(q=>q[0]),this.section,'section')
+  if(this.tab==='races')return go([...Object.keys(kinds),...Object.keys(types),'trial'],this.kind,'kind','.cards button')
+  if(this.tab!=='garage')return
+  const i=bays.findIndex(b=>b[0]===this.bay);this.act('bay',bays[(i+n+bays.length)%bays.length][0]);this.focus()}
  undo(){if(this.tab==='garage'&&this.bay==='paint')this.act('undo')}
  back(){
   if(this.tab==='garage'&&this.part)return this.act('part','')
   if(this.tab==='map'&&this.unpick())return this.game.sound.back()
-  this.game.sound.back();if(this.tab==='result'||!this.first)return this.game.drive()
-  if(this.tab!=='home')this.show('home')
+  this.game.sound.back();const at=this.tab
+  if(at!=='home'&&at!=='result'&&this.from==='home'){this.show('home');return this.focus('.page [data-do="tab:'+at+'"]')}
+  if(at==='result'||!this.first)return this.game.drive()
  }
 }

@@ -138,3 +138,12 @@ for(let i=0;i<150;i++)m.step({gas:1})
 assert(stake.broken&&fence.broken)
 m.restoreProps()
 assert(!stake.broken&&!fence.broken)
+// Blinkers: the hazards light both sides, a blinker goes off by itself after its bend, and not before it.
+{
+ const left={s:-1,indicator:{visible:false,material:{userData:{}}}},right={s:1,indicator:{visible:false,material:{userData:{}}}},seen=()=>{let l=0,r=0;for(let i=0;i<120;i++){m.step({gas:.3});for(const o of [left,right])o.indicator.visible=(m.signal===2||m.signal===-o.s)&&m.phase<.335;l+=left.indicator.visible;r+=right.indicator.visible}return [l>20&&l<100,r>20&&r<100]}
+ m.reset(0);m.hazard=true;assert.deepEqual(seen(),[true,true]);m.hazard=false;assert.deepEqual(seen(),[false,false])
+ m.reset(0);m.blink=1;m.swung=0;assert.deepEqual(seen(),[true,false]);assert(m.blink===1,'stays on along a straight')
+ for(let i=0;i<900&&m.swung<.7;i++)m.step({gas:.4,turn:1});assert(m.swung>.5&&m.blink===1,'on through the bend, to the left')
+ for(let i=0;i<270;i++)m.step({gas:.3});assert(m.blink===0,'off after the bend')
+ m.reset(0);console.log('blinkers passed')
+}

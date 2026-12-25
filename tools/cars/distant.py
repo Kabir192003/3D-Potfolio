@@ -1,7 +1,7 @@
 # Builds the bodies for a distance (models/mid, models/far) from the finished body in models/. For models whose
 # panels have an inner skin: convert.py cannot thin those far enough from the maker's file.
 #   blender -b --factory-startup --python tools/cars/distant.py -- mclaren
-# The wheels stay as convert.py made them.
+# The wheels stay as convert.py made them, unless their rims or discs are still too heavy.
 import os,sys
 import bpy,numpy as np
 from mathutils import Vector
@@ -22,8 +22,14 @@ def thin(P,T,n):
         a,b=collapse(P,T[part==i],max(want,8))
         if len(b): co.append(a);tr.append(b+at);at+=len(a)
     return np.concatenate(co),np.concatenate(tr)
+# Corners that only nearly meet hold a surface apart, so they are joined more and more freely until it gives way.
 def collapse(P,T,n):
-    _,first,ix=np.unique(np.round(P/1e-4).astype('i8'),axis=0,return_index=True,return_inverse=True);v=P[first];t=ix.ravel()[T];t=t[(t[:,0]!=t[:,1])&(t[:,1]!=t[:,2])&(t[:,0]!=t[:,2])]
+    for gap in (1e-4,1e-3,4e-3,1e-2,2e-2,4e-2,7e-2):
+        out=press(P,T,n,gap)
+        if len(out[1])<=n*1.4+8: break
+    return out
+def press(P,T,n,gap):
+    _,first,ix=np.unique(np.round(P/gap).astype('i8'),axis=0,return_index=True,return_inverse=True);v=P[first];t=ix.ravel()[T];t=t[(t[:,0]!=t[:,1])&(t[:,1]!=t[:,2])&(t[:,0]!=t[:,2])]
     me=bpy.data.meshes.new('x');me.from_pydata(v.tolist(),[],t.tolist());me.validate();o=bpy.data.objects.new('x',me);bpy.context.scene.collection.objects.link(o)
     m=o.modifiers.new('d','DECIMATE');m.ratio=min(1,n/max(len(t),1));m.use_collapse_triangulate=True
     e=o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh();e.calc_loop_triangles()
@@ -40,6 +46,11 @@ def build(car,level):
     # Dark windows hide the cabin, so what cannot be seen from outside goes.
     P,T=points(body['matte']),body['matte']['t'];seen=dict(out);hollow(seen,{},np.zeros(3),[],np,True);key=lambda t:np.round(t.reshape(len(t),9)*1e4).astype('i8')
     kept={tuple(k) for k in key(seen['matte',0][0][0]).tolist()};seen=np.array([tuple(k) in kept for k in key(P[T]).tolist()]);part=pieces(P,T);share=np.bincount(part,seen)/np.bincount(part);body['matte']['t']=T[share[part]>.3]
+    # Rims and discs of loose pieces that convert.py could not thin enough.
+    most=dict(most)
+    for g in list(new):
+        limit={'mid':1500,'far':360}[level]
+        if g['name'] in ('wheel.rim','wheel.disc') and len(g['t'])>limit*1.3: new=[o for o in new if o is not g];body[g['name']]=g;most[g['name']]=limit
     for name,g in body.items():
         P=points(g);T=g['t'];N=directions(g)
         if not len(T): continue

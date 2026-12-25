@@ -84,6 +84,9 @@ To use an Xbox or PlayStation controller, focus the game and press a button. The
 | Map | M | View / Share |
 | Garage | G | |
 | Lighting (DRLs only, normal beam, high beam) | L | |
+| Left, right blinker | [ and ] | D-pad left, right |
+| Hazard lights | J | Hold D-pad right |
+| Settings | T | |
 | Quick controls | O | D-pad up |
 | Minimise the map and speedometer | U | |
 | Horn | H | D-pad down |

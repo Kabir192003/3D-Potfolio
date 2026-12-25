@@ -51,4 +51,10 @@ for(const id of ['Xbox Wireless Controller','DualSense Wireless Controller']){
  const p={id:'Xbox',index:0,mapping:'standard',connected:true,axes:[1,0,0,0],buttons:Array.from({length:17},()=>({value:0}))},pad=new Pad();pad.glide=true;pad.read([p],0)
  assert.deepEqual(pad.read([p],500).events,[]);assert.equal(pad.read([p],500).x,1);p.buttons[15].value=1;assert.deepEqual(pad.read([p],900).events,['right']);assert.equal(label('LT RT'),'LT RT')
 }
+// On the road the cross sets the blinkers: one event a press, and held to the right it is the hazards.
+{
+ const p={id:'Xbox',index:0,mapping:'standard',connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({value:0}))},pad=new Pad();pad.glide=pad.road=true;pad.read([p],0)
+ const hold=(k,t0,list=[])=>{p.buttons[k].value=1;for(let t=t0;t<t0+1500;t+=50)list.push(...pad.read([p],t).events);p.buttons[k].value=0;pad.read([p],t0+1600);return list}
+ assert.deepEqual(hold(15,1000),['right','hazard']);assert.deepEqual(hold(14,4000),['left','reset']);pad.road=false;assert(!hold(15,8000).includes('hazard'))
+}
 console.log('raw PlayStation layout, unknown controllers and the map passed')
