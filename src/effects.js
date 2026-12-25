@@ -5,6 +5,7 @@ import {Haze,dusty} from './haze.js'
 import * as T from 'three'
 import {metroShore} from './metromap.js'
 import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,clamp,smooth,tide,WATER,visibleHeight,groundBelow,onBridge} from './land.js'
+import {studio} from './materials.js'
 import {scene,mesh,group,lights,windows,beacons,glow,basic,cream} from './art.js'
 import {air,skyState} from './sky.js'
 import {setFocus} from './nature.js'
@@ -25,6 +26,17 @@ T.ShaderChunk.lights_fragment_begin=T.ShaderChunk.lights_fragment_begin.replace(
   if(receiveShadow)directLight.color*=wideShade();
   #endif
   $2`)
+// Every pixel used to work through every lamp there is. A lamp that is off, out of reach or behind the surface adds
+// nothing, so its shadow, its pattern and its shine are left out. The picture stays the same to the last bit.
+T.ShaderChunk.lights_fragment_begin=T.ShaderChunk.lights_fragment_begin
+ .replace('if(receiveShadow)directLight.color*=wideShade();','if(directLight.visible&&receiveShadow)directLight.color*=wideShade();')
+ .replace('getDirectionalLightInfo( directionalLight, directLight );',m=>m+`
+  directLight.visible=max(directLight.color.r,max(directLight.color.g,directLight.color.b))>0.;
+  #if defined( LAMBERT ) && !defined( THIN_LEAF ) || defined( STANDARD ) && !defined( USE_CLEARCOAT ) && !defined( USE_SHEEN )
+  if(dot(geometryNormal,directLight.direction)<=0.){directLight.visible=false;directLight.color=vec3(0.);}
+  #endif`)
+ .replace(/spotColor = texture2D\( spotLightMap\[ SPOT_LIGHT_MAP_INDEX \], spotLightCoord\.xy \);/,'spotColor = directLight.visible ? texture2D( spotLightMap[ SPOT_LIGHT_MAP_INDEX ], spotLightCoord.xy ) : vec4( 0. );')
+ .replace(/RE_Direct\( directLight,/g,'if(max(directLight.color.r,max(directLight.color.g,directLight.color.b))>0.)RE_Direct( directLight,')
 const color=c=>new T.Color(c)
 // A projected dipped beam in the headlight projector's coordinate system.
 function beamPattern(){
@@ -86,10 +98,11 @@ export class Daylight {
  }
  this.drop=h[1]
  }
- // Studio light for the home screen, borrowed from the lighthouse.
- flatter(car,eye){
+ // Studio light for the home screen: soft panels in the paint, and one gentle lamp borrowed from the lighthouse.
+ flatter(car,eye,across){
  const b=this.beacon,away=V(eye.x-car.x,0,eye.z-car.z).normalize()
- b.position.set(car.x+away.x*5.2-away.z*4.4,car.y+4.6,car.z+away.z*5.2+away.x*4.4);b.target.position.set(car.x,car.y-.1,car.z);b.distance=17;b.angle=.62;b.intensity=300*(.25+.75*this.moon)
+ b.position.set(car.x+away.x*5.2-away.z*4.4,car.y+4.6,car.z+away.z*5.2+away.x*4.4);b.target.position.set(car.x,car.y-.1,car.z);b.distance=17;b.angle=.62;b.color.set(0xfff6ec);b.intensity=75-22*this.moon
+ studio.value.set(across.x,across.z,.9+2.8*Math.max(this.moon,this.dusk*.6))
  for(const {head} of this.projectors)head.intensity*=.55
  }
  // Lamps turned low indoors.
@@ -147,7 +160,7 @@ export class Daylight {
  const lighting=color(0x274756).lerp(color(0xffbd66),on).multiplyScalar(1+on*.82)
  for(let pane of windows)pane.material.color.copy(lighting)
  const tower=beacons.reduce((a,b)=>a.distanceToSquared(follow)<=b.distanceToSquared(follow)?a:b)
- this.beacon.angle=.248
+ this.beacon.angle=.248;this.beacon.color.set(0xffe8a9)
  const tall=tower!==beacons[0],radius=tall?41:18
  this.beacon.position.copy(tower)
  this.beacon.distance=tall?63:40

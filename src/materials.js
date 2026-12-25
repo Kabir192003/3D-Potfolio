@@ -178,7 +178,10 @@ export const probe={value:null},hasProbe={value:false}
 export const mirrorSpace={probeAt:{value:V(0,1.24,0)},floorY:{value:0},room:{value:new T.Vector4()},
  // Where each side of the surroundings was seen from: they are renewed in turn, while the car drives on. sharp: how many times finer than 256 they are, as a power of two.
  seenFrom:{value:Array.from({length:6},()=>V(0,1.24,0))},sharp:{value:0}}
-const reflections=`uniform samplerCube probe;uniform bool hasProbe;uniform vec3 probeAt;uniform float floorY;uniform vec4 room;uniform vec3 seenFrom[6];uniform float sharp;
+// Soft light panels along both sides of the player's car on the home screen: x, z across the car, and their strength.
+// Only its reflections show them, so that at night too the paint looks as it was chosen.
+export const studio={value:new T.Vector3(0,1,0)}
+const reflections=`uniform vec3 studio;uniform samplerCube probe;uniform bool hasProbe;uniform vec3 probeAt;uniform float floorY;uniform vec4 room;uniform vec3 seenFrom[6];uniform float sharp;
  // Clear lacquer lets the paint through face-on and is a mirror at a shallow angle.
  float lacquerAt(float slant){
   // In full daylight everything around is bright: the paint itself has to win from it.
@@ -208,7 +211,13 @@ const reflections=`uniform samplerCube probe;uniform bool hasProbe;uniform vec3 
   shade=mix(.16,1.,smoothstep(.0,1.7,run*length(R.xz)));
   // Where the surface bends quickly, one pixel shows a wide part of the surroundings.
   float spread=log2(1.+90.*max(length(dFdx(R)),length(dFdy(R))));
-  return textureLod(probe,ray,max(blur>0.?blur+sharp:0.,spread+sharp-.6)).rgb*shade;
+  vec3 c=textureLod(probe,ray,max(blur>0.?blur+sharp:0.,spread+sharp-.6)).rgb*shade;
+  if(studio.z>0.){
+   float e=.05+.075*blur,side=abs(dot(normalize(R.xz+vec2(1e-4)),studio.xy));
+   c+=vec3(.93,.97,1.)*studio.z*smoothstep(.14-e,.14+e,R.y)*(1.-smoothstep(.60-e,.60+e,R.y))*smoothstep(.30-e,.62+e,side);
+   c+=vec3(1.,.97,.93)*studio.z*.2*smoothstep(.86-e,.93+e,R.y);
+  }
+  return c;
  }
 `
 // How much of the metal shows, by how light the paint is: all of it up to silver, almost none in white.
@@ -227,7 +236,7 @@ export function vehicleFinish(color,kind){
  mat.userData.look=look
  mat.customProgramCacheKey=()=>kind
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,air,{probe,hasProbe},mirrorSpace,look);if(kind==='taillens')steady(s)
+  Object.assign(s.uniforms,air,{probe,hasProbe,studio},mirrorSpace,look);if(kind==='taillens')steady(s)
   // Very small triangles would otherwise take their direction from beside themselves and sparkle.
   s.vertexShader=(paint?'varying vec3 paintAt;\n':'')+s.vertexShader.replace('#include <normal_pars_vertex>','centroid varying vec3 vNormal;').replace('#include <begin_vertex>','#include <begin_vertex>'+(paint?'\npaintAt=position;':''))
   s.fragmentShader=skyGLSL+reflections+(look?'varying vec3 paintAt;uniform float gloss,mirror,flipping,haze,spread;uniform vec3 flip;':'')+'\n'+s.fragmentShader.replace('#include <normal_pars_fragment>','centroid varying vec3 vNormal;').replace('#include <opaque_fragment>',`

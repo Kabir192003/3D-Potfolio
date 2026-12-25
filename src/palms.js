@@ -98,7 +98,7 @@ function material(stem){
     sideways=mat3(instanceMatrix)*sideways;
    #endif
    vAcross=normalMatrix*sideways;`)
-  s.fragmentShader='precision highp sampler2DArray;uniform sampler2DArray palmMap,palmSlope;uniform vec3 solar;uniform float moonlight;varying vec3 palmUV,palmTint,vAcross;float palmThin,palmGloss;\n'+s.fragmentShader
+  s.fragmentShader='#define THIN_LEAF\nprecision highp sampler2DArray;uniform sampler2DArray palmMap,palmSlope;uniform vec3 solar;uniform float moonlight;varying vec3 palmUV,palmTint,vAcross;float palmThin,palmGloss;\n'+s.fragmentShader
    .replace('#include <lights_lambert_pars_fragment>',T.ShaderChunk.lights_lambert_pars_fragment.replace('#define RE_Direct\t',`
    // Glossy leaves: light on the near side, light that comes through from behind, and a sheen.
    void RE_Direct_Palm(const in IncidentLight l,const in vec3 p,const in vec3 n,const in vec3 v,const in vec3 c,const in LambertMaterial m,inout ReflectedLight r){

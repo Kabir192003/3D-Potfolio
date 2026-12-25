@@ -23,14 +23,21 @@ const bloom=`
  uniform sampler2D source;
  uniform vec2 stepUV;
  uniform bool extract;
- vec3 sampleLight(vec2 uv){
-  vec3 c=texture2D(source,uv).rgb;
+ vec3 sampleLight(vec2 uv){return texture2D(source,uv).rgb;}
+ vec3 bright(ivec2 p){
+  vec3 c=texelFetch(source,min(p,textureSize(source,0)-1),0).rgb;
   float b=max(c.r,max(c.g,c.b));
   // One broken pixel must never spread through the blur.
   if(isnan(c.r+c.g+c.b)||isinf(b))return vec3(0.);
-  return extract?c*smoothstep(.78,1.9,b)*min(1.,6./max(b,.01)):c;
+  return c*smoothstep(.78,1.9,b)*min(1.,6./max(b,.01));
  }
  void main(){
+  // Every pixel of the picture counts once. Skipping some makes the glow of small lamps blink.
+  if(extract){
+   ivec2 p=ivec2(gl_FragCoord.xy)*4;vec3 all=vec3(0.);
+   for(int j=0;j<4;j++)for(int i=0;i<4;i++)all+=bright(p+ivec2(i,j));
+   gl_FragColor=vec4(all/16.,1.);return;
+  }
   vec3 sum=sampleLight(uv0)*.227027;
   for(int i=0;i<2;i++){
    vec2 d=stepUV*(float(i)*2.-1.);
@@ -391,18 +398,22 @@ export class CoastalRenderer {
  }
  // Bloom, then everything on one triangle.
  finish(camera){
-  const {renderer,horizontal,vertical,screen}=this,u=this.blur.uniforms
+  const {renderer,horizontal,vertical,screen}=this;let u=this.blur.uniforms
   screen.material=this.blur
   u.extract.value=true
-  u.stepUV.value.set(1/horizontal.width,0)
   u.source.value=this.frame.texture
-  renderer.setRenderTarget(horizontal)
+  renderer.setRenderTarget(vertical)
   renderer.render(screen,this.ortho)
   u.extract.value=false
+  u.stepUV.value.set(1/horizontal.width,0)
+  u.source.value=vertical.texture
+  renderer.setRenderTarget(horizontal)
+  renderer.render(screen,this.ortho)
   u.stepUV.value.set(0,1/vertical.height)
   u.source.value=horizontal.texture
   renderer.setRenderTarget(vertical)
   renderer.render(screen,this.ortho)
+  u=this.combine.uniforms;if(this.set.out)u.glowTex.value=this.temporal.settle(camera,vertical.texture,this.frame.depthTexture)
   const m=camera.projectionMatrix.elements
   this.combine.uniforms.frustum.value.set(1/m[0],1/m[5])
   screen.material=this.softener
@@ -413,6 +424,6 @@ export class CoastalRenderer {
   screen.material=this.combine
   renderer.setRenderTarget(this.set.out||null)
   renderer.render(screen,this.ortho)
-  if(this.set.out)this.temporal.finish(camera,this.set.out.texture,this.frame.depthTexture,renderer.car)
+  if(this.set.out)this.temporal.finish(camera,this.set.out.texture,this.frame.depthTexture,renderer.car,renderer.movers?.())
  }
 }

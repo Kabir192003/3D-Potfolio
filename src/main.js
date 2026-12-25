@@ -16,6 +16,7 @@ import {buildHorizon} from './horizon.js'
 import {CoastalRenderer} from './render.js'
 import {FrameBudget,sight,streamed} from './detail.js'
 import {Pace,Meter} from './pace.js'
+import {studio} from './materials.js'
 import {Warmer} from './warm.js'
 import {flowerPatches} from './wildflowers.js'
 import {raceMarkers} from './markers.js'
@@ -99,13 +100,16 @@ async function start(){
  if(rich)buildHorizon(renderer,{value:rig.car.position})
  const graphics=rich?new CoastalRenderer(renderer,scene,camera):null
  if(graphics)graphics.turf=meadow
+ renderer.movers=()=>crowd?.movers()
  // Program errors only show with ?shaders: asking for them makes the page wait for every program.
  renderer.debug&&(renderer.debug.checkShaderErrors=options.has('shaders'))
  const warmer=graphics?new Warmer(graphics):null
  const draw=()=>graphics?graphics.draw():renderer.render(scene,camera)
- const budget=new FrameBudget(),pace=new Pace(),MAX=[.8,.73,.67,.6,.54],SMOOTH=[.67,.6,.54,.48,.42]
+ const budget=new FrameBudget(),pace=new Pace(),MAX=[1,.9,.8],SMOOTH=[.67,.6,.54,.48,.42]
  let mode=options.get('quality')
  try{mode??=localStorage.getItem('coastal.graphics.v1')}catch{}
+ // Max shows every pixel of the screen at an even 60, or at 120 where the view is light enough. Drawing fewer pixels
+ // saves little there, since much of the work does not depend on them. Smooth goes for the rate instead.
  // Max: every pixel of the screen, a longer view and the whole world loaded first. The Mac app starts with it.
  if(!mode&&globalThis.driveApp)mode='max'
  // Rapid: the same view and loading, with as many pixels as leave 120 pictures a second.
@@ -125,7 +129,7 @@ async function start(){
   camera.updateProjectionMatrix();renderer.setPixelRatio(quality?min(ultra?2:1.45,devicePixelRatio,Math.sqrt((top?1e9:ultra?7200000:2850000)/(innerWidth*innerHeight)))*scale:.82);renderer.setSize(innerWidth,innerHeight,false)
   renderer.shadowMap.enabled=quality;look()
   // Upscaled from these shares of the screen's width; see temporal.js.
-  if(graphics){const list=top&&graphics.temporal?rapid?SMOOTH:MAX:null;pace.reset();graphics.share=0;graphics.meter=list?meter??=new Meter(renderer.getContext()):null;if(String(list)!==String(graphics.wanted??null))graphics.shares(list)}
+  if(graphics){const list=top&&graphics.temporal?rapid?SMOOTH:MAX:null;pace.last=(list?.length||5)-1;pace.sharp=top&&!rapid;pace.reset();graphics.share=0;graphics.meter=list?meter??=new Meter(renderer.getContext()):null;if(String(list)!==String(graphics.wanted??null))graphics.shares(list)}
   graphics?.resize(quality,ultra?0:budget.tier)
   const full=quality;if(wardrobe.full!==full){wardrobe.full=full;dress()}
   if(menu?.atlas){menu.atlas.size();menu.atlas.draw()}
@@ -692,14 +696,14 @@ async function start(){
    else{const k=blend.t*blend.t*(3-2*blend.t);camera.position.lerpVectors(blend.p,camera.position.clone(),k);camera.quaternion.slerpQuaternions(blend.q,camera.quaternion.clone(),k);camera.position.y=max(camera.position.y,under(camera.position.x,camera.position.z)+.5)}
   }
   if(vista){camera.clearViewOffset();camera.position.set(vista[0],vista[1],vista[2]);camera.fov=vista[6]||48;camera.updateProjectionMatrix();camera.lookAt(vista[3],vista[4],vista[5])}
-  cut(view===1&&!home);{const eye=vista?V(vista[0],0,vista[2]):pos;surroundings(eye);if(eye.z>400)metroLife(eye)}
+  cut(view===1||home,home);{const eye=vista?V(vista[0],0,vista[2]):pos;surroundings(eye);if(eye.z>400)metroLife(eye)}
   let hits=0;const previous=meadow.prev,len=previous?previous.distanceTo(pos):0
   if(len>1.3&&len<10&&motor.ground&&!motor.water)for(let q=1.3;q<len;q+=1.3)hits+=meadow.tick({position:previous.clone().lerp(pos,q/len),quaternion:rig.car.quaternion},true,t)
   hits+=meadow.tick(rig.car,motor.ground&&!motor.water,t);meadow.prev=pos.clone()
   fx.update(motor,delta,t,hits,state,camera)
   // Speed blur, from about 60 km/h, full at 160.
   graphics?.rush.copy(v).multiplyScalar(view===1&&!home&&go&&!vista&&play.options.blur!==false?clamp((speed-15)/30,0,1)*.0075:0)
-  renderer.t=t;light.step(t,follow,braking,pos);if(home)light.flatter(pos,camera.position)
+  renderer.t=t;light.step(t,follow,braking,pos);studio.value.z=0;if(home)light.flatter(pos,camera.position,V(0,0,1).applyQuaternion(rig.car.quaternion).setY(0).normalize())
   for(const fn of animations)fn(t+idle,delta)
   const eye=vista?V(vista[0],0,vista[2]):pos
   lightPlates(air.moonlight.value);crowd?.begin(eye,camera,air.moonlight.value);if(crowd){traffic.draw(crowd,eye,camera,part);parkedCars(crowd,eye)}

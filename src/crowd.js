@@ -119,7 +119,7 @@ export class Crowd{
  }
  get all(){const l=[this.halo,this.pool,this.shade].filter(Boolean);for(const m of this.models.values())if(m)l.push(m.mid,m.far,m.right,m.left);return l}
  begin(eye,camera,night){
-  this.eye=eye;this.night=night;this.plates?.begin();for(const m of this.all)m.count=0
+  [this.moved,this.were]=[this.were||[],this.moved||[]];this.moved.length=0;this.eye=eye;this.night=night;this.plates?.begin();for(const m of this.all)m.count=0
   this.camera=camera;if(camera){camera.updateMatrixWorld();view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);cone.setFromProjectionMatrix(view)}
  }
  write(m,matrix,colour,brake,lit,blink){
@@ -135,6 +135,7 @@ export class Crowd{
   if(this.camera&&d>45&&!cone.intersectsSphere(ball.set(spot.set(x,y+1,z),4)))return
   const lit=state.lit??this.night,{brake=0,blink=0}=state
   up.set(0,1,0).applyQuaternion(q);mx.compose(spot.set(x,y,z).addScaledVector(up,REST),q,one)
+  if(d<240){const mid=m.box.getCenter(new T.Vector3()),half=m.box.getSize(new T.Vector3()).multiplyScalar(.5),low=.03-REST,grow=(m.box.min.y-low)/2;mid.y-=grow;half.y+=grow;half.addScalar(.07);this.moved.push({m,d,now:mx.clone().multiply(turnm.makeTranslation(mid.x,mid.y,mid.z)),half})}
   if(!state.bare){
    if(d>CLOSE*sight.k)this.write(m.far,mx,colour,brake,lit,blink)
    else{
@@ -154,6 +155,11 @@ export class Crowd{
    part.makeRotationY(PI).premultiply(mx).setPosition(lamp.set(m.tail.x-.05,m.tail.y,s*m.tail.z).applyMatrix4(mx));part.scale(spot.set(1,...(m.tail.half||[.05,.12])));this.write(this.halo,part,hue.setRGB(1,.05,.01).multiplyScalar(brake?1.5:.7*lit))
   }
   if(lit>.12&&d<200){part.copy(mx).setPosition(lamp.set(m.head.x+8.2,.05-REST,0).applyMatrix4(mx));part.scale(spot.set(17,1,8));this.write(this.pool,part,hue.setRGB(1,.88,.7).multiplyScalar(.13*lit))}
+ }
+ // Where the nearest cars stand in this picture and stood in the last one, for temporal.js.
+ movers(){
+  const list=this.moved||[];for(const c of list){const a=c.now.elements;let best=9;c.then=null;for(const p of this.were){if(p.m!==c.m)continue;const b=p.now.elements,s=(a[12]-b[12])**2+(a[13]-b[13])**2+(a[14]-b[14])**2;if(s<best){best=s;c.then=p.now}}}
+  return list.filter(c=>c.then).sort((a,b)=>a.d-b.d)
  }
  end(){
   this.plates?.end()

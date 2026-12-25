@@ -14,5 +14,7 @@ function play(p,full,seconds,refresh=8.33){
 {const p=new Pace(),r=play(p,6,10);assert.equal(p.every,1);assert.equal(p.tier,0);assert(r.uneven<.01,'a light view runs on every refresh')}
 {const p=new Pace(),r=play(p,10,30);assert.equal(p.every,1);assert(p.tier>0,'a heavier view gives up pixels first');assert(r.uneven<.05,'and stays even '+r.uneven)}
 {const p=new Pace(),r=play(p,20,40);assert.equal(p.every,2);assert(r.uneven<.03,'a very heavy view runs on every second refresh, evenly: '+r.uneven);const q=play(p,5,60);assert.equal(p.every,1,'and speeds up again');assert.equal(p.tier,0);assert(q.uneven<.03)}
+{const p=new Pace(2,true),r=play(p,12,40);assert.equal(p.every,2);assert.equal(p.tier,0,'Max halves the rate and keeps every pixel');assert(r.uneven<.03,'evenly: '+r.uneven);play(p,5,60);assert.equal(p.every,1,'and takes the full rate where it can');assert.equal(p.tier,0)}
+{const p=new Pace(2,true);play(p,24,40);assert.equal(p.every,2);assert(p.tier>0,'only a view too heavy for that gives up pixels')}
 {const p=new Pace(),r=play(p,14,10,16.67);assert.equal(p.every,1,'a 60 Hz screen is never halved');assert(r.uneven<.05)}
 console.log('pace passed')

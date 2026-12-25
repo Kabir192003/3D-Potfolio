@@ -2,11 +2,12 @@
 // game runs on every refresh of the screen, or on every second one where the view is too heavy for that, and
 // chooses how many pixels to draw so that each picture is ready in time.
 export class Pace{
- constructor(last=4){Object.assign(this,{last,tier:0,every:1,refresh:0,seen:[],late:0,n:0,calm:0,wait:240,tried:0,cost:0})}
+ // sharp: every pixel comes first. The rate is halved before the picture gets any softer.
+ constructor(last=4,sharp=false){Object.assign(this,{last,sharp,tier:0,every:1,refresh:0,seen:[],late:0,n:0,calm:0,wait:240,tried:0,cost:0})}
  reset(){Object.assign(this,{tier:0,every:1,late:0,n:0,calm:0,wait:240,tried:0})}
  // Called at every refresh of the screen, with the ms since the last one. Finds how fast the screen is.
  beat(ms){
-  if(ms>3&&ms<40&&this.seen.push(ms)>=90){const s=this.seen.sort((a,b)=>a-b);const r=s[9];this.refresh=this.refresh?Math.min(this.refresh*1.002,r):r;this.seen=[]}
+  if(ms>3&&ms<40&&this.seen.push(ms)>=90){const s=this.seen.sort((a,b)=>a-b);const r=s[9];if(!this.refresh||r<this.refresh||s[80]-r<1.2)this.refresh=r;this.seen=[]} // slower only when the beat is even: a new screen, not a heavy view
  }
  // True when this refresh is left out, to keep an even beat.
  skip(since){return this.every===2&&this.refresh>0&&since<this.refresh*1.5}
@@ -22,6 +23,7 @@ export class Pace{
    // The last step up was too much: wait longer before trying again.
    if(this.tried>0){this.wait=Math.min(this.wait*2,3600);this.hard=this.cost}
    this.calm=this.tried=0
+   if(this.sharp&&this.every===1&&this.refresh<12){this.every=2;this.tier=0;return true}
    if(this.tier<this.last){this.tier++;return true}
    if(this.every===1&&this.refresh<12){this.every=2;this.tier=1;return true}
    return false
@@ -33,7 +35,8 @@ export class Pace{
   // cost: the graphics card's own estimate, only good enough to rule out hopeless tries.
   const next=(i,goal)=>!this.cost||this.cost*(.5+.5*(shares[i]/shares[this.tier])**2)<goal*1.08
   if(this.tier>0&&next(this.tier-1,this.goal)){this.tier--;this.calm=0;this.tried=1;return true}
-  if(this.tier===0&&this.every===2&&next(this.last,this.refresh)){this.every=1;this.tier=this.last;this.calm=0;this.tried=1;return true}
+  const start=this.sharp?0:this.last
+  if(this.tier===0&&this.every===2&&next(start,this.refresh)){this.every=1;this.tier=start;this.calm=0;this.tried=1;return true}
   return false
  }
 }

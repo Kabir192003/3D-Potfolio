@@ -92,7 +92,7 @@ export function clearView(scene,camera,truck){
       float u=dot(rearPoint-rearFocus,delta)/max(dot(delta,delta),.001);
       if(u>.093&&u<1.1){
        float edge=distance(rearPoint,rearFocus+delta*u);
-       float fade=smoothstep(.78,1.,u)+1.-smoothstep(1.35,2.3,edge);
+       float fade=smoothstep(.78,1.,u)+1.-(rearActive>1.5?smoothstep(2.6,3.4,edge):smoothstep(1.35,2.3,edge));
        float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
        if(fade>noise)discard;
       }
@@ -104,7 +104,7 @@ export function clearView(scene,camera,truck){
  }
  scene.traverse(patch)
  scene.addEventListener('childadded',e=>e.child.traverse(patch))
- const cut=on=>{active.value=on?1:0;eye.value.copy(camera.position);focus.value.copy(truck.position);focus.value.y+=.3}
+ const cut=(on,wide)=>{active.value=on?wide?2:1:0;eye.value.copy(camera.position);focus.value.copy(truck.position);focus.value.y+=.3}
  // Groups that join the scene later can be patched ahead, so that they are not compiled a second time on the road.
  cut.prepare=o=>o.traverse(patch)
  return cut
