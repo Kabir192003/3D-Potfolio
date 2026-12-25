@@ -173,7 +173,7 @@ function build(id,{parts,plates,turned,slim},rig,caster){
   paint,roof:soiled(vehicleFinish(look.roof??c.paint??0xe43415,'paint'),{uniforms},'paint'),gloss:vehicleFinish(0x0b0c0e,'paint'),
   chrome:steel(look.chrome??0xa6aaad,.15),satin:steel(look.satin??0x3c3f43,.42),glass:vehicleFinish(look.glass??0x0c1418,'tint'),lens:Object.assign(vehicleFinish(look.smoke?0x040506:0x1a1e21,'lens'),look.smoke?{opacity:.3}:{}),
   matte:soiled(new T.MeshStandardMaterial({vertexColors:true,roughness:.78}),{uniforms},'matte'),grille:honeycomb(look.mesh??.032),carbon:parts.carbon&&carbon(),
-  taillens:look.smoke?Object.assign(vehicleFinish(0x2c0203,'taillens'),{opacity:.6}):look.cover?Object.assign(vehicleFinish(0x7a0407,'taillens'),{opacity:look.cover}):vehicleFinish(0x8c0508,'taillens'),lamp:drivingLights,red:rearLights,amber:new T.MeshStandardMaterial(look.smoke?{color:0x1d120a,roughness:.18}:{color:0xd8650c,roughness:.25,emissive:0x3a1400})
+  taillens:look.smoke?Object.assign(vehicleFinish(0x2c0203,'taillens'),{opacity:.6}):look.cover?Object.assign(vehicleFinish(look.haze??0x7a0407,'taillens'),{opacity:look.cover}):vehicleFinish(0x8c0508,'taillens'),lamp:drivingLights,red:rearLights,amber:new T.MeshStandardMaterial(look.smoke?{color:0x1d120a,roughness:.18}:{color:0xd8650c,roughness:.25,emissive:0x3a1400})
  }
  for(const m of Object.values(finishes))if(m)m.side=T.DoubleSide
  const lights=[],beam=[],signals=[],reverse=[],put=(g,geo,mat)=>{

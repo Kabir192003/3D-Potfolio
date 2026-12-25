@@ -35,15 +35,17 @@ table={
  'obj:gls_bumper_F_b.001':'plate','obj:gls_bumper_F_b.002':dark,'gls_kaki.104':'chrome',
  'obj:gls_headlightglass':'lens','obj:gls_bumper_F_b_gls_glass':'lens','obj:gls_taillightglass_L_gls_glass':'taillens','obj:gls_dash_gls_glass':screen,
  **{'obj:'+n+'_gls_kaki':'gloss' for n in ('gls_bumper_R_a','gls_taillight_R','gls_taillight_L','gls_tailgatelight_R','gls_tailgatelight_L','gls_hood_1')},
+ # The frames and posts between the windows are gloss black too; the rails on the roof are satin.
+ **{'obj:gls_door_'+k+'_gls_kaki':'gloss' for k in ('FL','FR','RL','RR')},'obj:gls_int_brown_gls_kaki':'gloss','gls_kaki.001':dark,'obj:gls_body_gls_kaki':[(lambda x,y,z:y>1.63,'chrome'),(lambda x,y,z:True,'gloss')],
  # The strip across the boot matches the grille.
  'obj:gls_tailgate_gls_kaki':'chrome',
- # Dark inside the headlamps: only the elements and the light strips shine.
- **{'obj:gls_headlight_'+k+'_gls_black_chrome':'gloss' for k in 'LR'},
+ # Dark inside the headlamps: only the elements and the light strips shine. The tail lamps are dark metal under a tint.
+ **{'obj:gls_headlight_'+k+'_gls_black_chrome':'gloss' for k in 'LR'},**{'obj:gls_'+n+'_'+k+'_gls_black_chrome':'satin' for n in ('taillight','tailgatelight') for k in 'LR'},
  'obj:gls_headlight_L_gls_kaki':'satin','obj:gls_headlight_R_gls_kaki':'satin',
  **{'obj:'+n+'_gls_black_chrome':dark for n in ('gls_seat_FL','gls_seat_FR','gls_seats_R','gls_screen_L','gls_screen_R')},
  'gls_paint.021':'paint','gls_black_chrome.036':'chrome','gls_kaki.025':dark,'wheel_42b.038':[(lambda x,y,z:abs(z)>.72,'gloss'),(lambda x,y,z:True,trim)],
  'black_chrome.066':'chrome','gls_shild.002':'chrome','mirror.159':'chrome','gls_grille.004':'gloss','gls_glass_1.043':'glass','gls_carbonn.005':'glass',
- 'etk800_glass.002':'taillens','gls_run.001':'red','gls_stop.001':'red','RearDoor.002':'red','gls_rear.001':'chrome','gls_paint_two.162':'red','gls_sigr.011':'amber','gls_sigl.011':'amber','lsiggls.001':'lamp','gls_fara.003':'lamp','gls_svet.003':'lamp',
+ 'etk800_glass.002':'taillens','obj:gls_bumper_R_a_etk800_glass':('matte',(.30,.008,.010)),'gls_run.001':'red','gls_stop.001':'red','RearDoor.002':'red','gls_rear.001':'chrome','gls_paint_two.162':'red','gls_sigr.011':'amber','gls_sigl.011':'amber','lsiggls.001':'lamp','gls_fara.003':'lamp','gls_svet.003':'lamp',
  'gls_interior.025':soft,'gls_interior1.005':trim,'gls_torpedka1.118':trim,'gls_din.098':dark,'gls_leather_black.031':soft,'gls_leather_niz.072':under,'gls_leather_brown.092':soft,'gls_wood_black1.001':wood,'gls_wood_black.001':wood,
  'gls_ras.097':alloy,'gls_ras_on.004':trim,'gls_rgblentaa.024':('matte',(.03,.10,.15)),'gls_seatbelt.078':dark,'gls_dvd.001':screen,'gls_gauges_screen.056':screen,'gls_gps_screen.056':screen,'vehicle_paint1.035':trim,'vehicle_paint1.037':trim,'vehicle_detail2.087':trim,
  'Scene_-_Root.001':'wheel.tyre','amdb11_caliper.001':'wheel.caliper','amdb11_brake.001':'wheel.disc','amdb11_misc_chrome.001':'wheel.dark','amdb11_misc.001':'wheel.dark',

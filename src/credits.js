@@ -15,7 +15,7 @@ const models={
  csl:['BMW M4csl','b53782a00cc240a191d5d7d005af1423','Mpgs.studio3DModels (mpgs.studio)'],
  rs7:['Audi Rs7 Keyvany (Free)','69ae23d5cc5048518fb058ff9a4ea543','Ermakov','by-nc'],
  gt3rs:['Porsche 911 GT3 RS Weissach','549c25c48c474274be5373f1f2fe20a8','VTDAT23'],
- sp3:['Ferrari Daytona SP3','0e2db7979f52452f8705e3ae2068e99d','VeCarz - www.vecarz.com']
+ sp3:['Ferrari Daytona SP3','0e2db7979f52452f8705e3ae2068e99d','VeCarz - www.vecarz.com (vecarz)']
 }
 const link=(url,text)=>'<a href="'+url+'" target="_blank" rel="noopener">'+text+'</a>'
 export const credits=Object.fromEntries(Object.entries(models).map(([id,[title,uid,by,terms='by']])=>[id,title+' by '+link('https://sketchfab.com/3d-models/'+uid,by)+', '+link('https://creativecommons.org/licenses/'+terms+'/4.0/','CC '+terms.toUpperCase()+' 4.0')+', repainted and simplified']))
