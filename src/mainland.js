@@ -195,6 +195,7 @@ for(const [i,line] of roads.entries()){
 }
 for(const [name,u,v,yaw,side,about] of [
  [metro.name,0,-30,1,13,'The scramble crossing in the heart of the city. Towers and neon all around, the expressway two blocks west and east.'],
+ ['Akari Lane',-42.95,-74,-1,3.9,'A narrow brick lane full of lanterns and light boxes, three blocks long. It crosses Harbour Avenue beside the scramble and ends at the monorail station.'],
  ['Old Hoshimi',-492,490,1,8.2,'Tiled roofs, narrow lanes and power lines. The five-storey pagoda stands one block north-east.'],
  ['Hoshimi Stadium',0,420,1,13,'Take the tunnel on the north or south side and drive out onto the pitch. The city park is across the avenue.'],
  ['Hoshimi Harbour',492,418,-1,8.2,'Container stacks, trucks and a ship under the cranes. The gate is straight ahead.'],

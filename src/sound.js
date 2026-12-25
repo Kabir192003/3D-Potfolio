@@ -18,7 +18,7 @@ export class Sound{
    const noise=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1
    const hiss=(type,hz,q)=>{const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=noise;s.loop=true;f.type=type;f.frequency.value=hz;f.Q.value=q;g.gain.value=0;s.connect(f);f.connect(g);g.connect(out);s.start(0,Math.random());return {f,g}}
    const engine=(id)=>{const n=new AudioWorkletNode(c,'engine',{numberOfInputs:0,outputChannelCount:[2]}),g=c.createGain(),pan=c.createStereoPanner(),f=c.createBiquadFilter();g.gain.value=0;f.type='lowpass';f.frequency.value=18000;n.connect(f);f.connect(g);g.connect(pan);pan.connect(out);n.port.postMessage({spec:voices[id]||voices.highland});return {n,g,pan,f,id}}
-   this.own=engine('highland');this.pack=['everest','hilux','g63'].map(engine);this.squeal=hiss('bandpass',1150,5.5);this.squeal2=hiss('bandpass',1720,8);this.gravel=hiss('bandpass',620,.7);this.wind=hiss('lowpass',420,.4);this.road=hiss('lowpass',160,.6)
+   this.own=engine('highland');this.pack=['everest','hilux','g63'].map(engine);this.squeal=hiss('bandpass',1150,5.5);this.squeal2=hiss('bandpass',1720,8);this.train=hiss('bandpass',330,.9);this.gravel=hiss('bandpass',620,.7);this.wind=hiss('lowpass',420,.4);this.road=hiss('lowpass',160,.6)
    this.out=out;this.c=c;this.car(this.id)
   }catch(e){console.warn('No sound',e);this.tries=(this.tries||0)+1;c?.close().catch(()=>{});if(this.tries<3)this.starting=false}
  }
@@ -51,6 +51,8 @@ export class Sound{
   const loose=!['asphalt','rocks','logs'].includes(m.surface),slide=m.ground?clamp((m.skid-.85)/1.1,0,1)*clamp((v+abs(m.slip)-2)/6,0,1):0
   to(this.squeal.g.gain,loose||m.water?0:slide*.17*L.effects,.05);to(this.squeal2.g.gain,loose||m.water?0:slide*slide*.09*L.effects,.05);to(this.squeal.f.frequency,1020+260*slide+v*3,.08)
   to(this.gravel.g.gain,m.ground&&(loose||m.water)?clamp(v/22,0,1)*(.13+.2*slide)*L.effects:0,.07)
+  // A monorail overhead: rubber tyres on concrete, brighter the faster it runs.
+  if(this.trains){const t=this.trains.at(m.body.translation().x,m.body.translation().z);to(this.train.g.gain,t.d<90?(1-t.d/90)**2*(.10+min(1,t.v/16)*.9)*.16*L.effects:0,.25);to(this.train.f.frequency,220+t.v*24,.25)}
   to(this.wind.g.gain,clamp(v/75,0,1)**1.7*.5*L.effects,.15);to(this.wind.f.frequency,260+v*11,.2);to(this.road.g.gain,m.ground?clamp(v/40,0,1)*.32*L.effects:0,.1)
   this.pack.forEach((e,i)=>{
    const r=pack[i];if(!r||r.d>=70){to(e.g.gain,0,.12);e.key=null;return}

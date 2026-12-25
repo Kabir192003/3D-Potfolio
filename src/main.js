@@ -34,6 +34,7 @@ import {bounds,places} from './land.js'
 import {landEdge,landNames,placeInfo} from './open.js'
 import {inPlay} from './surfaces.js'
 import {metroShore} from './metromap.js'
+import {passing} from './monorail.js'
 import {route as planRoute} from './nav.js'
 import {stops,V,clamp,sin,cos,PI,TAU,height,min,max,abs,hypot} from './land.js'
 import {buildWorld,gates,links} from './world.js'
@@ -744,7 +745,8 @@ async function start(){
  else if(options.get('menu')){menu.first=options.get('menu')==='home';if(menu.first)light.mode=cycle||'dusk';open(options.get('menu'),{bay:options.get('bay')||'cars'})}
  else if(!at&&!vista&&!target){light.mode=cycle||'dusk';open('home')}
  else menu.first=false
- if(options.has('debug'))window.game={sight,warmer,crowd,play,motor,menu,game,hud,camera,light,rear,traffic,keys,renderer,graphics,scene,rig,room:()=>room,state:()=>({speed:motor.speed*3.6})}
+ sound.trains=passing
+ if(options.has('debug'))window.game={vista,sight,warmer,crowd,play,motor,menu,game,hud,camera,light,rear,traffic,keys,renderer,graphics,scene,rig,room:()=>room,state:()=>({speed:motor.speed*3.6})}
  if(warmer){
   // Everything the drive can show is prepared now, behind the loading screen.
   const at=motor.body.translation(),groups=comings();await crowd.load();draw();for(const g of groups){cut.prepare(g);g.updateMatrixWorld()}

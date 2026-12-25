@@ -93,6 +93,12 @@ export const arches=[[-272,1006,-ARCHU,70],[724,990,ARCHU,75]].map(([x0,z0,u,R])
  deck.push([x,1243],[x,metro.z+metro.north])
  return {spur:[at(0),at(SPUR/2),at(SPUR+2)],deck}
 })
+// Akari Lane: a narrow shopping street through three blocks, from the north to the monorail station. Its middle
+// swings a little in every block. half: the way that stays clear, wall: where the houses begin.
+export const lane={name:'Akari Lane',x:metro.x-42.95,z0:metro.z-83.4,length:256,half:3.1,wall:4.2,width:20,blocks:[[6,1],[6,2],[6,3]]}
+const swings=[1.7,-2.1,1.9]
+export const laneMiddle=z=>{const j=Math.floor((z-metro.z+89)/89);if(j<0||j>2)return lane.x;const [a,b]=[[-78.9,-14],[14,78.9],[99.1,167.9]][j],t=min(1,max(0,(z-metro.z-a)/(b-a)));return lane.x+swings[j]*sin(PI*t)**2}
+export const laneAt=(x,z,pad=0)=>z>lane.z0&&z<lane.z0+lane.length&&abs(x-laneMiddle(z))<lane.half+pad
 // Filled in once the roads exist: every elevated line with its half width.
 export const decks=[]
 const cells=new Map(),key=(x,z)=>Math.floor(x/12)*1000+Math.floor(z/12)

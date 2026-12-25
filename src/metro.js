@@ -11,6 +11,9 @@ import {buildHighway} from './highway.js'
 import {buildRaceway} from './raceway.js'
 import {avenues,ACCESS} from './circuitmap.js'
 import {quarter,moving,parked} from './districts.js'
+import {steam} from './steam.js'
+import {alley,inAlley,lightLane,vents} from './alley.js'
+import {populate} from './people.js'
 import {planMonorail,monorail,portals} from './monorail.js'
 export {metroStats,vehicles,vehicleMesh}
 
@@ -94,15 +97,17 @@ export function buildMetro(plant,reserve){
   reserve(cx,cz,hypot(w,d)/2+WALK)
   const a={x0,x1,z0,z1,cx,cz,w,d}
   if(cu&&cv){if(cu>0)a.x1-=4.8;else a.x0+=4.8;if(cv>0)a.z1-=4.8;else a.z0+=4.8}
-  if(!quarter(kind,q,lot,a,plant))downtown(kind,q,lot,a,plant)
+  if(inAlley(lot))alley(q,lot,a,plant);else if(!quarter(kind,q,lot,a,plant))downtown(kind,q,lot,a,plant)
   street(q,lot,x0,x1,z0,z1,plant)
   finish(q)
  }
+ lightLane()
  expressway()
  monorail()
  promenade(floorKit,plant)
  buildRaceway(plant,reserve)
  for(const q of groups)if(!q.group)finish(q,q!==floorKit)
+ const y=Y+KERB+.05,life={N:7,M:5,T:5,O:4,A:7,H:4,K:2,F:2,L:4,P:2,R:1,Q:2,S:4,G:2,B:3,U:2,Y:3};for(const [u,v] of [[-16.5,-11.6],[16.8,11.7],[-60,11.9],[70,-11.8]])vents.push([metro.x+u,y,metro.z+v,1.25,.85,.8,.9]);steam(vents);metroStats.people=populate(lot=>inAlley(lot)?8:life[plan[lot.j][lot.i]]||0)
 }
 function downtown(kind,q,lot,{x0,x1,z0,z1,cx,cz,w,d},plant){
  const y=Y+KERB
@@ -144,6 +149,8 @@ function street(q,lot,x0,x1,z0,z1,plant){
   for(let u=-L+9;u<L-6;u+=avenue?9.5:14){if(lot.canal&&k%2&&abs(u)<14)continue;if(posts.some(p=>abs(p-u)<2)||shut(u,2.2))continue;const [x,z]=at(u,e-.05);if(room(x,z)<.45)continue;plant(avenue?17:1,x,z,avenue?.92:.72,y,.3);g.seed=.3;g.box(0x3a2f25,x,y+.012,z,1.3,.02,1.3,ROOF)}
   for(let u=-L+3;u<L-2;u+=3.2)if(rnd()<.62&&posts.every(p=>abs(p-u)>1.2)&&!shut(u,1.8)){const [x,z]=at(u,WALK-.28);if(room(x,z)<.1)continue;put(g,model('rail'),x,y,z,s.r)}
   if(rnd()<.75&&!(lot.canal&&k%2)){const u=span(-.6,.6)*L,n=1+floor(rnd()*3);for(let i=0;i<n;i++){if(shut(u+i*1.12,1.4))continue;const [x,z]=at(u+i*1.12,.45);put(g,kit.vending(),x,y,z,s.r)}}
+  // Bicycles and scooters in a row against the wall.
+  if('NMTAOHF'.includes(plan[lot.j][lot.i])&&rnd()<.62){const u=span(-.7,.5)*L,n=3+floor(rnd()*5),two=rnd()<.35;for(let i=0;i<n;i++){const w=u+i*(two?.82:.62);if(shut(w,1.1))continue;const [x,z]=at(w,1.0);if(room(x,z)<.5)continue;put(g,model(two?'scooter':'bicycle',pick([0xc9322b,0x2b5a8c,0xe6e2d6,0x2a2d30,0x4f7d62])),x,y+.012,z,s.r+PI/2+span(-.07,.07));solid(x,y,z,.45,.95,1.6,s.r)}}
   if(rnd()<.8&&!(lot.canal&&k%2)){const u=span(-.8,.8)*L,[x,z]=at(u,.9);if(!shut(u,1.6))put(g,model('bench'),x,y,z,s.r)}
   // Signals stand on the kerb inside the rounded corner, their arm over the lanes.
   const [px,pz]=at(L+WALK-2.35,WALK-2.35);if(room(px,pz)>.2&&room(px,pz)<3.5){put(g,model('signal'),px,y,pz,s.r+PI/2+PI);solid(px,y,pz,.25,6,.25)}
@@ -345,5 +352,5 @@ export function metroView(pos){
   if(q.near)q.near.visible=d<(q.nearReach||q.reach)
   if(q.whole){q.whole.visible=d>1100;q.base.visible=!q.whole.visible}
  }
- const time=performance.now()/1000;for(const m of moving)if(hypot(m.x-pos.x,m.z-pos.z)<m.reach)m.step(time)
+ const time=performance.now()/1000;for(const m of moving)if(hypot(m.x-pos.x,m.z-pos.z)<m.reach)m.step(time,pos)
 }

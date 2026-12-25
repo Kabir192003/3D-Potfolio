@@ -35,4 +35,23 @@ export function prints(c,face){
   if(i%3===0){disc(x+78,y+76,46,mark);disc(x+78,y+76,28,bg);disc(x+78,y+76,14,fg)}else if(i%3===1){c.fillStyle=mark;c.fillRect(x+36,y+34,84,84);c.fillStyle=bg;c.fillRect(x+54,y+52,48,48);disc(x+78,y+76,14,fg)}else{disc(x+62,y+76,36,mark);disc(x+96,y+76,36,fg)}
   text(a,x+400,y+64,78,fg,500);text(b,x+400,y+118,28,fg,480,face,700)
  })
+ // Two boards for the gates of Akari Lane, in the two places left in the shop grid.
+ for(const [i,bg,fg] of [[10,'#a5141c','#fff3d8'],[11,'#14161c','#ffcf5a']]){const x=i%3*682,y=1172+Math.floor(i/3)*155;c.fillStyle=bg;c.fillRect(x,y,682,155);c.strokeStyle=fg;c.lineWidth=5;c.strokeRect(x+9,y+9,664,137);text('あかり横丁',x+246,y+82,88,fg,430);text('AKARI',x+566,y+58,46,fg,190);text('LANE',x+566,y+104,46,fg,190)}
+ // Upright banners in front of shops: a coloured cloth with a word in a darker border.
+ ;[['営業中','#d01c22','#ffffff','いらっしゃいませ'],['特別価格','#ffcf17','#0a7fc2','本日かぎり'],['生ビール','#f7f3e8','#c5161d','冷えてます'],['ラーメン','#101317','#ffcf2e','自家製麺'],['大売出し','#0c7f86','#fff6d8','年に一度'],['たこ焼き','#f06a12','#fff8ea','できたて'],['新装開店','#ffffff','#d6245f','ありがとう'],['焼き鳥','#8d1216','#ffe3a3','炭火']].forEach(([a,b,k,small],i)=>{
+  const x=1024+i*128,y=724,n=a.length,q=Math.min(92,300/n);c.fillStyle=b;c.fillRect(x,y,128,448);c.fillStyle=k;c.fillRect(x,y,128,46);text(small,x+64,y+25,17,b,118,face,800)
+  ;[...a].forEach((w,j)=>{const cy=y+242+(j-(n-1)/2)*q;if(w==='ー'){c.save();c.translate(x+64,cy);c.rotate(PI/2);text(w,0,0,q*.96,k);c.restore()}else text(w,x+64,cy,q*.98,k)});c.fillStyle=k;c.fillRect(x,y+418,128,8)
+ })
+ // Square light boxes and menu boards: a wave with a smile, a fish, a bowl, a moon, a cat, a cup and two menus.
+ const mark=[['#ffe23a','#23425e'],['#0f4f9e','#ffffff'],['#d4231f','#fff0cf'],['#1b1838','#ffe08a'],['#ffffff','#e2572b'],['#1f7a55','#fff6de'],['#17191c','#f4ead2'],['#f3e6c8','#5a2a18']]
+ mark.forEach(([b,k],i)=>{
+  const x=i*256,y=1792,X=x+128,Y=y+128,arc=(cx,cy,r,a,e,w=12)=>{c.strokeStyle=k;c.lineWidth=w;c.lineCap='round';c.beginPath();c.arc(cx,cy,r,a,e);c.stroke()};c.fillStyle=b;c.fillRect(x,y,256,256)
+  if(i===0){arc(X,Y,92,0,2*PI,10);disc(X-30,Y-26,11,k);disc(X+30,Y-26,11,k);for(const h of [18,44])for(let j=0;j<4;j++)arc(X-54+j*36,Y+h,18,j%2?PI:0,j%2?0:PI,9)}
+  else if(i===1){c.fillStyle=k;c.beginPath();c.ellipse(X-10,Y-14,74,38,0,0,2*PI);c.fill();c.beginPath();c.moveTo(X+50,Y-14);c.lineTo(X+100,Y-52);c.lineTo(X+100,Y+24);c.fill();disc(X-52,Y-24,8,b);text('さかな',X,Y+82,54,k,220)}
+  else if(i===2){c.fillStyle=k;c.beginPath();c.arc(X,Y,84,0,PI);c.fill();c.fillRect(X-40,Y+72,80,18);for(const j of [-34,0,34])arc(X+j,Y-44,20,-PI/2,PI/2,9)}
+  else if(i===3){disc(X-14,Y-18,66,k);disc(X+16,Y-32,58,b);text('スナック月',X,Y+88,42,k,230)}
+  else if(i===4){disc(X,Y+14,72,k);c.fillStyle=k;for(const j of [-1,1]){c.beginPath();c.moveTo(X+j*70,Y-6);c.lineTo(X+j*62,Y-88);c.lineTo(X+j*12,Y-50);c.fill()}disc(X-26,Y+4,9,b);disc(X+26,Y+4,9,b);disc(X,Y+30,7,b)}
+  else if(i===5){c.fillStyle=k;c.fillRect(X-54,Y-50,92,92);arc(X+46,Y-6,24,-PI/2,PI/2,13);text('喫茶',X,Y+84,52,k)}
+  else{text(i===6?'本日のおすすめ':'お品書き',X,y+34,32,i===6?'#ffd76a':'#a8201a',230);for(let j=0;j<6;j++){c.fillStyle=k;c.globalAlpha=.85;c.fillRect(x+26,y+68+j*29,R(80,130),9);c.fillRect(x+192,y+68+j*29,36,9);c.globalAlpha=1}}
+ })
 }

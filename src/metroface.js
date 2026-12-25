@@ -4,11 +4,11 @@
 import * as T from 'three'
 import {air,skyGLSL} from './sky.js'
 import {pavement} from './pavement.js'
-import {metro,AVENUE,STREET} from './metromap.js'
+import {metro,lane,AVENUE,STREET} from './metromap.js'
 import {SKIN,skins,skinGLSL,fetchSkins} from './skins.js'
 import {prints,shopNames} from './prints.js'
 
-export const GLASS=1,PUNCHED=2,RIBBON=3,BALCONY=4,SHOP=5,CONCRETE=6,LOUVRE=7,ROOF=8,PAVING=9,ASPHALT=10,SIGN=11,SCREEN=12,LIGHT=13,PAINT=14,BARS=15,STONE=16,DECKROAD=17,LATTICE=18,PANE=19,TILE=20,CANAL=21,LAWN=22,STEEL=23,SEAT=24,BODYWORK=25
+export const GLASS=1,PUNCHED=2,RIBBON=3,BALCONY=4,SHOP=5,CONCRETE=6,LOUVRE=7,ROOF=8,PAVING=9,ASPHALT=10,SIGN=11,SCREEN=12,LIGHT=13,PAINT=14,BARS=15,STONE=16,DECKROAD=17,LATTICE=18,PANE=19,TILE=20,CANAL=21,LAWN=22,STEEL=23,SEAT=24,BODYWORK=25,BLOCKS=26,LANTERN=27,TILES=28,CLOTH=29,CABIN=30
 // Window module and storey height of each façade, in metres.
 export const moduleOf={[GLASS]:[1.5,3.9],[PUNCHED]:[3.2,3.5],[RIBBON]:[3.2,3.7],[BALCONY]:[6.4,3],[SHOP]:[4.2,4.6]}
 
@@ -18,8 +18,13 @@ const inks=[['#e8264a','#fff4e2'],['#fff3df','#d3202f'],['#0f2a63','#7fe3ff'],['
 // Places in the print atlas as [u, v, width, height]: names on the left half, posters and shop boards on the right.
 export const tallUV=i=>[(i%16)/32,1-(1+Math.floor(i/16)%2)*.25,1/32,.25]
 export const wideUV=i=>[(i%4)/8,.5-(1+Math.floor(i/4)%8)*.0625,.125,.0625]
+// Mean colour of the light an upright sign gives, 0 to 1.
+export const tallInk=i=>inks[(i*7+3)%inks.length]
 const spot=(x,y,w,h)=>[.5+x/4096,1-(y+h)/2048,w/4096,h/2048]
 export const vendingUV=i=>spot(i*256,724,256,448)
+export const bannerUV=i=>spot(1024+i*128,724,128,448)
+export const badgeUV=i=>spot(i*256,1792,256,256)
+export const posterUV=i=>spot(i%8*256,Math.floor(i/8)*362,256,362)
 export const shopUV=i=>spot(i%3*682,1172+Math.floor(i/3)*155,682,155)
 // Which shop stands in double bay b of a building with this seed. The shader uses the same sum.
 const TRADES=10
@@ -48,29 +53,57 @@ function atlas(){
  return t
 }
 
+// The light of Akari Lane, worked out once while it is built (alley.js): what glows along the west and the east
+// wall, seen in the wet paving, and the light that falls on the ground, with the middle of the lane as fourth value.
+export const laneLight={value:null};{const t=new T.DataArrayTexture(new Uint8Array(12),1,1,3);t.needsUpdate=true;laneLight.value=t}
 const f=n=>n.toFixed(3)
 // A pixel pays for the size of its shader, even for the parts it skips. So the faces of a mesh are drawn in
 // groups, each with a shader that holds only its own finishes. Railings and lattice masts have holes and stand
 // apart as well: leaving out pixels stops the graphics card from skipping walls hidden behind other walls.
-const parts={towers:[GLASS],windows:[PUNCHED,RIBBON],balconies:[BALCONY],shops:[SHOP],streets:[PAVING,ASPHALT,DECKROAD],open:[BARS,LATTICE],rest:null}
+const parts={towers:[GLASS],windows:[PUNCHED,RIBBON],balconies:[BALCONY],shops:[SHOP],streets:[PAVING,ASPHALT,DECKROAD,BLOCKS],open:[BARS,LATTICE],rest:null}
 export const partNames=Object.keys(parts)
 export const partOf=type=>{const i=partNames.findIndex(k=>parts[k]?.includes(type));return i<0?partNames.length-1:i}
+let people=null
+// Clothes, skin and hair under the same lamps as the streets.
+export const peopleMaterial=()=>people?.()
 export function metroMaterial(){
  const signs={value:atlas()};fetchSkins()
+ people=()=>surfaces(signs,'people')
  // The material itself knows every finish and serves small moving things, such as trains.
  const mat=surfaces(signs,'all');mat.parts=partNames.map(k=>surfaces(signs,k))
  return mat
 }
 function surfaces(signs,part){
- const all=part==='all',on=k=>String(all||part===k),open=all||part==='open',glazed=String(part!=='streets'&&part!=='open')
+ const all=part==='all',on=k=>String(all||part===k),open=all||part==='open',glazed=String(part!=='streets'&&part!=='open'&&part!=='people')
  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide})
  mat.onBeforeCompile=s=>{
   Object.assign(s.uniforms,air,{signs,tarMap:pavement.tarMap,tarNormal:pavement.tarNormal})
-  Object.assign(s.uniforms,skins)
-  s.vertexShader='attribute vec4 face; varying vec4 fc; varying vec3 at,facing;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+  Object.assign(s.uniforms,skins,{laneMap:laneLight})
+  s.vertexShader='uniform float clockTime;attribute vec4 face; varying vec4 fc; varying vec3 at,facing;\n'+s.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
-   fc=face;at=(modelMatrix*vec4(position,1.)).xyz;facing=mat3(modelMatrix)*normal;facing=dot(facing,facing)>1e-6?normalize(facing):vec3(0.,1.,0.);
+   if(face.z>28.5&&face.z<29.5)transformed.xz+=vec2(.035,.05)*sin(clockTime*2.1+position.y*2.3+face.w*40.)*(.6+.4*sin(clockTime*.7+face.w*17.));
+   mat4 stand=modelMatrix;
+   #ifdef USE_INSTANCING
+   stand=modelMatrix*instanceMatrix;
+   #endif
+   fc=face;at=(stand*vec4(transformed,1.)).xyz;facing=mat3(stand)*normal;facing=dot(facing,facing)>1e-6?normalize(facing):vec3(0.,1.,0.);
   `)
+  if(part==='people'){
+   s.vertexShader='attribute float limb;attribute vec3 top,low;attribute vec4 gait;\n'+s.vertexShader.replace('attribute vec4 face;','').replace('fc=face;','fc=vec4(position.xy,14.,0.);').replace(/if\(face\.z>28\.5[^;]*;/,'').replace('#include <beginnormal_vertex>',`
+    #include <beginnormal_vertex>
+    // Legs swing from the hip and bend at the knee, arms go against them. x is ahead.
+    float side_=mod(limb,2.)>.5?0.:3.1416,arm=step(2.5,limb),on_=step(.5,limb),beat=gait.x+side_+arm*3.1416,swing=sin(beat)*gait.y*mix(.46,.38,arm)*on_+arm*.06;
+    float bend=(1.-arm)*on_*gait.y*(.12+.85*max(0.,cos(beat)))*smoothstep(.54,.44,position.y)-arm*(.18+.30*gait.y)*smoothstep(1.14,1.04,position.y);
+    vec3 stride=position;float cb=cos(bend),sb=sin(bend),py=mix(.50,1.10,arm);vec2 low_=stride.xy-vec2(0.,py);
+    if(on_>.5&&position.y<py){stride.xy=vec2(low_.x*cb+low_.y*sb,-low_.x*sb+low_.y*cb)+vec2(0.,py);objectNormal.xy=vec2(objectNormal.x*cb+objectNormal.y*sb,-objectNormal.x*sb+objectNormal.y*cb);}
+    float cs=cos(swing),ss=sin(swing),hip=mix(.90,1.38,arm);low_=stride.xy-vec2(0.,hip);
+    if(on_>.5){stride.xy=vec2(low_.x*cs-low_.y*ss,low_.x*ss+low_.y*cs)+vec2(0.,hip);objectNormal.xy=vec2(objectNormal.x*cs-objectNormal.y*ss,objectNormal.x*ss+objectNormal.y*cs);}
+    stride.y+=gait.y*(.022*cos(gait.x*2.)-.018);stride.x+=.02*gait.y*smoothstep(.8,1.6,position.y);
+   `).replace('#include <begin_vertex>','vec3 transformed=stride;').replace('#include <color_vertex>',`
+    vec3 flesh=mix(vec3(.62,.40,.28),vec3(.40,.23,.145),gait.z*gait.z),locks=gait.w<.80?vec3(.018,.014,.012):gait.w<.96?vec3(.085,.045,.022):vec3(.24,.15,.07);
+    vColor.rgb=color.r<.1?top:color.r<.35?low:color.r<.6?flesh*color.g:color.r<.85?locks:vec3(.022,.021,.022);
+   `)
+  }
   s.fragmentShader=skyGLSL+skinGLSL+`
    const bool HAS_TOWERS=${on('towers')},HAS_WINDOWS=${on('windows')},HAS_BALCONIES=${on('balconies')},HAS_SHOPS=${on('shops')},HAS_STREETS=${on('streets')},HAS_REST=${String(all||part==='rest')},HAS_HOLES=${String(open)},GLAZED=${glazed},COATED=${String(all||part==='rest')};
    uniform sampler2D signs;uniform highp sampler2DArray tarMap,tarNormal;
@@ -182,6 +215,41 @@ function surfaces(signs,part){
     vec3 neon=mix(vec3(.95,.24,.62),vec3(.16,.62,1.),smoothstep(.35,.65,noiseAt(p*.047)));
     return vec3(1.,.83,.62)*(.16+.92*min(e,1.25))+neon*core*1.05;
    }
+   uniform sampler2DArray laneMap;
+   const vec3 LANE=vec3(${f(lane.x)},${f(lane.z0)},${f(lane.length)});const float LANEWIDE=${f(lane.width)};
+   bool inLane(vec3 p){return abs(p.x-LANE.x)<LANEWIDE*.5&&p.z>LANE.y-4.&&p.z<LANE.y+LANE.z+4.;}
+   // Layer 0 and 1: the walls by height and place. Layer 2: the ground. Sharp at 0, a soft average from 4 on.
+   vec3 laneTone(float a,float z,float layer,float lod){vec3 c=textureLod(laneMap,vec3(a,(z-LANE.y)/LANE.z,layer),lod).rgb;return c*c*4.;}
+   // Light that reaches a face in the lane: from the ground side of the map, and from the signs opposite.
+   vec3 laneFall(vec3 p,vec3 n){
+    float h=max(0.,p.y-3.15);
+    vec3 e=laneTone((p.x+n.x*1.1-LANE.x)/LANEWIDE+.5,p.z+n.z*1.1,2.,abs(n.y)>.7?.0:3.)*(n.y>.5?1.:.62)*exp(-h*.16);
+    if(n.y<.7)e+=laneTone(clamp(h/20.,.02,.98),p.z+n.z*2.5,n.x>0.?1.:0.,4.6)*(.35+.5*abs(n.x));
+    return e;
+   }
+   // Block paving in a herringbone, rubbed smooth and damp: the signs along the walls stand in it as soft streaks.
+   void blocks(inout vec3 col,vec3 V_,vec2 wx,vec2 wy,float fine,float evening){
+    vec2 q=at.xz/.15,c=floor(q),l=fract(q),size=vec2(2.,1.);float r=mod(c.x-c.y,4.);
+    if(r>.5&&r<1.5){l.x+=1.;c.x-=1.;}else if(r>2.5)size=vec2(1.,2.);else if(r>1.5){l.y+=1.;c.y-=1.;size=vec2(1.,2.);}
+    float aa=max(length(wx),length(wy))/.15,near_=1.-smoothstep(.25,.9,aa);vec2 e=min(l,size-l);float edge=min(e.x,e.y),id=hash(c+7.),k=hash(c.yx+31.);
+    float gap=(1.-smoothstep(.035,.035+max(aa,.03),edge))*mix(.35,1.,near_);
+    vec3 tone=mix(vec3(.205,.098,.060),vec3(.155,.092,.068),smoothstep(.3,.8,k));tone=mix(tone,vec3(.158,.124,.100),step(.90,id))*(.74+.52*id);
+    tone*=skinTone(${SKIN.granite},at.xz*1.7,wx*1.7,wy*1.7,.2);float wear=noiseAt(at.xz*.33)*.6+noiseAt(at.xz*1.1)*.4;tone*=.72+.56*wear;
+    tone=mix(tone,vec3(.040,.032,.027),gap*.85);
+    // Water lies in the joints and in the hollows of the lane.
+    float damp=mix(.18,1.,evening)*clamp(.26+1.05*smoothstep(.36,.74,noiseAt(at.xz*.21+4.))+.25*gap,0.,1.);
+    vec2 lean=(vec2(id,k)-.5)*.035*near_+(vec2(l.x<size.x*.5?-1.:1.,l.y<size.y*.5?-1.:1.)*vec2(step(e.x,e.y),step(e.y,e.x)))*(1.-smoothstep(.0,.10,edge))*.10*near_*(1.-.6*damp);
+    lean+=(vec2(noiseAt(at.xz*6.),noiseAt(at.zx*6.+9.))-.5)*.030;
+    col=tone*mix(1.,.62,damp);gTilt=vec3(lean,0.);gRough=mix(.80,.30,damp);
+    if(evening>.01){
+     vec3 n=normalize(vec3(lean.x,1.,lean.y)),R=reflect(V_,n);R.y=max(R.y,.02);
+     float mid=(textureLod(laneMap,vec3((at.x-LANE.x)/LANEWIDE+.5,(at.z-LANE.y)/LANE.z,2.),0.).a-.5)*8.,way=R.x>0.?1.:-1.;
+     float t=(way*3.55-(at.x-LANE.x-mid))/(abs(R.x)<.004?way*.004:R.x);t=max(t,.2);float z=at.z+R.z*t,h=R.y*t;
+     float F=.035+.965*pow(1.-clamp(dot(-V_,n),0.,1.),5.),spread=log2(1.+min(t,60.)*mix(1.3,.5,damp));
+     vec3 seen_=laneTone(clamp(h/20.,.004,.996),z,way>0.?1.:0.,spread)*(1.-smoothstep(16.,20.,h))*smoothstep(130.,50.,t);
+     gGlow+=(seen_*1.75+horizon*.08)*F*damp*(.72+.5*id)*(1.-.75*gap)*evening;
+    }
+   }
    void surface(inout vec3 col){
     float kind=floor(fc.z+.5),seed=fc.w,top=fract(fc.z)*1024.;
     vec2 p=fc.xy,fw=max(fwidth(p),vec2(.0008)),dx=dFdx(p),dy=dFdy(p),wx=dFdx(at.xz),wy=dFdy(at.xz);
@@ -193,7 +261,35 @@ function surfaces(signs,part){
     gAO=1.;gRough=.82;
     // Level concrete and stone is laid out over the ground, not over the face.
     if(abs(N.y)>.7&&(kind==6.||kind==16.)){p=at.xz;dx=wx;dy=wy;fw=max(fwidth(p),vec2(.0008));top=0.;}
-    if((HAS_TOWERS||HAS_WINDOWS||HAS_BALCONIES)&&kind<4.5&&kind>.5){
+    if(HAS_STREETS&&kind>25.5&&kind<26.5)blocks(col,V_,wx,wy,fine,evening);
+    else if(HAS_REST&&kind>26.5){
+     if(kind<27.5){
+      // Paper lantern: hoops of bamboo under the paper, the bulb brightest in the middle.
+      float hoop=1.-.42*(1.-smoothstep(.10,.28,abs(fract(p.y/.045)-.5)*2.))*(1.-smoothstep(.2,.6,fw.y/.045)),hot=.55+.75*pow(clamp(dot(-V_,N),0.,1.),1.5);
+      col*=hoop;gGlow=col*hot*(.10+1.9*evening);gRough=.8;
+     }else if(kind<28.5){
+      // Small glazed wall tiles in a half bond.
+      vec2 s_=seed<.5?vec2(.107,.062):vec2(.30,.075),q=p/s_;q.x+=.5*mod(floor(q.y),2.);vec2 id=floor(q),j=(.5-abs(fract(q)-.5))*s_;float r=hash(id+seed*50.),far=smoothstep(.3,1.,max(fw.x/s_.x,fw.y/s_.y));
+      float line_=max(seam(j.x,.0035,fw.x),seam(j.y,.0035,fw.y));col*=mix(.72+.56*r,1.,far)*(.86+.28*fine);col=mix(col,mix(vec3(.30,.285,.26),col*.4,step(.35,dot(col,vec3(.33)))),line_*.8);
+      gTilt=vec3((r-.5)*.05,(hash(id+9.)-.5)*.05,0.)*(1.-far);gRough=mix(.24,.85,line_);weather(col,p,N,seed,top,.18);
+     }else if(kind>29.5){
+      // Window of a train: strip lights, grab rails, seats along the far side, the far windows, and people.
+      vec3 S=vec3(0.,2.55,2.5);float t=min(S.z/max(d.z,.02),d.y>0.?(S.y-p.y)/max(d.y,1e-3):p.y/max(-d.y,1e-3));vec3 h=vec3(p+d.xy*t,d.z*t);float on=mix(.42,1.25,evening);
+      vec3 lampc=vec3(1.,.95,.86)*on;
+      vec3 in_;if(h.y>S.y-.02){float strip=stripe(abs(abs(h.z-1.25)-.62),.09,.02);in_=mix(vec3(.62)*lampc*.7,vec3(2.2,2.1,1.95)*on,strip);}
+      else if(h.y<.02)in_=vec3(.22,.23,.24)*lampc;
+      else{float far=step(.98,h.y)*step(h.y,2.05)*step(.12,abs(fract(h.x/1.9)-.5)*-1.+.62);in_=mix(vec3(.66,.67,.65)*lampc*.8,horizon*.35+vec3(.02,.022,.028),far);
+       float seat=step(h.y,.98)*step(.12,h.y);in_=mix(in_,mix(vec3(.05,.34,.37),vec3(.30,.31,.32),step(h.y,.42))*lampc*(.8+.2*step(.06,fract(h.x/.48))),seat);}
+      // Standing and sitting passengers, one plane near the window and one in the aisle.
+      for(int i=0;i<2;i++){float z=i==0?.55:1.55;vec2 w=p+d.xy/d.z*z;if(d.z<.05)break;float c=floor(w.x/.62)+seed*70.+float(i)*13.+floor(at.x*0.),k=hash(vec2(c,3.+float(i)));if(k>.52)continue;
+       vec2 b=vec2(fract(w.x/.62)-.5,w.y);b.x=b.x*.62+(k-.26)*.2;float tall_=i==0?1.18+k*.2:1.52+k*.35;float head=length((b-vec2(0.,tall_))/vec2(.095,.125)),body_=max(abs(b.x)-mix(.20,.13,smoothstep(tall_-.55,tall_-.12,b.y)),b.y-tall_+.13);
+       vec3 cloth=mix(vec3(.06,.07,.09),mix(vec3(.34,.30,.25),vec3(.10,.16,.28),step(.5,fract(k*31.))),step(.3,fract(k*17.)))*lampc;if(b.y>0.&&body_<0.){in_=cloth*(.7+.3*smoothstep(.2,-.1,b.x));break;}if(head<1.){in_=mix(vec3(.50,.36,.27),vec3(.05,.04,.035),step(tall_+.02,b.y))*lampc;break;}}
+      gInside=in_*in_*.95+in_*.10;gGlass=1.;gFres=.06;col=vec3(.02);
+     }else{
+      // Printed cloth and paper, lit by the street and a little by the lamp behind it.
+      vec3 t=texture2D(signs,p).rgb;col=t*.8;gRough=.9;gGlow=t*evening*(.10+.42*fract(seed*7.));
+     }
+    }else if((HAS_TOWERS||HAS_WINDOWS||HAS_BALCONIES)&&kind<4.5&&kind>.5){
      vec2 m=kind<1.5?vec2(${moduleOf[GLASS]}):kind<2.5?vec2(${moduleOf[PUNCHED]}):kind<3.5?vec2(${moduleOf[RIBBON]}):vec2(${moduleOf[BALCONY]});
      vec2 cell=floor(p/m),c=p-cell*m;float id=hash(cell+seed*91.),blur=smoothstep(.22,.8,max(fw.x/m.x,fw.y/m.y));
      vec3 slope=d/d.z;
@@ -492,6 +588,9 @@ function surfaces(signs,part){
     float canyon=mix(mix(.86,.52,moonlight),1.,smoothstep(2.,46.,at.y));
     if(${f(metro.halfV)}-abs(at.z-${f(metro.z+metro.cv)})<18.||${f(metro.halfU)}-abs(at.x-${f(metro.x)})<20.)canyon=mix(canyon,1.,.7);
     // By day sunlit walls and paving throw light back into the shade.
+    // Undersides catch light thrown up from grey tarmac, not from bare earth.
+    if(worldN.y<-.2){float g_=dot(reflectedLight.indirectDiffuse,vec3(.3,.55,.15));reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,vec3(g_)*vec3(.98,1.,1.03),.85*smoothstep(-.2,-.7,worldN.y));}
+    if(inLane(at))canyon*=mix(1.55,.55,moonlight);
     reflectedLight.indirectDiffuse*=canyon*gAO*mix(1.75,1.,moonlight);reflectedLight.indirectSpecular*=canyon;
    `)
    .replace('#include <opaque_fragment>',`
@@ -500,7 +599,12 @@ function surfaces(signs,part){
     vec3 eyeV=normalize(cameraPosition-at),R=reflect(-eyeV,worldN);
     float face_=clamp(dot(eyeV,worldN),0.,1.);
     float street=exp(-max(0.,at.y-3.2)/7.5);
-    outgoingLight+=diffuseColor.rgb*lampGlow(at.xz-vec2(${f(metro.x)},${f(metro.z)}))*street*smoothstep(.12,.62,moonlight+dusk*.4)*.62;
+    float dark=smoothstep(.12,.62,moonlight+dusk*.4);bool narrow=inLane(at);
+    outgoingLight+=diffuseColor.rgb*lampGlow(at.xz-vec2(${f(metro.x)},${f(metro.z)}))*street*dark*(narrow?.16:.62);
+    // The strip lights of the three monorail stops.
+    if(dark>.01&&at.y>12.6&&at.y<19.){vec2 a=abs(at.xz-vec2(289.,1610.)),b=abs(at.xz-vec2(207.,1966.)),c=abs(at.zx-vec2(1743.,658.));
+     if((a.x<27.4&&a.y<6.4)||(b.x<27.4&&b.y<6.4)||(c.x<27.4&&c.y<6.4))outgoingLight+=diffuseColor.rgb*vec3(.80,.86,.92)*dark*(.27+.32*max(0.,worldN.y)+.10*abs(worldN.x+worldN.z));}
+    if(narrow&&dark>.01)outgoingLight+=diffuseColor.rgb*laneFall(at,worldN)*dark;
     if(GLAZED&&gGlass>.003){
      float F=gFres+(1.-gFres)*pow(1.-face_,5.);
      vec3 pane=gInside*(1.-F)+(COATED&&gCoat>.5?kerbside(R,smoothstep(.12,.62,moonlight+dusk*.4))*1.3:opposite(R,at,fc.w))*F;

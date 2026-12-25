@@ -72,7 +72,7 @@ kit.parklamp=()=>part(k=>{k.seed=.5;drum(k,0x2c3133,0,0,0,.09,3.3,8,PAINT,.05);k
 // Power pole of the old streets: cross-arms, a transformer and a lamp.
 kit.pole=()=>part(k=>{k.seed=.5;drum(k,0x9b9a94,0,0,0,.17,10.4,8,CONCRETE,.11);for(const h of [9.9,9.1,7.2])k.box(0x55595b,0,h,0,.09,.09,h>8?2:1.2,PAINT);for(const z of [-.85,-.4,.4,.85])k.box(0xd8dad6,0,10.05,z,.08,.2,.08,PAINT);drum(k,0xa9adab,.38,7.5,0,.29,1,10);k.box(0x55595b,-.5,5.3,0,1,.05,.05,PAINT);k.box(0xf4f7ff,-1,5.22,0,.4,.07,.16,LIGHT)
  k.seed=.1;const uv=tallUV(9);k.quad(0xffffff,SIGN,[-.2,2.2,.18],[.2,2.2,.18],[.2,3.6,.18],[-.2,3.6,.18],uv[2],uv[3],uv[0],uv[1])})
-function cables(g,a,b,list){for(const [h,z,r] of list)for(let i=0;i<4;i++){const p=t=>[a[0]+(b[0]-a[0])*t+z*(b[1]-a[1]?1:0),y0+h-1.9*t*(1-t),a[1]+(b[1]-a[1])*t+z*(b[1]-a[1]?0:1)];g.wire(0x17191a,p(i/4),p((i+1)/4),r)}}
+export function cables(g,a,b,list){for(const [h,z,r] of list)for(let i=0;i<4;i++){const p=t=>[a[0]+(b[0]-a[0])*t+z*(b[1]-a[1]?1:0),y0+h-1.9*t*(1-t),a[1]+(b[1]-a[1])*t+z*(b[1]-a[1]?0:1)];g.wire(0x17191a,p(i/4),p((i+1)/4),r)}}
 // Red arched footbridge from z0 to z1.
 function redbridge(q,x,z0,z1,y,rise){
  const n=12,p=t=>[z0+(z1-z0)*t,y+rise*sin(PI*t)],g=q.trim;g.seed=.4
