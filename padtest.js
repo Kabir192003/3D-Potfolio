@@ -58,3 +58,22 @@ for(const id of ['Xbox Wireless Controller','DualSense Wireless Controller']){
  assert.deepEqual(hold(15,1000),['right','hazard']);assert.deepEqual(hold(14,4000),['left','reset']);assert.deepEqual(hold(12,6000),['up','quick'],'up is the lights, held the quick controls');pad.road=false;assert(!hold(15,8000).includes('hazard'))
 }
 console.log('raw PlayStation layout, unknown controllers and the map passed')
+// What the hands feel: every ground has its own shake, louder with speed, and it all stops with the car.
+{
+ const {Rumble}=await import('./src/rumble.js')
+ const car=(kind,v,more={})=>({speed:v,slip:0,skid:0,sliding:0,ax:0,roughness:0,ground:true,surface:kind,contacts:[0,1,2,3].map(i=>({i,kind})),spec:{tyre:.35,redline:7000},drive:{wheel:[0,0,0,0].map(()=>v/.35),pedal:0,throttle:.4,rpm:3000,gear:3},...more})
+ const feel=(m,on={},level=1)=>{const r=new Rumble();r.level=level;let s=0,w=0,l=0,g=0,top=0;for(let i=0;i<240;i++){const o=r.mix(m,on,1/60);s+=o.strong;w+=o.weak;l+=o.left;g+=o.right;top=Math.max(top,o.strong,o.weak,o.left,o.right)}return {s:s/240,w:w/240,l:l/240,g:g/240,top}}
+ const road=feel(car('asphalt',25)),dirt=feel(car('dirt',25)),gravel=feel(car('gravel',25)),rocks=feel(car('rocks',12)),snow=feel(car('snow',25))
+ console.log('hands:',Object.entries({road,dirt,gravel,rocks,snow}).map(([k,o])=>k+' '+o.s.toFixed(2)+'/'+o.w.toFixed(2)).join(', '))
+ assert(road.s<.06&&road.w<.08,'asphalt is nearly still');assert(dirt.s>road.s+.08&&dirt.w>road.w+.08,'a trail can be felt');assert(gravel.w>dirt.w,'gravel is finer and harder');assert(snow.s<dirt.s&&rocks.s>dirt.s)
+ assert(feel(car('gravel',6)).w<gravel.w*.75,'softer when slow')
+ const stopping=car('asphalt',25,{ax:-10});stopping.drive.pedal=1;const abs_=feel(stopping);assert(abs_.l>.2&&abs_.g<.05,'the brake trigger pulses')
+ assert(feel(car('asphalt',8,{sliding:1})).g>.2,'wheelspin is felt in the throttle');assert(feel(car('asphalt',25,{skid:1,slip:6})).w>road.w+.15,'a slide trembles')
+ assert(feel(car('asphalt',25),{kerb:true}).s>road.s+.1,'kerbs');assert.equal(feel(car('gravel',25),{},0).top,0,'switched off');assert(feel(car('rocks',40,{skid:1,slip:9,sliding:1,roughness:.1}),{kerb:true}).top<=1)
+ const calls=[],p={vibrationActuator:{effects:['dual-rumble','trigger-rumble'],playEffect:(k,o)=>{calls.push([k,o]);return Promise.resolve()},reset:()=>{calls.push(['reset']);return Promise.resolve()}}},r=new Rumble()
+ for(let t=0;t<1000;t+=16){r.mix(car('gravel',25),{},.016);r.send(p,t)}
+ assert(calls.length>15&&calls.length<28,'about 25 messages a second, '+calls.length);assert.equal(calls[0][0],'trigger-rumble')
+ r.stop(p);assert.equal(calls.at(-1)[0],'reset');const n=calls.length;r.stop(p);assert.equal(calls.length,n,'silence is sent once')
+ new Rumble().send({},0);new Rumble().send(null,0)
+}
+console.log('vibration passed')

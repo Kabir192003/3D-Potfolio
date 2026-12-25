@@ -18,7 +18,7 @@ function stage(name,region,road,indices){
  }))
  return {name,region,line,gates}
 }
-const summit=pass.findIndex(p=>p.x>=557&&p.y>77)
+const summit=pass.reduce((k,p,i)=>p.y>pass[k].y?i:k,0)
 export const specials=[sector('High Tor hill climb',0,summit,40),sector('North face descent',summit,pass.length-2,41)]
 // Short technical stages use the exact sampled centreline of the new lanes.
 // Gates are spaced by arc length. Recovery faces the next bend.
@@ -83,7 +83,7 @@ export function eventRoute(id,stops){
  if(id>=11)return sprints[id-11]
  if(id<8){
   const i=20+4*id
-  return {name:districts[id].name+' rally',gates:[i,i+1,i+2,i+3,i].map(k=>stops[k]),region:id}
+  return {name:districts[id].name+' rally',gates:[i,i+1,i+2,i+3].map(k=>stops[k]),region:id}
  }
  if(id<10)return specials[id-8]
  return {name:'Coast to crest',gates:[42,41,34,32,22,21,24,25,31,30,39,38].map(k=>stops[k]),region:5}

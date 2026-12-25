@@ -47,8 +47,8 @@ export const G=9.81
 // are fresh race asphalt with more bite. Slack widens the slip at which loose ground gives its best grip.
 // Roll is the rolling resistance as a share of the weight.
 export const surfaces={
- pad:{grip:1,slack:1,roll:.013},asphalt:{grip:1.16,slack:1,roll:.013},dirt:{grip:.82,slack:1.5,roll:.02},gravel:{grip:.74,slack:1.8,roll:.028},
- clay:{grip:.66,slack:1.6,roll:.035},grass:{grip:.67,slack:1.6,roll:.045},scrub:{grip:.56,slack:1.8,roll:.06},
+ pad:{grip:1,slack:1,roll:.013},asphalt:{grip:1.16,slack:1,roll:.013},dirt:{grip:.7,slack:2,roll:.022},gravel:{grip:.65,slack:2.2,roll:.032},
+ clay:{grip:.6,slack:2,roll:.035},grass:{grip:.6,slack:1.9,roll:.045},scrub:{grip:.56,slack:1.8,roll:.06},
  rocks:{grip:.8,slack:1.4,roll:.035},logs:{grip:.72,slack:1.4,roll:.035},water:{grip:.55,slack:1.6,roll:.05},
  mud:{grip:.48,slack:2.4,roll:.09},slush:{grip:.42,slack:2.6,roll:.1},sand:{grip:.55,slack:2.6,roll:.1},
  ash:{grip:.56,slack:2.2,roll:.07},snow:{grip:.38,slack:2,roll:.055},ice:{grip:.16,slack:1.3,roll:.012}

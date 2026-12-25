@@ -34,6 +34,7 @@ import {bounds,places} from './land.js'
 import {landEdge,landNames,placeInfo} from './open.js'
 import {inPlay} from './surfaces.js'
 import {metroShore} from './metromap.js'
+import {onKerb} from './circuitmap.js'
 import {passing} from './monorail.js'
 import {route as planRoute} from './nav.js'
 import {stops,V,clamp,sin,cos,PI,TAU,height,min,max,abs,hypot} from './land.js'
@@ -250,6 +251,7 @@ async function start(){
  const signal=k=>{const on=blinking()!==k;motor.hazard=on&&k===2;motor.blink=on&&k!==2?k:0;motor.swung=0;motor.phase=0}
  const setBlink=v=>{if(v!==blinking())signal(v||blinking());lighting.draw()}
  motor.auto=!play.options.byHand
+ pad.rumble.level=+(play.options.rumble??1)
  const lighting=new Lighting($('#hud'),{get:()=>light.beam,set:setBeam,click:()=>sound.move(),blinking,signal})
 
  // ---- gearbox and display ----
@@ -325,6 +327,7 @@ async function start(){
    if(k==='miles'){play.options.miles=!!v;hud.miles=!!v;$('#unit').textContent=v?'mph':'km/h'}
    if(k==='manual')setManual(v)
    if(k==='slim')setSlim(v)
+   if(k==='rumble'){play.options.rumble=v;pad.rumble.level=+v;play.save();pad.pulse(.6,180)}
    if(k==='beam')setBeam(v)
    if(k==='byHand'){play.options.byHand=v;motor.auto=!v;play.save()}
    if(k==='music'&&!!v!==!!music.active)toggle()
@@ -397,7 +400,6 @@ async function start(){
  race.onclick=()=>{note(trip.rally?'Time trial ended':run.active?'Trail run ended':'Lap ended');endRally();lap.stop();run.stop()}
  run.onGate=()=>{kick=.019;sound.gate();pad.pulse(.22,88)}
  run.onFinish=()=>{career.award('Copper Ridge',200);pad.pulse(.6,260);read(trailStop)}
- motor.onRough=v=>{if(v>.033)pad.pulse(min(.48,v*2.35),55)}
  lap.onGate=()=>{kick=.019;sound.gate()}
  lap.onFinish=()=>{career.award('West Head',200);read(5)}
  motor.onRescue=()=>{const s=play.race.active&&!play.race.finished||trip.rally||run.active||lap.active;snap=true;fx.clear();if(s)return resetCar();if(lastPlace)return jumpTo(lastPlace);if(practice&&motor.last===trailStop)return trySection(practice.i);const p=motor.body.translation();relocate(onRoad(p.x,p.z,null));note('Back on the road')}
@@ -597,6 +599,7 @@ async function start(){
   for(const event of padState.events||[])padAction(event)
   const home=menu.open&&menu.tab==='home'&&!play.race.active,alive=home&&menu.first
   if(document.hidden||panel.open||menu.open&&!home){
+   pad.still()
    sound.draw(motor,{muted:true})
    if(!document.hidden&&atlas)menu.atlas.glide(padState.x,padState.y,padState.gas-padState.tilt,delta)
    if(!document.hidden&&menu.open&&menu.tab==='garage'&&room?.on){
@@ -642,6 +645,7 @@ async function start(){
   // Only a blinker the driver set ticks: one that follows the wheel would click in every bend.
   const tick=lamps&&!!blinking();if(tick!==ticking){ticking=tick;if(go&&(tick||blinking()))sound.relay(tick)}
   sound.draw(motor,{muted:!go&&!alive,pack:play.loud})
+  if(go){const c=cos(heading),n=sin(heading),l=motor.spec.size[0]*.33,w=motor.spec.size[1]*.42,kerb=pos.x<-330&&pos.z>1180&&[[l,w],[l,-w],[-l,w],[-l,-w]].some(([a,b])=>onKerb(pos.x+a*c+b*n,pos.z-a*n+b*c));pad.feel(motor,{kerb,hand:state.brake},delta,now)}else pad.still()
   if(home){homeView(delta,pos,under);snap=true}
   else if(view===1||event.active){
    // Swings round the grid before the start and round the car after the finish.

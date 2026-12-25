@@ -11,10 +11,10 @@ export const types={trap:{name:'Speed trap',colour:'#24d6ff',hex:0x24d6ff,unit:'
 const cut=(line,a,b)=>line.slice(floor(line.length*a),floor(line.length*b))
 // Goals were set by driving the stretch with the quickest car's racing line: 45, 64 and 84 % of it.
 const zones=[
- ['Peregrine straight','zone',()=>cut(districts[15].line,.08,.26)],['Alder run','zone',()=>cut(districts[14].line,.3,.5)],['Bayside east','zone',()=>city(574,0,574,480)],
+ ['Skerry straight','zone',()=>cut(districts[27].line,.1,.4)],['Silverpine run','zone',()=>cut(districts[23].line,.3,.6)],['Bayside east','zone',()=>city(574,0,574,480)],
  ['Skyway south','zone',()=>cut(decks[0].line,.43,.6)],['Bayside west','zone',()=>city(-574,60,-574,560)],['Stadium Avenue','zone',()=>city(-300,356,300,356)],
- ['Tor switchbacks','drift',()=>cut(pass,.3,.52)],['Skylark bends','drift',()=>cut(districts[1].line,.35,.65)],['Mallow lanes','drift',()=>cut(districts[3].line,.1,.4)],
- ['Drift Bay','drift',()=>cut(districts[17].line,.2,.48)],['Golden Brook','drift',()=>cut(districts[19].line,.55,.8)],['Ginkgo corners','drift',()=>[...city(-328,130,-328,12),...city(-317,0,-94,0),...city(-82,-11,-82,-70)]]
+ ['Tor switchbacks','drift',()=>cut(pass,.3,.52)],['Gorge bends','drift',()=>cut(districts[26].line,.2,.45)],['Mallow lanes','drift',()=>cut(districts[3].line,.1,.4)],
+ ['Drift Bay','drift',()=>cut(districts[17].line,.2,.6)],['Frostfell saddle','drift',()=>cut(districts[24].line,.35,.75)],['Ginkgo corners','drift',()=>[...city(-328,130,-328,12),...city(-317,0,-94,0),...city(-82,-11,-82,-70)]]
 ]
 const key='coastal.stunts.v1',drifts=[4000,10000,19000]
 export const stunts=[]
@@ -25,7 +25,7 @@ export function prepareStunts(){
  const quick=tuned('g63',{parts:Object.fromEntries(Object.entries(parts).map(([k,p])=>[k,p.levels.length])),tune:{}})
  // Every district has a trap where its road is fastest.
  districts.forEach((d,i)=>{
-  const t=course(d.line,{closed:true}),p=pace(t,quick);let k=0;for(let j=60;j<t.count-60;j++)if(p.v[j]>p.v[k]||k<60)k=j
+  const t=course(d.line),p=pace(t,quick);const e=min(60,floor(t.count/4));let k=e;for(let j=e;j<t.count-e;j++)if(p.v[j]>p.v[k])k=j
   const c=t.mid[k],v=p.v[k]*3.6
   stunts.push({id:'trap'+i,type:'trap',name:d.name,x:c.x,z:c.z,yaw:atan2(-c.tz,c.tx),half:c.half,goals:[.5,.68,.88].map(k=>round(v*k/5)*5)})
  })

@@ -40,14 +40,15 @@ export function spare(x,z){
  return best
 }
 // Around each stop, sample the actual approach and departure tangents in
-// order along the loop, including the seam between the last and first points.
+// order along the road, as far as it goes.
 function street(p){
  const line=districts[p.region].line
  const start=line.reduce((k,a,i)=>hypot(a.x-p.x,a.z-p.z)<hypot(line[k].x-p.x,line[k].z-p.z)?i:k,0)
  const n=line.length-1,reach=p.region<8?38:51
- const at=i=>line[(i+start+n)%n]
+ const at=i=>line[min(n,max(0,i+start))]
  const list=[]
  for(let i=-reach;i<=reach;i++){
+  if(i+start<1||i+start>n-1)continue
   const a=at(i-1),b=at(i+1),q=at(i)
   list.push({x:q.x,z:q.z,i,half:q.half||3.95,extra:q.extra||0,yaw:Math.atan2(a.z-b.z,b.x-a.x)})
  }

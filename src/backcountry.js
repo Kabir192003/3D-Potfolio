@@ -360,22 +360,23 @@ function settlements(links){
   // Put the buildings on the dry side and leave both road arms open.
   let score=-Infinity,cx,cz,a
   const wide=Math.max(0,-distance(p.x,p.z))
-  for(let j=0;j<16;j++){
-   const r=yaw+PI*j/8,x=p.x-(11+wide)*sin(r),z=p.z-(11+wide)*cos(r)
+  // Where several roads meet, it stands further back.
+  for(const far of [11,15,20,26])for(let j=0;j<16;j++){
+   const r=yaw+PI*j/8,x=p.x-(far+wide)*sin(r),z=p.z-(far+wide)*cos(r)
    const clearance=distance(p.x-(6.5+wide)*sin(r),p.z-(6.5+wide)*cos(r))
    // Check the whole platform, not just its centre above a switchback.
    const site=sampleLand(x,z)
    let rise=0
    for(const u of [-2.7,2.7])for(const v of [-2.2,2.2])
     rise=Math.max(rise,abs(site-sampleLand(x+cos(r)*u+sin(r)*v,z-sin(r)*u+cos(r)*v)))
-   const q=2.61*clearance-6*Math.max(0,rise-.85)+Math.min(9,distance(x,z))+.29*Math.min(20,shore(x,z))-1.22*abs(height(x,z)-height(p.x,p.z))+1.38*cos(r-yaw)
+   const q=2.61*clearance-6*Math.max(0,rise-.85)+Math.min(9,distance(x,z))+.29*Math.min(20,shore(x,z))-1.22*abs(height(x,z)-height(p.x,p.z))+1.38*cos(r-yaw)-9*Math.max(0,8-distance(x,z))-1.1*(far-11)
    if(q>score){cx=x;cz=z;a=r;score=q}
   }
   p.scenic=a+((i%2)?.48:-.54)
   const tower=/Light|Lantern|Beacon/.test(name),wind=/Mill|Windward/.test(name)
   const platform=/Point|Hill|Tidewatch|Rest|Tor|Bluff|Rock|Quarry/.test(name),dwelling=!tower&&!wind&&!platform
   if(dwelling&&p.village){p.tall=8;reserve(p.x,p.z,10);nameboard(links,i,p,a);continue}
-  ;[cx,cz]=settle(cx,cz,...(dwelling?[13,13]:[5.8,5.8]),a,dwelling?3:1.6)
+  ;[cx,cz]=settle(cx,cz,...(dwelling?[13,13]:tower?[7.6,7.6]:[5.8,5.8]),a,dwelling?3:1.6)
   const y=height(cx,cz),g=group(batch,cx,y,cz)
   g.rotation.y=a
   reserve(cx,cz,dwelling?8.4:7);reserve(p.x,p.z,10)

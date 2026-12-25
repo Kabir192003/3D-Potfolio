@@ -48,10 +48,20 @@ export function onRoad(x,z,y,yaw){
  if(yaw!=null&&Math.cos(turn-yaw)<0)turn+=Math.PI
  return {...inLane(line,p,turn),y:line.deck?p.y:null,yaw:turn}
 }
-// Somewhere to start from with room to build up speed before a stunt.
+// Somewhere to start from with room to build up speed before a stunt. Where one road ends, the
+// run-up goes on along the road that leads on most nearly straight.
 export function runUp(s,metres){
- const {line,i}=nearRoad(s.x,s.z,s.y),a=line.a,n=a.length,loop=hypot(a[0].x-a[n-1].x,a[0].z-a[n-1].z)<3
- const at=k=>a[loop?(k%(n-1)+(n-1))%(n-1):min(n-1,max(0,k))],way=Math.cos(facing(at(i-1),at(i+1))-s.yaw)>0?-1:1
- let d=0,k=i;while(d<metres&&(loop?abs(k-i)<n/2:k>0&&k<n-1)){const p=at(k),q=at(k+way);d+=hypot(p.x-q.x,p.z-q.z);k+=way}
- const p=at(k),q=at(k-way),yaw=facing(p,q);return {...inLane(line,p,yaw),y:line.deck?p.y:null,yaw,name:s.name}
+ let {line,i:k}=nearRoad(s.x,s.z,s.y),way=0,d=0;const used=new Set()
+ const step=(a,k)=>{const n=a.length,loop=hypot(a[0].x-a[n-1].x,a[0].z-a[n-1].z)<3;return loop?(k%(n-1)+(n-1))%(n-1):min(n-1,max(0,k))}
+ way=Math.cos(facing(line.a[step(line.a,k-1)],line.a[step(line.a,k+1)])-s.yaw)>0?-1:1
+ let p=line.a[k],q=p,turn=s.yaw+Math.PI
+ for(let guard=0;guard<2e3&&d<metres;guard++){
+  const j=step(line.a,k+way)
+  if(j!==k){const r=line.a[j],l=hypot(r.x-p.x,r.z-p.z);d+=l;if(l>.05){turn=facing(p,r);q=p}p=r;k=j;continue}
+  used.add(line);let best=null
+  for(const o of roadLines)if(!used.has(o)&&!o.deck&&o.paved===line.paved)for(let i=0;i<o.a.length;i++){const r=o.a[i];if(hypot(r.x-p.x,r.z-p.z)>7)continue;for(const w of [-1,1]){const t=o.a[step(o.a,i+w*4)];if(hypot(t.x-r.x,t.z-r.z)<4)continue;const c=Math.cos(facing(r,t)-turn);if(c>.2&&(!best||c>best.c))best={o,i,w,c}}}
+  if(!best)break
+  line=best.o;k=best.i;way=best.w;p=line.a[k]
+ }
+ const yaw=facing(p,q);return {...inLane(line,p,yaw),y:line.deck?p.y:null,yaw,name:s.name}
 }

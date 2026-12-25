@@ -1,12 +1,13 @@
 // The festival calendar: every race, where it runs and what it pays.
-import {districts,pass} from './mainland.js'
+import {districts,pass,shifted} from './mainland.js'
 import {roadLines,sampleLand,roadGap} from './land.js'
 import {lap,ring as hoshimi} from './circuitmap.js'
 import {metro,decks,AVENUE,STREET} from './metromap.js'
 import {route} from './nav.js'
 import {course} from './raceline.js'
 const {hypot,PI,cos,sin,min,max,abs,atan2}=Math
-const loop=(id,opt={})=>()=>course(districts[id].line,{closed:true,half:3.3,...opt})
+// The roads of these districts, driven one after another from end to end.
+const along=(ids,opt={})=>()=>{const all=[];for(const id of ids){const l=id<0?[...districts[-id].line].reverse():districts[id].line;for(const p of l)if(!all.length||hypot(p.x-all.at(-1).x,p.z-all.at(-1).z)>.5)all.push(p)}return course(all,{half:3.3,smooth:5,...opt})}
 // A street circuit through the city from corner to corner, with the turns rounded off.
 function streets(corners,{closed=true,half=5}={}){
  return ()=>{
@@ -25,7 +26,7 @@ function through(points,opt={}){
  return ()=>{
   const all=[]
   // A place marked true lies on the expressway: take the nearest point of its deck.
-  const at=points.map(([x,z,raised])=>{if(!raised)return [x,z];const p=decks[0].line.reduce((a,b)=>hypot(b.x-x,b.z-z)<hypot(a.x-x,a.z-z)?b:a);return [p.x,p.z,p.y]})
+  const at=points.map(([x,z,raised])=>{if(!raised)return shifted(x,z);const p=decks[0].line.reduce((a,b)=>hypot(b.x-x,b.z-z)<hypot(a.x-x,a.z-z)?b:a);return [p.x,p.z,p.y]})
   for(let i=1;i<at.length;i++){const [a,b,h]=at[i-1],[c,d,k]=at[i],r=route(a,b,c,d,h,k);r.points[0]=at[i-1];r.points[r.points.length-1]=at[i];for(const p of r.points.slice(all.length?1:0))all.push(p)}
   // The planner starts and ends at open ground beside the road: keep to the road itself.
   const line=curve(all.slice(1,-1).filter((p,i,a)=>!i||hypot(p[0]-a[i-1][0],p[1]-a[i-1][1])>3).map(p=>({x:p[0],z:p[1],y:p[2]>5&&p[1]>1000?p[2]:null})))
@@ -54,22 +55,24 @@ export const kinds={
 // laps, credits for a win, light: time of day the race starts in, field: rivals.
 export const races=[
  {id:'ring',kind:'road',name:'Hoshimi Ring Grand Prix',place:'Hoshimi Ring',laps:3,pay:22000,make:()=>course(lap.map(p=>({x:p.x,z:p.z,y:p.y})),{closed:true,half:hoshimi.half,smooth:1})},
- {id:'rowan',kind:'road',name:'Rowan Sound Circuit',place:'Rowan Sound',laps:2,pay:9000,make:loop(0)},
- {id:'juniper',kind:'road',name:'Juniper Cape Loop',place:'Juniper Cape',laps:2,pay:9500,make:loop(2)},
- {id:'windrush',kind:'road',name:'Windrush Ring',place:'Windrush',laps:2,pay:10500,make:loop(11)},
- {id:'alder',kind:'road',name:'Alder Valley Grand Prix',place:'Alder Valley',laps:2,pay:15000,make:loop(14)},
- {id:'peregrine',kind:'road',name:'Peregrine Ridge Classic',place:'Peregrine Ridge',laps:2,pay:16000,light:'dusk',make:loop(15)},
- {id:'hightor',kind:'road',name:'High Tor Hill Climb',place:'Granite Reach',laps:1,pay:9000,make:()=>course(pass,{half:3.2})},
- {id:'heather',kind:'dirt',name:'Heather Cliffs Scramble',place:'Heather Cliffs',laps:2,pay:10000,make:loop(5,{kind:'dirt',half:3})},
- {id:'fernwater',kind:'dirt',name:'Fernwater Rally Loop',place:'Fernwater',laps:2,pay:10000,make:loop(6,{kind:'dirt',half:3})},
- {id:'chestnut',kind:'dirt',name:'Chestnut Vale Trail',place:'Chestnut Vale',laps:1,pay:9000,make:through([[882,266],[966,333],[1022,443],[1183,395],[1269,333],[1175,221]],{kind:'dirt',half:2.7})},
- {id:'oakmarsh',kind:'dirt',name:'Oakmarsh Backroads',place:'Oakmarsh',laps:1,pay:8500,light:'dusk',make:through([[-1104,-58],[-989,-150],[-973,-228],[-881,-239],[-792,-134],[-733,-10]],{kind:'dirt',half:2.7})},
+ {id:'rowan',kind:'road',name:'Rowan Sound Run',place:'Rowan Sound',laps:1,pay:9000,make:through([[-205,-800],[-255,-500],[-330,-400],[-350,-45],[-345,300],[-355,490],[-395,690],[-465,775],[-355,955]])},
+ {id:'juniper',kind:'road',name:'Juniper Cape Sprint',place:'Juniper Cape',laps:1,pay:9500,make:along([-11,-2])},
+ {id:'windrush',kind:'road',name:'North Coast Dash',place:'Silverpine',laps:1,pay:12500,make:through([[-1060,-1500],[-740,-1640],[-140,-1715],[420,-1705],[880,-1690]])},
+ {id:'alder',kind:'road',name:'West Coast Grand Prix',place:'Alder Valley',laps:1,pay:16000,make:along([-22,8,13,14,17])},
+ {id:'peregrine',kind:'road',name:'East Coast Classic',place:'Peregrine Ridge',laps:1,pay:16000,light:'dusk',make:along([-27,12,15,16])},
+ {id:'hightor',kind:'road',name:'High Tor Crossing',place:'Granite Reach',laps:1,pay:9000,make:()=>course(pass,{half:3.2})},
+ {id:'frostfell',kind:'road',name:'Frostfell Climb',place:'Frostfell',laps:1,pay:13000,make:along([10,24])},
+ {id:'heather',kind:'dirt',name:'Heather Cliffs Scramble',place:'Heather Cliffs',laps:1,pay:10000,make:through([[-415,390],[-355,490],[-285,545],[-200,590],[-110,560],[-60,590],[15,560],[60,480],[122,400]],{kind:'dirt',half:2.7})},
+ {id:'fernwater',kind:'dirt',name:'Fernwater Rally',place:'Fernwater',laps:1,pay:10000,make:through([[215,800],[150,690],[135,565],[275,555],[355,490],[310,370]],{kind:'dirt',half:2.7})},
+ {id:'chestnut',kind:'dirt',name:'Chestnut Vale Trail',place:'Chestnut Vale',laps:1,pay:9000,make:through([[1235,180],[1140,210],[1055,270],[1080,360],[1000,430]],{kind:'dirt',half:2.7})},
+ {id:'oakmarsh',kind:'dirt',name:'Oakmarsh Backroads',place:'Oakmarsh',laps:1,pay:8500,light:'dusk',make:through([[-860,-285],[-885,-90],[-900,10],[-880,120],[-890,320],[-900,430]],{kind:'dirt',half:2.7})},
+ {id:'moor',kind:'dirt',name:'Hollin Moor Rally',place:'Hollin Moor',laps:1,pay:12000,make:through([[-740,-1640],[-885,-1510],[-860,-1405],[-720,-1340],[-755,-1240],[-780,-1140],[-900,-1080],[-910,-970],[-900,-755]],{kind:'dirt',half:2.7})},
  {id:'neon',kind:'street',name:'Neon Grid',place:'Hoshimi City',laps:2,pay:16000,light:'night',make:streets([[-200,0],[-82,0],[-82,-89],[164,-89],[164,0],[328,0],[328,267],[82,267],[82,356],[-328,356],[-328,0]])},
  {id:'bayside',kind:'street',name:'Bayside Midnight Run',place:'Hoshimi City',laps:1,pay:15000,light:'night',make:ring},
  {id:'skyway',kind:'street',name:'Skyway Sprint',place:'Hoshimi Expressway',laps:1,pay:14000,light:'night',make:skyway},
  {id:'harbour',kind:'drag',name:'Harbour Avenue Quarter Mile',place:'Hoshimi City',laps:1,pay:6000,field:3,distance:402.34,make:streets([[-520,0],[500,0]],{closed:false,half:8.4})},
  {id:'stadium',kind:'drag',name:'Stadium Avenue Half Mile',place:'Hoshimi City',laps:1,pay:8000,field:3,light:'night',distance:804.67,make:streets([[-540,356],[540,356]],{closed:false,half:8.4})},
- {id:'tour',kind:'tour',name:'The Grand Tour',place:'Coast to city',laps:1,pay:45000,make:through([[-942,-499],[-505,-716],[-10,-475],[513,-730],[1008,-456],[1244,-257],[874,366],[991,698],[640,993],[464,1034],[494,1250,true],[740,1700,true],[330,2055,true]],{half:3.4})}
+ {id:'tour',kind:'tour',name:'The Grand Tour',place:'Coast to city',laps:1,pay:45000,make:through([[-1040,-570],[-680,-575],[-290,-610],[20,-600],[310,-750],[385,-940],[380,-1220],[460,-1340],[820,-1310],[880,-1190],[1170,-1120],[1240,-770],[1160,-330],[1265,60],[1330,400],[1190,940],[724,990],[464,1034],[494,1250,true],[740,1700,true],[330,2055,true]],{half:3.4})}
 ]
 const made=new Map()
 export function track(id){

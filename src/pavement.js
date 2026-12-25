@@ -201,29 +201,54 @@ export const laneSurface=`
  driveLine=mix(driveLine,min(abs(stripeD-.5*(lanes.x+lanes.y)),abs(stripeD-.5*(lanes.y+lanes.z))),highway);
  float tyres=1.-smoothstep(.055,.55,abs(driveLine-.86)+.079*(clod.x-.5));
  float binder=smoothstep(.57,.74,.36*cloud.y+.55*clod.g+.09*grit.y);
- float gritTrack=(1.-smoothstep(3.08,4.67,dist+.55*(clod.z-.5)))*lane.z*(1.-cliff);
+ // The edge of a trail is ragged: earth between tufts of grass, never a ruled line.
+ float gritTrack=(1.-smoothstep(3.25,4.35,dist+1.15*(grit.y-.5)+1.0*(clod.z-.5)+.5*(sand.y-.5)))*lane.z*(1.-cliff);
  float dryBank=max(berm,gritTrack)*(1.-max(waterline,basin));
  ${openGround}
- // Trails: gravel pressed into the wheel tracks, loose stony earth between and beside them.
+ // What is not beaten earth is the country itself, right up to the ragged edge.
+ soil=mix(soil,openTone,lane.z*(1.-gritTrack)*(1.-waterline)*smoothstep(.07,.6,soilPos.y)*(1.-cliff)*(1.-basin));
+ // Trails: earth beaten hard in the wheel tracks, loose stones and gravel thrown up between and beside them.
  vec2 dirtUV=p*.333+(cloud.yz-.5)*.14,stonyUV=mat2(.83,.557,-.557,.83)*p*.41;
- float packed=clamp(rut*.8+.3*(cloud.y-.4),0.,1.);
- vec3 roadDust=mix(roadScan(stonyUV,3.),roadScan(dirtUV,2.),packed)*vec3(.262,.205,.150);
- vec3 looseScan=mix(texture(tarNormal,vec3(stonyUV,3.)).xyz,texture(tarNormal,vec3(dirtUV,2.)).xyz,packed);
- vec2 looseNormal=(looseScan.xy*2.-1.)*1.9;
- float trackDamp=smoothstep(.59,.82,.59*cloud.a+.32*clod.x+.19*grit.r);
- float trackLine=smoothstep(.32,.68,.39*clod.r+.33*grit.a+.28*sand.b);
- vec3 earthRoad=roadDust*(.72+.42*cloud.y+.16*grit.r);
- earthRoad*=1.-rut*(.17+.28*trackLine)-.33*trackDamp;
- earthRoad*=mix(vec3(1.),bioSoil.rgb/vec3(.255,.205,.15),.78*(1.-bioSoil.a)*(1.-snow));
- earthRoad+=lip*vec3(.024,.017,.009)+peb*.09;
- float loam=trackDamp*rut*smoothstep(.31,.67,clod.a+.26*grit.b);
- wet=max(wet,loam*gritTrack*.93);
- soil=mix(soil,earthRoad,dryBank*(.86-.65*wet));
- soil=mix(soil,vec3(.068,.042,.023),loam*gritTrack*.7);
+ vec3 roadDust=roadScan(dirtUV,2.)*vec3(.200,.158,.116);vec2 looseNormal=vec2(0.);float loam=0.,trailOpen=1.,trodden=rut;
+ if(dryBank>.004){
+  Scan stones=Scan(vec3(1.),.5,vec2(0.),1.,.9),earth_=stones;
+  if(fine>.004){stones=scanFree(SCREE,flatP/1.9,flatX/1.9,flatY/1.9,.4);earth_=scanFree(SAND,flatP/2.3,flatX/2.3,flatY/2.3,.4);}
+  // Each track has a crumbling edge where stones lie highest.
+  float beaten=1.-smoothstep(.17,.42,track+.34*(stones.high-.5)+.22*(grit.w-.5)+.26*(clod.y-.5));
+  beaten*=1.-.55*smoothstep(.55,.75,clod.w);
+  trodden=beaten*(.72+.5*grit.y);
+  float heaped=smoothstep(.30,.62,.55*stones.high+.32*outer+.34*(1.-smoothstep(.0,.35,abs(track-.55)))+.42*(middle-.5)+.30*(clod.x-.5));
+  heaped*=1.-.88*beaten;
+  vec3 packedScan=roadScan(dirtUV,2.),stonyScan=roadScan(stonyUV,3.);
+  packedScan=mix(vec3(dot(packedScan,vec3(.3,.6,.1))),packedScan,.6);stonyScan=mix(vec3(dot(stonyScan,vec3(.3,.6,.1))),stonyScan,.6);
+  // Earth of the country the trail runs through: brown under trees, red in the canyon, pale among the dunes.
+  vec3 local=mix(mix(vec3(dot(bioSoil.rgb,vec3(.3,.6,.1))),bioSoil.rgb,.84)*.76,mix(vec3(.172,.122,.079),bioRock.rgb*vec3(.80,.72,.62),.42),smoothstep(.2,.7,bioSoil.a));
+  local=mix(local,vec3(.150,.126,.104),snow*.9);
+  vec3 stoneHue=mix(local*1.05,bioRock.rgb*.92,.55);
+  vec3 bedTone=local*mix(packedScan*packedScan,earth_.tone*(.55+.9*earth_.high),.5*fine)*(.86+.30*cloud.y);
+  vec3 heapTone=stoneHue*mix(stonyScan*stonyScan,stones.tone*(.34+1.32*stones.high),.72*fine)*(.86+.26*clod.x);
+  vec3 earthRoad=mix(bedTone,heapTone,heaped);
+  // The tread of the last cars, pressed into the damp earth of the tracks.
+  float trackDamp=smoothstep(.52,.78,.59*cloud.a+.32*clod.x+.19*grit.r);
+  float near_=1.-smoothstep(9.,24.,range);
+  float lugs=smoothstep(.35,.65,texture2D(noiseMap,p*.62).r)*near_;
+  earthRoad*=1.-beaten*(.20+.20*trackDamp+.16*lugs*(1.-heaped));
+  earthRoad*=1.+.16*(1.-beaten)*(1.-heaped)*(grit.x-.5)*2.;
+  earthRoad*=mix(1.,.80+.40*sand.z,.7);
+  loam=trackDamp*beaten*smoothstep(.36,.70,clod.a+.26*grit.b);
+  vec2 packedN=texture(tarNormal,vec3(dirtUV,2.)).xy*2.-1.,stonyN=texture(tarNormal,vec3(stonyUV,3.)).xy*2.-1.;
+  looseNormal=mix(packedN*1.5+earth_.tilt*.8*fine,stonyN*1.6+stones.tilt*1.5*fine,heaped);
+  trailOpen=mix(1.,mix(earth_.open,stones.open,heaped),fine);
+  roadDust=mix(roadDust,earthRoad,.7);
+  wet=max(wet,loam*gritTrack*.80);
+  soil=mix(soil,earthRoad,dryBank*(.97-.60*wet));
+  soil=mix(soil,local*.30,loam*gritTrack*.7);
+  groundOpen=mix(groundOpen,trailOpen,gritTrack);groundGrade*=1.-gritTrack;
+ }
  // Fresh snow lies on everything but the packed wheel tracks and steep rock.
  ${snowGround}
  float drift=snow*(1.-cliff*.86)*(1.-waterline);
- soil=mix(soil,snowTone,drift*mix(1.,.80-.62*rut,dryBank));
+ soil=mix(soil,snowTone,drift*mix(1.,.84-.66*trodden,dryBank));
  wet=mix(wet,.0,drift*.7);
  // Gravel transitions into a crumbling, irregular bitumen shoulder.
  soil=mix(soil,mix(roadDust,vec3(.150,.145,.136),.62)*(.44+.86*grit.z),berm*.82);
@@ -305,5 +330,5 @@ export const laneSurface=`
  soil=mix(soil,paving,tar);
  float tarRoughness=clamp(.24+.62*tarR-.10*groove-.12*paint-.10*tyres-.08*binder,.35,.95);
  wet=mix(wet,.033+.14*binder,tar);
- vec2 aggregateNormal=mix(looseNormal*.45*dryBank*(1.-raced)+bedN,tarN*.38,tar);
+ vec2 aggregateNormal=mix(looseNormal*.95*dryBank*(1.-raced)*(1.-snow*.6)+bedN,tarN*.38,tar);
 `

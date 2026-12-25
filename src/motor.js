@@ -283,9 +283,13 @@ export class Motor{
  // On a straight the brakes keep the car dead in line.
  // Braking into a bend throws the weight onto the front tyres: the nose digs in and the tail steps out by a set
  // angle, more with more pedal and lock. Letting go of either brings the car back in line. Every car slides alike.
- const press=brake?0:min(1,pedal*1.7)*min(1,abs(turn)*1.25)*clamp((s-6)/6,0,1);this.trail+=(press-this.trail)*(1-Math.exp(-(press>this.trail?9:6)*dt))
- if(this.trail>.03&&!brake&&v>4){const most=muy*G*M*c.track*.9,aimed=ask*(1+.3*this.trail)+(Math.sign(turn)*.3*this.trail-drift)*3.2*this.trail;b.applyTorqueImpulse(up.clone().multiplyScalar(clamp((aimed-yawRate)*this.yawInertia*(4+8*this.trail),-most,most)*dt),true)}
- else if(s>4&&!brake&&abs(wrong)>(pedal>.1&&!turn?.004:.06)){const most=muy*G*M*c.track*(loose?boost?.05:.2:.42);b.applyTorqueImpulse(up.clone().multiplyScalar(clamp(-wrong*this.yawInertia*(pedal>.1&&!turn?26:loose?7:10),-most,most)*dt),true)}
+ const press=brake?0:min(1,pedal*1.7)*min(1,abs(turn)*1.25)*clamp((s-6)/6,0,1);
+ // Loose ground: the car floats. With power on in a bend the tail hangs out and stays there, and it
+ // takes longer to come back in line, but the slide has a limit the driver can lean on.
+ const float=clamp((slack-1.08)/.8,0,1),swing=float*(brake?0:.62*min(1,abs(turn)*1.2)*clamp(abs(throttle)*1.3,0,1)*clamp((v-5)/8,0,1)),slide=max(press,swing);this.floating=float
+ this.trail+=(slide-this.trail)*(1-Math.exp(-(slide>this.trail?9-3*float:6-3.6*float)*dt))
+ if(this.trail>.03&&!brake&&v>4){const most=muy*G*M*c.track*.9,aimed=ask*(1+.3*this.trail)+(Math.sign(turn)*(.42+.17*c.grip[1])*(1-.3*clamp((s-24)/22,0,1))*this.trail-drift)*3.2*this.trail;b.applyTorqueImpulse(up.clone().multiplyScalar(clamp((aimed-yawRate)*this.yawInertia*(4+8*this.trail),-most,most)*dt),true)}
+ else if(s>4&&!brake&&abs(wrong)>(pedal>.1&&!turn?.004:.06)){const most=muy*G*M*c.track*(loose?boost?.05:.2:.42)*(1-.45*float*(pedal>.1&&!turn?0:1));b.applyTorqueImpulse(up.clone().multiplyScalar(clamp(-wrong*this.yawInertia*(pedal>.1&&!turn?26:loose?7:10),-most,most)*dt),true)}
  // Roll control. When a bump or a kerb lifts one side, a push back to the ground, firmer the further
  // it leans and never much more than its own weight on one side could give. Leaning with the ground costs nothing.
  if(links.length){

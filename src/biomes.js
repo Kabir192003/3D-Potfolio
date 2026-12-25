@@ -7,7 +7,8 @@ export const COAST=0,CANYON=1,DUNES=2,SNOW=3,JUNGLE=4,TROPIC=5,BLOOM=6,AUTUMN=7,
 export const biomeNames=['Green coast','Red canyon','Desert dunes','Snow peaks','Jungle','Tropical coast','Flower fields','Autumn forest','Golden plains']
 // Index = district id. The eight inner districts keep the original countryside.
 const assigned=[COAST,COAST,COAST,COAST,COAST,COAST,COAST,COAST,
- AUTUMN,BLOOM,SNOW,SAVANNA,DUNES,JUNGLE,JUNGLE,CANYON,SAVANNA,TROPIC,BLOOM,TROPIC,TROPIC,TROPIC]
+ AUTUMN,BLOOM,AUTUMN,SAVANNA,DUNES,JUNGLE,JUNGLE,CANYON,SAVANNA,TROPIC,BLOOM,TROPIC,TROPIC,TROPIC,
+ AUTUMN,SNOW,SNOW,AUTUMN,CANYON,COAST]
 const count=9
 // Ground: open soil or turf colour, share of grass. Rock: cliff colour. Leaf: far canopy.
 // Lies: share of rock in layers, of leaf litter on the ground, and how damp the rock is.

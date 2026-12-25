@@ -1,3 +1,4 @@
+import {Rumble} from './rumble.js'
 // The browser maps Xbox and PlayStation layouts to the same physical positions.
 export const axis=(v=0,d=.14)=>Math.sign(v)*Math.max(0,(Math.abs(v)-d)/(1-d))
 const actions=['accept','back','lower','gearbox','horn','boost','prev','next','map','menu','music','centre','up','down','left','right']
@@ -21,7 +22,7 @@ export function standard(p){
 }
 const zero=()=>({turn:0,gas:0,x:0,y:0,look:0,tilt:0,boost:false,brake:false,events:[]})
 export class Pad{
- constructor(){this.buttons=[];this.index=-1;this.nextPulse=0;this.nextMove=0}
+ constructor(){this.rumble=new Rumble();this.buttons=[];this.index=-1;this.nextMove=0}
  read(pads,now){
  const there=Array.from(pads||[]).filter(p=>p&&p.connected!==false),list=there.map(standard).filter(Boolean)
  const p=list.find(p=>p.buttons.some(b=>b.pressed))||list.find(p=>p.index===this.index)||list[0]
@@ -64,14 +65,14 @@ export class Pad{
  poll(now){
  try{return this.read(navigator.getGamepads?.(),now)}catch{return zero()}
  }
- pulse(intensity,duration=65){
- const a=this.current?.vibrationActuator,now=performance.now()
- if(!a?.playEffect||now<this.nextPulse)return
- this.nextPulse=now+duration+60
- try{
- a.playEffect('dual-rumble',{startDelay:0,duration,strongMagnitude:Math.min(1,intensity),weakMagnitude:Math.min(1,intensity*1.35)})?.catch(()=>{})
- }catch{}
+ // A single knock. Everything else the hands feel is mixed in rumble.js.
+ pulse(intensity,duration=65){this.rumble.hit(Math.min(1,intensity),duration)}
+ // Called with every picture while the car is on the road.
+ feel(motor,on,dt,now){
+  if(!this.current){this.rumble.hits=[];return}
+  this.rumble.mix(motor,on,dt);this.rumble.send(this.current,now)
  }
+ still(){if(this.rumble.last)this.rumble.stop(this.current)}
 }
 export function moveFocus(panel,direction){
  const items=[...panel.querySelectorAll('button:not([hidden]),a[href]')].filter(o=>o.getClientRects().length)

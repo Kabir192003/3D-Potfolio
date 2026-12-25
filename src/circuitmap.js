@@ -155,6 +155,17 @@ export function ringSurface(x,z){
  if(q.i>=0&&trapAt(q.i,q.side>0?1:0,q.d))return 'gravel'
  return null
 }
+// The striped kerbs along the edge of the lap: the same stretches that raceway.js paves with them.
+let kerbs
+function kerbed(i,k){
+ if(!kerbs){
+  const n=lap.length,at=j=>lap[(j%n+n)%n]
+  const near=(j,k)=>{const q=at(j);return (k?q.line:-q.line)>ring.half-2.7&&[-44,-30,-16,0,16,30].some(d=>Math.abs(at(j+d).bend)>1/140)||(k?q.bend:-q.bend)>1/95}
+  kerbs=[0,1].map(k=>lap.map((_,j)=>{let on=false;for(let d=-3;d<=3;d++)on||=near(j+d,k);return on}))
+ }
+ return kerbs[k][i]
+}
+export function onKerb(x,z){if(!box(x,z))return false;const q=nearLap(x,z);return q.i>=0&&q.d>ring.half-.15&&q.d<ring.half+1.3&&kerbed(q.i,q.side>0?1:0)}
 // Gravel lies outside the bends, from three metres past the kerb to just short of the barrier.
 export const trap=(i,k)=>{const q=lap[i],w=q.off[k];return w>.3&&!(k&&pitOffset(q.z)&&abs(q.x+384)<9)?[ring.half+3.4+(1-ease(w,.3,.5))*5,barrierAt(q,k)-1.5]:null}
 const trapAt=(i,k,d)=>{const t=trap(i,k);return !!t&&d>t[0]&&d<t[1]}
