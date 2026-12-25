@@ -600,7 +600,7 @@ async function start(){
   for(const event of padState.events||[])padAction(event)
   const home=menu.open&&menu.tab==='home'&&!play.race.active,alive=home&&menu.first
   if(document.hidden||panel.open||menu.open&&!home){
-   pad.still()
+   document.hidden?pad.still():pad.rest(delta,now)
    sound.draw(motor,{muted:true})
    if(!document.hidden&&atlas)menu.atlas.glide(padState.x,padState.y,padState.gas-padState.tilt,delta)
    if(!document.hidden&&menu.open&&menu.tab==='garage'&&room?.on){
@@ -646,7 +646,7 @@ async function start(){
   // Only a blinker the driver set ticks: one that follows the wheel would click in every bend.
   const tick=lamps&&!!blinking();if(tick!==ticking){ticking=tick;if(go&&(tick||blinking()))sound.relay(tick)}
   sound.draw(motor,{muted:!go&&!alive,pack:play.loud})
-  if(go){const c=cos(heading),n=sin(heading),l=motor.spec.size[0]*.33,w=motor.spec.size[1]*.42,kerb=pos.x<-330&&pos.z>1180&&[[l,w],[l,-w],[-l,w],[-l,-w]].some(([a,b])=>onKerb(pos.x+a*c+b*n,pos.z-a*n+b*c));pad.feel(motor,{kerb,hand:state.brake},delta,now)}else pad.still()
+  if(go){const c=cos(heading),n=sin(heading),l=motor.spec.size[0]*.33,w=motor.spec.size[1]*.42,kerb=pos.x<-330&&pos.z>1180&&[[l,w],[l,-w],[-l,w],[-l,-w]].some(([a,b])=>onKerb(pos.x+a*c+b*n,pos.z-a*n+b*c));pad.feel(motor,{kerb},delta,now)}else pad.still()
   if(home){homeView(delta,pos,under);snap=true}
   else if(view===1||event.active){
    // Swings round the grid before the start and round the car after the finish.

@@ -72,6 +72,8 @@ export class Pad{
   if(!this.current){this.rumble.hits=[];return}
   this.rumble.mix(motor,on,dt);this.rumble.send(this.current,now)
  }
+ // In a menu only a single knock is felt, such as the one that shows a new strength.
+ rest(dt,now){if(this.current&&this.rumble.hits.length)this.feel(null,{live:false},dt,now);else this.still()}
  still(){if(this.rumble.last)this.rumble.stop(this.current)}
 }
 export function moveFocus(panel,direction){
