@@ -28,8 +28,8 @@ if(process.argv[1]?.endsWith('engine-test.js')){
   const t0=performance.now(),[x]=render(id,2.2,()=>({rpm,load:1,boost:s.electric?0:.9})),ms=(performance.now()-t0)/2.2
   assert(x.every(Number.isFinite),id+' breaks up');let peak=0;for(const v of x)peak=Math.max(peak,Math.abs(v))
   const loud=rms(x,RATE*.6),[idle]=render(id,2.2,()=>({rpm:cars[id].idle,load:0})),quiet=rms(idle,RATE)
-  // The note of an engine is its firing rate; half orders give it character.
-  const turn=rpm/60,fire=s.electric?turn*4:turn*s.fire.length/2,note=level(x,fire),near=Math.max(level(x,fire*1.07),level(x,fire*.93)),half=[.5,1.5,2.5].map(k=>level(x,turn*k)).reduce((a,b)=>a+b)
+  // The note of an engine is its firing rate; half orders give it character. Short looks, as the revs wander a little.
+  const turn=rpm/60,fire=s.electric?turn*4:turn*s.fire.length/2,at4=hz=>Math.hypot(...[0,1,2,3].map(i=>level(x,hz,RATE+i*RATE*.25,RATE*.3)))/2,note=at4(fire),near=Math.max(at4(fire*1.07),at4(fire*.93)),half=[.5,1.5,2.5].map(k=>level(x,turn*k)).reduce((a,b)=>a+b)
   assert(note>near*3,id+' does not sound its firing note: '+note.toFixed(4)+' against '+near.toFixed(4))
   const bands=[60,120,240,480,960,1920,3840,7680].map((f,i,l)=>{let q=0;for(let h=Math.ceil(f/(turn/2))*turn/2;h<f*2;h+=turn/2)q+=level(x,h,RATE,RATE/4)**2;return Math.sqrt(q)}),sum=Math.hypot(...bands)
   prints.push([id,bands.map(b=>b/sum)])
@@ -65,9 +65,11 @@ if(process.argv[1]?.endsWith('engine-test.js')){
  // note must be at its revs, at once and without holes, also past the end of the recording.
  {
   const rate=RATE,n=rate*4,x=new Float32Array(n),marks=[0];let p=0;for(let i=0;i<n;i++){p+=(3000+3000*i/n)/120/rate;x[i]=.2*Math.sin(2*Math.PI*6*p);if(p>=marks.length)marks.push(i)}
-  const tape={id:'m4',x,marks:Float64Array.from(marks),ends:[marks.length],idle:0}
+  const tape={id:'m4',x,marks:Float64Array.from(marks),ends:[marks.length]}
   for(const rpm of [3300,4500,5900,7200,9000]){const [y]=render('m4',2.2,()=>({rpm,load:1,boost:.9,redline:2e4}),[],tape),hz=rpm/20,note=level(y,hz),off=Math.max(level(y,hz*1.06),level(y,hz*.94));assert(note>off*4,'the recording is off its note at '+rpm+': '+note.toFixed(3)+' against '+off.toFixed(3));let hole=9;for(let i=RATE;i<RATE*2;i+=960)hole=Math.min(hole,rms(y,i,i+960));assert(hole>rms(y,RATE,RATE*2)*.4,'a hole in the sound at '+rpm)}
   const [y]=render('m4',2,t=>({rpm:5000,load:t>1&&t<1.5?0:1,boost:0}),[],tape),at=t=>rms(y,Math.round(t*RATE),Math.round((t+.04)*RATE));assert(at(1.08)<at(.9)*.5,'the sound does not follow the pedal up');assert(at(1.58)>at(.9)*.7,'the sound does not follow the pedal down')
+  // Dropping gears at one speed: the revs jump, and with them the loudness, also with the throttle shut.
+  const [z]=render('m4',2.6,t=>({rpm:t<1?2400:6000,load:0,boost:0}),[[1,{shift:-1,rpm:6000}]],tape),lv=(a,b)=>rms(z,Math.round(a*RATE),Math.round(b*RATE));assert(lv(1.9,2.5)>lv(.5,.95)*2,'a downshift is not heard');assert(lv(1.05,1.2)>lv(1.9,2.5)*1.3,'no blip of throttle in a downshift')
   console.log('recordings follow revs and pedal')
  }
  let closest=[9];for(let i=0;i<prints.length;i++)for(let j=0;j<i;j++){const d=Math.hypot(...prints[i][1].map((v,k)=>v-prints[j][1][k]));if(d<closest[0])closest=[d,prints[i][0],prints[j][0]]}

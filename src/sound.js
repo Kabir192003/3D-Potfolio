@@ -2,6 +2,7 @@
 // engine is in engine.js.
 import {worklet,voices,reel} from './engine.js'
 import {cars} from './cars.js'
+import {tapes} from './credits.js'
 const {min,max,abs,PI,exp}=Math,clamp=(v,a,b)=>min(b,max(a,v))
 export const volumes={master:.8,engine:.75,effects:.8,music:.6}
 export class Sound{
@@ -24,17 +25,17 @@ export class Sound{
  }
  car(id){
   this.id=id;if(!this.own||!id)return
-  if(this.own.id!==id){this.own.id=id;this.own.n.port.postMessage({spec:voices[id]||voices.highland});this.tape(id)}
+  if(this.own.id!==id){this.own.id=id;this.own.n.port.postMessage({spec:{...(voices[id]||voices.highland),taped:!!tapes[id]&&typeof __BUILD__!=='undefined'}});this.tape(id)}
   this.lit=this.c.currentTime;this.gear=1
  }
- // The recording of the real engine, where there is one. Until it is there, and without it, the worked-out engine plays.
+ // The recording of the real engine, where there is one. Until it is there the car is silent; the worked-out engine only plays if it cannot be had.
  async tape(id){
   if(typeof __BUILD__==='undefined')return
   try{
    const get=async f=>{const r=await fetch('sounds/'+f+'?'+__BUILD__);if(!r.ok)throw Error(f+' '+r.status);return r}
    this.tapes||=get('tapes.json').then(r=>r.json());const t=(await this.tapes)[id];if(!t)return
    const b=await this.c.decodeAudioData(await (await get(id+'.flac')).arrayBuffer());if(this.own.id===id)this.own.n.port.postMessage({tape:reel(id,t,b.getChannelData(0),b.sampleRate)})
-  }catch(e){this.tapes=null;console.warn('No recording of '+id,e)}
+  }catch(e){this.tapes=null;console.warn('No recording of '+id,e);if(this.own.id===id)this.own.n.port.postMessage({spec:voices[id]||voices.highland})}
  }
  // Garage: start a car's engine and rev it twice.
  listen(id){if(!this.c)return;this.car(id);this.solo=this.c.currentTime+4.6}
@@ -56,7 +57,7 @@ export class Sound{
   if(d.gear!==this.gear){if(d.gear>0&&this.gear>0)this.own.n.port.postMessage({shift:d.gear>this.gear?1:-1,rpm:d.rpm});this.gear=d.gear}
   const cold=load<.1&&v<2?this.wake(t,m.spec):null
   this.own.n.port.postMessage({redline:m.spec.redline,speed:v,back:d.gear<0,boost:clamp(d.air,0,1),...(cold||{rpm:max(d.rpm,m.spec.idle),load})})
-  to(this.own.g.gain,L.engine*(.62+.26*load+.12*d.rpm/m.spec.redline),.04)
+  to(this.own.g.gain,L.engine*(.54+.2*load+.26*min(1,d.rpm/m.spec.redline)),.04)
   const loose=!['asphalt','rocks','logs'].includes(m.surface),slide=m.ground?clamp((m.skid-.85)/1.1,0,1)*clamp((v+abs(m.slip)-2)/6,0,1):0
   to(this.squeal.g.gain,loose||m.water?0:slide*.17*L.effects,.05);to(this.squeal2.g.gain,loose||m.water?0:slide*slide*.09*L.effects,.05);to(this.squeal.f.frequency,1020+260*slide+v*3,.08)
   to(this.gravel.g.gain,m.ground&&(loose||m.water)?clamp(v/22,0,1)*(.13+.2*slide)*L.effects:0,.07)
