@@ -49,7 +49,7 @@ export const roster={
  // Output, weight, size and 0-100 km/h are Mercedes-Benz figures; the quarter mile is that of road tests.
  gls:car({
   name:'Mercedes-Benz GLS 580',kind:'Luxury SUV',about:'4.0 litre twin-turbo V8, 483 hp and 700 Nm, nine gears, all-wheel drive and three rows of seats.',
-  sheet:{power:483,weight:2505},mass:2585,front:.52,cg:.74,base:3.135,track:1.68,paint:0xe4e5e3,body:{cover:.3,haze:0x4a0507,chrome:0x9a9fa4,trim:3,rim:0x232528,caliper:0x55585b,tread:'road',pipes:[[-2.6,-.45,.62],[-2.6,-.45,-.62]],plates:[[2.562,-.185,.506,.111,.08,1],[-2.62,.238,.52,.111,-.26,-1]]},size:[5.21,1.956,1.823],tyre:.407,belly:.36,
+  sheet:{power:483,weight:2505},mass:2585,front:.52,cg:.74,base:3.135,track:1.68,paint:0xe4e5e3,body:{cover:.24,haze:0x640508,chrome:0x9a9fa4,trim:3,rim:0x232528,caliper:0x55585b,tread:'road',pipes:[[-2.6,-.45,.62],[-2.6,-.45,-.62]],plates:[[2.562,-.185,.506,.111,.08,1],[-2.62,.238,.52,.111,-.26,-1]]},size:[5.21,1.956,1.823],tyre:.407,belly:.36,
   torque:[[800,320],[1200,520],[2000,700],[4000,700],[5000,672],[5500,626],[6000,540],[6400,450]],idle:680,redline:6300,launch:2500,
   gears:[5.35,3.24,2.25,1.64,1.21,1,.87,.72,.60],final:3.27,split:.42,drag:.6,limit:250,grip:[.98,.9],hook:.94,efficiency:.86,lean:4.2,brakes:1.35
  }),

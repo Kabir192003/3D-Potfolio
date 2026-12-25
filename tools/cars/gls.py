@@ -35,8 +35,8 @@ table={
  'obj:gls_bumper_F_b.001':'plate','obj:gls_bumper_F_b.002':dark,'gls_kaki.104':'chrome',
  'obj:gls_headlightglass':'lens','obj:gls_bumper_F_b_gls_glass':'lens','obj:gls_taillightglass_L_gls_glass':'taillens','obj:gls_dash_gls_glass':screen,
  **{'obj:'+n+'_gls_kaki':'gloss' for n in ('gls_bumper_R_a','gls_taillight_R','gls_taillight_L','gls_tailgatelight_R','gls_tailgatelight_L','gls_hood_1')},
- # The frames and posts between the windows are gloss black too; the rails on the roof are satin.
- **{'obj:gls_door_'+k+'_gls_kaki':'gloss' for k in ('FL','FR','RL','RR')},'obj:gls_int_brown_gls_kaki':'gloss','gls_kaki.001':dark,'obj:gls_body_gls_kaki':[(lambda x,y,z:y>1.63,'chrome'),(lambda x,y,z:True,'gloss')],
+ # The frames and posts between the windows are gloss black too; the rails on the roof and the strip over the tail lamps are satin.
+ **{'obj:gls_door_'+k+'_gls_kaki':'gloss' for k in ('FL','FR','RL','RR')},'obj:gls_int_brown_gls_kaki':'gloss','gls_kaki.001':dark,'obj:gls_body_gls_kaki':[(lambda x,y,z:(y>1.72)|(x<-2.12)&(y>1)&(y<1.45),'chrome'),(lambda x,y,z:True,'gloss')],
  # The strip across the boot matches the grille.
  'obj:gls_tailgate_gls_kaki':'chrome',
  # Dark inside the headlamps: only the elements and the light strips shine. The tail lamps are dark metal under a tint.
