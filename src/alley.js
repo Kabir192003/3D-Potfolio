@@ -186,9 +186,9 @@ function clutter(p,s,front,z0,z1){
   const k=rnd(),kind=k<.17?'crates':k<.27?'boxes':k<.49?'plant':k<.56?'tree':k<.61?'cone':k<.68?'bin':k<.73?'kegs':k<.77?'stool':k<.86?'banner':k<.92?'menu':k<.96?'floor':'bike'
   const wall=front,lim=(a,e)=>{let m=9;for(let v=a;v<=e+.01;v+=.25)m=min(m,abs(wall-laneMiddle(v))-lane.half);return m}
   if(kind==='bike'){if(z+1.9>z1)break;const deep=lim(z,z+1.9);if(deep>.72){const sc=rnd()<.5;put(g,model(sc?'scooter':'bicycle',pick([0xc9322b,0x2b5a8c,0xe6e2d6,0x2a2d30,0x4f7d62])),wall-s*(sc?.38:.32),y0+.012,z+.95,(rnd()<.5?1:-1)*PI/2+span(-.05,.05));solid(wall-s*.36,y0,z+.95,.5,.95,1.6)}z+=2.2;continue}
-  if(['banner','menu','floor'].includes(kind)){const deep=lim(z,z+.6);if(deep>.62){const m=part(kind==='banner'?q=>banner(q,floor(rnd()*8),rnd()):kind==='menu'?q=>menu(q,6+floor(rnd()*2)):q=>floorSign(q,floor(rnd()*tall.length)));
+  if(['banner','menu','floor'].includes(kind)){const deep=lim(z,z+.6);if(deep>.62){const m=part(kind==='banner'?q=>banner(q,floor(rnd()*5),rnd()):kind==='menu'?q=>menu(q,6+floor(rnd()*2)):q=>floorSign(q,floor(rnd()*tall.length)));
     put(kind==='banner'?p.near:g,m,wall-s*(kind==='banner'?.36:.42),y0+.012,z+.3,kind==='banner'?(s<0?0:PI):span(-.35,.35));solid(wall-s*.4,y0,z+.3,.4,1,.4);if(kind==='floor')glow(wall-s*.4,Y+.9,z+.3,.4,.6,'#ffe9c8',.8)}
-   if(kind==='banner'&&rnd()<.55){put(p.near,part(q=>banner(q,floor(rnd()*8),rnd())),wall-s*.36,y0+.012,z+.95,s<0?0:PI);z+=.6}z+=.9;continue}
+   if(kind==='banner'&&rnd()<.55){put(p.near,part(q=>banner(q,floor(rnd()*5),rnd())),wall-s*.36,y0+.012,z+.95,s<0?0:PI);z+=.6}z+=.9;continue}
   const [d,l,h,make]=props[kind]();if(z+2*l>z1)break
   if(lim(z,z+2*l)>2*d+.02){const x=wall-s*(d+.04);put(g,part(make),x,y0+.012,z+l,s<0?PI/2:-PI/2);solid(x,y0,z+l,2*d,min(h,1.3),2*l)}
   z+=2*l+(rnd()<.35?span(.6,2.2):span(.04,.25))

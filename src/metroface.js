@@ -23,6 +23,8 @@ export const tallInk=i=>inks[(i*7+3)%inks.length]
 const spot=(x,y,w,h)=>[.5+x/4096,1-(y+h)/2048,w/4096,h/2048]
 export const vendingUV=i=>spot(i*256,724,256,448)
 export const bannerUV=i=>spot(1024+i*128,724,128,448)
+// The last three of that row hang from the lamp posts.
+export const pennantUV=i=>bannerUV(5+i%3)
 export const badgeUV=i=>spot(i*256,1792,256,256)
 export const posterUV=i=>spot(i%8*256,Math.floor(i/8)*362,256,362)
 export const shopUV=i=>spot(i%3*682,1172+Math.floor(i/3)*155,682,155)
@@ -108,7 +110,7 @@ function surfaces(signs,part){
    const bool HAS_TOWERS=${on('towers')},HAS_WINDOWS=${on('windows')},HAS_BALCONIES=${on('balconies')},HAS_SHOPS=${on('shops')},HAS_STREETS=${on('streets')},HAS_REST=${String(all||part==='rest')},HAS_HOLES=${String(open)},GLAZED=${glazed},COATED=${String(all||part==='rest')};
    uniform sampler2D signs;uniform highp sampler2DArray tarMap,tarNormal;
    varying vec4 fc;varying vec3 at,facing;
-   float gRough,gMetal,gGlass,gFres,gAO,gCoat;vec3 gGlow,gTilt,gInside;
+   float gRough,gMetal,gGlass,gFres,gAO,gCoat,gWet;vec3 gGlow,gTilt,gInside;
    // What a curved car body mirrors: the sky, a soft line of buildings and the road.
    vec3 kerbside(vec3 R,float evening){
     float a=atan(R.z,R.x),edge=.30+.13*sin(a*3.+1.)+.07*sin(a*7.);
@@ -212,8 +214,8 @@ function surfaces(signs,part){
     float du=abs(off.x-hw.x-.9),dv=abs(off.y-hw.y-.9);
     float e=exp(-(du*du+c.y*c.y)*.018)+exp(-(dv*dv+c.x*c.x)*.018);
     vec2 south=(p-vec2(-41.,340.))*vec2(1.,.62);float core=max(exp(-dot(p,p)/9000.),.8*exp(-dot(south,south)/11000.));
-    vec3 neon=mix(vec3(.95,.24,.62),vec3(.16,.62,1.),smoothstep(.35,.65,noiseAt(p*.047)));
-    return vec3(1.,.83,.62)*(.16+.92*min(e,1.25))+neon*core*1.05;
+    vec3 neon=mix(vec3(1.,.58,.56),vec3(.60,.80,1.),smoothstep(.35,.65,noiseAt(p*.047)));
+    return vec3(1.,.83,.62)*(.16+.92*min(e,1.25))+neon*core*.46;
    }
    uniform sampler2DArray laneMap;
    const vec3 LANE=vec3(${f(lane.x)},${f(lane.z0)},${f(lane.length)});const float LANEWIDE=${f(lane.width)};
@@ -288,6 +290,9 @@ function surfaces(signs,part){
      }else{
       // Printed cloth and paper, lit by the street and a little by the lamp behind it.
       vec3 t=texture2D(signs,p).rgb;col=t*.8;gRough=.9;gGlow=t*evening*(.10+.42*fract(seed*7.));
+      // Thin cloth: with the sun behind it the colour glows through, in soft folds.
+      float behind=max(0.,-dot(N*(dot(N,V_)>0.?-1.:1.),solar)),fold=.80+.20*sin(at.y*5.+at.x*7.+clockTime*2.);
+      gGlow+=t*t*radiance*(1.-moonlight)*fold*(.16*behind+.42*behind*pow(max(0.,dot(V_,solar)),3.));
      }
     }else if((HAS_TOWERS||HAS_WINDOWS||HAS_BALCONIES)&&kind<4.5&&kind>.5){
      vec2 m=kind<1.5?vec2(${moduleOf[GLASS]}):kind<2.5?vec2(${moduleOf[PUNCHED]}):kind<3.5?vec2(${moduleOf[RIBBON]}):vec2(${moduleOf[BALCONY]});
@@ -432,7 +437,7 @@ function surfaces(signs,part){
      gRough=relief.z;
      // Slabs that were lifted and relaid keep a colour of their own, chewing gum and spills stay.
      slab*=.90+.22*hash(floor(at.xz/1.8)+7.)*step(.7,hash(floor(at.xz/5.4)));vec2 gum=fract(at.xz/.9)-.5,gi=floor(at.xz/.9);slab*=1.-.45*step(.55,hash(gi))*(1.-smoothstep(.012,.02,length(gum-.6*(vec2(hash(gi+1.),hash(gi+2.))-.5))))*(1.-smoothstep(.01,.03,fw.x));
-     float kerb=step(p.y,.18),tact=step(.95,p.y)*step(p.y,1.25);
+     float kerb=step(p.y,.18),tact=step(1.62,p.y)*step(p.y,1.92);
      vec2 b=fract(p/.06)-.5;float near_=1.-smoothstep(.2,.6,fw.x/.06),bump=(1.-smoothstep(.22,.40,length(b)))*near_;
      float cut=seam(min(mod(p.x,.3),.3-mod(p.x,.3)),.003,fw.x);
      slab=mix(slab,vec3(.56,.37,.055)*(.74+.34*bump+.3*fine)*(1.-.35*smoothstep(.45,.8,noiseAt(at.xz*2.3)))*(1.-.5*cut),tact);gTilt.xy=mix(gTilt.xy,vec2(0.),tact);
@@ -442,6 +447,7 @@ function surfaces(signs,part){
      vec2 cv=mod(at.xz,vec2(17.3,13.1))-vec2(6.,5.);float in2=max(abs(cv.x),abs(cv.y)),lid=stripe(in2,.31,fw.x)*step(1.5,p.y);vec2 ck=abs(fract(cv/.05)-.5);
      slab=mix(slab,vec3(.15,.148,.145)*(.75+.5*mix(step(ck.x+ck.y,.32),.5,smoothstep(.2,.7,fw.x/.05)))*(1.-.7*seam(abs(in2-.285),.006,fw.x)),lid);gRough=mix(gRough,.45,lid);
      slab*=1.-.34*smoothstep(.45,.78,grime_);gRough=clamp(gRough-.30*smoothstep(.62,.80,grime_),.2,1.);
+     gWet=evening*(.16+.62*smoothstep(.56,.70,noiseAt(at.xz*.16+7.)))*(1.-kerb);slab*=1.-.30*gWet;
      col=slab*col;gTilt.z=0.;
     }else if(HAS_STREETS&&(kind<10.5||kind>16.5&&kind<17.5)){
      bool deck=kind>16.;
@@ -453,7 +459,7 @@ function surfaces(signs,part){
      float midway=smoothstep(.02,.10,max(length(wx),length(wy)));
      if(midway>0.){mat2 lay=mat2(.8,.6,-.6,.8)*.11;float g=dot(textureGrad(tarMap,vec3(lay*w,0.),lay*wx,lay*wy).rgb,vec3(1.85));tar*=mix(1.,clamp(1.+(g-1.)*1.4,.5,1.6),midway*.8);}
      float patchy=step(.70,hash(floor(w/vec2(7.,5.))))*step(.12,fract(w.x/7.))*step(fract(w.x/7.),.62)*step(.2,fract(w.y/5.))*step(fract(w.y/5.),.78);
-     tar*=1.-.22*patchy;
+     tar*=1.-.34*patchy;
      float paint=0.,amber=0.,near=99.,halfW=${f(STREET)};
      if(deck){
       float x=abs(q.x),edge=seed;
@@ -486,6 +492,8 @@ function surfaces(signs,part){
        float stop=box2(vec2(gone,0.),vec2(6.6,-1.),vec2(7.05,1.),ends)*step(ax,H-.3)*step(0.,x*sign(s)*(ns?1.:-1.));
        float free=step(7.05,gone);
        paint=max(zebra,stop);
+       // Arrows in the lanes that lead up to an avenue junction.
+       if(H>7.&&x*sign(s)*(ns?1.:-1.)>0.&&gone>10.&&gone<16.){float c=abs(mod(ax,4.75)-2.4),y=gone-10.;paint=max(paint,y<1.9?stripe(c,y*.24,ac):stripe(c,.085,ac)*step(y,5.));}
        paint=max(paint,free*seam(abs(ax-H+.42),.075,ac));
        if(H>7.){
         paint=max(paint,free*seam(abs(ax-4.75),.07,ac)*dashes(run,al));
@@ -509,7 +517,13 @@ function surfaces(signs,part){
      float worn=.60+.55*texture2D(noiseMap,w*.35).r;worn*=.72+.4*fine;
      col=mix(col,vec3(.66,.655,.63),clamp(paint*worn,0.,.94));col=mix(col,vec3(.74,.46,.06),clamp(amber*worn,0.,.94));
      vec3 scan=texture(tarNormal,vec3(w*.5,0.)).xyz,n=scan*2.-1.;gTilt=vec3(n.x,n.y,0.)*.57;
-     gRough=clamp(.24+.62*scan.z-.12*paint,.35,.95)-.42*evening*smoothstep(.35,.75,noiseAt(w*.13));
+     gRough=clamp(.24+.62*scan.z-.12*paint,.35,.95);
+     // After dark the road is damp from a shower. Water stands in shallow dips and along the gutters, and mirrors
+     // the street there (render.js draws that); elsewhere it only darkens and smooths the stones.
+     if(evening>.01&&!deck){
+      float low_=.40*noiseAt(w*.071)+.60*noiseAt(w*.23+3.)+.13*(1.-smoothstep(.2,1.3,halfW-near))+.07*(noiseAt(w*1.9)-.5),pool=smoothstep(.69,.765,low_);
+      gWet=evening*mix(.18+.30*smoothstep(.34,.62,low_),1.,pool);col*=1.-.42*gWet;gTilt*=1.-.96*pool*evening;gRough=mix(gRough,.30,.75*evening);
+     }
     }else if(HAS_REST&&kind<11.5){
      vec4 t=texture2D(signs,p);col=t.rgb*.75;gRough=.35;
      float flick=seed>.93?.55+.45*step(.12,fract(sin(floor(clockTime*13.))*91.7)):1.;
@@ -520,7 +534,7 @@ function surfaces(signs,part){
      // Scene one is a name card: big type sliding over two flat colours.
      float word=floor(hash(vec2(seed,floor(time*.18+seed*5.)))*28.);vec2 tq=vec2(fract((p.x-1.+time*3.)/16.),(p.y-4.2)/3.7);
      vec3 a=mix(vec3(.05,.10,.30),vec3(.92,.22,.30),step(p.y-p.x*.35,3.+2.*sin(time)));
-     if(tq.y>0.&&tq.y<1.){vec4 ink=texture2D(signs,vec2((mod(word,4.)+.02+.96*tq.x)*.125,.5-(floor(word/4.)+1.-tq.y)*.0625));a=ink.rgb;}
+     if(tq.y>0.&&tq.y<1.){vec4 ink=textureGrad(signs,vec2((mod(word,4.)+.02+.96*tq.x)*.125,.5-(floor(word/4.)+1.-tq.y)*.0625),dx/vec2(133.,59.2),dy/vec2(133.,59.2));a=ink.rgb;}
      vec2 r=p-vec2(9.,6.+3.*sin(time*.4));float sun_=1.-smoothstep(3.9,4.1,length(r));
      float wave=step(p.y,3.4+.9*sin(p.x*.55+time*3.)+.4*sin(p.x*1.3-time*2.));
      vec3 b=mix(mix(vec3(.98,.36,.42),vec3(.18,.08,.42),clamp(p.y/16.,0.,1.)),vec3(1.,.86,.42),sun_);b=mix(b,vec3(.05,.32,.62)+.2*sin(p.x*3.+time*5.)*.3,wave);
@@ -567,7 +581,7 @@ function surfaces(signs,part){
   `+s.fragmentShader
    .replace('#include <color_fragment>',`
     #include <color_fragment>
-    gMetal=0.;gGlass=0.;gCoat=0.;gFres=.06;gGlow=vec3(0.);gTilt=vec3(0.);gInside=vec3(0.);
+    gMetal=0.;gGlass=0.;gCoat=0.;gWet=0.;gFres=.06;gGlow=vec3(0.);gTilt=vec3(0.);gInside=vec3(0.);
     surface(diffuseColor.rgb);
    `)
    .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(mix(gRough,.12,gGlass),.08,1.);')
@@ -591,7 +605,7 @@ function surfaces(signs,part){
     // Undersides catch light thrown up from grey tarmac, not from bare earth.
     if(worldN.y<-.2){float g_=dot(reflectedLight.indirectDiffuse,vec3(.3,.55,.15));reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,vec3(g_)*vec3(.98,1.,1.03),.85*smoothstep(-.2,-.7,worldN.y));}
     if(inLane(at))canyon*=mix(1.55,.55,moonlight);
-    reflectedLight.indirectDiffuse*=canyon*gAO*mix(1.75,1.,moonlight);reflectedLight.indirectSpecular*=canyon;
+    reflectedLight.directSpecular*=1.-.9*min(1.,gWet*3.);reflectedLight.indirectDiffuse*=canyon*gAO*mix(1.75,1.,moonlight);reflectedLight.indirectSpecular*=canyon;
    `)
    .replace('#include <opaque_fragment>',`
     float cover=sunCover(at);
@@ -617,6 +631,7 @@ function surfaces(signs,part){
     }
     outgoingLight+=gGlow;
     #include <opaque_fragment>
+    ${part==='streets'?'// How wet this spot is travels in the alpha of the picture.\n    gl_FragColor.a=1.-.9*gWet;':''}
    `)
  }
  mat.customProgramCacheKey=()=>'metro-'+part

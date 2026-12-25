@@ -224,7 +224,8 @@ export function seaMaterial(focus,far=null){
    body*=cloudLight*(.78+.23*swell.r+.14*ripple.a+.28*swellA.z+.13*swellB.z);
    body+=vec3(.004,.084,.085)*sea*crest;
    diffuseColor.rgb=mix(body,vec3(.81,.94,.96),foam);
-   diffuseColor.a=mix(.31,.998,1.-exp(-path*2.42));
+   // Clear at the edge, so the bed and the light that plays on it can be seen.
+   diffuseColor.a=mix(.10,.998,1.-exp(-path*.92));
    diffuseColor.a=mix(diffuseColor.a,1.,max(foam,fresnel));
   `).replace('#include <opaque_fragment>',`
    // Preserve the diffuse shadow, the reflected scene and the small solar

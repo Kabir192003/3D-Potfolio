@@ -5,7 +5,7 @@ import {scene} from './art.js'
 import {solid} from './land.js'
 import {Masonry} from './village-models.js'
 import {metro} from './metromap.js'
-import {partOf,partNames,metroMaterial,moduleOf,tall,wide,tallUV,wideUV,shopUV,shopOf,vendingUV,GLASS,PUNCHED,RIBBON,BALCONY,SHOP,CONCRETE,LOUVRE,ROOF,PAVING,ASPHALT,SIGN,SCREEN,LIGHT,PAINT,BARS,STONE,DECKROAD,LATTICE,PANE,BODYWORK} from './metroface.js'
+import {partOf,partNames,metroMaterial,moduleOf,tall,wide,tallUV,wideUV,shopUV,shopOf,vendingUV,pennantUV,bannerUV,badgeUV,posterUV,CLOTH,GLASS,PUNCHED,RIBBON,BALCONY,SHOP,CONCRETE,LOUVRE,ROOF,PAVING,ASPHALT,SIGN,SCREEN,LIGHT,PAINT,BARS,STONE,DECKROAD,LATTICE,PANE,BODYWORK} from './metroface.js'
 
 const {abs,min,max,floor,round,hypot,PI,sin,cos,atan2,sqrt}=Math
 let seed=90210
@@ -158,6 +158,38 @@ export function shophouse(q,x0,x1,z0,z1,floors,faces,neon){
  if(neon&&rnd()<.4){const s=side(x0,x1,z0,z1,faces[0]);g.seed=.5;onWall(g,s,0,Y+KERB+h+4.1,-1.2,part(p=>{for(const a of [-.4,0,.4])p.box(0x4b4f52,a*s.w*.8,-1.8,-.5,.16,4,.16,PAINT)}));board(g,s,0,Y+KERB+h+4.1,min(s.w*.92,13),-.9)}
  block(x0,x1,z0,z1,h)
 }
+// A landmark on a corner: eight or nine storeys with a strong colour or a white lattice, bands of light between
+// the floors, bars of light up the edges, picture panels, a cloth as high as six floors and a billboard on the roof.
+export function emporium(q,x0,x1,z0,z1,faces,look){
+ const g=q.near,b=q.base,t=q.trim,h0=4.6,floors=look==='lattice'?6:look==='red'?9:8,fh=moduleOf[RIBBON][1],h=h0+floors*fh,y0=Y+KERB+h0,pts=rect(x0,x1,z0,z1)
+ const wall={red:0x8c1713,blue:0x14357c,cream:0xcfc6b2,lattice:0x9c9d9b}[look],sd=.0031,glowing=[0xfff4e2,0xff5f9a,0x59e0a2,0xffc65a,0x7fd0ff]
+ for(let k=0;k<4;k++){
+  const open=faces.includes(k),s=side(x0,x1,z0,z1,k),skip=i=>i!==k,W=s.w
+  b.seed=.31;prism(b,wall,open?SHOP:CONCRETE,pts,Y+KERB,y0,{cap:0,skip});b.seed=sd
+  prism(b,wall,open&&look!=='lattice'?RIBBON:CONCRETE,pts,y0,Y+KERB+h,{cap:0,skip});if(!open)continue
+  const bays=max(1,round(W/4.2)),sx=k===faces[0]===(faces[1]===1)?1:-1
+  for(let i=0;i<bays;i++)board(g,s,((i+.5)/bays-.5)*W,Y+KERB+4,min(3.7,W/bays-.3),.14,shopOf(.31,floor(i/2)))
+  // A deep canopy with a lit edge over the shop windows.
+  onWall(t,s,0,y0+.05,.62,part(p=>{p.seed=.4;p.box(0x2a2d30,0,0,0,W+1.2,.42,1.3,PAINT);p.box(0xfff1da,0,-.02,.66,W+1.2,.10,.03,LIGHT)}))
+  if(look==='lattice'){
+   // White diamonds stand clear of a grey wall, washed by a line of light at the foot.
+   onWall(t,s,0,y0+(h-h0)/2,.55,part(p=>{p.seed=.5;const H=h-h0;p.quad(0xf1f1ee,LATTICE,[-W/2,-H/2,0],[W/2,-H/2,0],[W/2,H/2,0],[-W/2,H/2,0],W,H);for(const y of [-H/2,H/2])p.box(0xf1f1ee,0,y,0,W+.2,.3,.3,PAINT);for(const x of [-W/2,W/2])p.box(0xf1f1ee,x,0,0,.3,H,.3,PAINT);p.box(0xfff6e6,0,-H/2+.25,-.3,W-.4,.08,.1,LIGHT)}))
+   const uv=badgeUV(k%2?4:0),c=W*.24;onWall(g,s,sx*W*.1,y0+(h-h0)*.56,.72,part(p=>{p.box(0x2b2e30,0,0,0,2*c+.4,2*c+.4,.3,PAINT);p.seed=.4;p.quad(0xffffff,SIGN,[-c,-c,.16],[c,-c,.16],[c,c,.16],[-c,c,.16],uv[2],uv[3],uv[0],uv[1])}))
+   for(let i=0;i<2;i++){const uv=bannerUV(i*3+k%2);onWall(g,s,-sx*(W/2-2.1-i*3.3),y0+(h-h0)*.5,.74,part(p=>{p.box(0x2b2e30,0,0,0,3,10.5,.2,PAINT);p.seed=.4;p.quad(0xffffff,SIGN,[-1.45,-5.2,.11],[1.45,-5.2,.11],[1.45,5.2,.11],[-1.45,5.2,.11],uv[2],uv[3],uv[0],uv[1])}))}
+  }else{
+   // Slim piers, and between the floors bands of light of different length and colour.
+   for(let i=0;i<=5;i++)onWall(t,s,(i/5-.5)*(W-.5),y0+(h-h0)/2,.14,part(p=>{p.seed=sd;p.box(wall,0,0,0,.5,h-h0,.4,CONCRETE)}))
+   for(let f=1;f<=floors;f++){onWall(t,s,0,y0+f*fh-.12,.16,part(p=>{p.seed=.6;p.box(0xd9d6cf,0,0,0,W+.1,.20,.44,PAINT)}));if(f<floors&&rnd()<.8){const l=W*span(.3,.62),u=span(-.5,.5)*(W-l),c=pick(glowing);onWall(t,s,u,y0+f*fh+.42,.24,part(p=>{p.seed=.3;p.box(0x24272a,0,0,-.05,l+.1,.62,.2,PAINT);p.box(c,0,0,.07,l,.46,.03,LIGHT)}))}}
+   // Picture panels over single bays.
+   for(let i=0;i<5;i++){const f=1+floor(rnd()*(floors-2)),u=(floor(rnd()*5)-2)*W/5,uv=rnd()<.5?badgeUV(floor(rnd()*6)):posterUV(floor(rnd()*16)),a=W/5-.7;if(sx*u>W*.18)continue;onWall(g,s,u,y0+f*fh+1.95,.36,part(p=>{p.box(0x24272a,0,0,0,a+.2,3.1,.16,PAINT);p.seed=.4;p.quad(0xffffff,SIGN,[-a/2,-1.48,.09],[a/2,-1.48,.09],[a/2,1.48,.09],[-a/2,1.48,.09],uv[2],uv[3],uv[0],uv[1])}))}
+   const uv=bannerUV(look==='red'?4:look==='blue'?0:2),H=fh*(floors-2.4);onWall(g,s,sx*W*.30,y0+H/2+fh*.7,.62,part(p=>{for(const y of [-1,1])p.box(0x2a2d30,0,y*(H/2+.1),0,H*.2857+.4,.14,.14,PAINT);p.seed=.55;p.quad(0xffffff,CLOTH,[-H*.143,-H/2,0],[H*.143,-H/2,0],[H*.143,H/2,0],[-H*.143,H/2,0],uv[2],uv[3],uv[0],uv[1])}))
+  }
+  for(const e of [-1,1])onWall(t,s,e*(W/2-.06),y0+(h-h0)/2+.3,.30,part(p=>{p.seed=.3;p.box(0xfff6e8,0,0,0,.16,h-h0-1.4,.16,LIGHT)}))
+  // The billboard on the roof, on a frame of steel.
+  const bw=min(W*.96,18),bh=bw/4.4;onWall(t,s,0,Y+KERB+h+bh/2+1.5,-.7,part(p=>{for(const a of [-.42,-.14,.14,.42])p.box(0x4b4f52,a*bw,-bh/2-.6,-.6,.18,2.2,.18,PAINT);p.box(0xe9e7e1,0,0,-.25,bw+.5,bh+.5,.3,PAINT)}));board(g,s,0,Y+KERB+h+bh/2+1.5,bw,-.7)
+ }
+ b.seed=.4;b.quad(0x6f6e6a,ROOF,[x0,Y+KERB+h,z1],[x1,Y+KERB+h,z1],[x1,Y+KERB+h,z0],[x0,Y+KERB+h,z0]);rooftop(q,x0,x1,z0,z1,Y+KERB+h,false);block(x0,x1,z0,z1,h)
+}
 export function block(x0,x1,z0,z1,h,y=Y){
  // Colliders stream in 35 m tiles, so a long building becomes several.
  const nx=max(1,Math.ceil((x1-x0)/30)),nz=max(1,Math.ceil((z1-z0)/30)),w=(x1-x0)/nx,d=(z1-z0)/nz
@@ -261,12 +293,24 @@ export function wheel(k,x,r,s,z,w){
 }
 // ---- street furniture -------------------------------------------------------
 export const kit={
- lamp:()=>part(k=>{k.seed=.5;drum(k,0x3b4043,0,0,0,.13,.5,8);drum(k,0x4a5053,0,.5,0,.085,7.9,8,PAINT,.055);k.box(0x4a5053,0,8.35,.95,.08,.07,2,PAINT,.06);k.box(0x33383b,0,8.42,1.95,.26,.10,.72,PAINT,.06);k.box(0xfff1d4,0,8.36,1.95,.2,.03,.6,LIGHT,.06)
-  k.box(0x23272a,0,3.4,.0,.7,1,.05,PAINT);k.seed=.1;const uv=tallUV(31);k.quad(0xffffff,SIGN,[-.33,2.93,.03],[.33,2.93,.03],[.33,3.87,.03],[-.33,3.87,.03],uv[2],uv[3]*.36,uv[0],uv[1]+.08)}),
+ // A tall steel post that bends over the road in one curve, with a small flat head. Only the lens itself is bright.
+ lamp:()=>part(k=>{const c=0x8f8a80;k.seed=.5;drum(k,0x5c5b57,0,0,0,.15,.42,10);drum(k,c,0,.42,0,.095,6.0,10,PAINT,.062);k.box(0x5c5b57,0,1.1,.0,.13,.42,.20,PAINT)
+  // The bend: a quarter ellipse from the top of the post out over the lane.
+  const n=9,at=i=>{const a=i/n*PI/2;return [6.4+1.55*sin(a),1.75*(1-cos(a))]};for(let i=0;i<n;i++){const [y0,z0]=at(i),[y1,z1]=at(i+1),l=hypot(y1-y0,z1-z0);k.box(c,0,(y0+y1)/2,(z0+z1)/2,.085,l+.03,.085,PAINT,atan2(z1-z0,y1-y0))}
+  k.box(0x77746c,0,7.96,2.06,.20,.09,.72,PAINT);k.box(0x77746c,0,8.02,1.98,.13,.06,.44,PAINT);k.seed=.3;k.box(0xfff3e2,0,7.905,2.12,.15,.02,.46,LIGHT)}),
  signal:()=>part(k=>{k.seed=.5;drum(k,0x8e9496,0,0,0,.12,6.4,10,PAINT,.09);k.box(0x8e9496,0,5.9,2.6,.10,.10,5.2,PAINT);k.box(0x20262a,.02,5.9,4.5,.22,.46,1.36,PAINT);k.box(0x20262a,.02,5.9,1.9,.22,.46,1.36,PAINT)
   for(const z of [4.5,1.9])for(const [i,c] of [0x1fe08a,0x4d3d10,0x4a1512].entries()){k.box(c,.14,5.9,z+(1-i)*.42,.03,.30,.30,i?PAINT:LIGHT);k.box(0x14181a,.24,6.08,z+(1-i)*.42,.2,.03,.34,PAINT)}
   k.box(0x20262a,-.2,2.7,0,.2,.78,.36,PAINT);k.box(0xff3a26,-.31,2.88,0,.02,.24,.24,LIGHT);k.box(0x123a30,-.31,2.55,0,.02,.24,.24,PAINT)}),
  rail:()=>part(k=>{k.seed=.35;for(const x of [-1.45,1.45])drum(k,0xdfe1dd,x,0,0,.055,.86,8);for(const y of [.82,.45])k.box(0xe6e8e4,0,y,0,2.9,.07,.05,PAINT);for(let i=-5;i<6;i++)k.box(0xe6e8e4,i*.24,.63,0,.03,.34,.03,PAINT)}),
+ // A low railing of black iron hoops on short posts.
+ hoop:()=>part(k=>{k.seed=.45;const c=0x1b1e1f;for(const x of [-.83,.83])drum(k,c,x,0,0,.034,.62,7);k.box(c,0,.60,0,1.7,.045,.045,PAINT);k.box(c,0,.12,0,1.7,.03,.03,PAINT);for(const o of [-.42,.42])for(let i=0;i<9;i++){const a=PI*(i+.5)/9;k.box(c,o+.33*cos(a),.13+.40*sin(a),0,.03,.155,.024,PAINT,0,a)}}),
+ // Speed limit over no parking.
+ limit:()=>part(k=>{k.seed=.45;drum(k,0x9ea4a6,0,0,0,.034,2.95,8);const disc=(y,r,c,z,x=0)=>{for(let i=0;i<20;i++){const a=i/20*2*PI,b=(i+1)/20*2*PI;k.quad(c,PAINT,[x,y,z],[x+r*cos(a),y+r*sin(a),z],[x+r*cos(b),y+r*sin(b),z],null)}}
+  for(const [y,ring,face] of [[2.62,0xb81a1c,0xf2f2ee],[1.96,0xb81a1c,0x1c3f94]]){disc(y,.30,ring,.045);disc(y,.225,face,.049);k.box(0x8f9698,0,y,.02,.5,.5,.012,PAINT)}
+  k.box(0xb81a1c,0,1.96,.052,.06,.46,.004,PAINT,0,PI/4)
+  const bar=(x,y,w,h)=>k.box(0x1c3f94,x,2.62+y,.053,w,h,.004,PAINT);bar(-.075,.085,.10,.026);bar(-.112,.045,.026,.09);bar(-.075,.012,.10,.026);bar(-.038,-.036,.026,.09);bar(-.08,-.085,.10,.026);for(const x of [.035,.112])bar(x,0,.026,.196);for(const y of [-.085,.085])bar(.073,y,.10,.026)}),
+ // Two cloth banners on the lamp post.
+ pennant:i=>part(k=>{const uv=pennantUV(i);k.seed=.45;for(const s of [-1,1]){k.box(0x3b4043,s*.42,6.02,0,.72,.03,.03,PAINT);k.box(0x3b4043,s*.42,4.16,0,.72,.03,.03,PAINT);for(const f of [1,-1]){const a=s*.42-.33*f,b=s*.42+.33*f;k.seed=.2+.3*(s+1);k.quad(0xffffff,CLOTH,[a,4.18,f*.012],[b,4.18,f*.012],[b,6.0,f*.012],[a,6.0,f*.012],uv[2],uv[3],uv[0],uv[1])}}}),
  vending:()=>part(k=>{const i=floor(rnd()*3),uv=vendingUV(i);k.seed=.2;k.box([0xd0202c,0xf2f2ee,0x1554b4][i],0,.95,0,1.05,1.84,.74,PAINT);k.seed=.3;k.quad(0xffffff,SIGN,[-.5,.06,.376],[.5,.06,.376],[.5,1.83,.376],[-.5,1.83,.376],uv[2],uv[3],uv[0],uv[1])}),
  bench:()=>part(k=>{k.seed=.6;for(let i=0;i<4;i++)k.box(0x7a5b3f,0,.45,-.18+i*.12,1.7,.05,.1,PAINT);for(const x of [-.7,.7])k.box(0x33383b,x,.22,0,.07,.44,.44,PAINT)}),
  planter:()=>part(k=>{k.box(0x827c73,0,.26,0,2.2,.52,1.5,STONE);k.box(0x33451f,0,.62,0,2,.34,1.3,ROOF)}),

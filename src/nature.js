@@ -1,3 +1,4 @@
+import {metro} from './metromap.js'
 import {pavement,lanePrelude,laneSurface} from './pavement.js'
 import {bounds as extent} from './land.js'
 import {Branches,bole} from './branches.js'
@@ -102,9 +103,9 @@ export function ground(){
  outcrop(soilPos,slopeN,stepX,stepY,range,bioSoil,bioRock,lies,snow,cliff,stoneTone,stoneGrade,stoneOpen,stoneRough);
  cliff*=smoothstep(3.,5.4,dist);
  ${laneSurface}
- // Two scrolling interference fields concentrate sunlight on the shallow bed.
- float ca=sin(9.*p.x+sin(7.*p.y+time)+time*.71)+sin(11.*p.y+sin(4.4*p.x-time*.71));
- soil*=1.+(1.-smoothstep(-.68,-.46,soilPos.y))*(1.-moonlight)*1.12*(1.-smoothstep(.01,.27,abs(ca)));
+ // Waves gather the sunlight into a moving web on the bed: sharp in the shallows, soft and dim deeper down.
+ float under=(${WATER.toFixed(2)})-soilPos.y;
+ if(under>.02&&under<7.&&range<90.&&moonlight<.9){vec3 web=caustics(p*.85+solar.xz*under*.9,time*.62);soil*=1.+(web*9.-.30)*smoothstep(.02,.35,under)*exp(-under*.34)*(1.-moonlight)*(1.-smoothstep(45.,90.,range));}
  diffuseColor.rgb=soil;
  float bump=lane.z*(.33*clod.x+.19*grit.z+.16*sand.r-.21*rut+.28*stone+.64*gritFade*grainCap+.49*peb);
  groundGrade+=vec3(crust.tilt.x,0.,-crust.tilt.y)*drift*fine*.8;
@@ -205,7 +206,7 @@ export function leafMaterial(){
  let mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,alphaToCoverage:true})
  mat.onBeforeCompile=s=>{
  Object.assign(s.uniforms,air,{time,leafFocus:focus,canopy:foliage.leaves})
- s.fragmentShader='varying vec2 petal; uniform sampler2D canopy; uniform vec3 solar; uniform float moonlight;\n'+coverGLSL+s.fragmentShader.replace('#include <color_fragment>',`
+ s.fragmentShader='varying float town;varying vec2 petal; uniform sampler2D canopy; uniform vec3 solar; uniform float moonlight;\n'+coverGLSL+s.fragmentShader.replace('#include <color_fragment>',`
  #include <color_fragment>
  vec4 spray=texture2D(canopy,petal);
  spray.a=leafCover(spray.a,petal*2048.);
@@ -216,9 +217,11 @@ export function leafMaterial(){
  float back=pow(max(0.,dot(normalize(vViewPosition),-(mat3(viewMatrix)*solar))),3.);
  float transmission=.46*(.05+.90*back)*(1.-moonlight);
  outgoingLight+=diffuseColor.rgb*vec3(.99,1.,.65)*transmission;
+ // Street lamps and shop windows light the trees of the city after dark, strongest from below.
+ if(town>.01){float up=.5-.5*normalize(inverseTransformDirection(normal,viewMatrix)).y;outgoingLight+=diffuseColor.rgb*vec3(1.,.80,.56)*town*(.05+.20*up);}
  #include <opaque_fragment>
  `)
- s.vertexShader='uniform vec3 leafFocus;varying vec2 petal;uniform float time;attribute vec2 offset;attribute float cell;\n'+s.vertexShader.replace('#include <defaultnormal_vertex>',`
+ s.vertexShader='uniform float moonlight,dusk;varying float town;uniform vec3 leafFocus;varying vec2 petal;uniform float time;attribute vec2 offset;attribute float cell;\n'+s.vertexShader.replace('#include <defaultnormal_vertex>',`
  #include <defaultnormal_vertex>
  // Each spray is lit as a small rounded body, not as one flat card.
  transformedNormal=normalize(transformedNormal)+vec3(offset*inversesqrt(dot(offset,offset)+.0001)*.62,.12);
@@ -233,6 +236,7 @@ export function leafMaterial(){
  #ifdef USE_INSTANCING
  centre=(instanceMatrix*vec4(position,1.)).xyz;
  #endif
+ {vec2 off=max(abs(centre.xz-vec2(${metro.x.toFixed(1)},${(metro.z+metro.cv).toFixed(1)}))-vec2(${metro.halfU.toFixed(1)},${metro.halfV.toFixed(1)}),0.);town=smoothstep(.12,.62,moonlight+dusk*.62)*(1.-smoothstep(0.,30.,off.x+off.y))*(1.-.6*smoothstep(4.,13.,centre.y-${metro.level.toFixed(1)}));}
  float gust=sin(time*1.56+centre.z*.69+centre.x*.57);
  float flutter=sin(time*3.1+centre.z*3.7-centre.x*2.9);
  transformed.x+=.069*gust+.021*flutter;

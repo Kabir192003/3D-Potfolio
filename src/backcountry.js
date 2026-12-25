@@ -19,7 +19,7 @@ import {buildCity,cityView,cityStats,cityGroups} from './city.js'
 import {ring,ringShore,wooded} from './circuitmap.js'
 import {buildMetro,metroView,metroStats} from './metro.js'
 import {biomeKind,biomeAt,snowCover,openness,fieldAt,COAST,CANYON,DUNES,SNOW,JUNGLE,TROPIC,BLOOM,AUTUMN,SAVANNA} from './biomes.js'
-import {flora,isTree,lastKind,PALM,FANPALM,SAGUARO,AGAVE,ACACIA,MAPLE,BIRCH,SNOWPINE,GIANT,BANANA,FERN,REDROCK,DRYBUSH,CYPRESS,SNOWBUSH,SNOWROCK,LAVENDER,MARIGOLD,ROSE,SCREE} from './flora.js'
+import {flora,isTree,lastKind,PALM,FANPALM,SAGUARO,AGAVE,ACACIA,MAPLE,BIRCH,SNOWPINE,GIANT,BANANA,FERN,REDROCK,DRYBUSH,CYPRESS,SNOWBUSH,SNOWROCK,LAVENDER,MARIGOLD,ROSE,SCREE,ZELKOVA,HEDGE} from './flora.js'
 
 const brick=0xb3432a,slate=0x30414d,brass=0xe49d37,oak=0x6b4e38
 const timber=(...args)=>finish(box(...args),1)
@@ -435,9 +435,9 @@ export function country(links,full){
   place(kind,x,z,size,x*1.7+z,1)
   if(kind!==AGAVE)solid(x,height(x,z)-.1,z,.35*size,3.5*size,.35*size)
  },clear)
- if(full)buildMetro((kind,x,z,size)=>{
-  place(kind,x,z,size,x*1.7+z,1)
-  if(kind!==AGAVE)solid(x,height(x,z)-.1,z,.35*size,3.5*size,.35*size)
+ if(full)buildMetro((kind,x,z,size,_y,_pad,turn=x*1.7+z)=>{
+  place(kind,x,z,size,turn,1)
+  if(kind!==AGAVE&&kind!==HEDGE)solid(x,height(x,z)-.1,z,.35*size,3.5*size,.35*size)
  },reserve)
  census.buildings+=villageStats.buildings+cityStats.buildings+metroStats.buildings
  waysides(clear,reserve,census,full)

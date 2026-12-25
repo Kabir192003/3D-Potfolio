@@ -6,12 +6,13 @@ import {solid,room,roadLines,height} from './land.js'
 import {highway} from './mainland.js'
 import {metro,metroPoint,metroShore,lines,lots,half as halfOf,wideU,wideV,decks,deckAt,landmark,COLUMNS,ROWS,ARCHU,AVENUE,STREET,WALK,DECKHALF} from './metromap.js'
 import {metroMaterial,moduleOf,tallUV,wideUV,GLASS,PUNCHED,RIBBON,BALCONY,SHOP,CONCRETE,LOUVRE,ROOF,PAVING,ASPHALT,SIGN,SCREEN,LIGHT,PAINT,BARS,STONE,DECKROAD,LATTICE,PANE} from './metroface.js'
-import {Y,KERB,metroStats,groups,rnd,reseed,span,pick,rect,soft,grow,prism,part,put,side,onWall,batch,finish,drum,signPanel,screenWall,block,shophouse,tower,flats,kit,model,carTones,pavement,tube,useMaterial,vehicles,vehicleMesh} from './metrokit.js'
+import {emporium,Y,KERB,metroStats,groups,rnd,reseed,span,pick,rect,soft,grow,prism,part,put,side,onWall,batch,finish,drum,signPanel,screenWall,block,shophouse,tower,flats,kit,model,carTones,pavement,tube,useMaterial,vehicles,vehicleMesh} from './metrokit.js'
 import {buildHighway} from './highway.js'
 import {buildRaceway} from './raceway.js'
 import {avenues,ACCESS} from './circuitmap.js'
 import {quarter,moving,parked} from './districts.js'
 import {steam} from './steam.js'
+import {ZELKOVA,HEDGE} from './flora.js'
 import {alley,inAlley,lightLane,vents} from './alley.js'
 import {populate} from './people.js'
 import {planMonorail,monorail,portals} from './monorail.js'
@@ -102,6 +103,7 @@ export function buildMetro(plant,reserve){
   finish(q)
  }
  lightLane()
+ girder()
  expressway()
  monorail()
  promenade(floorKit,plant)
@@ -117,9 +119,11 @@ function downtown(kind,q,lot,{x0,x1,z0,z1,cx,cz,w,d},plant){
   else{const m=d*span(.46,.54);tower(q,x0+2,x1-span(4,12),z0+2,z0+m-4,span(...heights),pick(styles));tower(q,x0+span(4,12),x1-2,z0+m+4,z1-2,span(...heights)*.8,pick(styles))}
   for(let k=0;k<5;k++){const x=x0+w*(k+.5)/5;plant(17,x,cz,span(.8,1.1),y)}
  }else if(kind==='N'||kind==='M'){
-  perimeter(q,x0,x1,z0,z1,kind==='N')
+  // The corners that look onto the scramble, and now and then another one, carry a store of their own.
+  const hub=kind==='N'&&abs(lot.u)<82&&abs(lot.v)<89,sx_=hub?(lot.u<0?1:-1):rnd()<.5?1:-1,sz_=hub?(lot.v<0?1:-1):rnd()<.5?1:-1,look=hub?(sx_>0?(sz_>0?'lattice':'blue'):sz_>0?'red':null):rnd()<.38?pick(['red','blue','lattice','cream']):null
+  perimeter(q,x0,x1,z0,z1,kind==='N',undefined,look&&[sx_,sz_,look])
   // Video walls look onto the scramble crossing.
-  if(kind==='N'&&abs(lot.u)<82&&abs(lot.v)<89){const sx=lot.u<0?1:-1,sz=lot.v<0?1:-1,X=sx>0?x1:x0,Z=sz>0?z1:z0
+  if(hub&&!look){const sx=lot.u<0?1:-1,sz=lot.v<0?1:-1,X=sx>0?x1:x0,Z=sz>0?z1:z0
    const xs=[min(X,X-sx*19),max(X,X-sx*19)],zs=[min(Z,Z-sz*19),max(Z,Z-sz*19)]
    q.near.seed=.5;const kx=sx>0?1:3,kz=sz>0?0:2;screenWall(q.base,side(...xs,...zs,kz),0,Y+17,15,11);screenWall(q.base,side(...xs,...zs,kx),0,Y+19,13,15)}
  }else if(kind==='F'){
@@ -131,12 +135,36 @@ function downtown(kind,q,lot,{x0,x1,z0,z1,cx,cz,w,d},plant){
  else if(kind==='L')beacon(q,x0,x1,z0,z1,plant)
 }
 // Shops and offices shoulder to shoulder around the block.
-export function perimeter(q,x0,x1,z0,z1,neon,skip=()=>false){
+// corner: [east or west, south or north, look] gives that corner of the block to a landmark store.
+export function perimeter(q,x0,x1,z0,z1,neon,skip=()=>false,corner=null){
  const D=span(17,20),fl=()=>floor(neon?span(5,12):span(4,9))
- for(const k of [0,2]){let x=x0;while(x<x1-.1){let a=span(9,17);if(x1-x-a<8)a=x1-x;const zs=k===0?[z1-D,z1]:[z0,z0+D],f=[k];if(x===x0)f.push(3);if(x+a>x1-.1)f.push(1);if(!skip(k,x,x+a))shophouse(q,x+.06,x+a-.06,...zs,fl(),f,neon);x+=a}}
+ if(corner){const [sx,sz,look]=corner,xs=sx>0?[x1-D,x1]:[x0,x0+D],zs=sz>0?[z1-D,z1]:[z0,z0+D];emporium(q,...xs,...zs,[sz>0?0:2,sx>0?1:3],look)}
+ for(const k of [0,2]){const mine=corner&&(corner[1]>0?0:2)===k,X0=mine&&corner[0]<0?x0+D:x0,X1=mine&&corner[0]>0?x1-D:x1;let x=X0;while(x<X1-.1){let a=span(9,17);if(X1-x-a<8)a=X1-x;const zs=k===0?[z1-D,z1]:[z0,z0+D],f=[k];if(x===x0)f.push(3);if(x+a>x1-.1)f.push(1);if(!skip(k,x,x+a))shophouse(q,x+.06,x+a-.06,...zs,fl(),f,neon);x+=a}}
  for(const k of [1,3]){let z=z0+D;const e=z1-D;while(z<e-.1){let a=span(8,14);if(e-z-a<7)a=e-z;const xs=k===1?[x1-D,x1]:[x0,x0+D];if(!skip(k,z,z+a))shophouse(q,...xs,z+.06,z+a-.06,fl(),[k],neon);z+=a}}
 }
 // Lamps, trees, guard rails, machines and parked cars along one block.
+// The green girder bridge joins the first floors of two stores across Central Avenue.
+const crossing={x:metro.x,z:metro.z+133.5,reach:AVENUE+WALK},beneath=(x,z,r)=>abs(z-crossing.z)<r&&abs(x-crossing.x)<crossing.reach+2
+function girder(){
+ const {x,z,reach}=crossing,q=batch(x,z,520),t=q.trim,g=q.near,L=reach*2+.5,W=5,y=Y+6.4,H=2.05,green=0x2f6b41,dark=0x24523a
+ t.seed=.42
+ t.box(0x5d615d,x,y+.42,z,L,.24,W-.3,CONCRETE)
+ for(const e of [-1,1]){
+  const s=z+e*W/2;t.box(green,x,y+H/2,s,L,H,.10,PAINT)
+  // Flanges, stiffeners on the web, a gutter pipe and the railing on top.
+  for(const [h,w] of [[0,.62],[H,.56]])t.box(green,x,y+h,s,L,.09,w,PAINT)
+  for(let i=0;i<=16;i++)t.box(dark,x+(i/16-.5)*(L-.3),y+H/2,s+e*.15,.09,H-.1,.22,PAINT)
+  t.box(0x7d827e,x,y+.28,s+e*.34,L,.14,.14,PAINT)
+  for(let i=0;i<=20;i++)g.box(0xa9aeaa,x+(i/20-.5)*(L-.2),y+H+.55,s,.05,1.1,.05,PAINT)
+  for(const h of [.38,.74,1.1])g.box(0xa9aeaa,x,y+H+h,s,L,.05,.05,PAINT)
+  // The clearance, marked on both faces.
+  g.box(0xe8c21e,x,y+.62,s+e*.27,3.4,.62,.03,PAINT);for(let i=0;i<5;i++)g.box(0x1c1d1e,x-1.36+i*.68,y+.62,s+e*.29,.24,.60,.02,PAINT,0,.5)
+ }
+ for(let i=0;i<9;i++)t.box(dark,x+(i/8-.5)*(L-1.4),y+.2,z,.22,.40,W-.2,PAINT)
+ for(const e of [-1,1]){t.box(0x8b8d89,x+e*(reach+.12),y+1.9,z,.5,4.6,W+1.2,CONCRETE);t.seed=.3;g.box(0xfff0d6,x+e*(reach-.16),y+2.3,z,.04,2.5,2.6,LIGHT);t.seed=.42}
+ solid(x,y,z,L,H+1.1,W+.4);finish(q)
+}
+const hash2=(a,b)=>{const v=sin(a*127.1+b*311.7)*43758.5453;return v-floor(v)}
 function street(q,lot,x0,x1,z0,z1,plant){
  const g=q.near,y=Y+KERB,e=WALK-.62
  for(let k=0;k<4;k++){
@@ -145,9 +173,20 @@ function street(q,lot,x0,x1,z0,z1,plant){
   const at=(u,out)=>[s.x+cos(s.r)*u+sin(s.r)*out,s.z-sin(s.r)*u+cos(s.r)*out],L=s.w/2
   // Lanes, gates and paths into a block stay open; portal legs keep their place.
   const shut=(u,pad=1)=>lot.gates?.some(([side,x,z,w])=>side===k&&abs((x-s.x)*cos(s.r)-(z-s.z)*sin(s.r)-u)<w+pad)||portals.some(p=>p.legs.some(l=>{const c=at(u,WALK-.8);return hypot(c[0]-l[0],c[1]-l[1])<pad+.5}))
-  for(let u of posts){if(shut(u))u+=lot.gates?7.5:2.2;if(shut(u))continue;const [x,z]=at(u,e);if(room(x,z)<.3)continue;put(g,model('lamp'),x,y,z,s.r);solid(x,y,z,.26,8,.26)}
-  for(let u=-L+9;u<L-6;u+=avenue?9.5:14){if(lot.canal&&k%2&&abs(u)<14)continue;if(posts.some(p=>abs(p-u)<2)||shut(u,2.2))continue;const [x,z]=at(u,e-.05);if(room(x,z)<.45)continue;plant(avenue?17:1,x,z,avenue?.92:.72,y,.3);g.seed=.3;g.box(0x3a2f25,x,y+.012,z,1.3,.02,1.3,ROOF)}
-  for(let u=-L+3;u<L-2;u+=3.2)if(rnd()<.62&&posts.every(p=>abs(p-u)>1.2)&&!shut(u,1.8)){const [x,z]=at(u,WALK-.28);if(room(x,z)<.1)continue;put(g,model('rail'),x,y,z,s.r)}
+  for(let u of posts){if(shut(u))u+=lot.gates?7.5:2.2;if(shut(u))continue;const [x,z]=at(u,e);if(room(x,z)<.3||beneath(x,z,4.4))continue;put(g,model('lamp'),x,y,z,s.r);solid(x,y,z,.26,8,.26);if(avenue)put(g,model('pennant',floor(rnd()*3)),x,y,z,s.r)}
+  for(let u=-L+9;u<L-6;u+=avenue?9.5:14){if(lot.canal&&k%2&&abs(u)<14)continue;if(posts.some(p=>abs(p-u)<2)||shut(u,2.2))continue;const [x,z]=at(u,e-.05);if(room(x,z)<.45||beneath(x,z,9))continue;plant(ZELKOVA,x,z,(avenue?1.12:.80)*span(.9,1.08),y,.3);g.seed=.3;g.box(0x3a2f25,x,y+.012,z,1.3,.02,1.3,ROOF)}
+  // Between pavement and road: clipped hedges behind a low hooped railing, open at the corners and doors.
+  const green=rnd()<(avenue?.86:.42);let run=[]
+  const close=()=>{if(run.length>2)solid(...(([x,z])=>[x,y,z])(at((run[0]+run.at(-1))/2,e+.02)),run.at(-1)-run[0]+1.5,.55,.6,s.r);run=[]}
+  for(let u=-L+3.4;u<L-3;u+=1.72){
+   const [x,z]=at(u,e+.02),gap=shut(u,1.5)||room(x,z)<.35||hash2(floor((u+L)/19),k+lot.i*7+lot.j*31)<.2
+   if(gap){close();continue}
+   if(green){plant(HEDGE,x,z,span(.92,1.12),y,0,s.r+PI/2);run.push(u);g.seed=.3}
+   const [a,b]=at(u,WALK-.24);if(room(a,b)>=.1)put(g,model('hoop'),a,y,b,s.r)
+  }
+  close()
+  // Round signs on the kerb: the speed limit over no parking.
+  if(avenue){const u=-L+6.2,[x,z]=at(u,WALK-.5);if(!shut(u,1)&&room(x,z)>.2){put(g,model('limit'),x,y,z,s.r+PI/2);solid(x,y,z,.12,3,.12)}}
   if(rnd()<.75&&!(lot.canal&&k%2)){const u=span(-.6,.6)*L,n=1+floor(rnd()*3);for(let i=0;i<n;i++){if(shut(u+i*1.12,1.4))continue;const [x,z]=at(u+i*1.12,.45);put(g,kit.vending(),x,y,z,s.r)}}
   // Bicycles and scooters in a row against the wall.
   if('NMTAOHF'.includes(plan[lot.j][lot.i])&&rnd()<.62){const u=span(-.7,.5)*L,n=3+floor(rnd()*5),two=rnd()<.35;for(let i=0;i<n;i++){const w=u+i*(two?.82:.62);if(shut(w,1.1))continue;const [x,z]=at(w,1.0);if(room(x,z)<.5)continue;put(g,model(two?'scooter':'bicycle',pick([0xc9322b,0x2b5a8c,0xe6e2d6,0x2a2d30,0x4f7d62])),x,y+.012,z,s.r+PI/2+span(-.07,.07));solid(x,y,z,.45,.95,1.6,s.r)}}

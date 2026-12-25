@@ -13,8 +13,8 @@ import {crisp} from './temporal.js'
 
 // Plants of the nine landscapes. Kinds 0-10 are the original countryside set.
 export const PALM=11,FANPALM=12,SAGUARO=13,AGAVE=14,ACACIA=15,MAPLE=16,BIRCH=17,SNOWPINE=18,GIANT=19,
- BANANA=20,FERN=21,REDROCK=22,DRYBUSH=23,CYPRESS=24,SNOWBUSH=25,SNOWROCK=26,LAVENDER=27,MARIGOLD=28,ROSE=29,SCREE=30,lastKind=30
-const tall=new Set([0,1,2,3,4,5,PALM,FANPALM,SAGUARO,ACACIA,MAPLE,BIRCH,SNOWPINE,GIANT,CYPRESS])
+ BANANA=20,FERN=21,REDROCK=22,DRYBUSH=23,CYPRESS=24,SNOWBUSH=25,SNOWROCK=26,LAVENDER=27,MARIGOLD=28,ROSE=29,SCREE=30,ZELKOVA=31,HEDGE=32,lastKind=32
+const tall=new Set([0,1,2,3,4,5,PALM,FANPALM,SAGUARO,ACACIA,MAPLE,BIRCH,SNOWPINE,GIANT,CYPRESS,ZELKOVA])
 export const isTree=kind=>tall.has(kind)
 const random=seed=>()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 
@@ -268,6 +268,14 @@ export function flora(kind,far,full,merged){
   {n:21,centre:4.55,height:1.9,radius:2.2,size:.93,color:0x3f5a33,trunk:1.2,leaf:LEAF.oak}][kind]},far,full,merged,far?16:kind===2?60:50)
  if(kind===ACACIA)return broadleaf(g,{n:26,centre:4.75,height:.42,radius:2.75,size:.60,color:0x6b7434,leaf:LEAF.acacia,seed:4,flat:.35,skirt:-.55,forks:13,trunk:1.12},far,full,merged,far?16:44)
  if(kind===MAPLE)return broadleaf(g,{n:17,centre:4.15,height:2.05,radius:1.75,size:.86,color:0x9c4f28,leaf:LEAF.maple,seed:7},far,full,merged,far?16:52)
+ // The big tree of the avenues: a clear stem, long limbs that fan out and an airy crown in layers.
+ if(kind===ZELKOVA)return broadleaf(g,{n:46,centre:5.45,height:2.75,radius:2.45,size:.50,color:0x50662f,leaf:LEAF.round,seed:19,skirt:-.50,forks:20,trunk:1.12,wood:0x4d453c},far,full,merged,far?16:38)
+ if(kind===HEDGE){
+  const cloud=[],tones=[0x3f5a26,0x4d6a2c,0x5b7630]
+  for(let i=0;i<9;i++)cloud.push([.13*sin(i*2.4),.34+.13*sin(i*4.1),-.92+i*.23,.35+.05*sin(i*3.3),tones[i%3],false,true,i%2?LEAF.round:LEAF.nettle,[0,.25,-.92+i*.23,.62,.66]])
+  for(let i=0;i<7;i++)beam(g,0x3d3226,V(0,-.05,-.8+i*.27),V(.18*cos(i*2.1),.42,-.8+i*.27+.1),.014)
+  return full?[merged(g),{geometry:leafCloud(cloud,far?8:26),material:leafMaterial(),leaves:true}]:[merged(g)]
+ }
  if(kind===BIRCH){
   const parts=broadleaf(g,{n:15,centre:4.5,height:2.35,radius:1.12,size:.72,color:0xab8a3a,leaf:LEAF.birch,seed:11,trunk:.8,bark:WHITE,wood:0xbdb6aa},far,full,merged,far?16:46)
   return parts

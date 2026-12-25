@@ -55,6 +55,17 @@ export function skyState(t,mode){
 }
 
 export const skyGLSL=`
+ // Sunlight gathered by waves into a moving web of bright lines, slightly split into colours.
+ float causticLine(vec2 p,float t){
+  vec2 q=p,s=vec2(0.);float c=1.;
+  for(int n=0;n<4;n++){float k=t*(1.-3.5/float(n+1));s=q+vec2(cos(k-s.x)+sin(k+s.y),sin(k-s.y)+cos(k+s.x));c+=1./length(vec2(q.x/(sin(s.x+k)*200.),q.y/(cos(s.y+k)*200.)));}
+  c=1.17-pow(c/4.,1.4);return clamp(pow(abs(c),8.),0.,1.);
+ }
+ vec3 caustics(vec2 p,float t){
+  vec2 q=mod(p*2.4,6.28318)-250.;float a=causticLine(q,t),b=causticLine(mod(p.yx*1.55+2.,6.28318)-250.,t*.8+9.);
+  float l=min(1.,a*.8+b*.6);return vec3(l,min(1.,l*1.04),min(1.,l*1.08));
+ }
+
  uniform sampler2D noiseMap;
  uniform vec3 solar, radiance, horizon, zenith, mist;
  uniform float clockTime, dusk, moonlight;

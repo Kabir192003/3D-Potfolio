@@ -42,6 +42,10 @@ export function prints(c,face){
   const x=1024+i*128,y=724,n=a.length,q=Math.min(92,300/n);c.fillStyle=b;c.fillRect(x,y,128,448);c.fillStyle=k;c.fillRect(x,y,128,46);text(small,x+64,y+25,17,b,118,face,800)
   ;[...a].forEach((w,j)=>{const cy=y+242+(j-(n-1)/2)*q;if(w==='ー'){c.save();c.translate(x+64,cy);c.rotate(PI/2);text(w,0,0,q*.96,k);c.restore()}else text(w,x+64,cy,q*.98,k)});c.fillStyle=k;c.fillRect(x,y+418,128,8)
  })
+ // Three pennants of the city for the lamp posts, in the last three places of the banner row.
+ ;[['#0f8f98','#ffffff','#ff4f8b'],['#ff4f8b','#ffffff','#0f8f98'],['#f4f1ea','#0f6f7a','#ff7a3c']].forEach(([b,k,m],i)=>{
+  const x=1664+i*128,y=724;c.fillStyle=b;c.fillRect(x,y,128,448);disc(x+64,y+70,38,k);disc(x+76,y+60,34,b);c.fillStyle=m;c.fillRect(x,y+404,128,44);c.save();c.translate(x+64,y+252);c.rotate(PI/2);text('HOSHIMI',0,0,66,k,268);c.restore();text('星見市',x+64,y+427,28,k,110)
+ })
  // Square light boxes and menu boards: a wave with a smile, a fish, a bowl, a moon, a cat, a cup and two menus.
  const mark=[['#ffe23a','#23425e'],['#0f4f9e','#ffffff'],['#d4231f','#fff0cf'],['#1b1838','#ffe08a'],['#ffffff','#e2572b'],['#1f7a55','#fff6de'],['#17191c','#f4ead2'],['#f3e6c8','#5a2a18']]
  mark.forEach(([b,k],i)=>{

@@ -5,6 +5,7 @@ import * as T from 'three'
 import {makeSky,air} from './sky.js'
 import {SeaMirror} from './water.js'
 import {near} from './horizon.js'
+import {metro} from './metromap.js'
 import {Temporal,single} from './temporal.js'
 
 // HDR until the final fullscreen triangle. UI and navigational aids remain
@@ -83,9 +84,62 @@ const soften=`
   gl_FragColor=vec4(contact(at),lit/12.,min(linearDepth(at),6000.),1.);
  }
 `
+// The street mirrored in its own wet surface. City roads tell how wet they are in the alpha of the picture. Every
+// second pixel each way follows the mirrored line of sight through the depth buffer: sharp in standing water,
+// drawn out into soft streaks on damp tarmac. What the picture does not hold cannot be mirrored and stays dark.
+const mirrored=`
+ varying vec2 uv0;
+ uniform sampler2D frame,depthTex;
+ uniform vec2 pixel,frustum,planes;
+ uniform mat4 view;
+ uniform vec3 eye;
+ uniform vec4 town;
+ uniform float ground,clockTime;
+ float linearDepth(vec2 uv){float z=textureLod(depthTex,uv,0.).r;return planes.x*planes.y/(planes.y-z*(planes.y-planes.x));}
+ float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+ float soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
+ vec3 picture(vec2 uv){vec3 c=textureLod(frame,clamp(uv,pixel,1.-pixel),0.).rgb;float b=max(c.r,max(c.g,c.b));return b<1e4?c*min(1.,7./max(b,.01)):vec3(0.);}
+ void main(){
+  gl_FragColor=vec4(0.);
+  vec2 at=(floor(gl_FragCoord.xy)*2.+.5)*pixel;
+  float wet=(1.-textureLod(frame,at,0.).a)/.9;if(wet<.03||wet>1.2)return;
+  float z=linearDepth(at);if(z>260.)return;
+  vec3 p=vec3((at*2.-1.)*frustum,-1.)*z,world=(view*vec4(p,1.)).xyz;
+  if(abs(world.y-ground-.08)>.22||abs(world.x-town.x)>town.z||abs(world.z-town.y)>town.w)return;
+  vec3 V=normalize(world-eye);float pool=smoothstep(.48,.95,wet),near_=1.-smoothstep(12.,60.,z);
+  // Barely a breath of wind on the water; the grain of the stones on damp tarmac.
+  vec2 q=world.xz*1.3+clockTime*.35,g=vec2(soft(q)-soft(q+vec2(.35,0.)),soft(q)-soft(q+vec2(0.,.35)));
+  vec3 n=normalize(vec3(g.x*.022*near_,1.,g.y*.022*near_)),R=reflect(V,n);R.y=max(R.y,.004);
+  float F=.028+.972*pow(1.-clamp(-dot(V,n),0.,1.),5.);
+  vec3 r=transpose(mat3(view))*R;
+  float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))),t=.12+z*.004,last=t,hit=-1.;vec2 uv=at;bool sky=false;
+  for(int i=0;i<30;i++){
+   last=t;t=t*1.24+.10+(i==0?noise*.05:0.);
+   vec3 s=p+r*t;if(s.z>-planes.x)break;
+   uv=s.xy/(-s.z*frustum)*.5+.5;if(uv.x<0.||uv.x>1.||uv.y>1.||uv.y<0.)break;
+   float d=textureLod(depthTex,uv,0.).r;sky=d>.9999999;
+   float behind=-s.z-planes.x*planes.y/(planes.y-d*(planes.y-planes.x));
+   if(!sky&&behind>0.&&behind<(t-last)*1.6+.35){hit=t;break;}
+   if(t>240.)break;
+  }
+  float seen=0.;
+  if(hit>0.){
+   float a=last,b=t;for(int i=0;i<5;i++){float m=(a+b)*.5;vec3 s=p+r*m;uv=s.xy/(-s.z*frustum)*.5+.5;if(-s.z>linearDepth(uv))b=m;else a=m;}
+   hit=b;vec3 s=p+r*b;uv=s.xy/(-s.z*frustum)*.5+.5;seen=1.;
+  }else if(sky&&uv.y<1.){seen=1.;hit=200.;}
+  if(seen<.5)return;
+  // Damp ground spreads the picture, mostly upright, the more the further away the mirrored thing stands.
+  float rough=mix(.30,.004,pool),spread=rough*hit/(hit+z)*.55/frustum.y*.5;vec3 c=vec3(0.);float all=0.;
+  for(int i=0;i<17;i++){float k=(float(i)-8.+(noise-.5)*.9*(1.-pool))/8.,w=exp(-k*k*1.6);c+=w*picture(uv+vec2(sin(float(i)*2.4)*spread*.16,k*spread));all+=w;}
+  vec2 edge=min(uv,1.-uv);float rim=smoothstep(0.,.10,edge.x)*smoothstep(0.,.14,edge.y);
+  float share=F*rim*mix(.62*smoothstep(.03,.4,wet),1.,pool)*(1.-smoothstep(170.,255.,z));
+  gl_FragColor=vec4(c/all*share,share);
+ }
+`
 const composite=`
  varying vec2 uv0;
- uniform sampler2D frame,depthTex,glowTex,softTex;
+ uniform sampler2D frame,depthTex,glowTex,softTex,gleamTex;
+ uniform bool gleams;
  uniform vec2 softSize;
  uniform vec2 pixel,frustum,planes;
  uniform vec3 lightUV,radiance;
@@ -128,22 +182,30 @@ const composite=`
   return mix(mid,edge,.76);
  }
  // The four nearest half-size pixels, each counted by how well its distance matches.
+ vec4 gleam;
  vec2 softAt(vec2 uv,float z){
   vec2 q=(uv/pixel-.5)*.5,f=fract(q);ivec2 at=ivec2(floor(q)),top=ivec2(softSize)-1;
-  vec2 sum=vec2(0.);float all=0.;
+  vec2 sum=vec2(0.);float all=0.;gleam=vec4(0.);
   for(int i=0;i<4;i++){
    ivec2 o=ivec2(i&1,i>>1);
    vec3 s=texelFetch(softTex,clamp(at+o,ivec2(0),top),0).rgb;
    vec2 k=mix(1.-f,f,vec2(o));
    float w=(k.x*k.y+.03)/(.004+abs(s.b-z)/max(z,.2));
-   sum+=s.rg*w;all+=w;
+   sum+=s.rg*w;all+=w;if(gleams)gleam+=texelFetch(gleamTex,clamp(at+o,ivec2(0),top),0)*w;
   }
-  return sum/all;
+  vec2 softened=sum/all;
+  // The streaks are found with a scattered start; eight more neighbours smooth that out where something is mirrored.
+  if(gleams&&gleam.a>0.)for(int i=0;i<8;i++){
+   ivec2 o=ivec2(i%4<2?-1:2,i%2==0?-1:2)+(i<4?ivec2(0):ivec2(i%2,i/2%2)*2-1),c=clamp(at+o,ivec2(0),top);
+   float w=.10/(.004+abs(texelFetch(softTex,c,0).b-z)/max(z,.2));gleam+=texelFetch(gleamTex,c,0)*w;all+=w;
+  }
+  gleam/=all;return softened;
  }
  void main(){
   float sceneZ=texture2D(depthTex,uv0).r,away=linearDepth(uv0);
   vec2 soft=softAt(uv0,away);
   vec3 col=(plain>.5?texture2D(frame,uv0).rgb:filterEdge(uv0))*(sceneZ<.9999999?soft.r:1.);
+  if(gleams&&sceneZ<.9999999)col=col*(1.-gleam.a)+gleam.rgb;
   if(sceneZ<.9999999)col=aerial(col,uv0,away);
   col+=texture2D(glowTex,uv0).rgb*(.128+.11*moonlight);
   vec2 toSun=lightUV.xy-uv0;
@@ -196,17 +258,19 @@ export class CoastalRenderer {
   this.horizontal=new T.WebGLRenderTarget(1,1,{type,depthBuffer:false})
   this.vertical=this.horizontal.clone()
   this.soft=new T.WebGLRenderTarget(1,1,{type,depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter})
+  this.gleam=this.soft.clone()
   this.lightUV=new T.Vector3()
   this.blur=new T.ShaderMaterial({vertexShader,fragmentShader:bloom,depthTest:false,depthWrite:false,
    uniforms:{source:uniform(null),stepUV:uniform(new T.Vector2()),extract:uniform(true)}})
   this.combine=new T.ShaderMaterial({vertexShader,fragmentShader:composite,depthTest:false,depthWrite:false,
-   uniforms:{frame:uniform(this.frame.texture),glowTex:uniform(this.vertical.texture),softTex:uniform(this.soft.texture),softSize:uniform(new T.Vector2()),
+   uniforms:{frame:uniform(this.frame.texture),glowTex:uniform(this.vertical.texture),softTex:uniform(this.soft.texture),gleamTex:uniform(this.gleam.texture),gleams:uniform(false),softSize:uniform(new T.Vector2()),
     depthTex:uniform(this.frame.depthTexture),pixel:uniform(new T.Vector2()),frustum:uniform(new T.Vector2()),
     planes:uniform(new T.Vector2(camera.near,camera.far)),moonlight:air.moonlight,
     lightUV:uniform(this.lightUV),radiance:air.radiance,dusk:air.dusk,mist:air.mist,solar:air.solar,
     view:uniform(camera.matrixWorld),eye:uniform(camera.position),plain:uniform(0)}})
   const {depthTex,pixel,frustum,planes,lightUV}=this.combine.uniforms
   this.softener=new T.ShaderMaterial({vertexShader,fragmentShader:soften,depthTest:false,depthWrite:false,uniforms:{depthTex,pixel,frustum,planes,lightUV}})
+  {const {frame,view,eye}=this.combine.uniforms;this.shiner=new T.ShaderMaterial({vertexShader,fragmentShader:mirrored,depthTest:false,depthWrite:false,uniforms:{frame,depthTex,pixel,frustum,planes,view,eye,clockTime:air.clockTime,ground:uniform(metro.level),town:uniform(new T.Vector4(metro.x,metro.z+metro.cv,metro.halfU+30,metro.halfV+30))}})}
   const triangle=new T.BufferGeometry()
   triangle.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
   this.screen=new T.Mesh(triangle,this.combine)
@@ -216,23 +280,23 @@ export class CoastalRenderer {
   // Nearest first and the ground last, so that hidden pixels cost nothing.
   renderer.setOpaqueSort((a,b)=>a.groupOrder-b.groupOrder||a.renderOrder-b.renderOrder||!!a.material.userData.last-!!b.material.userData.last||a.z-b.z||a.id-b.id)
   // Buffers of one size of picture. The usual ones serve the garage and everything that is not upscaled.
-  const {frame,horizontal,vertical,soft}=this;this.own=this.set={frame,horizontal,vertical,soft};this.sets=[]
+  const {frame,horizontal,vertical,soft,gleam}=this;this.own=this.set={frame,horizontal,vertical,soft,gleam};this.sets=[]
   this.temporal=this.hdr?new Temporal(renderer,this.ortho,this.screen):null
  }
  // Upscaled pictures: one set of buffers for every share of the screen, made in advance. Changing over is free.
  shares(list){
-  for(const s of this.sets)for(const t of [s.frame,s.horizontal,s.vertical,s.soft,s.out])t.dispose()
+  for(const s of this.sets)for(const t of [s.frame,s.horizontal,s.vertical,s.soft,s.gleam,s.out])t.dispose()
   this.sets=[];this.wanted=list;if(!list||!this.temporal)return
   const {x:W,y:H}=this.renderer.getDrawingBufferSize(new T.Vector2()),type=T.HalfFloatType,plain=(w,h,o={})=>new T.WebGLRenderTarget(Math.ceil(w),Math.ceil(h),{type,depthBuffer:false,...o}),sharp={minFilter:T.NearestFilter,magFilter:T.NearestFilter}
   this.sets=list.map(k=>{
    const w=Math.round(W*k),h=Math.round(H*k),out=plain(w,h,sharp);out.isXRRenderTarget=true;out.texture.colorSpace=T.SRGBColorSpace // tone mapped like the screen
-   return {w,h,out,frame:new T.WebGLRenderTarget(w,h,{type,samples:0,depthTexture:new T.DepthTexture(w,h,T.UnsignedIntType)}),horizontal:plain(w/4,h/4),vertical:plain(w/4,h/4),soft:plain(w/2,h/2,sharp)}
+   return {w,h,out,frame:new T.WebGLRenderTarget(w,h,{type,samples:0,depthTexture:new T.DepthTexture(w,h,T.UnsignedIntType)}),horizontal:plain(w/4,h/4),vertical:plain(w/4,h/4),soft:plain(w/2,h/2,sharp),gleam:plain(w/2,h/2,sharp)}
   })
   this.temporal.resize(W,H)
  }
  use(set){
   if(this.set===set)return
-  this.set=set;const {frame,horizontal,vertical,soft}=set,u=this.combine.uniforms;Object.assign(this,{frame,horizontal,vertical,soft})
+  this.set=set;const {frame,horizontal,vertical,soft,gleam}=set,u=this.combine.uniforms;Object.assign(this,{frame,horizontal,vertical,soft,gleam});u.gleamTex.value=gleam.texture
   u.frame.value=frame.texture;u.depthTex.value=this.softener.uniforms.depthTex.value=frame.depthTexture;u.glowTex.value=vertical.texture;u.softTex.value=soft.texture;u.softSize.value.set(soft.width,soft.height);u.pixel.value.set(1/frame.width,1/frame.height);u.plain.value=+(set!==this.own)
  }
  resize(full,tier=0){
@@ -246,7 +310,7 @@ export class CoastalRenderer {
   for(const buffer of [this.horizontal,this.vertical])
    buffer.setSize(full?Math.ceil(w/4):1,full?Math.ceil(h/4):1)
   this.combine.uniforms.pixel.value.set(1/w,1/h)
-  this.soft.setSize(full?Math.ceil(w/2):1,full?Math.ceil(h/2):1);this.share??=0;this.combine.uniforms.softSize.value.set(this.soft.width,this.soft.height)
+  for(const t of [this.soft,this.gleam])t.setSize(full?Math.ceil(w/2):1,full?Math.ceil(h/2):1);this.share??=0;this.combine.uniforms.softSize.value.set(this.soft.width,this.soft.height)
  }
  // An indoor scene with its own camera: reflections in the floor, then the same
  // bloom, contact shading and tone mapping as outdoors.
@@ -258,7 +322,7 @@ export class CoastalRenderer {
   if(!this.full){renderer.setRenderTarget(null);renderer.render(room.scene,camera);return}
   renderer.shadowMap.autoUpdate=true
   renderer.setRenderTarget(this.frame);renderer.render(room.scene,camera);renderer.shadowMap.autoUpdate=auto
-  this.lightUV.z=0
+  this.lightUV.z=0;this.damp=false
   const view=this.combine.uniforms.view.value,eye=this.combine.uniforms.eye.value,planes=this.combine.uniforms.planes.value,old=[planes.x,planes.y]
   this.combine.uniforms.view.value=camera.matrixWorld;this.combine.uniforms.eye.value=camera.position;planes.set(camera.near,camera.far)
   this.finish(camera)
@@ -294,6 +358,8 @@ export class CoastalRenderer {
   renderer.shadowMap.autoUpdate=auto
   if(wide)crownShadows(false)
   if(!this.full)return
+  // Only after dark in the city, where the roads are wet.
+  {const {x,y,z}=camera.position;this.damp=air.moonlight.value+air.dusk.value*.62>.13&&Math.abs(x-metro.x)<metro.halfU+200&&Math.abs(z-metro.z-metro.cv)<metro.halfV+200&&y<90}
   const p=this.lightUV.copy(air.solar.value).transformDirection(camera.matrixWorldInverse)
   if(p.z<-.1){
    p.applyMatrix4(camera.projectionMatrix).multiplyScalar(.5).addScalar(.5)
@@ -320,6 +386,8 @@ export class CoastalRenderer {
   screen.material=this.softener
   renderer.setRenderTarget(this.soft)
   renderer.render(screen,this.ortho)
+  this.combine.uniforms.gleams.value=!!this.damp
+  if(this.damp){screen.material=this.shiner;renderer.setRenderTarget(this.gleam);renderer.render(screen,this.ortho)}
   screen.material=this.combine
   renderer.setRenderTarget(this.set.out||null)
   renderer.render(screen,this.ortho)
