@@ -1,5 +1,6 @@
 // The painted-light guide on the road: arrows along the fastest line, blue where
 // there is speed in hand, amber to lift, red to brake. Also gates and arches.
+import {overlay} from './overlay.js'
 import * as T from 'three'
 import {scene,label} from './art.js'
 import {groundBelow} from './land.js'
@@ -14,6 +15,7 @@ const COUNT=46,EVERY=3,m=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(0,0,
 export class DriveLine{
  constructor(){
   const mat=new T.MeshBasicMaterial({transparent:true,opacity:.8,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6,toneMapped:true})
+  overlay(mat)
   const o=this.mesh=new T.InstancedMesh(chevron(),mat,COUNT);o.frustumCulled=false;o.userData.unfaded=true;o.renderOrder=3;o.visible=false
   // The far end fades out instead of stopping.
   o.geometry.setAttribute('fade',new T.InstancedBufferAttribute(new Float32Array(COUNT),1))
@@ -47,7 +49,7 @@ export class Gates{
    const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,uniforms:{tone:{value:new T.Color(0x27c4ff)},power:{value:1}},
     vertexShader:'varying vec2 at;void main(){at=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:'varying vec2 at;uniform vec3 tone;uniform float power;void main(){float f=pow(1.-at.y,1.7);float ring=smoothstep(.93,.97,fract(at.y*7.))*.7;gl_FragColor=vec4(tone*(f*1.35+ring*f),f*.75)*power;}'})
-   return new T.Mesh(new T.CylinderGeometry(.34,.42,7,20,1,true).translate(0,3.5,0),mat)
+   overlay(mat);return new T.Mesh(new T.CylinderGeometry(.34,.42,7,20,1,true).translate(0,3.5,0),mat)
   }
   this.pairs=[0,1].map(()=>{const g=new T.Group(),a=beam(),b=beam();g.add(a,b);g.visible=false;scene.add(g);return {g,a,b}})
   this.arches=new Map()

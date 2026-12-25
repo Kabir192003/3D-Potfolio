@@ -4,7 +4,7 @@
 const {abs,max,min,hypot,PI,sin,cos}=Math
 // Local coordinates (u, v) start at the scramble crossing; the ring road runs along
 // the edges west, east, north and south. All values are metres.
-export const metro={name:'Hoshimi City',x:330,z:1432,west:-574,east:574,north:-178,south:712,halfU:600,halfV:469,cv:267,corner:46,level:3}
+export const metro={name:'Hoshimi City',x:330,z:1432,west:-574,east:574,north:-178,south:1157,halfU:600,halfV:691.5,cv:489.5,corner:46,level:3}
 export const metroPoint=(u,v)=>[metro.x+u,metro.z+v]
 // Signed distance to the quay wall, positive on the island.
 export function metroShore(x,z){
@@ -13,21 +13,21 @@ export function metroShore(x,z){
  return metro.corner-hypot(max(u,0),max(v,0))-min(max(u,v),0)
 }
 export const inMetro=(x,z)=>metroShore(x,z)>0
-export const PITCHU=82,PITCHV=89,COLUMNS=14,ROWS=10
+export const PITCHU=82,PITCHV=89,COLUMNS=14,ROWS=15
 export const lines={u:Array.from({length:COLUMNS+1},(_,i)=>metro.west+i*PITCHU),v:Array.from({length:ROWS+1},(_,j)=>metro.north+j*PITCHV)}
 export const AVENUE=9.6,STREET=5.7,WALK=4.4
-// Five avenues: the two that cross at the scramble, two further out and one in the south.
-export const wideU=u=>abs(u)%328===0,wideV=v=>v===0||v===356
+// Six avenues: the two that cross at the scramble, two further out, one by the stadium and one through the south.
+export const wideU=u=>abs(u)%328===0,wideV=v=>v===0||v===356||v===890
 export const half=(axis,i)=>(axis==='u'?wideU:wideV)(lines[axis][i])?AVENUE:STREET
 // Super-blocks swallow the streets between them.
-export const estates=[{name:'park',i:7,j:6,w:3,h:2},{name:'stadium',i:4,j:6,w:2,h:2},{name:'port',i:12,j:7,w:2,h:3}]
+export const estates=[{name:'park',i:7,j:6,w:3,h:2},{name:'stadium',i:4,j:6,w:2,h:2},{name:'port',i:12,j:7,w:2,h:3},{name:'gardens',i:4,j:12,w:3,h:2}]
 const estateAt=(i,j)=>estates.find(e=>i>=e.i&&i<e.i+e.w&&j>=e.j&&j<e.j+e.h)
 // A ramp from the expressway fills the street beside it for one block.
 export const ramped=[[5,2+1],[9,2+1],[2,9],[12,9]]
 // Is the street along line k open between the crossings j and j+1 (or i and i+1)?
 const openU=(k,j)=>{const a=estateAt(k-1,j);return !(a&&a===estateAt(k,j))&&!ramped.some(r=>r[0]===k&&r[1]===j)}
 const openV=(k,i)=>{const a=estateAt(i,k-1);return !(a&&a===estateAt(i,k))}
-const names={u:{0:'Central Avenue','-328':'Ginkgo Avenue',328:'Exchange Avenue'},v:{0:'Harbour Avenue',356:'Stadium Avenue'}}
+const names={u:{0:'Central Avenue','-328':'Ginkgo Avenue',328:'Exchange Avenue'},v:{0:'Harbour Avenue',356:'Stadium Avenue',890:'Bayfront Avenue'}}
 // Every ground street as a centre line with its half width and its lane count.
 export const grid=[]
 {

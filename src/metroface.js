@@ -108,7 +108,7 @@ function surfaces(signs,part){
   }
   s.fragmentShader=skyGLSL+skinGLSL+`
    const bool HAS_TOWERS=${on('towers')},HAS_WINDOWS=${on('windows')},HAS_BALCONIES=${on('balconies')},HAS_SHOPS=${on('shops')},HAS_STREETS=${on('streets')},HAS_REST=${String(all||part==='rest')},HAS_HOLES=${String(open)},GLAZED=${glazed},COATED=${String(all||part==='rest')};
-   uniform sampler2D signs;uniform highp sampler2DArray tarMap,tarNormal;
+   uniform float wetRoads;uniform sampler2D signs;uniform highp sampler2DArray tarMap,tarNormal;
    varying vec4 fc;varying vec3 at,facing;
    float gRough,gMetal,gGlass,gFres,gAO,gCoat,gWet;vec3 gGlow,gTilt,gInside;
    // What a curved car body mirrors: the sky, a soft line of buildings and the road.
@@ -206,7 +206,7 @@ function surfaces(signs,part){
     float sun=.16*age*smoothstep(-.1,.8,dot(N,vec3(.35,.2,.9)));col=mix(col,vec3(dot(col,vec3(.3,.59,.11)))*1.14,sun);gRough=clamp(gRough+.22*soot,.05,1.);
    }
    // Half the width of the streets that meet at crossing k: every fourth is an avenue.
-   vec2 streetHalf(vec2 k){return vec2(mod(k.x,4.)==0.?${f(AVENUE)}:${f(STREET)},k.y==0.||k.y==4.?${f(AVENUE)}:${f(STREET)});}
+   vec2 streetHalf(vec2 k){return vec2(mod(k.x,4.)==0.?${f(AVENUE)}:${f(STREET)},k.y==0.||k.y==4.||k.y==10.?${f(AVENUE)}:${f(STREET)});}
    vec3 lampGlow(vec2 p){
     // Pools below the lamp columns, which stand every 27 m along both kerbs.
     vec2 c=vec2(fract((p.x+13.7)/27.333)-.5,fract((p.y+7.)/29.667)-.5)*vec2(27.333,29.667);
@@ -239,7 +239,7 @@ function surfaces(signs,part){
     tone*=skinTone(${SKIN.granite},at.xz*1.7,wx*1.7,wy*1.7,.2);float wear=noiseAt(at.xz*.33)*.6+noiseAt(at.xz*1.1)*.4;tone*=.72+.56*wear;
     tone=mix(tone,vec3(.040,.032,.027),gap*.85);
     // Water lies in the joints and in the hollows of the lane.
-    float damp=mix(.18,1.,evening)*clamp(.26+1.05*smoothstep(.36,.74,noiseAt(at.xz*.21+4.))+.25*gap,0.,1.);
+    float damp=mix(.18,1.,evening*wetRoads)*clamp(.26+1.05*smoothstep(.36,.74,noiseAt(at.xz*.21+4.))+.25*gap,0.,1.);
     vec2 lean=(vec2(id,k)-.5)*.035*near_+(vec2(l.x<size.x*.5?-1.:1.,l.y<size.y*.5?-1.:1.)*vec2(step(e.x,e.y),step(e.y,e.x)))*(1.-smoothstep(.0,.10,edge))*.10*near_*(1.-.6*damp);
     lean+=(vec2(noiseAt(at.xz*6.),noiseAt(at.zx*6.+9.))-.5)*.030;
     col=tone*mix(1.,.62,damp);gTilt=vec3(lean,0.);gRough=mix(.80,.30,damp);
@@ -476,11 +476,11 @@ function surfaces(signs,part){
       // Distance along and across the closest street in each direction.
       vec2 L=vec2(82.,89.),k=floor(q/L+.5),off=q-k*L;
       vec2 hw=streetHalf(k);
-      bool ns=abs(off.x)<hw.x&&a2.x<575.&&abs(q.y-267.)<451.,ew=abs(off.y)<hw.y&&abs(q.y-267.)<451.;
+      bool ns=abs(off.x)<hw.x&&a2.x<575.&&abs(q.y-${f(metro.cv)})<${f(metro.halfV-18)},ew=abs(off.y)<hw.y&&abs(q.y-${f(metro.cv)})<${f(metro.halfV-18)};
       // The arched bridges arrive from the north, the ramps close one block each.
       if(abs(k.x)==6.&&q.y< -183.)ns=abs(off.x)<hw.x;
       if(abs(k.x)==2.&&q.y>95.&&q.y<172.3||abs(k.x)==5.&&q.y>629.&&q.y<706.3)ns=false;
-      vec2 corner=max(vec2(a2.x,abs(q.y-267.))-vec2(548.,419.),0.);float ring=length(corner)-26.;bool loop=min(corner.x,corner.y)>0.;
+      vec2 corner=max(vec2(a2.x,abs(q.y-${f(metro.cv)}))-vec2(548.,${f(metro.south-26-metro.cv)}),0.);float ring=length(corner)-26.;bool loop=min(corner.x,corner.y)>0.;
       if(loop){float x=abs(ring);paint=max(stripe(x,.07,aa.x)*step(fract(atan(corner.y,corner.x)*3.3),.5),stripe(abs(x-${f(STREET-.42)}),.075,aa.x));near=x;}
       else if(ns!=ew){
        float x=ns?off.x:off.y,s=ns?off.y:off.x,H=ns?hw.x:hw.y,O=ns?hw.y:hw.x,run=ns?q.y:q.x;
@@ -518,11 +518,11 @@ function surfaces(signs,part){
      col=mix(col,vec3(.66,.655,.63),clamp(paint*worn,0.,.94));col=mix(col,vec3(.74,.46,.06),clamp(amber*worn,0.,.94));
      vec3 scan=texture(tarNormal,vec3(w*.5,0.)).xyz,n=scan*2.-1.;gTilt=vec3(n.x,n.y,0.)*.57;
      gRough=clamp(.24+.62*scan.z-.12*paint,.35,.95);
-     // After dark the road is damp from a shower. Water stands in shallow dips and along the gutters, and mirrors
+     // With wet roads switched on, the road is damp from a shower after dark. Water stands in shallow dips and along the gutters, and mirrors
      // the street there (render.js draws that); elsewhere it only darkens and smooths the stones.
-     if(evening>.01&&!deck){
+     if(evening*wetRoads>.01&&!deck){
       float low_=.40*noiseAt(w*.071)+.60*noiseAt(w*.23+3.)+.13*(1.-smoothstep(.2,1.3,halfW-near))+.07*(noiseAt(w*1.9)-.5),pool=smoothstep(.69,.765,low_);
-      gWet=evening*mix(.18+.30*smoothstep(.34,.62,low_),1.,pool);col*=1.-.42*gWet;gTilt*=1.-.96*pool*evening;gRough=mix(gRough,.30,.75*evening);
+      gWet=evening*wetRoads*mix(.18+.30*smoothstep(.34,.62,low_),1.,pool);col*=1.-.42*gWet;gTilt*=1.-.96*pool*evening;gRough=mix(gRough,.30,.75*evening);
      }
     }else if(HAS_REST&&kind<11.5){
      vec4 t=texture2D(signs,p);col=t.rgb*.75;gRough=.35;

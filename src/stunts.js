@@ -29,7 +29,7 @@ export function prepareStunts(){
   const c=t.mid[k],v=p.v[k]*3.6
   stunts.push({id:'trap'+i,type:'trap',name:d.name,x:c.x,z:c.z,yaw:atan2(-c.tz,c.tx),half:c.half,goals:[.5,.68,.88].map(k=>round(v*k/5)*5)})
  })
- for(const [name,u,v,yaw,goals] of [['Harbour Avenue',160,0,0,[140,190,245]],['Bayside south',0,712,0,[150,200,255]],['Central Avenue',0,200,PI/2,[120,165,210]]])stunts.push({id:'trap'+name,type:'trap',name,x:metro.x+u,z:metro.z+v,yaw,half:u===0&&v===712?5:8.4,y:metro.level,goals})
+ for(const [name,u,v,yaw,goals] of [['Harbour Avenue',160,0,0,[140,190,245]],['Bayside south',0,1157,0,[150,200,255]],['Central Avenue',0,200,PI/2,[120,165,210]]])stunts.push({id:'trap'+name,type:'trap',name,x:metro.x+u,z:metro.z+v,yaw,half:u===0&&v===1157?5:8.4,y:metro.level,goals})
  for(const [name,type,make] of zones){
   const line=make();if(!line?.length)continue
   // Posts stand beside the tarmac, however wide the road is there.

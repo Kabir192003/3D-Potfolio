@@ -1,4 +1,5 @@
 // Soft clouds of dust and tyre smoke: lit, camera-facing puffs that swell and thin out.
+import {overlay} from './overlay.js'
 import * as T from 'three'
 import {scene} from './art.js'
 const MAX=340
@@ -20,6 +21,7 @@ export class Haze{
   for(let i=0;i<4;i++)up.setXYZ(i,0,1,0)
   this.fade=new T.InstancedBufferAttribute(new Float32Array(MAX),1).setUsage(T.DynamicDrawUsage);g.setAttribute('fade',this.fade)
   const material=new T.MeshLambertMaterial({map:puffTexture(),transparent:true,depthWrite:false,side:T.DoubleSide})
+  overlay(material)
   material.onBeforeCompile=s=>{
    s.vertexShader='attribute float fade;varying float vFade;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vFade=fade;')
     // Every puff is lit from above, whichever way it faces.

@@ -77,7 +77,7 @@ const tests={
   let posted=0;for(const s of prepareStunts())for(const q of [s,...(s.end?[{...s,...s.end}]:[])])if(!(s.y>5))for(const [x,z] of posts(q)){posted++;assert(roadGap(x,z)>0,s.name+' has a post in a lane')}
   assert(posted>70,'stunts are marked: '+posted);console.log('stunt posts',posted)
   // Pavement carries a car round the four wide bends of the city too, not only along its straights.
-  motor.setCar('mclaren');for(const a of [-1,1])for(const e of [-1,1])for(const t of [.2,.8,1.4]){const x=metro.x+a*(548+44*cos(t)),z=metro.z+(e>0?686+44*sin(t):-152-44*sin(t));motor.reset(0,{x,z,y:3.15,yaw:0});for(let i=0;i<90;i++)motor.step({brake:true});const y=motor.body.translation().y-motor.rest;assert(abs(y-3.15)<.05,'a wheel sinks into the pavement at '+[x,z,y].map(v=>v.toFixed(2)))}
+  motor.setCar('mclaren');for(const a of [-1,1])for(const e of [-1,1])for(const t of [.2,.8,1.4]){const x=metro.x+a*(548+44*cos(t)),z=metro.z+(e>0?metro.south-26+44*sin(t):-152-44*sin(t));motor.reset(0,{x,z,y:3.15,yaw:0});for(let i=0;i<90;i++)motor.step({brake:true});const y=motor.body.translation().y-motor.rest;assert(abs(y-3.15)<.05,'a wheel sinks into the pavement at '+[x,z,y].map(v=>v.toFixed(2)))}
   const p=onRoad(346,1450,3,0);assert(abs(groundBelow(p.x,p.z,8)-3)<.6)
  },
  // A stunt is measured where it stands, a drift chain pays out and a crash loses it.

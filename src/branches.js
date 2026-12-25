@@ -55,6 +55,18 @@ export class Branches {
    this.stem([base,v.clone().lerp(base,.56).addScaledVector(V(0,-1,0),s*.13),v],[.042,.024,.004],3)
   }
  }
+ // The stem runs on through an open crown, and every bough leaves it well below its own tip.
+ leader(top){
+  const s=this.scale,p=this.phase
+  this.spine=[V(.05*s,2.12*s,.06*s),V(.16*sin(p),.55*top+.96*s,.16*cos(p)),V(.10*cos(p),top,.10*sin(p))];this.stem(this.spine,[.093,.066,.012],6)
+ }
+ bough(end,i){
+  const s=this.scale,a=this.phase+2.4*i,[low,mid,high]=this.spine,out=Math.hypot(end.x,end.z),y=Math.max(1.5*s,Math.min(end.y-.62*out-.15,high.y-.5))
+  const start=y<low.y?this.split.clone().lerp(low,Math.max(0,(y-this.split.y)/(low.y-this.split.y))):y<mid.y?low.clone().lerp(mid,(y-low.y)/(mid.y-low.y)):mid.clone().lerp(high,(y-mid.y)/(high.y-mid.y))
+  const w=.045+.018*out,knee=start.clone().lerp(end,.36).add(V(.10*sin(a),.10*out,.10*cos(a))),crook=start.clone().lerp(end,.70).add(V(-.09*cos(a),.09*out,.09*sin(a)))
+  this.stem([start,knee,crook,end],[w,w*.74,w*.46,.007],5)
+  for(let k=0;k<4;k++){const t=a+k*2.4,base=k%2?crook:knee.clone().lerp(crook,.6);this.stem([base,base.clone().add(V(cos(t)*.34,.20+.12*sin(t*3),sin(t)*.34)),base.clone().add(V(cos(t)*.68,.26+.2*sin(t*3),sin(t)*.68))],[w*.42,w*.24,.004],3)}
+ }
  bake(parent=batch,type=BROWN,color=0x6b5b4b){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(this.points,3))

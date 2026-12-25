@@ -7,7 +7,7 @@ import eased from './eased.json' with {type:'json'}
 import {CatmullRomCurve3,Vector3,MathUtils} from 'three'
 const {cos,sin,abs,min,max,hypot,floor,exp}=Math
 const {smoothstep:smooth,clamp}=MathUtils
-export const bounds={west:-1240,east:1420,north:-1960,south:2240}
+export const bounds={west:-1240,east:1420,north:-1960,south:2700}
 // The seeded scenery of the main island was laid out on this frame.
 export const mainlandSouth=1120
 export const outside=(x,z)=>x< -120||x>300||z< -35||z>315
@@ -105,6 +105,7 @@ for(const [name,u,v,yaw,side,about] of [
  ['Old Hoshimi',-492,490,1,8.2,'Tiled roofs, narrow lanes and power lines. The five-storey pagoda stands one block north-east.'],
  ['Hoshimi Stadium',0,420,1,13,'Take the tunnel on the north or south side and drive out onto the pitch. The city park is across the avenue.'],
  ['Hoshimi Harbour',492,418,-1,8.2,'Container stacks, trucks and a ship under the cranes. The gate is straight ahead.'],
+ ['South Quarter',0,934,1,13,'The newer half of the city: a second skyline along Bayfront Avenue, quiet gardens and hotels that look out over the open bay.'],
  [circuit.name,-672,0,2,7.4,'A three-kilometre race circuit at the end of Harbour Avenue: two long straights, a climb of one in six and fourteen corners. Keep left at the pit straight and the lap is yours.']]){
  const [x,z]=metroPoint(u,v);outposts.push({x,z,yaw:yaw*Math.PI/2,name,place:'the southern bay',region:19,metro:true,side,about})}
 prepareBiomes(bounds,districts,roads)

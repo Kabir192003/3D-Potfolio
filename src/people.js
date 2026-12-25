@@ -52,7 +52,7 @@ const crowd=[]
 // ---- where they walk ------------------------------------------------------------
 const cells=new Map(),key=(x,z)=>floor(x/6)*4096+floor(z/6)
 function survey(){
- for(const s of solids){if(abs(s.x-metro.x)>620||abs(s.z-metro.z-metro.cv)>490||s.y>Y+1.6||s.y+s.h<Y+.45)continue
+ for(const s of solids){if(abs(s.x-metro.x)>620||abs(s.z-metro.z-metro.cv)>metro.halfV+21||s.y>Y+1.6||s.y+s.h<Y+.45)continue
   const R=hypot(s.w,s.d)/2+.4;for(let i=floor((s.x-R)/6);i<=floor((s.x+R)/6);i++)for(let j=floor((s.z-R)/6);j<=floor((s.z+R)/6);j++){const k=i*4096+j;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(s)}}
 }
 const blocked=(x,z,pad=.34)=>(cells.get(key(x,z))||[]).some(s=>{const c=cos(s.r||0),n=sin(s.r||0),dx=x-s.x,dz=z-s.z;return abs(dx*c-dz*n)<s.w/2+pad&&abs(dx*n+dz*c)<s.d/2+pad})

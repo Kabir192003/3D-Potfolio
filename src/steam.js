@@ -1,5 +1,6 @@
 // Steam from the kitchens of Akari Lane and from gratings in the pavement: soft puffs that rise, spread and fade,
 // tinted by the lamps around them. One draw for all of them.
+import {overlay} from './overlay.js'
 import * as T from 'three'
 import {scene} from './art.js'
 import {air,skyGLSL} from './sky.js'
@@ -19,6 +20,6 @@ export function steam(vents){
   fragmentShader:skyGLSL+`varying vec2 at;varying vec3 tint;varying float life,id;
    void main(){float r=length(at);if(r>1.)discard;vec2 q=at*.5+id+vec2(0.,-clockTime*.10);float n=noiseAt(q*2.3)*.6+noiseAt(q*5.1)*.4,evening=smoothstep(.12,.62,moonlight+dusk*.62);
     float a=(1.-r)*(1.-r)*smoothstep(.22,.75,n)*smoothstep(0.,.12,life)*(1.-life)*mix(.13,.5,evening);gl_FragColor=vec4(mix(horizon*.9,tint*.55+horizon*.2,evening),a);}`}))
- m.frustumCulled=false;m.userData.unfaded=true;m.renderOrder=6;scene.add(m)
+ overlay(m.material);m.frustumCulled=false;m.userData.unfaded=true;m.renderOrder=6;scene.add(m)
  moving.push({x:330,z:1450,reach:1e5,step(t,pos){m.visible=!!pos&&Math.hypot(pos.x-x,pos.z-z)<420}})
 }

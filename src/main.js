@@ -113,7 +113,7 @@ async function start(){
  const look=()=>{sight.k=top?1.45:1;const s=top?4096:2048;for(const l of [renderer.light?.sun,renderer.light?.far])if(l&&l.shadow.mapSize.x!==s){l.shadow.mapSize.set(s,s);l.shadow.map?.dispose();l.shadow.map=null}}
  const cycle=options.get('light')
  if(['day','dusk','night'].includes(cycle))play.options.light=cycle
- light.mode=play.options.light
+ light.mode=play.options.light;air.wetRoads.value=+play.options.wet
  let meter=null,beat=0
  let zoom=1,angle=0,elevation=.583,orbitArm=1e3,dist=38,wide=38,drive=31
  let baseFov=camera.fov,placeNear=-1
@@ -327,6 +327,7 @@ async function start(){
    if(k==='miles'){play.options.miles=!!v;hud.miles=!!v;$('#unit').textContent=v?'mph':'km/h'}
    if(k==='manual')setManual(v)
    if(k==='slim')setSlim(v)
+   if(k==='wet'){play.options.wet=v==='on';air.wetRoads.value=+play.options.wet;play.save()}
    if(k==='rumble'){play.options.rumble=v;pad.rumble.level=+v;play.save();pad.pulse(.6,180)}
    if(k==='beam')setBeam(v)
    if(k==='byHand'){play.options.byHand=v;motor.auto=!v;play.save()}

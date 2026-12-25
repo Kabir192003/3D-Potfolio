@@ -1,6 +1,7 @@
 // Every car that is not the player's: rivals, traffic and parked cars. Each model is one merged mesh for
 // close by and a lighter one for further away, drawn as instances that share one material.
 import * as T from 'three'
+import {overlay} from './overlay.js'
 import {scene} from './art.js'
 import {everyday,stuff} from './materials.js'
 import {unpack} from './bodies.js'
@@ -70,7 +71,7 @@ const fetched=async f=>{const r=await fetch('cars/'+f+'.car?'+__BUILD__);if(!r.o
 // Lamps, shadows and the light on the road are flat cards that all cars share.
 const card=(w,h)=>{const g=new T.PlaneGeometry(w,h);g.rotateX(-PI/2);return g}
 function lights(n,geo,vertex,fragment,options,more=''){
- const m=new T.InstancedMesh(geo,new T.ShaderMaterial({vertexShader:`${more}varying vec2 at;varying vec3 tint;void main(){at=uv*2.-1.;tint=instanceColor;${vertex}}`,fragmentShader:`${more}varying vec2 at;varying vec3 tint;void main(){${fragment}}`,transparent:true,depthWrite:false,...options}),n)
+ const m=new T.InstancedMesh(geo,new T.ShaderMaterial({vertexShader:`${more}varying vec2 at;varying vec3 tint;void main(){at=uv*2.-1.;tint=instanceColor;${vertex}}`,fragmentShader:`${more}varying vec2 at;varying vec3 tint;void main(){${fragment}}`,transparent:true,depthWrite:false,...options}),n);overlay(m.material)
  m.setColorAt(0,hue.set(0xffffff));m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.instanceColor.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;m.userData.unfaded=true;m.count=0;m.visible=false;scene.add(m);return m
 }
 const mx=new T.Matrix4(),part=new T.Matrix4(),turnm=new T.Matrix4(),spot=new T.Vector3(),one=new T.Vector3(1,1,1),up=new T.Vector3(),e=new T.Euler(0,0,0,'YXZ'),view=new T.Matrix4(),cone=new T.Frustum(),ball=new T.Sphere(),flat=new T.Quaternion(),lamp=new T.Vector3()

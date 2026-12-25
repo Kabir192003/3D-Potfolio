@@ -25,7 +25,7 @@ const uniform=value=>({value})
 export const air={
  clockTime:uniform(0),solar:uniform(V()),radiance:uniform(new T.Color()),
  horizon:uniform(new T.Color()),zenith:uniform(new T.Color()),
- dusk:uniform(0),moonlight:uniform(0),mist:uniform(new T.Color()),sunPower:uniform(4),skyPower:uniform(1.5),noiseMap:uniform(noiseField())
+ dusk:uniform(0),moonlight:uniform(0),mist:uniform(new T.Color()),sunPower:uniform(4),skyPower:uniform(1.5),wetRoads:uniform(0),noiseMap:uniform(noiseField())
 }
 const temp=new T.Color()
 function palette(out,day,sunset,night,w,n){

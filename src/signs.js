@@ -1,5 +1,6 @@
 // What marks the festival in the world: posts for every stunt, and a ring of
 // light with a floating emblem where each race starts.
+import {overlay} from './overlay.js'
 import * as T from 'three'
 import {scene} from './art.js'
 import {groundBelow} from './land.js'
@@ -35,6 +36,7 @@ export class Signs{
   const ringMat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,uniforms:{tone:{value:new T.Color()},time:{value:0}},
    vertexShader:'varying vec2 at;void main(){at=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
    fragmentShader:'varying vec2 at;uniform vec3 tone;uniform float time;void main(){float f=pow(max(0.,1.-at.y),2.2),w=smoothstep(.7,1.,fract(at.y*2.-time*.35))*.35;gl_FragColor=vec4(tone*(f+w*f)*1.1,f*.6);}'})
+  overlay(ringMat)
   this.near=Array.from({length:3},()=>{
    const g=new T.Group(),ring=new T.Mesh(new T.CylinderGeometry(3.3,3.3,1.7,48,1,true).translate(0,.85,0),ringMat.clone()),sign=new T.Sprite(new T.SpriteMaterial(blank))
    sign.scale.setScalar(2.1);sign.position.y=4.3;g.add(ring,sign);g.visible=false;scene.add(g);return {g,ring,sign}

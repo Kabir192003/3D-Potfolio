@@ -1,3 +1,4 @@
+import {overlay} from './overlay.js'
 import {sceneryDetail,textDetail} from './detail.js'
 import {addGrain,bakeShelter,finish,sceneryMaterial,vehicleFinish} from './materials.js'
 import * as T from 'three'
@@ -7,7 +8,7 @@ import {FontLoader} from 'three/addons/loaders/FontLoader.js'
 import {TextGeometry} from 'three/addons/geometries/TextGeometry.js'
 import letters from 'three/examples/fonts/helvetiker_bold.typeface.json' with {type:'json'}
 import {plate} from './plates.js'
-import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,solid,props,settle} from './land.js'
+import {V,PI,TAU,rand,cos,sin,pick,abs,max,min,height,distance,solid,props,settle} from './land.js'
 import {wheelPositions,axle,extension,size,gauge,tread,seat,radius} from './motor.js'
 export const scene=new T.Scene(),batch=new T.Group(),animations=[],lights=[],windows=[],beacons=[V(-11.15,4.92,-4.249)],ink=0x20343c,red=0xff4121,cream=0xe9e0c9,wood=0x8a6647,teal=0x12514e
 scene.background=new T.Color(0xffdfaa);scene.fog=new T.Fog(0xffdfaa,51,108)
@@ -44,7 +45,7 @@ export function glow(g,x,y,z,size,c){
 }
 export function blob(g,x,y,z,w,d,o=.55,c=0x391639){
  let m=mesh(g,new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({map:fade??=radial(),color:c,opacity:o,transparent:true,depthWrite:false}),x,y,z)
- m.rotation.x=-PI/2;return m
+ overlay(m.material);m.rotation.x=-PI/2;return m
 }
 // A shared, weathered silhouette for the large roadside formations. Small
 // rocks on the driving line keep their original contact geometry.
@@ -100,16 +101,23 @@ export function sign(){
  let title=mesh(scene,geo,[new T.MeshStandardMaterial({color:0xfff3d9,roughness:.48,emissive:0x493d2d}),mat(0xe46535)],-7.17,1.255,front-.22);title.scale.set(14.34/size.x,2.34/size.y,1)
  solid(0,0,front,14.5,3.54,.9)
 }
+// A tall steel column that bends out over the road, with a flat head. Only the lens under the head is bright.
 export function lamp(x,z,small=false){
  [x,z]=settle(x,z,.32,.32,0,.62)
- let y=height(x,z),h=small?1.12:3.5,g=group(batch,x,y,z),k=small?.5:.62,head=group(g,0,h,0);head.scale.setScalar(k)
- cyl(g,ink,0,.2,0,small?.1:.19,.4,8,small?.07:.11);cyl(g,ink,0,h*.48,0,small?.05:.075,h*.95,8,small?.04:.05)
- box(head,ink,0,-.3,0,.55,.09,.55);box(head,ink,0,.3,0,.62,.09,.62)
- for(let a of [-1,1])for(let b of [-1,1])box(head,ink,a*.22,0,b*.22,.05,.67,.05)
- cyl(head,ink,0,.47,0,.53,.27,4,.09).rotation.y=PI/4;cyl(head,0xf3973b,0,.64,0,.062,.13)
- let bulb=box(scene,basic(0xffda76),x,h+y,z,.405*k,.58*k,.405*k),halo=glow(scene,x,h+y,z+.16*k,small?2:3,0xff9439),pool=blob(scene,x,y+.075,z,6,6,.1,0xff8627)
- pool.material.blending=T.AdditiveBlending;lights.push({bulb,halo,pool,pos:bulb.position})
- solid(x,y,z,.32,h+.4,.32)
+ const y=height(x,z),h=small?5.3:4.7,g=group(batch,x,y,z),steel=0x6d706f,dark=0x4b4e4e,dx=distance(x-.6,z)-distance(x+.6,z),dz=distance(x,z-.6)-distance(x,z+.6),l=Math.hypot(dx,dz)||1,u=dx/l,v=dz/l
+ cyl(g,dark,0,.16,0,.15,.62,12,.13);cyl(g,steel,0,.45+h/2,0,.088,h,12,.056);box(g,dark,u*.075,1.05,v*.075,.13,.40,.13).rotation.y=-Math.atan2(v,u)
+ // The bend is a quarter of an ellipse.
+ const at=i=>{const a=i/8*PI/2,o=1.65*(1-cos(a));return V(u*o,h+.42+1.05*sin(a),v*o)}
+ for(let i=0;i<8;i++)beam(g,steel,at(i),at(i+1),.052-.002*i)
+ const tip=at(8),turn=-Math.atan2(v,u),head=group(g,tip.x+u*.26,tip.y,tip.z+v*.26);head.rotation.y=turn
+ box(head,dark,0,.01,0,.72,.075,.24);box(head,dark,-.06,.065,0,.42,.05,.15)
+ const X=x+tip.x+u*.30,Z=z+tip.z+v*.30,Y=y+tip.y
+ const bulb=box(scene,basic(0xfff0d0),X,Y-.037,Z,.46,.018,.17),halo=glow(scene,X,Y-.10,Z,.9,0xffe2ba),ground=height(X,Z),pool=blob(scene,X,ground+.11,Z,11,11,.1,0xffd9a6)
+ bulb.rotation.y=turn
+ // The patch of light lies along the slope of the ground.
+ pool.quaternion.setFromUnitVectors(V(0,0,1),V(height(X-2,Z)-height(X+2,Z),4,height(X,Z-2)-height(X,Z+2)).normalize())
+ pool.material.blending=T.AdditiveBlending;overlay(pool.material);Object.assign(pool.material,{polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8});lights.push({bulb,halo,pool,pos:bulb.position})
+ solid(x,y,z,.26,h,.26)
 }
 export function crate(x,z,n=1,cone=false){
  const w=cone?.47:1.04,h=cone?.74:1.04

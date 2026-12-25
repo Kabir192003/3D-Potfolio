@@ -195,23 +195,23 @@ function stone(g,color,x,y,z,w,h,d,turn,seed,far){
  const m=finish(mesh(g,stones.get(id),color,x,y,z),2);m.scale.set(w,h,d);m.rotation.y=turn
  return m
 }
-// Crown made of many small sprays around a natural envelope with gaps in it.
-export function crown({n,centre,height,radius,size,color,seed=1,flat=0,skirt=-.72,blossom=false,leaf=LEAF.round}){
- const rnd=random(seed*977+31),list=[],tone=new T.Color()
+// The way a tree grows in the open: separate boughs, each with its own shelf of leaves, and sky between them.
+// low and high are the ends of the crown, wide its reach, full the height of its widest part (0 to 1).
+function boughs({n,low,high,wide,full=.36,size,color,seed=1,blossom=false,leaf=LEAF.round,shelf=.62}){
+ const rnd=random(seed*977+31),tips=[],inner=[],tone=new T.Color(),mid=low+(high-low)*.46
  for(let i=0;i<n;i++){
-  const lat=1-(1-skirt)*(i+.5)/n,a=i*2.39996+seed+.5*rnd(),k=Math.sqrt(1-lat*lat),out=.72+.36*rnd()
-  const p=V(cos(a)*k*radius*out,centre+(flat?(rnd()-.5)*flat+lat*height:lat*height*(.86+.2*rnd())),sin(a)*k*radius*out)
-  tone.set(color).multiplyScalar(.92+.18*rnd());tone.offsetHSL((rnd()-.5)*.020,0,0)
-  list.push([p.x,p.y,p.z,size*(.74+.5*rnd()),tone.getHex(),blossom,false,leaf,[0,centre-.12*height,0,radius+size*.55,height+size*.55]])
+  const t=(i+.25+.5*rnd())/n,k=t<full?(full-t)/(full+.55):(t-full)/(1.06-full),reach=wide*Math.sqrt(Math.max(.03,1-k*k))*(.70+.42*rnd()),a=i*2.39996+seed+.7*(rnd()-.5),y=low+(high-low)*t,r=size*(.86+.36*rnd())*(1.1-.28*t)
+  const leafy=(d,up,turn,grow)=>{tone.set(color).multiplyScalar(.90+.22*rnd());tone.offsetHSL((rnd()-.5)*.022,0,0);return [cos(a+turn)*reach*d,y+up,sin(a+turn)*reach*d,r*grow,tone.getHex(),blossom,false,leaf,[0,mid-.1*(high-low),0,wide*1.12+size*.5,(high-low)*.62+size*.4,shelf]]}
+  const side=rnd()<.5?-1:1;tips.push(leafy(1,0,0,1));inner.push(leafy(.80,-.10*r-.02*reach,.42*side,.80),leafy(.60,.16-.10*reach,-.38*side,.72))
  }
- return list
+ return [...tips,...inner]
 }
 function broadleaf(g,spec,far,full,merged,cards){
- const list=crown(spec),limbs=!far&&full?new Branches(0,0,0,spec.trunk??1,spec.seed*5.3):null
- if(limbs)for(const [i,c] of list.entries()){if(i<(spec.forks??9))limbs.fork(V(c[0],c[1]-c[3]*.35,c[2]),i)}
+ const list=boughs(spec),limbs=!far&&full?new Branches(0,0,0,spec.trunk??1,spec.seed*5.3):null,top=spec.high-.35
+ if(limbs){limbs.leader(top);for(let i=0;i<spec.n;i++){const c=list[i];limbs.bough(V(c[0],c[1]-c[3]*.12,c[2]),i)}}
  else{
-  finish(cyl(g,spec.wood??0x6b5b4b,0,spec.centre*.42,0,.17*(spec.trunk??1),spec.centre*.92,7,.08*(spec.trunk??1)),spec.bark??BROWN)
-  for(let i=0;i<5;i++)beam(g,spec.wood??0x6b5b4b,V(0,spec.centre*.5,0),V(list[i][0],list[i][1],list[i][2]),.05)
+  finish(cyl(g,spec.wood??0x6b5b4b,0,top*.47,0,.17*(spec.trunk??1),top*1.04,7,.04*(spec.trunk??1)),spec.bark??BROWN)
+  for(let i=0;i<spec.n;i+=far?2:1){const c=list[i];beam(g,spec.wood??0x6b5b4b,V(0,Math.max(1.5,c[1]-.62*Math.hypot(c[0],c[2])),0),V(c[0],c[1],c[2]),.04)}
  }
  limbs?.bake(g,spec.bark,spec.wood)
  const parts=[merged(g)]
@@ -263,13 +263,13 @@ export function flora(kind,far,full,merged){
  }
  // Alder, poplar, cherry, lime and oak: the woods of the green coast.
  if(kind<5)return broadleaf(g,{seed:kind+1,...[
-  {n:17,centre:4.3,height:1.95,radius:1.72,size:.84,color:0x5d7034,leaf:LEAF.round},{n:17,centre:4.9,height:2.5,radius:1.30,size:.78,color:0x465e31,leaf:LEAF.birch},
-  {n:15,centre:3.8,height:1.35,radius:1.95,size:.84,color:0xc79592,blossom:true,leaf:LEAF.blossom},{n:16,centre:4.4,height:2.05,radius:1.5,size:.82,color:0x5f6e39,leaf:LEAF.lime},
-  {n:21,centre:4.55,height:1.9,radius:2.2,size:.93,color:0x3f5a33,trunk:1.2,leaf:LEAF.oak}][kind]},far,full,merged,far?16:kind===2?60:50)
- if(kind===ACACIA)return broadleaf(g,{n:26,centre:4.75,height:.42,radius:2.75,size:.60,color:0x6b7434,leaf:LEAF.acacia,seed:4,flat:.35,skirt:-.55,forks:13,trunk:1.12},far,full,merged,far?16:44)
- if(kind===MAPLE)return broadleaf(g,{n:17,centre:4.15,height:2.05,radius:1.75,size:.86,color:0x9c4f28,leaf:LEAF.maple,seed:7},far,full,merged,far?16:52)
+  {n:10,low:2.5,high:6.45,wide:2.05,size:.70,color:0x5d7034,leaf:LEAF.round},{n:12,low:2.2,high:7.6,wide:1.45,size:.60,color:0x465e31,leaf:LEAF.birch},
+  {n:9,low:2.4,high:5.35,wide:2.35,full:.45,size:.70,color:0xc79592,blossom:true,leaf:LEAF.blossom},{n:11,low:2.3,high:6.7,wide:1.85,size:.68,color:0x5f6e39,leaf:LEAF.lime},
+  {n:12,low:2.4,high:6.7,wide:2.75,full:.42,size:.78,color:0x3f5a33,trunk:1.2,leaf:LEAF.oak}][kind]},far,full,merged,far?9:kind===2?36:32)
+ if(kind===ACACIA)return broadleaf(g,{n:13,low:4.2,high:5.35,wide:3.0,full:.5,size:.62,color:0x6b7434,leaf:LEAF.acacia,seed:4,shelf:.36,trunk:1.12},far,full,merged,far?9:28)
+ if(kind===MAPLE)return broadleaf(g,{n:11,low:2.2,high:6.35,wide:2.15,size:.70,color:0x9c4f28,leaf:LEAF.maple,seed:7},far,full,merged,far?9:32)
  // The big tree of the avenues: a clear stem, long limbs that fan out and an airy crown in layers.
- if(kind===ZELKOVA)return broadleaf(g,{n:46,centre:5.45,height:2.75,radius:2.45,size:.50,color:0x50662f,leaf:LEAF.round,seed:19,skirt:-.50,forks:20,trunk:1.12,wood:0x4d453c},far,full,merged,far?16:38)
+ if(kind===ZELKOVA)return broadleaf(g,{n:15,low:3.5,high:8.3,wide:2.8,full:.55,size:.68,color:0x50662f,leaf:LEAF.round,seed:19,shelf:.54,trunk:1.12,wood:0x4d453c},far,full,merged,far?9:34)
  if(kind===HEDGE){
   const cloud=[],tones=[0x3f5a26,0x4d6a2c,0x5b7630]
   for(let i=0;i<9;i++)cloud.push([.13*sin(i*2.4),.34+.13*sin(i*4.1),-.92+i*.23,.35+.05*sin(i*3.3),tones[i%3],false,true,i%2?LEAF.round:LEAF.nettle,[0,.25,-.92+i*.23,.62,.66]])
@@ -277,17 +277,18 @@ export function flora(kind,far,full,merged){
   return full?[merged(g),{geometry:leafCloud(cloud,far?8:26),material:leafMaterial(),leaves:true}]:[merged(g)]
  }
  if(kind===BIRCH){
-  const parts=broadleaf(g,{n:15,centre:4.5,height:2.35,radius:1.12,size:.72,color:0xab8a3a,leaf:LEAF.birch,seed:11,trunk:.8,bark:WHITE,wood:0xbdb6aa},far,full,merged,far?16:46)
+  const parts=broadleaf(g,{n:12,low:2.1,high:7.1,wide:1.32,size:.55,color:0xab8a3a,leaf:LEAF.birch,seed:11,trunk:.8,bark:WHITE,wood:0xbdb6aa},far,full,merged,far?9:30)
   return parts
  }
  if(kind===GIANT){
   if(!far)for(let j=0;j<6;j++){const a=j*1.05;finish(mesh(g,tube([V(.15*cos(a),1.9,.15*sin(a)),V(.36*cos(a),.7,.36*sin(a)),V(.95*cos(a),-.2,.95*sin(a))],[.06,.13,.05],5),0x6e6250),4)}
-  finish(cyl(g,0x74695a,0,3.4,0,.36,7.4,far?7:11,.2),4)
-  const list=[...crown({n:14,centre:8.1,height:1.35,radius:3.0,size:1.12,color:0x3d5c24,leaf:LEAF.jungle,seed:3,skirt:-.35}),...crown({n:7,centre:6.4,height:.6,radius:2.0,size:.82,color:0x34521f,leaf:LEAF.jungle,seed:9})]
-  for(let j=0;j<8;j++)beam(g,0x6a5f50,V(0,6.3,0),V(...list[j].slice(0,3)),.09)
+  finish(cyl(g,0x74695a,0,4.4,0,.36,9.4,far?7:11,.12),4)
+  // Boughs in tiers high up, with light falling through between them.
+  const list=[...boughs({n:9,low:7.2,high:10.4,wide:3.3,full:.45,size:.92,color:0x3d5c24,leaf:LEAF.jungle,seed:3,shelf:.46}),...boughs({n:4,low:5.5,high:6.9,wide:2.3,full:.6,size:.66,color:0x34521f,leaf:LEAF.jungle,seed:9,shelf:.46})]
+  for(const [i,q] of list.entries())if(i<9||i>26&&i<31){const out=Math.hypot(q[0],q[2]),from=V(0,Math.max(4.6,q[1]-.5*out-.3),0),end=V(q[0],q[1]-.1,q[2]);if(far)beam(g,0x6a5f50,from,end,.07);else finish(mesh(g,tube([from,from.clone().lerp(end,.5).add(V(.12*sin(i),.10*out,.12*cos(i))),end],[.13,.08,.02],5),0x6a5f50),4)}
   if(!far)for(let j=0;j<9;j++){const q=list[j+4],x=q[0]*.8,z=q[2]*.8;finish(mesh(g,tube([V(x,q[1],z),V(x+.1,q[1]-1.7,z),V(x+.03,q[1]-3.3-.4*(j%3),z+.1)],[.022,.018,.008],3),0x4c5a2c),4)}
   const parts=[merged(g)]
-  if(full)parts.push({geometry:leafCloud(list,far?16:58),material:leafMaterial(),leaves:true})
+  if(full)parts.push({geometry:leafCloud(list,far?9:32),material:leafMaterial(),leaves:true})
   return parts
  }
  if(kind===CYPRESS){

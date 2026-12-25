@@ -1,3 +1,4 @@
+import {overlay} from './overlay.js'
 import {wake} from './waves.js'
 import {size} from './motor.js'
 import {Haze,dusty} from './haze.js'
@@ -58,7 +59,7 @@ export class Daylight {
  Object.assign(far.shadow.camera,{near:1,far:900});far.shadow.bias=-.0011;far.shadow.normalBias=.35
  this.farDir=V();this.farHalf=0;this.farDue=false
  scene.add(sun,sun.target,far,far.target,this.sky,this.fill)
- this.local=Array.from({length:3},()=>{let b=new T.PointLight(0xffa12f,0,8.4,1.68);scene.add(b);return b})
+ this.local=Array.from({length:3},()=>{let b=new T.PointLight(0xffd7a0,0,19,1.68);scene.add(b);return b})
  this.beam='normal'
  const pattern=beamPattern()
  this.projectors=[-1,1].map(side=>{
@@ -163,11 +164,11 @@ export class Daylight {
   }
  }
  const lamp=lights[0]
- lamp.halo.material.opacity=.03+.76*on;lamp.bulb.material.color.set(0xffcd6b).lerp(color(0xffefad),on).multiplyScalar(1+on*2.7);lamp.pool.material.opacity=on*.223
+ lamp.halo.material.opacity=.42*on;lamp.bulb.material.color.set(0x8d8c86).lerp(color(0xffeccb),on).multiplyScalar(1+on*3.4);lamp.pool.material.opacity=on*.223
  for(const l of this.lamps)l.dist=l.pos.distanceToSquared(follow)
  this.lamps.sort((a,b)=>a.dist-b.dist)
  for(let i=0;i<this.local.length;i++){
- let b=this.local[i],l=this.lamps[i];if(l)b.position.copy(l.pos);b.intensity=l?(1-smooth(l.dist,144,370))*on*26.7:0
+ let b=this.local[i],l=this.lamps[i];if(l)b.position.copy(l.pos);b.intensity=l?(1-smooth(l.dist,500,1700))*on*88:0
  }
  }
 }
@@ -193,7 +194,7 @@ export function effects(car,shaderWater=false){
  const haze=new Haze()
  let a=[],o=new T.Object3D(),col=new T.Color(),ripples=[],marks=[],last=[null,null],when=0,stir=0
  // One tyre mark waits out of sight from the start, so that its surface is prepared behind the loading screen.
- const mark=()=>{const q=mesh(scene,new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:0x39251a,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));q.castShadow=q.receiveShadow=q.visible=false;return q}
+ const mark=()=>{const q=mesh(scene,new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:0x39251a,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));overlay(q.material);q.castShadow=q.receiveShadow=q.visible=false;return q}
  marks.push(mark())
  // Simple rings are only needed by the software renderer.
  const ring=shaderWater?null:new T.RingGeometry(.947,1,42)

@@ -358,8 +358,8 @@ export class CoastalRenderer {
   renderer.shadowMap.autoUpdate=auto
   if(wide)crownShadows(false)
   if(!this.full)return
-  // Only after dark in the city, where the roads are wet.
-  {const {x,y,z}=camera.position;this.damp=air.moonlight.value+air.dusk.value*.62>.13&&Math.abs(x-metro.x)<metro.halfU+200&&Math.abs(z-metro.z-metro.cv)<metro.halfV+200&&y<90}
+  // Only after dark in the city, and only with wet roads switched on.
+  {const {x,y,z}=camera.position;this.damp=air.wetRoads.value>0&&air.moonlight.value+air.dusk.value*.62>.13&&Math.abs(x-metro.x)<metro.halfU+200&&Math.abs(z-metro.z-metro.cv)<metro.halfV+200&&y<90}
   const p=this.lightUV.copy(air.solar.value).transformDirection(camera.matrixWorldInverse)
   if(p.z<-.1){
    p.applyMatrix4(camera.projectionMatrix).multiplyScalar(.5).addScalar(.5)

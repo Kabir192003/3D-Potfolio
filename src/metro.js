@@ -31,8 +31,15 @@ const plan=`
  R Q R M B . N G . . M F F W
  R R R R . . A . . . M F D .
  R R U R M M M N M M F U . .
- R R F F E F F F F E F W . .`.trim().split('\n').map(r=>r.trim().split(' '))
+ R R F F E F F F F E F W . .
+ F F M M O M N N M O M F W W
+ F M O T S T O O T S T O M F
+ F M T O G . . N T T O M U H
+ P F M M . . . M O M F F E F
+ Y H F F H M F F M H F F H Y`.trim().split('\n').map(r=>r.trim().split(' '))
 
+// South of here the west side looks onto the bay instead of the circuit.
+const SEAWALL=2104
 export function buildMetro(plant,reserve){
  const material=metroMaterial();useMaterial(material)
  const ox=metro.x,oz=metro.z,oc=oz+metro.cv,W=metro.halfU,D=metro.halfV,{west,east,north,south}=metro,edge=STREET+.3
@@ -46,10 +53,12 @@ export function buildMetro(plant,reserve){
  // Quay wall and promenade, open where the two arched bridges land.
  const way=ACCESS+.6,gate=STREET+.45,line=(w,e,n,s,r)=>{const p=soft(w,e,n,s,r,10),i=p.findIndex((q,k)=>{const o=p[(k+1)%p.length];return abs(q[1]-n)<.01&&abs(o[1]-n)<.01&&q[0]>o[0]+50});p.splice(i+1,0,...[ARCHU+gate,ARCHU-gate,-ARCHU+gate,-ARCHU-gate].map(u=>[ox+u,n]))
   // The west side has no quay: the city goes on there, with two avenues through to the circuit.
-  const j=p.findIndex((q,k)=>{const o=p[(k+1)%p.length];return abs(q[0]-w)<.01&&abs(o[0]-w)<.01&&o[1]>q[1]+50});p.splice(j+1,0,...avenues.flatMap(z=>[z-way,z+way]).map(z=>[w,z]));return p}
+  const j=p.findIndex((q,k)=>{const o=p[(k+1)%p.length];return abs(q[0]-w)<.01&&abs(o[0]-w)<.01&&o[1]>q[1]+50});p.splice(j+1,0,...avenues.flatMap(z=>[z-way,z+way]).map(z=>[w,z]));
+  // Past the circuit the bay comes back to the wall.
+  p.splice(j+1+avenues.length*2,0,[w,SEAWALL]);return p}
  const outline=line(ox-W,ox+W,oc-D,oc+D,metro.corner),inner=line(ox+west-STREET,ox+east+STREET,oz+north-STREET,oz+south+STREET,26+STREET)
  const open=i=>{const a=outline[i],b=outline[(i+1)%outline.length];return abs(a[1]-b[1])<.01&&a[1]<oc&&abs(abs((a[0]+b[0])/2-ox)-ARCHU)<1}
- const west_=i=>{const a=outline[i],b=outline[(i+1)%outline.length];return abs(a[0]-b[0])<.01&&a[0]<ox},through=i=>west_(i)&&avenues.some(z=>abs((outline[i][1]+outline[(i+1)%outline.length][1])/2-z)<1),free=i=>open(i)||west_(i)
+ const west_=i=>{const a=outline[i],b=outline[(i+1)%outline.length];return abs(a[0]-b[0])<.01&&a[0]<ox&&(a[1]+b[1])/2<SEAWALL},through=i=>west_(i)&&avenues.some(z=>abs((outline[i][1]+outline[(i+1)%outline.length][1])/2-z)<1),free=i=>open(i)||west_(i)
  prism(g,0x9b978f,CONCRETE,outline,-6,Y+.1,{cap:0,skip:west_});prism(g,0xaaa69d,STONE,grow(outline,.12),Y+.1,Y+.62,{cap:0,skip:free})
  pavement(g,outline,inner,true,i=>open(i)||through(i))
  for(const z of avenues){
