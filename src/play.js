@@ -1,12 +1,11 @@
 // Everything that happens between the car and the menus: races, stunts, skill
-// chains, rewinding, money and the look of the car.
+// chains, money and the look of the car.
 import {cars} from './cars.js'
 import {Garage,simulate,rating} from './tuning.js'
 import {Race,RaceBook,levels} from './race.js'
 import {races,kinds,startOf} from './series.js'
 import {Stunts,stunts,types} from './stunts.js'
 import {Skills} from './skills.js'
-import {Rewind} from './rewind.js'
 import {Fleet} from './fleet.js'
 import {DriveLine,Gates} from './driveline.js'
 import {Signs} from './signs.js'
@@ -19,7 +18,7 @@ export const prize=level=>5000+1000*level
 export class Play{
  constructor({motor,career,hud,wardrobe,traffic,light,rich,crowd}){
   Object.assign(this,{motor,career,hud,traffic,light})
-  this.garage=new Garage();this.race=new Race(motor);this.book=new RaceBook();this.stunts=new Stunts();this.skills=new Skills();this.rewind=new Rewind(motor,this.race);this.sound=new Sound()
+  this.garage=new Garage();this.race=new Race(motor);this.book=new RaceBook();this.stunts=new Stunts();this.skills=new Skills();this.sound=new Sound()
   this.options={level:1,line:'full',miles:false,manual:false,slim:false,light:'auto',chain:0}
   try{const d=JSON.parse(localStorage.getItem(key))||{};if(levels[d.level])this.options.level=d.level;if(['full','braking','off'].includes(d.line))this.options.line=d.line;if(['auto','day','dusk','night'].includes(d.light))this.options.light=d.light;this.options.miles=!!d.miles;this.options.manual=!!d.manual;this.options.slim=!!d.slim;if(d.chain>0)this.options.chain=round(d.chain)}catch{}
   // The marks in the world need the full renderer.
@@ -62,7 +61,7 @@ export class Play{
   await this.fleet?.ready(models)
   const pose=this.race.start(id,this.garage.spec(mine),this.options.level,mine,models)
   const m=this.race.track.mid[pose.i]
-  this.traffic.off=true;this.skills.reset();this.rewind.clear();this.stunts.on=null;this.ending=0
+  this.traffic.off=true;this.skills.reset();this.stunts.on=null;this.ending=0
   if(e.light)this.light.mode=e.light
   this.gates?.setArch(this.race.track);this.mark();this.hud.last.place=null;this.hud.wait=0
   return {...pose,y:m.y}
@@ -70,7 +69,7 @@ export class Play{
  mark(){const g=this.race.active&&!this.race.finished?this.race.gate:null;this.gates?.show(g,g&&this.race.gateAt(this.race.player.gate+1))}
  leave(){
   if(!this.race.active)return
-  this.race.stop();this.traffic.off=false;this.gates?.setArch(null);this.gates?.show(null);this.line?.hide();this.fleet?.hide();this.light.mode=this.options.light;this.rewind.clear();this.skills.reset();this.hud.race(this.race)
+  this.race.stop();this.traffic.off=false;this.gates?.setArch(null);this.gates?.show(null);this.line?.hide();this.fleet?.hide();this.light.mode=this.options.light;this.skills.reset();this.hud.race(this.race)
  }
  // Saves the outcome and returns what the results screen shows.
  settle(){
@@ -82,7 +81,6 @@ export class Play{
   if(race.active){race.step(dt,p,m.body.linvel());if(this.ending>0)this.ending-=dt}
   if(!race.active||race.running&&!race.finished)this.skills.step(m,dt,this.near)
   this.stunts.step(m,dt,race.active||!free)
-  if(!race.active||race.running&&!race.finished)this.rewind.record(dt)
   const v=abs(m.speed);if(m.ground&&!m.water&&v>4){const c=this.career,k=c.metres;c.metres+=v*dt;if(Math.floor(c.metres/2000)>Math.floor(k/2000))c.award('Distance',40)}
  }
  // Once a frame: nearby cars, for close passes, slipstream and the sound of the closest rivals.
@@ -103,7 +101,7 @@ export class Play{
    this.fleet?.draw(race.rivals,pos,extras,night,part);this.line?.draw(race.track,race.pace,race.player.i,speed,race.finished?'off':this.options.line)
    if(race.running&&!race.finished){
     if(race.player.wrong>1.1&&!(this.told>t)){this.told=t+2.4;hud.show('Wrong way','Turn around',2000)}
-    else if(race.player.missed&&!(this.told>t)){this.told=t+3;hud.show('Checkpoint missed','Hold T to rewind, or press R',2400)}
+    else if(race.player.missed&&!(this.told>t)){this.told=t+3;hud.show('Checkpoint missed',document.body.classList.contains('pad')?'Hold D-pad left to go back to it':'Press R to go back to it',2400)}
    }
   }
   hud.race(race);hud.chain(this.skills);const a=this.stunts.on;hud.stunt(a&&a.value!=null?a:null,a&&types[a.s.type])

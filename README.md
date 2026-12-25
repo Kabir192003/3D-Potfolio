@@ -32,7 +32,6 @@ Try the practice yard to knock over cones, split crates and scatter tyre stacks.
 - **Races.** Sixteen events: road, dirt, street and drag races, and a tour of the whole map. Drive into a ring of light and press **Enter**, or start from the festival screen. Seven rivals drive cars matched to yours on the same physics figures. Four skill levels change the pay.
 - **Speed traps, speed zones and drift zones** give up to three stars each.
 - **Skill chains.** Drifts, near misses, jumps and speed add up while you keep going. A crash loses the chain.
-- **Rewind.** Hold **T** to run time back after a mistake, in a race too.
 - **Time trials.** Country rallies, a hill climb and the Copper Ridge trail, against the clock.
 
 Races and stunts pay credits and XP. Levels pay credits and unlock paint. Progress is saved in this browser.
@@ -64,21 +63,20 @@ To use an Xbox or PlayStation controller, focus the game and press a button. The
 | Steer | Left and right or A and D | Left stick |
 | Accelerate | Up or W | RT / R2 |
 | Brake, then reverse | Down or S | LT / L2 |
-| Handbrake | Space or B | B / Circle, in manual LB / L1 |
-| Manual or automatic gearbox | Q | D-pad left (A / Cross also switches to manual) |
-| Shift up, shift down (manual) | E, X or full stop, comma | A, B / Cross, Circle |
+| Handbrake | Space or B | LB / L1 |
+| Manual or automatic gearbox | Q | Y / Triangle |
+| Shift up, shift down (manual) | E, X or full stop, comma | A, X / Cross, Square |
 | Sport mode and launch control | Shift | RB / R1 |
-| Rewind (hold) | T | Y / Triangle |
 | Select, start a race | Enter | A / Cross |
-| Jump | J | X / Square |
-| Back to the road or the last gate | R | |
+| Back to the road or the last gate | R | Hold D-pad left |
+| Back, close a panel | Esc | B / Circle |
 | Menu | Esc | Menu / Options |
 | Map | M | View / Share |
 | Garage | G | |
 | Lighting (DRLs only, normal beam, high beam) | L | |
 | Quick controls | O | D-pad up |
 | Minimise the map and speedometer | U | |
-| Horn | H | D-pad down, in automatic also LB / L1 |
+| Horn | H | D-pad down |
 | Music | N | Press left stick |
 | Look around | Drag, scroll | Right stick |
 | Centre the camera | C | Press right stick |
@@ -96,7 +94,7 @@ The simulation uses a fixed 90 Hz time step, a Rapier rigid body, four independe
 - Run `node drive-test.js` to check camera persistence, driver rewards, collision streaming, acceleration, brake response and breakable props.
 - Run `node performance-test.js` to measure 0–60 mph, the quarter mile, top speed, stopping distance and skidpad grip of every car against published road tests. They are met on a test pad; the roads of the game have more grip.
 - Run `node engine-test.js` to render every engine without a browser and check its firing note, volume and gearshifts. Edit `src/engine.js` to change how a car sounds.
-- Run `node race-test.js` to drive whole races against rivals, compare a stock and an upgraded car, and check rewind, stunts, skill chains and the shop.
+- Run `node race-test.js` to drive whole races against rivals, compare a stock and an upgraded car, and check stunts, skill chains and the shop.
 - Edit `src/series.js` for races, `src/stunts.js` for traps and zones, `src/tuning.js` for upgrades and sliders, `src/race.js` for rivals, `src/play.js` for the rules that tie them together, and `src/menu.js`, `src/hud.js` and `src/showroom.js` for the screens and the garage.
 - Run `node opentest.js` to check road access, tyre surfaces and computer-driven passes through all five country sprints.
 - Run `node sim.js` to test suspension, steering, coasting, parking positions and grass recovery.

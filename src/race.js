@@ -181,12 +181,6 @@ export class Race{
   if(p.missed){const q=p.gate%n;i=t.wrap(Math.round(t.gates[q]/t.step)-9);p.lap=t.closed?floor(p.gate/n)-(q===n-1&&i>t.count*.75&&t.gates[q]<20?1:0):0;p.i=i;p.missed=false}
   const m=t.mid[i];return {x:m.x,z:m.z,y:m.y,yaw:atan2(-m.tz,m.tx),name:this.event.name}
  }
- snapshot(){return {time:this.time,p:{...this.player},r:this.rivals.map(r=>({pose:{...r.pose},vx:r.vx,vz:r.vz,i:r.i,s:r.s,lap:r.lap,side:r.side,v:r.v,done:r.done}))}}
- restore(q){
-  this.time=q.time;Object.assign(this.player,q.p)
-  this.rivals.forEach((r,k)=>{const o=q.r[k];Object.assign(r.pose,o.pose);Object.assign(r.old,o.pose);r.turning=0;Object.assign(r,{vx:o.vx,vz:o.vz,i:o.i,s:o.s,lap:o.lap,side:o.side,v:o.v,done:o.done});if(r.body){r.body.setTranslation({x:o.pose.x,y:o.pose.y+r.mid,z:o.pose.z},true);r.body.setRotation({x:0,y:sin(o.pose.yaw/2),z:0,w:cos(o.pose.yaw/2)},true);r.body.setLinvel({x:o.vx,y:0,z:o.vz},true)}})
-  this.order()
- }
 }
 // Best result per event.
 const key='coastal.races.v1'

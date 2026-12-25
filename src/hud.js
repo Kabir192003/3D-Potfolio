@@ -18,8 +18,7 @@ const html=`<div id="racebox" hidden><div id="place" class="num"></div><dl><div 
 <div id="sink" role="status" hidden>Sinking<i></i></div><button id="recovery" hidden>Recover +5s</button><button id="prompt" hidden></button>
 <canvas id="mini" width="480" height="480" aria-label="Mini-map. Click to change zoom"></canvas><button id="dest" hidden></button>
 <div id="lamps"><span data-lamp="hand">Handbrake</span><span data-lamp="tc">Traction</span><span data-lamp="high">High beam</span></div>
-<div id="gauge"><svg viewBox="0 0 250 226" aria-hidden="true"><path id="tachBack"/><path id="tachRed"/><path id="tach"/><g id="ticks"></g></svg><div class="read"><b id="digits" class="num">0</b><small id="unit">km/h</small></div><b id="gear">N</b><div id="revs"><i></i></div></div>
-<div id="rewind" hidden><b class="big">${symbol('M11 5v14L2 12zM21 5v14l-9-7z')}Rewind</b></div>`
+<div id="gauge"><svg viewBox="0 0 250 226" aria-hidden="true"><path id="tachBack"/><path id="tachRed"/><path id="tach"/><g id="ticks"></g></svg><div class="read"><b id="digits" class="num">0</b><small id="unit">km/h</small></div><b id="gear">N</b><div id="revs"><i></i></div></div>`
 const CX=125,CY=122,R=104,FROM=-128,SWEEP=256
 const at=(r,deg)=>{const a=deg*PI/180;return (CX+r*sin(a)).toFixed(2)+' '+(CY-r*cos(a)).toFixed(2)}
 const arc=(r,a,b)=>'M'+at(r,a)+'A'+r+' '+r+' 0 '+(b-a>180?1:0)+' 1 '+at(r,b)

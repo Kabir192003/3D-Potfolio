@@ -129,13 +129,13 @@ async function start(){
  let menu=null
  resize();addEventListener('resize',resize);dist=wide
  const follow=V(0,.35,-1.45),keys=new Set(),pointers=new Map()
- let stamp=performance.now(),acc=0,t=0,idle=0,moved=false,near=0,snap=true,pressed=false,kick=0
+ let stamp=performance.now(),acc=0,t=0,idle=0,moved=false,near=0,snap=true,kick=0
  let tabNav=false,filteredZoom=1,blend=null,shift=0
  const any=(...k)=>k.some(x=>keys.has(x))
- const input=()=>({gas:+any('KeyW','ArrowUp')-any('KeyS','ArrowDown')||padState.gas,turn:+any('KeyA','ArrowLeft')-any('KeyD','ArrowRight')||padState.turn,brake:(motor.manual?padState.hand:padState.brake)||any('Space','KeyB','ControlLeft'),boost:padState.boost||any('ShiftLeft','ShiftRight'),jump:pressed})
- function clear(){keys.clear();pressed=false;pointers.clear()}
+ const input=()=>({gas:+any('KeyW','ArrowUp')-any('KeyS','ArrowDown')||padState.gas,turn:+any('KeyA','ArrowLeft')-any('KeyD','ArrowRight')||padState.turn,brake:padState.brake||any('Space','KeyB','ControlLeft'),boost:padState.boost||any('ShiftLeft','ShiftRight')})
+ function clear(){keys.clear();pointers.clear()}
  // Fresh start for everything that remembers the last few moments of the drive.
- function settle(){career.reset();play.skills.reset();play.rewind.clear();clear();practice=null;acc=0;lap.stop();run.stop();meadow.prev=null;fx.clear();snap=true;kick=0;blend=null}
+ function settle(){career.reset();play.skills.reset();clear();practice=null;acc=0;lap.stop();run.stop();meadow.prev=null;fx.clear();snap=true;kick=0;blend=null}
  function jump(i,timed=false){
   leaveAll();lastPlace=null;settle();motor.reset(i);near=i;prompt.innerHTML='';moved=i!==0;angle=i===5?-.53:i===18?.44:0;elevation=.583;zoom=i===trailStop?1.12:1
   if(timed){if(i===trailStop)run.start();else{motor.restoreProps();lap.start()}$('#notice').hidden=true}
@@ -152,7 +152,7 @@ async function start(){
  const stand=()=>{const p=motor.body.translation(),f=V(1,0,0).applyQuaternion(motor.body.rotation());return {x:p.x,z:p.z,y:p.y-motor.rest,yaw:Math.atan2(-f.z,f.x)}}
  // Puts the chosen set-up on the road, where the car stands.
  function applyCar(id=motor.car){
-  const p=stand(),last=motor.last;motor.setCar(id,false,garage.spec(id));motor.reset(last,p);saveCar(id);hud.fit(motor.spec);sound.car(id);play.rewind.clear();play.skills.reset();meadow.prev=null;fx.clear();snap=true;kick=0
+  const p=stand(),last=motor.last;motor.setCar(id,false,garage.spec(id));motor.reset(last,p);saveCar(id);hud.fit(motor.spec);sound.car(id);play.skills.reset();meadow.prev=null;fx.clear();snap=true;kick=0
  }
  function read(i){
   if(i>=stops.length)return readPlace(i-stops.length)
@@ -250,7 +250,7 @@ async function start(){
  $('#lean').onclick=()=>{setSlim(!hud.bare);sound.move();document.activeElement?.blur?.()}
  function gearbox(){
   setManual(!motor.manual);sound.move()
-  note(!motor.manual?'Automatic gearbox':motor.spec.gears.length<2?'Manual gearbox. This car has a single gear':'Manual gearbox. '+(document.body.classList.contains('pad')?label('A')+' shifts up, '+label('B')+' down, '+label('LB')+' handbrake':'E shifts up, X down'))
+  note(!motor.manual?'Automatic gearbox':motor.spec.gears.length<2?'Manual gearbox. This car has a single gear':'Manual gearbox. '+(document.body.classList.contains('pad')?label('A')+' shifts up, '+label('X')+' down':'E shifts up, X down'))
  }
  // A refused gear is felt in the hand rather than read.
  function changeGear(way){if(motor.manual&&motor.spec.gears.length>1&&motor.drive.change(way,motor.speed)==='fast'){pad.pulse(.3,70);note('Too fast for that gear')}}
@@ -386,9 +386,8 @@ async function start(){
  motor.onRough=v=>{if(v>.033)pad.pulse(min(.48,v*2.35),55)}
  lap.onGate=()=>{kick=.019;sound.gate()}
  lap.onFinish=()=>{career.award('West Head',200);read(5)}
- motor.onRescue=()=>{const s=play.race.active&&!play.race.finished||trip.rally||run.active||lap.active;snap=true;fx.clear();play.rewind.clear();if(s)return resetCar();if(lastPlace)return jumpTo(lastPlace);if(practice&&motor.last===trailStop)return trySection(practice.i);const p=motor.body.translation();relocate(onRoad(p.x,p.z,null));note('Back on the road')}
+ motor.onRescue=()=>{const s=play.race.active&&!play.race.finished||trip.rally||run.active||lap.active;snap=true;fx.clear();if(s)return resetCar();if(lastPlace)return jumpTo(lastPlace);if(practice&&motor.last===trailStop)return trySection(practice.i);const p=motor.body.translation();relocate(onRoad(p.x,p.z,null));note('Back on the road')}
  motor.onSplash=(p,v)=>{fx.splash(p,v);pad.pulse(.25,135)}
- motor.onJump=()=>{kick=.045}
  motor.impact=v=>{pad.pulse(min(.78,v*.066),82);kick=max(kick,min(.18,v*.015))}
  addEventListener('pointerdown',()=>{tabNav=false;sound.start()},true)
  // Capture Return before a stale button or the newly focused dialog can
@@ -428,7 +427,6 @@ async function start(){
   if(k==='KeyE'||k==='Period')changeGear(1)
   if(k==='KeyX'||k==='Comma')changeGear(-1)
   if(k==='KeyU')setSlim(!hud.bare)
-  if(k==='KeyJ')pressed=true
   if(k==='KeyR')resetCar()
   if(k==='KeyC'&&view===1){rear.reset();rear.save();snap=true}
   if(k==='KeyM')open('map')
@@ -493,22 +491,23 @@ async function start(){
    if(action==='accept'){if(menu.el.contains(document.activeElement)&&document.activeElement!==menu.el)document.activeElement.click();else menu.focus()}
    if(action==='horn'||action==='boost')menu.turn(action==='horn'?-1:1)
    if(action==='prev'||action==='next')menu.side(action==='prev'?-1:1)
-   if(action==='jump')menu.undo()
+   if(action==='lower')menu.undo()
    if(action==='back'||action==='menu')menu.back()
    return
   }
   if(action==='down'&&!quick.open)return music.horn()
-  if(action==='left'&&!quick.open)return gearbox()
+  if(action==='reset')return quick.open?undefined:resetCar()
+  if(action==='left'&&!quick.open)return
   if(way)return quick.pad(action)
   if(action==='menu')open('home')
   if(action==='map')open('map')
   if(action==='accept'&&motor.stuck)return resetCar()
-  // By hand A and B change gear, and the handbrake moves to the left shoulder button. The prompt
-  // then waits until the car has all but stopped, so an upshift never opens a menu.
-  if(action==='accept')return !prompt.hidden?enterPrompt():motor.manual?changeGear(1):gearbox()
-  if(action==='back'&&motor.manual)changeGear(-1)
-  if(action==='jump')pressed=true
-  if(action==='horn'&&!motor.manual)music.horn()
+  // By hand A shifts up and X down. The prompt then waits until the car has all but stopped, so an
+  // upshift never opens a menu. B only ever goes back: on the road it closes a small panel.
+  if(action==='accept')return prompt.hidden?changeGear(1):enterPrompt()
+  if(action==='lower')changeGear(-1)
+  if(action==='gearbox')gearbox()
+  if(action==='back'){quick.toggle(false);lighting.toggle(false)}
   if(action==='music')toggle()
   if(view===1&&action==='centre'){rear.reset();rear.save();snap=true}
   if(view===0&&action==='centre'){elevation=.583;angle=0;zoom=1}
@@ -556,7 +555,7 @@ async function start(){
  if(vista&&options.has('ground')){vista[1]+=visibleHeight(vista[0],vista[2]);vista[4]+=visibleHeight(vista[3],vista[5])}
  const stats=$('#fps')
  stats.hidden=!options.has('fps')
- let frameCount=0,elapsed=0,taking=false
+ let frameCount=0,elapsed=0
  // The home screen looks along the car, with the car clear of the title and the tiles.
  function homeView(delta,pos,under){
   homeTurn+=delta;const f=V(1,0,0).applyQuaternion(rig.car.quaternion),a=Math.atan2(f.z,f.x)+.62+sin(homeTurn*.13)*.42,L=motor.spec.size[0],d=3.9+L*.78,h=1.32+sin(homeTurn*.09)*.3
@@ -573,13 +572,14 @@ async function start(){
    if(elapsed>=1000){stats.textContent=Math.round(1000*frameCount/elapsed)+' FPS, '+(graphics?(quality?(top?(rapid?'Smooth ':'Max ')+Math.round((graphics.wanted?.[graphics.share]??1)*100)+'%':ultra?'Ultra':'Adaptive '+[100,80,63][budget.tier]+'%'):'Low'):'Software');frameCount=0;elapsed=0}
   }
   stamp=now
-  pad.glide=menu.open&&!panel.open&&!!menu.atlas&&document.activeElement?.id==='atlas'
+  const atlas=menu.open&&!panel.open&&!!menu.atlas&&document.activeElement?.id==='atlas'
+  pad.glide=atlas||!menu.open&&!panel.open
   padState=document.hidden||!document.hasFocus()?{gas:0,turn:0,x:0,y:0,look:0,tilt:0}:pad.poll(now)
   for(const event of padState.events||[])padAction(event)
   const home=menu.open&&menu.tab==='home',alive=home&&menu.first
   if(document.hidden||panel.open||menu.open&&!home){
    sound.draw(motor,{muted:true})
-   if(!document.hidden&&pad.glide)menu.atlas.glide(padState.x,padState.y,padState.gas-padState.tilt,delta)
+   if(!document.hidden&&atlas)menu.atlas.glide(padState.x,padState.y,padState.gas-padState.tilt,delta)
    if(!document.hidden&&menu.open&&menu.tab==='garage'&&room?.on){
     if(padState.look||padState.tilt)room.drag(padState.look*9,padState.tilt*6)
     Object.assign(room,menu.gap);room.update(delta,garage.spec(motor.car),innerWidth,innerHeight);graphics.drawRoom(room,room.camera)
@@ -593,17 +593,13 @@ async function start(){
   }
   const state=input(),free=go&&!trip.rally&&!lap.active&&!run.active
   // The car is held on the grid, and brought to a stop after the flag.
-  if(!go||event.active&&(event.countdown>0||event.finished)){const v=motor.speed;state.turn=event.finished?state.turn*.5:0;state.gas=event.finished&&v>2.5?-1:0;state.brake=!event.finished||v<=2.5;state.boost=false;state.jump=false}
-  const wants=go&&(any('KeyT')||padState.rewind)
-  if(wants&&!taking&&!trip.rally&&!run.active&&!lap.active&&!event.finished&&!(event.active&&event.countdown>0)&&play.rewind.start()){taking=true;play.skills.reset();play.stunts.on=null;$('#rewind').hidden=false}
-  if(taking&&!wants){play.rewind.stop();taking=false;$('#rewind').hidden=true;acc=0;play.mark()}
+  if(!go||event.active&&(event.countdown>0||event.finished)){const v=motor.speed;state.turn=event.finished?state.turn*.5:0;state.gas=event.finished&&v>2.5?-1:0;state.brake=!event.finished||v<=2.5;state.boost=false}
   if(graphics?.sets.length){pace.cost=graphics.meter.ms;if(pace.observe(delta*1000,graphics.wanted))graphics.share=pace.tier}
   else if(quality&&graphics&&budget.observe(delta*1000))resize()
-  if(taking)play.rewind.play(delta)
-  else if(go||alive){
+  if(go||alive){
    acc+=delta
    while(acc>=dt){
-    traffic.step(dt);motor.step(state);pressed=false;acc-=dt
+    traffic.step(dt);motor.step(state);acc-=dt
     const p=motor.body.translation(),v=motor.body.linvel()
     if(go){lap.update(p,v,dt);run.update(p,v,dt);trip.update(p,v,dt,motor.ground&&!motor.water);play.step(dt,free)}
     if(panel.open||menu.open!==!go)break
@@ -612,7 +608,7 @@ async function start(){
   if(event.active&&event.finished&&!(play.ending>0)&&go){results();return}
   // The world moves with every picture, not with the steps of the physics.
   t=motor.clock-(snap?0:dt*(1-min(1,acc/dt)))
-  if(state.gas||state.jump)moved=true
+  if(state.gas)moved=true
   // Where this frame lies between the last two physics steps: the same for every car.
   const braking=motor.brakeAmt>.2,part=snap?1:min(1,acc/dt)
   motor.draw(rig,braking,part)
@@ -630,7 +626,7 @@ async function start(){
    const lead=event.active&&event.countdown>1.3?(event.countdown-1.3)/2.9:0,out=event.active&&event.finished?min(1,event.after/2.6):0,yaw=rear.yaw,tilt=rear.tilt,reach=rear.zoom
    if(lead){rear.yaw+=lead*lead*2.5;rear.tilt-=lead*.07;rear.zoom*=1-.22*lead}
    if(out){const k=out*out*(3-2*out);rear.yaw+=k*2.3;rear.zoom*=1-.2*k}
-   angle=rear.update(camera,follow,rig.car,under,delta,snap,taking?undefined:motor)
+   angle=rear.update(camera,follow,rig.car,under,delta,snap,motor)
    rear.yaw=yaw;rear.tilt=tilt;rear.zoom=reach
    // The view opens up with speed and trembles a little when flat out.
    const fast=clamp((speed-5)/62,0,1)**.8,fov=lens(camera.aspect)+fast*21+clamp(motor.ax,-9,9)*.32+(state.boost&&state.gas>0?1.6:0);camera.fov+=(fov-camera.fov)*(snap?1:1-Math.exp(-4.2*delta))
@@ -670,7 +666,7 @@ async function start(){
   let hits=0;const previous=meadow.prev,len=previous?previous.distanceTo(pos):0
   if(len>1.3&&len<10&&motor.ground&&!motor.water)for(let q=1.3;q<len;q+=1.3)hits+=meadow.tick({position:previous.clone().lerp(pos,q/len),quaternion:rig.car.quaternion},true,t)
   hits+=meadow.tick(rig.car,motor.ground&&!motor.water,t);meadow.prev=pos.clone()
-  fx.update(motor,taking?0:delta,t,hits,state,camera)
+  fx.update(motor,delta,t,hits,state,camera)
   renderer.t=t;light.step(t,follow,braking,pos);if(home)light.flatter(pos,camera.position)
   for(const fn of animations)fn(t+idle,delta)
   const eye=vista?V(vista[0],0,vista[2]):pos

@@ -25,7 +25,7 @@ for(let [x,z,r] of bridges)for(let d of [-1,1]){
 for(let boost of [false,true]){
  m.reset(6);let deepest=0,wet=0,cleared=false
  for(let j=0;j<940;j++){
- m.step({gas:1,boost,jump:j===75&&boost})
+ m.step({gas:1,boost})
  let p=b.translation(),depth=tide(p.x,p.z,m.clock)+.66-p.y
  deepest=Math.max(deepest,depth);if(m.water)wet++
  if(p.z>126&&p.y>.54){cleared=true;break}

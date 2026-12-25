@@ -71,13 +71,13 @@ for(const s of stages){
  assert(Math.hypot(xyz.x-s.x,xyz.z-s.z)<1.5&&m.ground,s.name)
 }
 // Centred and stationary in deep silt, throttle spin should bury the axles.
-// Neither boost nor jump may bypass recovery, and reset must restore drive.
+// Boost may not bypass recovery, and reset must restore drive.
 for(const s of stages.filter(g=>g.type==='slush')){
  m.reset(trailStop,point(s.m+16))
  for(let i=0;i<320&&!m.stuck;i++)m.step({brake:true})
  assert(m.stuck&&m.bog===1,s.name)
  const fixed=V().copy(m.body.translation()),spin=m.spin
- for(let i=0;i<90;i++)m.step({gas:1,boost:true,jump:i%20===0,turn:1})
+ for(let i=0;i<90;i++)m.step({gas:1,boost:true,turn:1})
  assert(m.stuck&&fixed.distanceTo(m.body.translation())<.01&&m.spin!==spin)
  m.reset(trailStop,s)
  for(let i=0;i<130;i++)m.step({gas:1})

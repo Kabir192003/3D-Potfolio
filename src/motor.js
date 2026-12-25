@@ -112,9 +112,9 @@ export class Motor{
  b.setTranslation(V(s.x,this.rest+.03+min(rest,level+.9),s.z),true)
  b.setRotation(new T.Quaternion().setFromAxisAngle(V(0,1,0),s.yaw),true)
  b.setLinvel(V(),true);b.setAngvel(V(),true)
- this.signal=this.phase=this.depth=this.submerged=this.turn=this.cooldown=this.speed=this.spin=this.upset=this.bonk=this.slip=this.coyote=this.throttle=this.queue=0
+ this.signal=this.phase=this.depth=this.submerged=this.turn=this.speed=this.spin=this.upset=this.bonk=this.slip=this.throttle=0
  this.brakeAmt=this.pitch=this.pitchV=this.roll=this.rollV=this.ax=this.ay=this.lastSpeed=0;this.steer=this.oldSteer=0;this.spins=[0,0,0,0];this.oldSpins=[0,0,0,0];this.surface='dirt';this.dirt=0;this.sliding=0;this.contacts=[];this.roughness=0
- this.heights=Array(4).fill(radius-this.rest);this.water=this.road=this.ground=this.jumping=false;this.remember()
+ this.heights=Array(4).fill(radius-this.rest);this.water=this.road=this.ground=false;this.remember()
  }
  remember(){
  this.before.copy(this.body.translation());this.oldQ.copy(this.body.rotation())
@@ -142,7 +142,7 @@ export class Motor{
  const clear=(1-deep)*1.85+clamp((speed-3.5)/3,0,1)*.86
  this.bog=clamp(this.bog+(dig-clear)*dt,0,1)
  if(this.bog>=1&&deep>.45&&speed<1.6&&abs(this.slip)<1.4){
- this.stuck=true;this.speed=this.slip=0;this.queue=0
+ this.stuck=true;this.speed=this.slip=0
  this.body.setLinvel(V(),true);this.body.setAngvel(V(),true)
  this.body.setBodyType(R.RigidBodyType.Fixed,true)
  this.onStuck?.()
@@ -150,7 +150,7 @@ export class Motor{
  }
  // The gearbox in the driver's hands, or back on automatic. It stays so when the car changes.
  byHand(on){this.manual=this.drive.manual=!!on}
- step({gas=0,turn=0,boost=false,jump=false,brake=false}={}){
+ step({gas=0,turn=0,boost=false,brake=false}={}){
  this.remember()
  let b=this.body,vel=V().copy(b.linvel()),p=V().copy(b.translation()),q=b.rotation(),ang=V().copy(b.angvel())
  this.grid.sync(p.x,p.z)
@@ -244,9 +244,6 @@ export class Motor{
  let signal=abs(turn)>.14?Math.sign(turn):0
  this.phase=signal===this.signal?(this.phase+dt)%.62:0;this.signal=signal
  if(this.stuck)return
- this.cooldown-=dt;this.coyote=this.ground?.085:this.coyote-dt
- if(jump&&!this.jumping)this.queue=.14
- this.jumping=jump;this.queue-=dt
  // One pedal axis: against the direction of travel it brakes, then it selects reverse.
  const backing=gas<0&&v<.8||gas===0&&v<-.3,against=gas>0&&v<-1||gas<0&&v>=.8
  const pedal=against?abs(gas):0,throttle=against||brake?0:abs(gas)
@@ -298,9 +295,6 @@ export class Motor{
  }else{
  // A little help to land on the wheels.
  b.applyTorqueImpulse(V(up.z*-620,turn*70-ang.y*24,up.x*620).addScaledVector(ang,-26).multiplyScalar(dt*M/86),true)
- }
- if(this.queue>0&&this.cooldown<0&&this.coyote>0&&this.silt<.35&&this.bog<.1){
- b.applyImpulse(V(0,M*6.9,0),true);this.queue=0;this.cooldown=.82;this.ground=false;this.onJump?.()
  }
  this.impacts.step(b,vel,front,side,up,this.clock)
  this.ax+=((this.speed-this.lastSpeed)/dt-this.ax)*(1-Math.exp(-14*dt));this.lastSpeed=this.speed

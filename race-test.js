@@ -10,7 +10,6 @@ import {locate} from './src/raceline.js'
 import {onRoad,runUp} from './src/atlas.js'
 import {highway} from './src/mainland.js'
 import {prepareStunts,Stunts,posts} from './src/stunts.js'
-import {Rewind} from './src/rewind.js'
 import {Skills} from './src/skills.js'
 import {groundBelow,roadGap} from './src/land.js'
 import {metro} from './src/metromap.js'
@@ -25,21 +24,21 @@ export function pilot(race,m,care=.86){
  const t=race.track,p=m.body.translation(),q=m.body.rotation(),yaw=atan2(2*(q.w*q.y+q.x*q.z),1-2*(q.y*q.y+q.z*q.z)),v=m.speed,i=race.player.i,ahead=t.wrap(i+Math.round((5+max(0,v)*.42)/t.step)),a=t.line[ahead]
  const c=cos(yaw),s=-sin(yaw),x=a.x-p.x,z=a.z-p.z,side=-x*s+z*c,front=x*c+z*s
  let want=1e9;for(let k=0;k<70;k++){const j=t.wrap(i+k);want=min(want,Math.sqrt((race.pace.limit[j]*care)**2+2*race.pace.brake[j]*.72*k*t.step))}
- return {gas:v<want-.6?1:v>want+.8?-1:.25,turn:max(-1,min(1,-atan2(side,front)*2.3)),brake:false,boost:false,jump:false}
+ return {gas:v<want-.6?1:v>want+.8?-1:.25,turn:max(-1,min(1,-atan2(side,front)*2.3)),brake:false,boost:false}
 }
 function drive(id,spec,level,limit=420){
  motor.setCar('highland',false,spec)
  const race=new Race(motor),grid=race.start(id,spec,level,'highland',['highland','g63'],11);let result=null,far=0,still=0,resets=0;race.onFinish=r=>result=r
  motor.reset(motor.last,{...grid,y:race.track.mid[grid.i].y})
  for(let k=0;k<limit*90&&!result;k++){
-  const go=race.countdown<=0;motor.step(go?pilot(race,motor):{gas:0,turn:0,brake:true,boost:false,jump:false})
+  const go=race.countdown<=0;motor.step(go?pilot(race,motor):{gas:0,turn:0,brake:true,boost:false})
   race.step(dt,motor.body.translation(),motor.body.linvel());far=max(far,race.player.off||0)
   // Pushed off into something solid, or past a gate: back to the road, as with the R key.
   still=go&&Math.abs(motor.speed)<.8?still+dt:0
   if((still>2||race.player.missed)&&!result){if(++resets>3)break;still=0;motor.reset(motor.last,race.recover())}
  }
  // Let the rivals come home too.
- for(let k=0;k<60*90&&result&&race.rivals.some(r=>!r.done);k++){motor.step({gas:0,turn:0,brake:true,boost:false,jump:false});race.step(dt,motor.body.translation(),motor.body.linvel())}
+ for(let k=0;k<60*90&&result&&race.rivals.some(r=>!r.done);k++){motor.step({gas:0,turn:0,brake:true,boost:false});race.step(dt,motor.body.translation(),motor.body.linvel())}
  const home=race.rivals.filter(r=>r.done).length,all=race.rivals.length,missed=race.player.missed,left=race.player.gate;race.stop();return {result,far,home,all,missed,left,resets}
 }
 const tests={
@@ -80,13 +79,6 @@ const tests={
   // Pavement carries a car round the four wide bends of the city too, not only along its straights.
   motor.setCar('mclaren');for(const a of [-1,1])for(const e of [-1,1])for(const t of [.2,.8,1.4]){const x=metro.x+a*(548+44*cos(t)),z=metro.z+(e>0?686+44*sin(t):-152-44*sin(t));motor.reset(0,{x,z,y:3.15,yaw:0});for(let i=0;i<90;i++)motor.step({brake:true});const y=motor.body.translation().y-motor.rest;assert(abs(y-3.15)<.05,'a wheel sinks into the pavement at '+[x,z,y].map(v=>v.toFixed(2)))}
   const p=onRoad(346,1450,3,0);assert(abs(groundBelow(p.x,p.z,8)-3)<.6)
- },
- // Rewinding gives back the place, the speed and the race clock.
- rewind(){
-  motor.setCar('highland',false,tuned('highland',empty()));const race=new Race(motor),grid=race.start('neon',motor.spec,1,'highland',['g63'],5);motor.reset(motor.last,{...grid,y:3});const back=new Rewind(motor,race),log=[]
-  for(let k=0;k<12*90;k++){const go=race.countdown<=0;motor.step(go?pilot(race,motor):{gas:0,turn:0,brake:true});race.step(dt,motor.body.translation(),motor.body.linvel());back.record(dt);log.push({x:motor.body.translation().x,t:race.time})}
-  assert(back.start());for(let k=0;k<40;k++)back.play(1/60);back.stop();const x=motor.body.translation().x,i=log.reduce((b,q,k)=>abs(q.x-x)<abs(log[b].x-x)?k:b,0)
-  assert(race.time<log.at(-1).t-1,'the clock went back');assert(abs(log[i].t-race.time)<.2,'clock and place agree');const v=motor.speed;for(let k=0;k<45;k++)motor.step({gas:1,turn:0,brake:false});assert(motor.speed>v-1,'drives on');race.stop()
  },
  // A stunt is measured where it stands, a drift chain pays out and a crash loses it.
  stunts(){

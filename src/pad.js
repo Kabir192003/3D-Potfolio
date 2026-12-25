@@ -1,6 +1,6 @@
 // The browser maps Xbox and PlayStation layouts to the same physical positions.
 export const axis=(v=0,d=.14)=>Math.sign(v)*Math.max(0,(Math.abs(v)-d)/(1-d))
-const actions=['accept','back','jump','reset','horn','boost','prev','next','map','menu','music','centre','up','down','left','right']
+const actions=['accept','back','lower','gearbox','horn','boost','prev','next','map','menu','music','centre','up','down','left','right']
 // Buttons are named as printed on the controller in use. The game's own names are the Xbox ones.
 const sony={A:'✕',B:'○',X:'□',Y:'△',LB:'L1',RB:'R1',LT:'L2',RT:'R2',Menu:'Options',View:'Create'}
 let playstation=false
@@ -19,7 +19,7 @@ export function standard(p){
  for(const way of [[7,0,1],[3,4,5],[5,6,7],[1,2,3]]){const v=way.includes(h);b.push({pressed:v,value:+v})}
  return {id:p.id,index:p.index,connected:p.connected,mapping:'standard',axes:[p.axes[0],p.axes[1],p.axes[2],p.axes[5]],buttons:b,vibrationActuator:p.vibrationActuator}
 }
-const zero=()=>({turn:0,gas:0,x:0,y:0,look:0,tilt:0,boost:false,hand:false,brake:false,rewind:false,events:[]})
+const zero=()=>({turn:0,gas:0,x:0,y:0,look:0,tilt:0,boost:false,brake:false,events:[]})
 export class Pad{
  constructor(){this.buttons=[];this.index=-1;this.nextPulse=0;this.nextMove=0}
  read(pads,now){
@@ -41,12 +41,15 @@ export class Pad{
  state.events.push('connected')
  }
  const x=state.x=axis(p.axes[0]),y=state.y=axis(p.axes[1])
- state.turn=-(x*.61+x*x*x*.39)||(+held[14]-held[15])
- state.gas=axis(button(7),.045)-axis(button(6),.045)||(+held[12]-held[13])
+ // Only the stick steers and only the triggers drive: the cross belongs to the panels.
+ state.turn=-(x*.61+x*x*x*.39)||0
+ state.gas=axis(button(7),.045)-axis(button(6),.045)
  state.look=axis(p.axes[2],.18);state.tilt=axis(p.axes[3],.18)
- state.brake=held[1];state.boost=held[5];state.hand=held[4];state.rewind=held[3]
+ state.brake=held[4];state.boost=held[5]
  for(let i=0;i<12;i++)if(actions[i]&&held[i]&&!this.buttons[i])state.events.push(actions[i])
- // glide: the stick moves something smoothly, like the map, so only the cross goes step by step.
+ // Back to the road needs the cross held to the left for a moment, so that a slip never does it.
+ if(!held[14])this.left=0;else if(!this.buttons[14])this.left=now+550;else if(this.left&&now>=this.left){this.left=0;state.events.push('reset')}
+ // glide: the stick steers the car or moves the map, so only the cross goes step by step.
  const s=this.glide?0:1,move=held[12]||y*s<-.55?'up':held[13]||y*s>.55?'down':held[14]||x*s<-.65?'left':held[15]||x*s>.65?'right':''
  if(move&&(move!==this.move||now>=this.nextMove)){
  state.events.push(move);this.nextMove=now+(this.move===move?160:350)
