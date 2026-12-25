@@ -59,12 +59,32 @@ const blocked=(x,z,pad=.34)=>(cells.get(key(x,z))||[]).some(s=>{const c=cos(s.r|
 let seed=7717;const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296,span=(a,b)=>a+(b-a)*rnd(),pick=a=>a[floor(rnd()*a.length)]
 function person(a,b,still){
  const len=hypot(b[0]-a[0],b[1]-a[1]),v=span(1.05,1.55),wait=span(1.5,9),coat=rnd()<.48,c=new T.Color().setHex(pick(cloth)),d=new T.Color().setHex(coat&&rnd()<.6?0x15161a:pick(trousers))
- return {a,b,len,v,wait,coat,off:span(-.42,.42),t0:span(0,400),tall:coat?span(.90,.99):span(.96,1.07),wide:span(.94,1.10),top:[c.r,c.g,c.b],low:[d.r,d.g,d.b],skin:rnd(),hair:rnd(),still,yaw:still?still:0,push:0,px:0,pz:0}
+ return {a,b,len,v,wait,coat,off:span(-.42,.42),t0:span(0,400),tall:coat?span(.90,.99):span(.96,1.07),wide:span(.94,1.10),top:[c.r,c.g,c.b],low:[d.r,d.g,d.b],skin:rnd(),hair:rnd(),still,yaw:still?still:0,side:0,px:0,pz:0}
 }
 // The free runs along a line, tested every metre.
 function runs(p,q,least,make){
  const l=hypot(q[0]-p[0],q[1]-p[1]),at=s=>[p[0]+(q[0]-p[0])*s/l,p[1]+(q[1]-p[1])*s/l];let from=null
  for(let s=0;s<=l+1;s++){const free=s<=l&&!blocked(...at(s));if(free)from??=s;else if(from!==null){if(s-1-from>=least)make(at(from),at(s-1),s-1-from);from=null}}
+}
+// The car you drive, set every picture: heading, speed, half its length and half its width.
+export const driven={x:0,z:0,yaw:0,v:0,l:2.4,w:1}
+// People keep clear of the whole car, not of its middle: whoever it comes towards steps to the side
+// in time, faster the closer it is, and nobody ever stands inside its outline.
+export function clear(p,x,z,dt){
+ const pos=driven
+ const c=cos(driven.yaw),s=sin(driven.yaw),rx=x-pos.x,rz=z-pos.z,ahead=driven.v<-.5?-1:1,speed=abs(driven.v)
+ let u=((rx+p.px)*c-(rz+p.pz)*s)*ahead,w=(rx+p.px)*s+(rz+p.pz)*c
+ const front=driven.l+1.2+min(20,speed*.85),wide=driven.w+.8
+ if(u<front&&u>-driven.l-1&&abs(w)<wide+2){
+  // The nearer side, unless a wall stands there.
+  if(!p.side){p.side=w<0?-1:1;const at=k=>blocked(pos.x+c*u*ahead+s*k*wide,pos.z-s*u*ahead+c*k*wide,.2);if(at(p.side)&&!at(-p.side))p.side*=-1}
+  const near=min(1,(front-u)/2.2),short=wide*near-w*p.side
+  if(short>0){const go=min(short,(1.6+4.4*min(1,speed/8))*dt)*p.side;p.px+=s*go;p.pz+=c*go;w+=go}
+  if(u<driven.l+.3&&u>-driven.l-.3&&abs(w)<driven.w+.3){const go=p.side*(driven.w+.3)-w;p.px+=s*go;p.pz+=c*go}
+  return true
+ }
+ p.side=0;const r=Math.exp(-1.1*dt);p.px*=r;p.pz*=r
+ return hypot(p.px,p.pz)>.15
 }
 export function populate(busy){
  survey();const blocks=[]
@@ -101,8 +121,7 @@ export function populate(busy){
      const sx=sin(ahead),sz=cos(ahead);if(p.lane)x=laneMiddle(z)+p.lane;else{x+=sx*p.off;z+=sz*p.off}
     }
     const dx=x+p.px-pos.x,dz=z+p.pz-pos.z,d=hypot(dx,dz);if(d>130)continue
-    // A car close by: step back from it, and return once it has gone.
-    if(d<3.2){const go=(3.2-d)*3.2*dt/max(d,.2);p.px+=dx*go;p.pz+=dz*go;if(d<1.7){const k=(1.7-d)/max(d,.1);p.px+=dx*k;p.pz+=dz*k}walk=1}else if(d>6){const r=Math.exp(-1.1*dt);p.px*=r;p.pz*=r}
+    if((hypot(x-driven.x,z-driven.z)<30||p.px||p.pz)&&clear(p,x,z,dt))walk=1
     const c=crowd[(p.coat?2:0)+(d>34?1:0)],i=c.n;if(i>=c.cap)continue;c.n++
     P.set(x+p.px,y0+.012,z+p.pz);Q.setFromAxisAngle(up,yaw);S.set(p.wide*p.tall,p.tall,p.wide*p.tall);c.m.setMatrixAt(i,M.compose(P,Q,S))
     c.data[0].setXYZ(i,...p.top);c.data[1].setXYZ(i,...p.low);c.data[2].setXYZW(i,(time+p.t0)*p.v*4.35/p.tall,walk,p.skin,p.hair)

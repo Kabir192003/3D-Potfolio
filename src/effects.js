@@ -173,7 +173,7 @@ export class Daylight {
 }
 // Read interpolated wheel transforms only after the stock motor has drawn
 // its suspension. Contact patches never take part in tyre ray casts.
-export function contactShadows({car,shade,wheels,extras,layout},road){
+export function contactShadows({car,shade,wheels,extras,layout}){
  for(const [i,w] of wheels.entries()){
   const patch=extras.footprints[i]
   const c=patch.position.set(w.position.x*layout.size,w.position.y*layout.size+layout.seat,w.position.z*layout.gauge).applyQuaternion(car.quaternion).add(car.position)
@@ -181,7 +181,7 @@ export function contactShadows({car,shade,wheels,extras,layout},road){
   patch.material.opacity=.93*(1-smooth(c.y-base,.65,1.2))
   patch.visible=base>WATER&&patch.material.opacity>.01
   if(patch.visible){
-   c.y=base+(road?.076:.034)
+   c.y=base+.014
    patch.quaternion.copy(shade.quaternion)
   }
  }
@@ -235,7 +235,8 @@ export function effects(car,shaderWater=false){
  for(let q of winds){
  q.age+=dt
  if(q.age>1.92){q.age=-rand(4.1,10.2);q.obj.visible=false;continue}
- if(q.age<0){q.obj.visible=false;continue}
+ // Streaks of wind belong over open country, not between the houses.
+ if(q.age<0||p.z>1000){q.obj.visible=false;continue}
  if(!q.obj.visible||q.x===0){q.x=p.x+rand(-14,6);q.z=p.z+rand(-10,10);q.obj.visible=true}
  let v=q.age/1.92
  for(let j=0;j<24;j++){

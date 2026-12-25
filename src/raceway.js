@@ -6,7 +6,7 @@ import {scene} from './art.js'
 import {air} from './sky.js'
 import {pavement as roads} from './pavement.js'
 import {ring,lap,pit,pitOffset,straightLevel,barrierAt,GATE,ACCESS,circuitRoadX,ringShore,nearLap,cityBlocks,blockWest} from './circuitmap.js'
-import {CONCRETE,PAINT,LIGHT,STEEL,GLASS,ROOF,PAVING,LOUVRE,wideUV} from './metroface.js'
+import {CONCRETE,PAINT,LIGHT,STEEL,GLASS,ROOF,PAVING,LAWN,LOUVRE,wideUV} from './metroface.js'
 import {perimeter} from './metro.js'
 import {batch,put,part,drum,signPanel,model,rect,soft,prism,pavement,tower,flats,reseed,rnd,span,pick,Y,KERB} from './metrokit.js'
 
@@ -236,7 +236,9 @@ function blocks(plant,reserve){
  edges.forEach(([z0,z1,kind],i)=>{
   reseed(771203+i*7919);const west=blockWest(z0,z1),mx=(west+x1)/2,cz=(z0+z1)/2,q=batch(mx,cz,260),w=x1-west,d=z1-z0
   const edge=soft(west,x1,z0,z1,3,5),a=[west+WALK,x1-.6,z0+WALK,z1-WALK],inner=soft(...a,1.6,5);pavement(q.base,inner,edge)
-  const y=Y+KERB;for(let k=1;k<inner.length-1;k++)q.base.quad(kind==='park'?0x466b28:0x9d9a94,kind==='park'?ROOF:PAVING,[inner[0][0],y,inner[0][1]],[inner[k][0],y,inner[k][1]],[inner[k+1][0],y,inner[k+1][1]],null,1,1)
+  const y=Y+KERB;for(let k=1;k<inner.length-1;k++)q.base.quad(kind==='park'?0x466b28:0x9d9a94,kind==='park'?LAWN:PAVING,[inner[0][0],y,inner[0][1]],[inner[k][0],y,inner[k][1]],[inner[k+1][0],y,inner[k+1][1]],null,1,1)
+  // Paving closes the gap to the old quay.
+  q.base.quad(0x9d9a94,PAVING,[-271,y-.012,z1-3],[-269,y-.012,z1-3],[-269,y-.012,z0+3],[-271,y-.012,z0+3],null,1,1)
   const m=ceil(d/30);for(let k=0;k<m;k++)solid(mx,Y-.5,z0+(k+.5)*d/m,w-.06,.5+KERB,d/m)
   reserve(mx,cz,hypot(w,d)/2)
   const [xa,xb,za,zb]=a

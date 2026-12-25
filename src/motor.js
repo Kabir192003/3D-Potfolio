@@ -49,14 +49,14 @@ export class Motor{
  this.setCar(car,true,spec)
  this.impacts=new Impacts(w,this.movers,b)
  this.impacts.adopt(b,this.spec.size)
- this.before=V();this.oldQ=new T.Quaternion();this.oldHeights=[];this.oldSpin=0;this.oldTurn=0
+ this.trail=0;this.before=V();this.oldQ=new T.Quaternion();this.oldHeights=[];this.oldSpin=0;this.oldTurn=0
  this.clock=0;this.reset(0);w.updateSceneQueries()
  }
  // Swap the vehicle: hull, weight, balance, springs and drivetrain.
  setCar(id,first=false,spec=null){
  // A tuned spec has the same shape as the factory one. Lowering drops the body over its wheels.
  const c=this.spec=spec||cars[id]||cars.highland,b=this.body,[long,wide,tall]=c.size
- this.car=cars[id]?id:'highland';this.rest=REST-(c.lower||0);this.drive=new Drivetrain(c);this.drive.manual=!!this.manual
+ this.car=cars[id]?id:'highland';this.bump=max(.03,c.travel[0]-(c.lower||0));this.rest=REST-(c.lower||0);this.drive=new Drivetrain(c);this.drive.manual=!!this.manual
  while(b.numColliders())this.world.removeCollider(b.collider(0),false)
  // Heights are measured from the body origin, which rides .8 m above the road.
  const hull=(x,low,high,l,w,r)=>this.world.createCollider(R.ColliderDesc.roundCuboid(l/2-r,(high-low)/2-r,w/2-r,r).setDensity(0).setFriction(.19).setRestitution(.12).setTranslation(x,(high+low)/2-REST,0),b)
@@ -100,7 +100,7 @@ export class Motor{
  this.grid.sync(s.x,s.z);this.world.updateSceneQueries()
  this.last=i;let b=this.body
  if(this.stuck)b.setBodyType(R.RigidBodyType.Dynamic,true)
- this.stuck=false;this.bog=0;this.silt=0
+ this.stuck=false;this.bog=0;this.silt=0;this.trail=0
  this.drive.reset()
  // Start on top of whatever lies under the car, such as a rock step, instead of inside it.
  const level=s.y!=null?groundBelow(s.x,s.z,s.y+1):roadHeight(s.x,s.z),[long,wide]=this.spec.size;let rest=level
@@ -199,7 +199,7 @@ export class Motor{
  gap+=silt*(.062+this.bog*.32)
  const point=origin.clone().addScaledVector(dir,hit.toi),arm=point.clone().sub(com),at=ang.clone().cross(arm).add(vel)
  // Linear spring with a progressive bump stop, softer damping in bump than in rebound.
- const squash=min(this.rest-gap,c.travel[0]+.16),rate=at.dot(up),over=max(0,squash-c.travel[0])
+ const squash=min(this.rest-gap,c.travel[0]+.16),rate=at.dot(up),over=max(0,squash-this.bump)
  let load=spring.load+spring.k*squash+over*over*spring.k*28-rate*(rate>0?spring.rebound:spring.bump)*(1+over*6)
  let n=V().copy(hit.normal);if(n.y<0)n.negate()
  n.lerp(up,.3).normalize()
@@ -214,7 +214,7 @@ export class Motor{
  }
  contact++;links.push({i,kind,silt,load,squash,n,point,at})
  }
- this.heights[i]=clamp(radius-gap,radius-REST-c.travel[1],radius-REST+c.travel[0]+.05)
+ this.heights[i]=clamp(radius-gap,radius-REST-c.travel[1],radius-REST+(c.lower||0)+c.travel[0]+.18)
  this.roughness=max(this.roughness,abs(this.heights[i]-this.oldHeights[i]))
  }else this.heights[i]=max(radius-REST-c.travel[1],this.heights[i]-2.4*dt)
  }
@@ -239,7 +239,7 @@ export class Motor{
  // Direction in which the front axle travels. Beyond the best slip angle more lock only scrubs.
  const heading=Math.atan2((yawRate*c.base*(1-c.front)-this.slip)*(v<0?0:1),max(s,1.5)),bite=c.peak[1]*slack*.98+max(0,1-s/7)*c.steer
  const aim=clamp(turn?clamp(turn*c.steer,heading-bite*abs(turn),heading+bite*abs(turn)):v>3?-drift*.9*clamp((abs(drift)-.05)*12,0,1):0,-c.steer,c.steer)
- const wind=(turn?7.5:8.5)*dt;this.steer+=clamp(aim-this.steer,-wind,wind);this.turn=clamp(this.steer/.48,-1.2,1.2)
+ const wind=(turn?9:9.5)*dt;this.steer+=clamp(aim-this.steer,-wind,wind);this.turn=clamp(this.steer/.48,-1.2,1.2)
  this.throttle+=(gas-this.throttle)*(1-Math.exp(-(gas?64:59)*dt))
  // Hazards first, then the blinker the driver set, which cancels once the bend is behind the car. Left is 1.
  if(this.blink){this.swung+=yawRate*dt*this.blink;if(this.swung>.5&&turn*this.blink<.1&&abs(yawRate)<.12)this.blink=0}
@@ -280,7 +280,12 @@ export class Motor{
  // for. The same system turns the nose in as soon as the wheel moves.
  const limit=muy*G*.98/max(s,2),ask=clamp(v*this.steer/(c.base+.0022*v*v),-limit,limit)
  const wrong=yawRate-ask,loose=Math.sign(wrong)===Math.sign(yawRate)&&abs(yawRate)>abs(ask)
- if(s>4&&!brake&&abs(wrong)>.06){const most=muy*G*M*c.track*(loose?boost?.05:.2:.42);b.applyTorqueImpulse(up.clone().multiplyScalar(clamp(-wrong*this.yawInertia*(loose?7:10),-most,most)*dt),true)}
+ // On a straight the brakes keep the car dead in line.
+ // Braking into a bend throws the weight onto the front tyres: the nose digs in and the tail steps out by a set
+ // angle, more with more pedal and lock. Letting go of either brings the car back in line. Every car slides alike.
+ const press=brake?0:min(1,pedal*1.7)*min(1,abs(turn)*1.25)*clamp((s-6)/6,0,1);this.trail+=(press-this.trail)*(1-Math.exp(-(press>this.trail?9:6)*dt))
+ if(this.trail>.03&&!brake&&v>4){const most=muy*G*M*c.track*.9,aimed=ask*(1+.3*this.trail)+(Math.sign(turn)*.3*this.trail-drift)*3.2*this.trail;b.applyTorqueImpulse(up.clone().multiplyScalar(clamp((aimed-yawRate)*this.yawInertia*(4+8*this.trail),-most,most)*dt),true)}
+ else if(s>4&&!brake&&abs(wrong)>(pedal>.1&&!turn?.004:.06)){const most=muy*G*M*c.track*(loose?boost?.05:.2:.42);b.applyTorqueImpulse(up.clone().multiplyScalar(clamp(-wrong*this.yawInertia*(pedal>.1&&!turn?26:loose?7:10),-most,most)*dt),true)}
  // Roll control. When a bump or a kerb lifts one side, a push back to the ground, firmer the further
  // it leans and never much more than its own weight on one side could give. Leaning with the ground costs nothing.
  if(links.length){
@@ -320,16 +325,17 @@ export class Motor{
  draw({car,shade,wheels,hubs,lights,signals,extras,layout},brake,alpha=1){
  car.position.lerpVectors(this.before,this.body.translation(),alpha);car.quaternion.copy(this.oldQ).slerp(new T.Quaternion().copy(this.body.rotation()),alpha)
  let p=car.position,ground=(x,z)=>groundBelow(x,z,p.y),h=ground(p.x,p.z)
- shade.position.set(p.x,h+(this.road?.09:.042),p.z)
+ shade.position.set(p.x,h+.012,p.z)
  const grade=V(ground(p.x-.5,p.z)-ground(p.x+.5,p.z),1,ground(p.x,p.z-.5)-ground(p.x,p.z+.5)).normalize()
  shade.quaternion.setFromUnitVectors(V(0,1,0),grade).multiply(new T.Quaternion().setFromEuler(new T.Euler(-Math.PI/2,new T.Euler().setFromQuaternion(car.quaternion,'YXZ').y,0,'YXZ')))
  shade.material.opacity=max(0,.83-max(car.position.y-h,0)*.171);shade.visible=!this.water
  for(let {s,indicator} of signals){indicator.visible=(this.stuck||this.signal===2||this.signal===-s)&&this.phase<.335;indicator.material.userData.sweep?.(this.phase/.2)}
  lights.forEach(o=>o.visible=brake)
+ // A tyre always stands on the road, however far the springs are pressed. The bump stops keep it out of the arch.
  const drop=i=>T.MathUtils.lerp(this.oldHeights[i],this.heights[i],alpha)
  wheels.forEach((w,i)=>{
   const turn=i%2?T.MathUtils.lerp(this.oldSteer,this.steer,alpha):0
-  w.position.y=min(layout.top,(drop(i)-radius-layout.seat)/layout.size+layout.tyre)
+  w.position.y=(drop(i)-radius-layout.seat)/layout.size+layout.tyre
   if(hubs){hubs[i].position.y=w.position.y;hubs[i].rotation.y=turn}
   w.rotation.set(0,turn,T.MathUtils.lerp(this.oldSpins[i],this.spins[i],alpha),'YXZ')
  })

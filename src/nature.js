@@ -150,6 +150,7 @@ export function ground(){
 }
 export let detailed=true
 import {urban} from './plots.js'
+import {onBlock} from './circuitmap.js'
 import {bounds as grassBounds} from './land.js'
 export function setDetail(enabled){detailed=enabled}
 const crowns=[],occupied=[],cherries=[]
@@ -486,7 +487,7 @@ export class Meadow{
  const x=x0+(k%sz+rng())*side/sz,z=z0+(Math.floor(k/sz)+rng())*side/sz,g=sampleLand(x,z,1)
  if(g<.16||abs(x+32.6)<10&&abs(z-61)<4)continue
  const verge=sampleLand(x,z,2)
- if(verge<4.3||urban(x,z))continue
+ if(verge<4.3||urban(x,z)||z>1180&&onBlock(x,z,1.2))continue
  const h=sampleLand(x,z)
  // Mown verges blend into tussocks and taller, open meadow. Keep the
  // transport shoulder clear even when the wind blows towards the road.

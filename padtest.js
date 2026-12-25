@@ -16,9 +16,9 @@ for(const id of ['Xbox Wireless Controller','DualSense Wireless Controller']){
  p.buttons[i].value=1;assert(read().events.includes(name));assert(!read().events.includes(name))
  p.buttons[i].value=0;read()
  }
- p.buttons[1].value=1;p.buttons[5].value=1
+ p.buttons[1].value=1;p.buttons[4].value=1
  assert(!read().brake&&read().boost,'B only goes back')
- p.buttons[4].value=1;assert(read().brake);p.buttons[4].value=0;assert(!read().brake)
+ p.buttons[5].value=1;assert(read().brake,'RB is the handbrake');p.buttons[5].value=0;assert(!read().brake)
  // The cross works the panels and never the car.
  for(const i of [12,13,14,15]){p.buttons[i].value=1;assert.equal(read().gas,0);assert.equal(read().turn,0);p.buttons[i].value=0;read()}
  // Held to the left for a moment it asks for the road, once.
@@ -55,6 +55,6 @@ for(const id of ['Xbox Wireless Controller','DualSense Wireless Controller']){
 {
  const p={id:'Xbox',index:0,mapping:'standard',connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({value:0}))},pad=new Pad();pad.glide=pad.road=true;pad.read([p],0)
  const hold=(k,t0,list=[])=>{p.buttons[k].value=1;for(let t=t0;t<t0+1500;t+=50)list.push(...pad.read([p],t).events);p.buttons[k].value=0;pad.read([p],t0+1600);return list}
- assert.deepEqual(hold(15,1000),['right','hazard']);assert.deepEqual(hold(14,4000),['left','reset']);pad.road=false;assert(!hold(15,8000).includes('hazard'))
+ assert.deepEqual(hold(15,1000),['right','hazard']);assert.deepEqual(hold(14,4000),['left','reset']);assert.deepEqual(hold(12,6000),['up','quick'],'up is the lights, held the quick controls');pad.road=false;assert(!hold(15,8000).includes('hazard'))
 }
 console.log('raw PlayStation layout, unknown controllers and the map passed')

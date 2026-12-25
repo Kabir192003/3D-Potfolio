@@ -37,7 +37,7 @@ const built=typeof __BODIES__==='undefined'?null:new Set(__BODIES__)
 for(const [id,c] of Object.entries(roster))if(!built||built.has(id))cars[id]=c
 // The game's own touch on top of the road tests, the same for every car: tyres that bite harder
 // under the brakes, hold a tighter line and follow more lock. Engines and gearing stay as published.
-export const feel={halt:1.53,corner:1.36,lock:1.4}
+export const feel={halt:1.74,corner:1.564,lock:1.61}
 for(const c of Object.values(cars)){c.grip=[c.grip[0],c.grip[1]*feel.corner];c.steer*=feel.lock;c.halt=feel.halt;c.brakes*=feel.halt}
 for(const id in cars)if(credits[id])cars[id].credit=credits[id]
 // What the garage offers. The Highland is only the stand-in when a body fails to load.

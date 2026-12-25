@@ -45,6 +45,8 @@ import {Meadow,setDetail} from './nature.js'
 import {Turf} from './turf.js'
 import {Music} from './music.js'
 import {Daylight,effects,contactShadows} from './effects.js'
+import {driven} from './people.js'
+import {metroLife} from './metro.js'
 import {stories} from './content.js'
 import {Lap,clock} from './lap.js'
 import {Hud} from './hud.js'
@@ -513,6 +515,8 @@ async function start(){
   if(action==='reset')return quick.open?undefined:resetCar()
   if(!quick.open&&['left','right','hazard'].includes(action)){signal(action==='hazard'?2:action==='left'?1:-1);lighting.draw();return}
   if(action==='hazard')return
+  if(action==='quick'){lighting.toggle(false);return quick.toggle(true)}
+  if(action==='up'&&!quick.open)return lighting.press()
   if(way)return quick.pad(action)
   if(action==='menu')open('home')
   if(action==='map')open('map')
@@ -628,7 +632,7 @@ async function start(){
   const braking=motor.brakeAmt>.2,part=snap?1:min(1,acc/dt)
   motor.draw(rig,braking,part)
   const pos=rig.car.position,v=motor.body.linvel()
-  contactShadows(rig,motor.road)
+  contactShadows(rig);{const q=rig.car.quaternion;driven.yaw=Math.atan2(2*(q.w*q.y+q.x*q.z),1-2*(q.y*q.y+q.z*q.z))};Object.assign(driven,{x:pos.x,z:pos.z,v:motor.speed,l:motor.spec.size[0]/2,w:motor.spec.size[1]/2})
   if(go)updateNav(pos,t+idle)
   const speed=hypot(v.x,v.z),under=(x,z)=>groundBelow(x,z,pos.y),h=max(0,under(pos.x,pos.z))
   const nose=V(1,0,0).applyQuaternion(rig.car.quaternion),heading=Math.atan2(-nose.z,nose.x)
@@ -680,7 +684,7 @@ async function start(){
    else{const k=blend.t*blend.t*(3-2*blend.t);camera.position.lerpVectors(blend.p,camera.position.clone(),k);camera.quaternion.slerpQuaternions(blend.q,camera.quaternion.clone(),k);camera.position.y=max(camera.position.y,under(camera.position.x,camera.position.z)+.5)}
   }
   if(vista){camera.clearViewOffset();camera.position.set(vista[0],vista[1],vista[2]);camera.fov=vista[6]||48;camera.updateProjectionMatrix();camera.lookAt(vista[3],vista[4],vista[5])}
-  cut(view===1&&!home);surroundings(vista?V(vista[0],0,vista[2]):pos)
+  cut(view===1&&!home);{const eye=vista?V(vista[0],0,vista[2]):pos;surroundings(eye);if(eye.z>400)metroLife(eye)}
   let hits=0;const previous=meadow.prev,len=previous?previous.distanceTo(pos):0
   if(len>1.3&&len<10&&motor.ground&&!motor.water)for(let q=1.3;q<len;q+=1.3)hits+=meadow.tick({position:previous.clone().lerp(pos,q/len),quaternion:rig.car.quaternion},true,t)
   hits+=meadow.tick(rig.car,motor.ground&&!motor.water,t);meadow.prev=pos.clone()

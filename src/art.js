@@ -209,11 +209,10 @@ export function buildCar(){
  const footprints=wheelPositions.map(()=>{
   const patch=blob(scene,0,0,0,1.88,1.49,.9,0x08070b)
   patch.scale.set(size,gauge,1)
-  patch.material.polygonOffset=true
-  patch.material.polygonOffsetFactor=-1
-  patch.material.polygonOffsetUnits=-2
   return patch
  })
+ // Both lie flat on the road, so they never cover the foot of a tyre. The offset keeps them clear of its surface.
+ for(const {material:m} of [shade,...footprints]){m.polygonOffset=true;m.polygonOffsetFactor=-4;m.polygonOffsetUnits=-24}
  const auxLens=basic(0xffcc66),drivingLights=basic(0xffefd7),rearLights=basic(0xff3514)
  // Add a centre section between the wheel arches. Keep the tyres, fenders,
  // overhangs, number roundels and bolt-on gear at their original sizes.

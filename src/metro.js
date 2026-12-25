@@ -391,5 +391,8 @@ export function metroView(pos){
   if(q.near)q.near.visible=d<(q.nearReach||q.reach)
   if(q.whole){q.whole.visible=d>1100;q.base.visible=!q.whole.visible}
  }
+}
+// People, trains, steam and the big wheel move with every picture.
+export function metroLife(pos){
  const time=performance.now()/1000;for(const m of moving)if(hypot(m.x-pos.x,m.z-pos.z)<m.reach)m.step(time,pos)
 }

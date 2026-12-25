@@ -87,7 +87,7 @@ export class Crowd{
    away=smoothstep(22.,90.,far);tint*=smoothstep(.05,.7,aim)*smoothstep(1.,4.,far)*away;p.xy+=at;p.z+=.12;gl_Position=projectionMatrix*p;`,
    `float d=max(0.,1.-length(max(abs(at)-box,0.))/edge),c=max(0.,1.-length(at)/(edge+box.y));gl_FragColor=vec4(tint*(d*d*d*.4+pow(c,9.)*2.2*away),1.);`,{blending:T.AdditiveBlending},'varying vec2 box;varying float edge,away;')
   this.pool??=lights(120,card(1,1),'gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.);',
-   `float u=at.x*.5+.5,side=abs(at.y),two=exp(-pow((side-.30*(1.-u*.35))/(.2+.34*u),2.)*1.6);gl_FragColor=vec4(tint*two*smoothstep(0.,.13,u)*pow(1.-u,1.7)*smoothstep(1.,.72,side),1.);`,{blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})
+   `float u=at.x*.5+.5,side=abs(at.y),two=exp(-pow((side-.30*(1.-u*.35))/(.2+.34*u),2.)*1.6);gl_FragColor=vec4(tint*two*smoothstep(0.,.13,u)*pow(1.-u,1.7)*smoothstep(1.,.72,side),1.);`,{blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-60})
   this.shade??=lights(240,card(1,1),'gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.);',
    `vec2 q=abs(at);float d=length(max(vec2(0.),q-vec2(.58,.4))/vec2(.42,.6));gl_FragColor=vec4(.008,.008,.012,.78*(1.-smoothstep(0.,1.,d)));`,{polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})
   this.plates??=new Plates(scene)
