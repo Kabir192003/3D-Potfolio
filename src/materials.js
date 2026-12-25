@@ -181,12 +181,15 @@ const reflections=`uniform samplerCube probe;uniform bool hasProbe;uniform vec3 
  // Clear lacquer lets the paint through face-on and is a mirror at a shallow angle.
  float lacquerAt(float slant){
   // In full daylight everything around is bright: the paint itself has to win from it.
-  float day=(1.-moonlight)*(1.-dusk);return mix(.115,.055,day)+mix(.885,.62,day)*pow(slant,mix(4.2,4.8,day));
+  float day=(1.-moonlight)*(1.-dusk);return .04+mix(.42,.5,day)*pow(slant,5.);
  }
  // What the lacquer shows over the paint. A deep blue sky pales on it, or it would turn warm paints purple.
  vec3 varnish(vec3 under,vec3 clean,float lacquer){
-  clean/=1.+.45*(1.-moonlight)*(1.-dusk)*dot(clean,vec3(.25,.6,.15)); // white clouds do not bleach the panels
+  clean/=1.+mix(1.1,.5,(1.-moonlight)*(1.-dusk))*dot(clean,vec3(.25,.6,.15)); // lamps and white clouds give a glint and do not bleach the panels
   return under*(1.-lacquer*.7)+mix(vec3(dot(clean,vec3(.25,.6,.15))),clean,.55+.45*lacquer)*lacquer;}
+ // No paint gives back all the light it gets. Bright panels level off below white, so that their shape stays visible
+ // and only the glints on them bloom.
+ vec3 settle(vec3 c){float t=max(c.r,max(c.g,c.b)),a=.24,b=.68;return t>a?c*(a+(b-a)*(1.-exp((a-t)/(b-a))))/t:c;}
  // What a mirror at this point would show. Rays that meet the road, or a wall of the garage, are
  // bent to the spot they really hit, so reflections slide over the panels as the car or the viewer moves.
  vec3 seen(vec3 at,vec3 R,float blur){
@@ -207,17 +210,19 @@ const reflections=`uniform samplerCube probe;uniform bool hasProbe;uniform vec3 
   return textureLod(probe,ray,max(blur>0.?blur+sharp:0.,spread+sharp-.6)).rgb*shade;
  }
 `
+// How much of the metal shows, by how light the paint is: all of it up to silver, almost none in white.
+const flecks='float fleck=1.-.88*smoothstep(.36,.66,min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b)));'
 export function vehicleFinish(color,kind){
  const clear=kind==='tint'||kind==='lens'||kind==='taillens',window=kind==='glass'||clear,paint=kind==='paint'
  const mat=new T.MeshPhysicalMaterial({
-  color,metalness:window?.0:paint?.52:.86,roughness:window?.06:paint?.4:.3,
+  color,metalness:window?.0:paint?.22:.86,roughness:window?.06:paint?.42:.3,
   clearcoat:window?.7:paint?1:0,clearcoatRoughness:window?.03:.035
  })
  if(paint)mat.specularIntensity=0 // under lacquer only the metal flakes shine
  // See-through glass: the cabin shows at a steep angle, the sky at a shallow one.
  if(clear)Object.assign(mat,{transparent:true,opacity:kind==='lens'?.12:kind==='taillens'?.72:.5})
  // Paint can be polished, satin, matte, chrome or change colour with the angle.
- const look=paint?{gloss:{value:1},mirror:{value:0},flipping:{value:0},haze:{value:0},spread:{value:3.6},flip:{value:new T.Color(color)}}:null
+ const look=paint?{gloss:{value:1},mirror:{value:0},flipping:{value:0},haze:{value:1.1},spread:{value:3.6},flip:{value:new T.Color(color)}}:null
  mat.userData.look=look
  mat.customProgramCacheKey=()=>kind
  mat.onBeforeCompile=s=>{
@@ -231,7 +236,9 @@ export function vehicleFinish(color,kind){
    vec3 at=(vec4(-vViewPosition,0.)*viewMatrix).xyz+cameraPosition;
    // Indoors the lamps are in the reflection already.
    if(room.w>.5)outgoingLight=totalDiffuse+totalEmissiveRadiance;
-   ${paint?`// Three layers. Pigment lit by the whole surroundings, metal flakes that mirror them softly in the
+   ${paint?`// White is solid paint: flakes in it would mirror the whole street and look like chrome.
+   ${flecks}
+   // Three layers. Pigment lit by the whole surroundings, metal flakes that mirror them softly in the
    // paint's own colour, and clear lacquer: almost invisible face-on, a mirror at a shallow angle.
    vec3 pigment=diffuseColor.rgb;
    pigment=mix(pigment,flip,flipping*smoothstep(.25,.95,slant));
@@ -239,22 +246,25 @@ export function vehicleFinish(color,kind){
    // Light at an angle passes through more pigment: edges turn deeper and richer.
    vec3 deep=pigment*mix(vec3(1.),pigment/max(.02,max(pigment.r,max(pigment.g,pigment.b))),slant*.7);
    vec3 around=seen(at,N,5.5),soft=seen(at,R,spread);
-   float flake=metalnessFactor*(.22+1.5*facing*facing);
-   outgoingLight=outgoingLight*mix(1.,.62+.5*facing,metalnessFactor)+deep*(around*.34*(1.-metalnessFactor*.6)+soft*flake*1.15);
-   float lacquer=lacquerAt(slant)*gloss;
+   float metal=metalnessFactor*fleck;
+   float flake=metal*(.22+1.5*facing*facing)*(room.w>.5?1.:1.-.45*max(moonlight,dusk));
+   outgoingLight=outgoingLight*mix(.86,.62+.5*facing,metal)*mix(vec3(1.),pigment/max(.02,max(pigment.r,max(pigment.g,pigment.b))),.25)+deep*(around*.34*(1.-metal*.6)+soft*flake*1.15);
+   outgoingLight=settle(outgoingLight);
+   float lacquer=lacquerAt(slant)*gloss*mix(.72,1.,fleck);
    // Close by, single flakes catch the light as the eye moves past them.
    float grain=length(fwidth(paintAt));
    if(grain<.0022&&gloss>.6){
     vec3 cell=floor(paintAt/.0011);float h=fract(sin(dot(cell,vec3(12.9898,78.233,37.719)))*43758.5453),turn=fract(h*57.31+dot(eye,vec3(3.1,5.3,4.7)));
     outgoingLight+=deep*flake*step(.93,h)*pow(turn,6.)*(1.-smoothstep(.0011,.0022,grain))*(soft*1.6+reflectedLight.directDiffuse*2.4);
    }
-   vec3 clean=seen(at,R,haze);
+   vec3 clean=seen(at,R,room.w>.5?max(haze,1.8*gloss):haze+.9*max(moonlight,dusk)); // the lamps of the garage hang close: their edges stay soft
    outgoingLight=mix(varnish(outgoingLight,clean,lacquer),clean*mix(pigment,vec3(1.),lacquer)*.94,mirror);`
    :window?`float lacquer=.05+.95*pow(slant,4.8);
    vec3 clean=seen(at,R,0.);
    outgoingLight+=clean*lacquer;`
    :`vec3 metal=mix(diffuseColor.rgb,vec3(1.),pow(slant,5.)*.8);
-   outgoingLight+=seen(at,R,roughnessFactor*6.5)*metal*(.25+.75*metalnessFactor);`}
+   vec3 shown=seen(at,R,roughnessFactor*6.5);
+   outgoingLight+=shown/(1.+.4*dot(shown,vec3(.25,.6,.15)))*metal*(.25+.75*metalnessFactor);`}
    ${clear?`// Reflections stay at full strength where the glass itself is thin.
    float cover=clamp(max(diffuseColor.a+lacquer*.8,max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b))*${kind==='lens'?'.55':'.3'}),0.,1.);
    outgoingLight*=${kind==='lens'?'1.':'1.15'};diffuseColor.a=cover;`:''}
@@ -297,9 +307,10 @@ export function everyday(){
     if(painted){
      vec3 N=inverseTransformDirection(normal,viewMatrix),pigment=diffuseColor.rgb;
      vec3 deep=pigment*mix(vec3(1.),pigment/max(.02,max(pigment.r,max(pigment.g,pigment.b))),slant*.7);
-     float flake=metalnessFactor*(.22+1.5*facing*facing),lacquer=lacquerAt(slant);
-     outgoingLight=outgoingLight*mix(1.,.62+.5*facing,metalnessFactor)+deep*(seen(at,N,5.5)*.34*(1.-metalnessFactor*.6)+seen(at,R,3.6)*flake*1.15);
-     outgoingLight=varnish(outgoingLight,seen(at,R,0.),lacquer);
+     ${flecks}
+     float metal=metalnessFactor*fleck,flake=metal*(.22+1.5*facing*facing)*(1.-.45*max(moonlight,dusk)),lacquer=lacquerAt(slant)*mix(.72,1.,fleck);
+     outgoingLight=outgoingLight*mix(.86,.62+.5*facing,metal)+deep*(seen(at,N,5.5)*.34*(1.-metal*.6)+seen(at,R,3.6)*flake*1.15);
+     outgoingLight=varnish(settle(outgoingLight),seen(at,R,1.1),lacquer);
     }else if(kind==3||kind==7)outgoingLight+=seen(at,R,roughnessFactor*6.5)*mix(diffuseColor.rgb,vec3(1.),pow(slant,5.)*.8)*(.25+.75*metalnessFactor);
     else outgoingLight+=seen(at,R,0.)*(.05+.95*pow(slant,4.8));
     bool blink=kind>6&&vSignal.z>.01;
@@ -314,10 +325,11 @@ export function everyday(){
  return mat
 }
 
-// Finishes for the paint in the garage.
+// Finishes for the paint in the garage. Metalness is how much of the paint is flakes: they mirror the surroundings in
+// the paint's own colour, and much of that looks like tinted chrome.
 export const coats={
- gloss:{name:'Gloss',metalness:.52,roughness:.4,clearcoat:1,gloss:1},metallic:{name:'Metallic',metalness:.72,roughness:.36,clearcoat:1,gloss:1},
- pearl:{name:'Pearl',metalness:.6,roughness:.36,clearcoat:1,gloss:1,flip:1},satin:{name:'Satin',metalness:.45,roughness:.5,clearcoat:.1,gloss:.5,haze:3.1},
+ gloss:{name:'Gloss',metalness:.22,roughness:.42,clearcoat:1,gloss:1,haze:1.1},metallic:{name:'Metallic',metalness:.4,roughness:.4,clearcoat:1,gloss:1},
+ pearl:{name:'Pearl',metalness:.3,roughness:.4,clearcoat:1,gloss:1,haze:.7,flip:1},satin:{name:'Satin',metalness:.25,roughness:.5,clearcoat:.1,gloss:.5,haze:3.1},
  matte:{name:'Matte',metalness:.1,roughness:.8,clearcoat:0,gloss:.16,haze:4.6},chrome:{name:'Chrome',metalness:.9,roughness:.12,clearcoat:1,gloss:1,mirror:.95}
 }
 // The second colour of a pearl, seen where the paint turns away: its neighbour on the colour wheel, a little lighter. Greys turn a cool blue.

@@ -150,12 +150,12 @@ export class Showroom{
 export const palette=[['Vermilion',0xe43415],['Signal red',0xb80f17],['Sunset',0xf2681c],['Saffron',0xf3a221],['Acid lime',0x9fd014],['Racing green',0x15493e],['Lagoon',0x1bbca3],['Glacier',0x85cad7],['Atlantic',0x127dad],['Cobalt',0x1440c8],['Violet',0x5a2bc4],['Orchid',0xa03a92],['Hot pink',0xe5317f],['Champagne',0xd7b56c],['Copper',0xc0562e],['Sand',0xb9a47e],['Pearl white',0xf1f1ec],['Silver',0xaab2ba],['Gunmetal',0x4a5058],['Midnight',0x1b2036],['Black',0x0c0d10]]
 export const rims=[['Silver',0xb9bdc1],['Graphite',0x3a3d42],['Black',0x101114],['White',0xeceae4],['Bronze',0x8a5a2b],['Gold',0xc99a2e],['Red',0xb01218],['Blue',0x1754b8]]
 export const tints=[['Clear',.32],['Factory',.5],['Smoked',.76],['Limo',.93]]
-export const trims=[['Chrome',0xd4d8da,.06],['Dark chrome',0x50555b,.14],['Black',0x0c0d0f,.24]]
+export const trims=[['Chrome',0xa6aaad,.15],['Dark chrome',0x7b8086,.2],['Black',0x0c0d0f,.24],['Satin chrome',0x9a9fa4,.82]]
 // What a car wears: the saved choices and, where there are none, how it left the factory.
 // The roof follows the body ('body') until it gets a colour of its own.
 export function worn(id,look={},fallback=0xe43415){
  const b=(cars[id]||cars.highland).body||{},l=look||{}
- return {paint:l.paint??fallback,finish:l.finish||'gloss',roof:l.roof??b.roof??'body',roofFinish:l.roofFinish||'body',rim:l.rim??b.rim??0x939698,caliper:l.caliper??b.caliper??0xb01218,trim:l.trim??0,tint:l.tint??.5}
+ return {paint:l.paint??fallback,finish:l.finish||'gloss',roof:l.roof??b.roof??'body',roofFinish:l.roofFinish||'body',rim:l.rim??b.rim??0x939698,caliper:l.caliper??b.caliper??0xb01218,trim:l.trim??b.trim??0,tint:l.tint??.5}
 }
 // Puts a saved look on the car that is out.
 export function applyLook(rig,id,look,fallback){

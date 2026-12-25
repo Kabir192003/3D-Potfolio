@@ -131,6 +131,8 @@ const layouts={
  flat:{fire:even(8),bank:[0,1,0,1,0,1,0,1]},
  // Cross-plane V8: two puffs in a row on one side, then the other. That is the burble.
  cross:{fire:even(8),bank:[0,1,1,0,1,0,0,1]},
+ // A flat six without a turbo: three cylinders for each pipe, taking turns.
+ boxer:{fire:even(6),bank:[0,1,0,1,0,1]},
  // The turbo gathers all six puffs before they reach the exhaust.
  six:{fire:even(6),bank:[0,0,0,0,0,0]},
  // Two smooth sixes, taking turns.
@@ -155,6 +157,8 @@ const v8=own=>voice('cross',{pulse:[.45,3.4],puff:[.36,1],push:.16,pipe:[.0061,.
  tick:.012,modes:[[900,1.2],[2300,1.4]],snap:.996,fan:.07,murmur:.76,lift:3.4,air:1.1,breath:[.16,.16],idle:.72,grit:1.1,turbo:.4,crackle:.45,cut:.07,crack:.35,clunk:.2,...own})
 const flat=own=>voice('flat',{pulse:[.32,2.3],puff:[.34,1],push:.12,pipe:[.0036,.0039],echo:.38,sides:[.54,.5],box:[2.9,4.1,5.3,6.9],stay:.46,damp:.42,open:.5,dark:[.05,.28],low:.0055,hiss:.15,uneven:.05,rough:.06,jitter:.003,
  tick:.008,modes:[[1200,1.2],[2700,1.4]],snap:.996,fan:.06,murmur:.74,lift:3,air:.9,breath:[.18,.18],idle:.5,grit:1,turbo:.7,crackle:.35,cut:.05,crack:.3,clunk:.1,...own})
+const petrol=(layout,own)=>voice(layout,{pulse:[.4,3],puff:[.34,1],push:.14,pipe:[.0053,.0056],echo:.3,sides:[.54,.52],box:[3.9,5.7,7.9,10.3],stay:.46,damp:.38,open:.46,dark:[.048,.22],low:.005,hiss:.15,uneven:.05,rough:.06,jitter:.003,
+ tick:.008,modes:[[1000,1.2],[2500,1.4]],snap:.996,fan:.06,murmur:.76,lift:3,air:1,breath:[.17,.17],idle:.54,grit:.9,turbo:.6,crackle:.25,cut:.055,crack:.25,clunk:.12,...own})
 export const voices={
  highland:v8({pipe:[.0068,.0079],crackle:.2,gain:.9}),
  g63:v8({gain:1.05}),
@@ -166,5 +170,13 @@ export const voices={
  mclaren:flat({gain:.76}),
  // A quiet limousine V8, and a V12 whose twelve small puffs run into one deep hum.
  gls:v8({pipe:[.0072,.0083],crackle:.1,grit:.8,crack:.2,gain:.82}),
- s65:voice('twelve',{pulse:[.45,3],puff:[.36,1],push:.16,pipe:[.0068,.0074],echo:.32,sides:[.55,.5],box:[4.7,6.7,9.3,12.7],stay:.5,damp:.38,open:.46,dark:[.05,.22],low:.0045,hiss:.15,uneven:.05,rough:.05,jitter:.003,tick:.008,modes:[[900,1.2],[2300,1.4]],snap:.996,fan:.06,murmur:.78,lift:3,air:1,breath:[.16,.16],idle:.56,grit:.9,turbo:.5,crackle:.2,cut:.06,crack:.25,clunk:.15,gain:.86})
+ s65:voice('twelve',{pulse:[.45,3],puff:[.36,1],push:.16,pipe:[.0068,.0074],echo:.32,sides:[.55,.5],box:[4.7,6.7,9.3,12.7],stay:.5,damp:.38,open:.46,dark:[.05,.22],low:.0045,hiss:.15,uneven:.05,rough:.05,jitter:.003,tick:.008,modes:[[900,1.2],[2300,1.4]],snap:.996,fan:.06,murmur:.78,lift:3,air:1,breath:[.16,.16],idle:.56,grit:.9,turbo:.5,crackle:.2,cut:.06,crack:.25,clunk:.15,gain:.86}),
+ // Straight sixes with twin turbos: smooth and creamy, a little rougher in the lighter car.
+ m4:petrol('six',{gain:.8}),csl:petrol('six',{pipe:[.0049,.0052],grit:1.05,crackle:.35,dark:[.052,.25],gain:.84}),
+ defender:petrol('six',{pipe:[.0079,.0083],box:[5.9,8.3,11.3,14.9],open:.34,dark:[.042,.15],grit:.6,crackle:0,crack:.08,gain:.74}),
+ wrangler:petrol('four',{pipe:[.0074,.0074],box:[5.3,7.9,10.7,14.1],open:.36,dark:[.04,.15],grit:.6,crackle:0,crack:.08,tick:.012,gain:.72}),
+ rs7:v8({pipe:[.0064,.0071],crackle:.3,grit:.95,crack:.28,gain:.84}),
+ // Free-breathing engines that live on revs: no turbo, so the intake is heard instead.
+ gt3rs:flat({...layouts.boxer,pulse:[.34,2.5],pipe:[.0041,.0045],box:[3.1,4.7,6.1,7.9],turbo:0,breath:[.24,.24],dark:[.05,.27],gain:.76}),
+ sp3:flat({...layouts.twelve,pulse:[.26,1.8],pipe:[.0033,.0037],box:[2.7,3.7,4.9,6.3],turbo:0,breath:[.22,.2],uneven:.03,rough:.01,jitter:.001,crackle:.22,gain:.74})
 }

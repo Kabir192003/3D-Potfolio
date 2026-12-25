@@ -11,4 +11,16 @@ Tyre texture from "Mini Cooper S" by cenobyte | https://sketchfab.com/3d-models/
 "Mclaren-765lt ( With Windows ) V2" by Sloftm_Carz (SLBofficial) | https://sketchfab.com/3d-models/cc1876d0179b42aeb31e004c01a857da
 "Mersedes- Benz GLS" by Black Snow (BlackSnow02) | https://sketchfab.com/3d-models/6f8ad7f1624e42c58b4e9525cc45c8be
 "Mersedes-Benz s65 w222" by Black Snow (BlackSnow02) | https://sketchfab.com/3d-models/f42d9d13b0404b5b9a2302a4c590a94d
+"Land Rover Defender 110" by hartwelkisaka | https://sketchfab.com/3d-models/0048bbc91b0f4c4289533e08de716806
+"BMW M4 G82 Coupe ( Free + High-Detail )" by Sloftm_Carz (SLBofficial) | https://sketchfab.com/3d-models/8704e302e4214c849bc607edb294be8a
+"BMW M4csl" by Mpgs.studio3DModels (mpgs.studio) | https://sketchfab.com/3d-models/b53782a00cc240a191d5d7d005af1423
+"Porsche 911 GT3 RS Weissach" by VTDAT23 | https://sketchfab.com/3d-models/549c25c48c474274be5373f1f2fe20a8
+"Ferrari Daytona SP3" by VeCarz - www.vecarz.com (vecarz) | https://sketchfab.com/3d-models/0e2db7979f52452f8705e3ae2068e99d
+Used under Creative Commons Attribution-NonCommercial 4.0 International, so only while this game is free and without advertising.
+https://creativecommons.org/licenses/by-nc/4.0/
+"Audi Rs7 Keyvany (Free)" by Ermakov | https://sketchfab.com/3d-models/69ae23d5cc5048518fb058ff9a4ea543
+Used under Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International, on the same condition. The converted
+files wrangler.car, in every folder, and wrangler.webp are shared under this licence too.
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+"Jeep Wrangler Adventure Rubicon" by vecarz, after a model by MattDoesBlender | https://sketchfab.com/3d-models/aae5b65c544d40a4b8eaf95d907e67cd
 The vehicle names and shapes belong to their makers. This game is not affiliated with or endorsed by them.

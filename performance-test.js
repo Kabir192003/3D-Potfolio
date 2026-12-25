@@ -27,7 +27,12 @@ export const published={
  // GLS 580: the maker's 0-100 km/h of 5.3 s, less a foot of rollout, and MBWorld's quarter mile. S 65: the maker's 4.3 s
  // less rollout, Car and Driver's quarter mile of the 2018 saloon, and the top speed with the driver's package.
  gls:{hundred:[5.05,.07],quarter:[13.2,.04],top:[250,.02]},
- s65:{hundred:[4.1,.07],quarter:[12,.04],trap:[122,.05],top:[300,.02]}
+ s65:{hundred:[4.1,.07],quarter:[12,.04],trap:[122,.05],top:[300,.02]},
+ // The makers' 0-100 km/h less a foot of rollout, and their top speeds. Quarter miles follow from weight and power,
+ // and are held only where a car's class gives a firm figure.
+ defender:{hundred:[5.85,.07],top:[191,.02]},wrangler:{hundred:[7.4,.08],top:[177,.02]},
+ m4:{hundred:[3.7,.07],quarter:[11.8,.04],top:[290,.02]},csl:{hundred:[3.5,.07],quarter:[11.4,.04],top:[307,.02]},rs7:{hundred:[3.35,.07],quarter:[11.4,.04],top:[305,.02]},
+ gt3rs:{hundred:[3,.07],quarter:[11,.04],top:[296,.02]},sp3:{hundred:[2.7,.07],quarter:[10.2,.04],top:[340,.02]}
 }
 // The game brakes and corners harder than the road tests by a set amount (feel in cars.js), on purpose.
 // A stop takes in the time the brakes need to build up, so it shortens by less than the bite grows.

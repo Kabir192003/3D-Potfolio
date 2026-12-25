@@ -1,19 +1,26 @@
 # Converts a car from a table that says which finish each material of the model gets.
 # Used by convert.py for plan files that define `table` instead of `build`.
 #   front   direction the car faces in the model: '-y', '+y', '-x' or '+x'
-#   real    wheelbase, tyre radius, width without mirrors and height of the real car in metres
+#   real    wheelbase, tyre radius, width without mirrors and height of the real car in metres; a width or
+#           height of 0 keeps that of the model
 #   table   {material or 'obj:start of object name': finish}. A finish is a group name,
 #           'drop', (group, colour), or a list of (test(x,y,z), finish) tried in order.
+#           A test with whole=True takes loose parts that pass completely, never a piece of a panel. A test with an
+#           edge(x,y,z) function has the triangles cut where it passes zero.
 #           A function of (red, green, blue, roughness) picks the finish by colour, for models
 #           that keep many finishes in one small picture.
 #           Tests get metres: x forward from the middle of the wheelbase, y up from the road, z right.
 #   only    optional test(object name, low corner, high corner) in model units: pieces to use
 #   axle    'front' or 'rear': which right-hand wheel to copy (use one that is not steered)
 #   cabin   True builds seats and a dashboard for models without an interior
+#   inner   half the width of the cabin that is built, where mirrors of glass mislead the measuring
 #   hollow  True drops every triangle that cannot be seen from outside, looking through the windows
 #   detail  {finish or (finish, colour): how much more or less of the triangles it gets}
 #   disc    radius of the brake discs, for models whose discs are missing or plain
 #   owndisc True keeps the model's own brake discs
+#   yaw     degrees to turn the model to the left, for one that stands askew in its file
+#   smooth  work out new shading, for models exported with flat faces; edges sharper than this many degrees stay
+#   upright True stands the wheel straight, for models whose wheels lean
 #   most    {finish: most triangles it may keep in the full body}
 #   inside  most triangles of cabin and underside together
 import math,json
@@ -31,7 +38,7 @@ LITE={'lite':56000,'mid':15000,'far':3400}
 WHEEL={'lite':(3200,300,500,72),'mid':(1100,90,160,30),'far':(150,1,40,12)} # rim, caliper, other parts, steps round the tyre
 def run(k,plan):
     bpy=k.bpy;import mathutils;from mathutils.bvhtree import BVHTree;Vec=mathutils.Vector;bary=mathutils.geometry.barycentric_transform;lite=k.lite;level=k.level;crowd=level in ('mid','far')
-    f={'-y':(0,-1,0),'+y':(0,1,0),'-x':(-1,0,0),'+x':(1,0,0)}[plan.front];A=np.array([f,(0,0,1),np.cross(f,(0,0,1))],'f4')
+    f={'-y':(0,-1,0),'+y':(0,1,0),'-x':(-1,0,0),'+x':(1,0,0)}[plan.front];A=np.array([f,(0,0,1),np.cross(f,(0,0,1))],'f4');askew=np.radians(getattr(plan,'yaw',0));A=(np.array([[np.cos(askew),0,-np.sin(askew)],[0,1,0],[np.sin(askew),0,np.cos(askew)]])@A).astype('f4')
     base,tyre,width,height=plan.real;only=getattr(plan,'only',None);table=plan.table
     soups=[]
     for o in [o for o in bpy.context.scene.objects if o.type=='MESH']:
@@ -50,6 +57,7 @@ def run(k,plan):
                 continue
             if key not in table: print('NOT IN TABLE',name,o.name,int(m.sum()));continue
             soups.append((key,p[m]@A.T,q[m]@A.T))
+    if hasattr(plan,'smooth'): soups=[(key,p,rounded(p,q,plan.smooth,np)) for key,p,q in soups]
     has=lambda rule,g:rule==g or isinstance(rule,tuple) and rule[0]==g or isinstance(rule,list) and any(has(r,g) for _,r in rule)
     # The wheels: four clusters of rim triangles.
     rim=np.concatenate([p for key,p,_ in soups if has(table[key],'wheel.rim')]).reshape(-1,3)
@@ -64,6 +72,15 @@ def run(k,plan):
     hubx=(c[1,0][0]+c[1,1][0]+c[0,0][0]+c[0,1][0])/4
     rubber=np.concatenate([p for key,p,_ in soups if has(table[key],'wheel.tyre')]).reshape(-1,3)
     pick=c[1 if getattr(plan,'axle','front')=='front' else 0,1]
+    if getattr(plan,'upright',False): # turn everything in this wheel about its hub until the axle is level
+        v=rim[(np.hypot(rim[:,0]-pick[0],rim[:,1]-pick[1])*scale<tyre)&(abs(rim[:,2]-pick[2])*scale<.3)];a=np.linalg.eigh(np.cov((v-v.mean(0)).T))[1][:,0];a=a*np.sign(a[2]);print('LEANS %.1f and %.1f degrees'%tuple(np.degrees(a[1::-1])))
+        c_=np.cross(a,(0,0,1));K=np.array([[0,-c_[2],c_[1]],[c_[2],0,-c_[0]],[-c_[1],c_[0],0]]);turn=(np.eye(3)+K+K@K/(1+a[2])).astype('f4')
+        for i,(key,p,q) in enumerate(soups):
+            if not any(has(table[key],'wheel.'+n) for n in ('rim','tyre','dark','bright','disc','caliper')): continue
+            d=p.mean(1)-pick;m=(np.hypot(d[:,0],d[:,1])*scale<tyre*1.08)&(abs(d[:,2])*scale<.3)
+            if m.any(): p=p.copy();q=q.copy();p[m]=(p[m]-pick)@turn.T+pick;q[m]=q[m]@turn.T;soups[i]=(key,p,q)
+        rim=np.concatenate([p for key,p,_ in soups if has(table[key],'wheel.rim')]).reshape(-1,3);rubber=np.concatenate([p for key,p,_ in soups if has(table[key],'wheel.tyre')]).reshape(-1,3)
+        if limit: rim=rim[limit(rim)]
     # Tyre size: the outermost points round the hub, near its middle.
     d=rubber-pick;r=np.hypot(d[:,0],d[:,1])*scale;near=(r<tyre*1.25)&(abs(d[:,2])*scale<.22);R=float(np.percentile(r[near],99.7))
     # The hub is the middle of the tyre, so the game's track is the real one.
@@ -73,19 +90,26 @@ def run(k,plan):
     # Width and height are matched to the real car too. The width is taken low down, below the mirrors.
     shell=(np.concatenate([p for key,p,_ in soups if has(table[key],'paint')]).reshape(-1,3)-O)*scale
     tall=shell[:,1].max();low=np.abs(shell[shell[:,1]<tall*.5][:,2]).max()*2
-    fit=lambda real,have:float(np.clip(real/have,.92,1.08));scale=np.array([scale,scale*fit(height,tall),scale*fit(width,low)],'f4')
+    fit=lambda real,have:float(np.clip(real/have,.92,1.08)) if real else 1.;scale=np.array([scale,scale*fit(height,tall),scale*fit(width,low)],'f4')
     print('SCALE',scale,'tyre %.3f (real %.3f) width %.3f (%.3f) height %.3f (%.3f) track %.3f'%(R,tyre,low,width,tall,height,(c[0,1][2]-c[0,0][2])*scale[2]))
     # Rim radius: everything between it and the tread is tyre, everything inside is wheel.
     e=(rim-pick)*scale;e=e[(np.hypot(e[:,0],e[:,1])<R)&(abs(e[:,2])<.26)];lip=float(np.percentile(np.hypot(e[:,0],e[:,1]),99.8));print('RIM %.3f'%lip)
     hub=(pick-O)*scale;out={};wheel={};plate={}
     def colour(rule): return rule if isinstance(rule,tuple) else (rule,BLACK)
     for key,p,q in soups:
-        P=(p-O)*scale;q=q/scale;q/=np.maximum(np.linalg.norm(q,axis=2,keepdims=True),1e-9);C=P.mean(1)
+        P=(p-O)*scale;q=q/scale;q/=np.maximum(np.linalg.norm(q,axis=2,keepdims=True),1e-9)
         rule=table[key];parts=[]
+        if isinstance(rule,list):
+            for test,_ in rule:
+                if hasattr(test,'edge'): P,q=sliced(P,q,test.edge,np)
+        C=P.mean(1)
         if isinstance(rule,list):
             left=np.ones(len(P),bool)
             for test,g in rule:
-                m=left&np.broadcast_to(np.asarray(test(C[:,0],C[:,1],C[:,2])),left.shape);left&=~m;parts.append((colour(g),m))
+                m=np.broadcast_to(np.asarray(test(C[:,0],C[:,1],C[:,2])),left.shape)
+                if getattr(test,'whole',False): # only loose parts that pass with every face
+                    part=pieces(P,np);m=(np.bincount(part,~m)==0)[part]
+                m=left&m;left&=~m;parts.append((colour(g),m))
         else: parts=[(colour(rule),np.ones(len(P),bool))]
         for (g,col),m in parts:
             if g=='drop' or not m.any(): continue
@@ -206,7 +230,7 @@ def run(k,plan):
     if getattr(plan,'disc',0):
         at=np.median(np.concatenate([p for p,_ in wheel['wheel.caliper']]).reshape(-1,3)[:,2])*tyre/R if 'wheel.caliper' in wheel else -.05
         a=np.linspace(0,2*np.pi,40);ring=np.stack([np.cos(a)*plan.disc,np.sin(a)*plan.disc,np.full(40,at)],1).astype('f4');put('wheel.disc',*disc(ring[None,:39].reshape(-1,3,3),np,around))
-    if getattr(plan,'cabin',False) and not crowd: cabin(k,out,put,base*.5,np)
+    if getattr(plan,'cabin',False) and not crowd: cabin(k,out,put,base*.5,np,getattr(plan,'inner',9))
     # Where the model carries its number plates, for the game's own.
     plates=[]
     for P in [np.concatenate(l) for l in plate.values()]:
@@ -293,6 +317,24 @@ def shared(n,work,np,most=6):
     return np.concatenate(out)
 
 # Numbers the connected pieces of a triangle soup.
+def sliced(P,Q,edge,np):
+    # Cuts triangles where edge(x,y,z) changes sign, so that a finish can end on a clean line inside a panel.
+    # Large ones are quartered first, or a curve would turn into long straight chords.
+    f=lambda p:np.asarray(edge(p[...,0],p[...,1],p[...,2]),float)
+    for size in (.24,.12,.06,.03):
+        wide=np.stack([np.linalg.norm(P[:,i]-P[:,i-1],axis=1) for i in range(3)],1).max(1);near=(abs(f(P)).min(1)<wide)&(wide>size)
+        if not near.any(): continue
+        def quarter(A):
+            a,b,c=A[near,0],A[near,1],A[near,2];ab,bc,ca=(a+b)/2,(b+c)/2,(c+a)/2
+            return np.concatenate([A[~near]]+[np.stack(t,1) for t in ((a,ab,ca),(ab,b,bc),(ca,bc,c),(ab,bc,ca))])
+        P,Q=quarter(P),quarter(Q)
+    v=f(P);up=(v>0).sum(1);cut=(up==1)|(up==2);keepP,keepQ=[P[~cut]],[Q[~cut]];P,Q,v=P[cut],Q[cut],v[cut]
+    if len(P):
+        lone=np.where((up[cut]==1)[:,None],v>0,v<=0).argmax(1);n=np.arange(len(P));i,j,k=lone,(lone+1)%3,(lone+2)%3
+        s=(v[n,i]/(v[n,i]-v[n,j]))[:,None];t=(v[n,i]/(v[n,i]-v[n,k]))[:,None]
+        for A,keep in ((P,keepP),(Q,keepQ)):
+            a,b,c=A[n,i],A[n,j],A[n,k];ab,ac=a+(b-a)*s,a+(c-a)*t;keep+=[np.stack(x,1) for x in ((a,ab,ac),(ab,b,c),(ab,c,ac))]
+    P,Q=np.concatenate(keepP).astype('f4'),np.concatenate(keepQ);Q=(Q/np.maximum(np.linalg.norm(Q,axis=2,keepdims=True),1e-9)).astype('f4');return P,Q
 def pieces(P,np):
     _,v=np.unique(np.round(P.reshape(-1,3)*2e4).astype('i8'),axis=0,return_inverse=True);v=v.ravel().reshape(-1,3);n=v.max()+1;low=np.arange(n)
     while True:
@@ -334,6 +376,15 @@ def polish(P,Q,np,rounds=60,crease=.97):
         w=((q[a]*q[b]).sum(1)>crease)*near;sum_=np.stack([np.bincount(a,w*q[b,i],n)+np.bincount(b,w*q[a,i],n) for i in range(3)],1);m=np.bincount(a,w,n)+np.bincount(b,w,n)
         q+=np.where(m[:,None]>0,sum_/np.maximum(m,1e-9)[:,None]-q,0)*.6;q/=np.maximum(np.linalg.norm(q,axis=1,keepdims=True),1e-9)
     return q[at].reshape(Q.shape).astype('f4')
+
+# New shading: at every corner the mean of the faces that meet there, leaving out those across a sharp edge.
+def rounded(P,Q,sharp,np):
+    face=np.cross(P[:,1]-P[:,0],P[:,2]-P[:,0]);face*=np.where((face*Q.mean(1)).sum(1)<0,-1,1)[:,None];size=np.linalg.norm(face,axis=1,keepdims=True);way=face/np.maximum(size,1e-12);far=np.cos(np.radians(sharp))
+    reach=np.abs(P).max();_,at=np.unique(np.round(P.reshape(-1,3)/reach*4e4).astype('i8'),axis=0,return_inverse=True);order=np.argsort(at.ravel(),kind='stable');k=at.ravel()[order];w=way[order//3];f=face[order//3].astype('f8');total=f.copy()
+    for s in range(1,24):
+        i=np.nonzero((k[s:]==k[:-s])&((w[s:]*w[:-s]).sum(1)>far))[0]
+        if len(i): np.add.at(total,i,f[i+s]);np.add.at(total,i+s,f[i])
+    out=np.empty_like(total);out[order]=total/np.maximum(np.linalg.norm(total,axis=1,keepdims=True),1e-15);out=out.reshape(Q.shape);return np.where((size>1e-12)[:,None],out,Q).astype('f4')
 
 # Corners that meet at a point with nearly the same normal get exactly the same one, so they can share a vertex.
 def share_normals(P,Q,np):
@@ -379,9 +430,9 @@ def disc(P,np,n=56):
     return np.array(T,'f4'),np.array(N,'f4')
 
 # Seats, dashboard, wheel and floor, fitted between the windows. Glass ahead of the front axle (nose) is a lamp.
-def cabin(k,out,put,nose,np):
+def cabin(k,out,put,nose,np,inner=9):
     glass=np.concatenate([p for (g,_),l in out.items() if g=='glass' for p,_ in l]).reshape(-1,3);glass=glass[(abs(glass[:,2])>.3)&(glass[:,0]<nose)]
-    lo,hi=np.percentile(glass,2,axis=0),np.percentile(glass,98,axis=0);belt=lo[1];top=hi[1];back,front=lo[0],hi[0];wide=min(-lo[2],hi[2])-.08
+    lo,hi=np.percentile(glass,2,axis=0),np.percentile(glass,98,axis=0);belt=lo[1];top=hi[1];back,front=lo[0],hi[0];wide=min(-lo[2],hi[2],inner+.08)-.08
     def box(x,y,z,l,h,w,tilt=0,soft=.03,col=DARK):
         P=[];Q=[]
         for ax in range(3):

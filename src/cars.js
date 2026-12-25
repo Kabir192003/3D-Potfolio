@@ -23,7 +23,7 @@ export const cars={
  g63:{
   group:'suv',name:'Mercedes-AMG G 63',kind:'Performance SUV',about:'Twin-turbo 4.0 litre V8, 577 hp, all-wheel drive.',
   sheet:{zero:4.2,power:577,weight:2650},
-  mass:2730,front:.54,cg:.80,base:2.89,track:1.638,paint:0x17191c,body:{rim:0x2b2d30,caliper:0xb01218,tread:'sport',pipes:[[-.35,-.42,.98]]},size:[4.87,1.98,1.97],belly:.40,tyre:.396,wheelInertia:2.4,
+  mass:2730,front:.54,cg:.80,base:2.89,track:1.638,paint:0x17191c,body:{smoke:true,chrome:0x7b8086,trim:1,rings:[2.128,.133,.612,.088],rim:0x2b2d30,caliper:0xb01218,tread:'sport',pipes:[[-.35,-.42,.98]]},size:[4.87,1.98,1.97],belly:.40,tyre:.396,wheelInertia:2.4,
   torque:g63,idle:700,redline:6800,launch:2600,inertia:.28,spool:.22,lag:.35,
   gears:[5.35,3.24,2.25,1.64,1.21,1,.87,.72,.60],reverse:4.8,final:3.27,shift:.12,efficiency:.87,split:.40,converter:1,lock:.35,
   drag:1.77,lift:0,limit:220,grip:[1.06,.96],peak:[.10,.135],loose:1,brakes:1.4,bias:.62,
@@ -31,7 +31,7 @@ export const cars={
  },
 }
 // The classes of the garage, in order.
-export const groups={super:'Supercars',saloon:'Saloons',hatch:'Hatchbacks',suv:'SUVs',pickup:'Pickups'}
+export const groups={super:'Supercars',coupe:'Sports coupes',saloon:'Saloons',hatch:'Hatchbacks',suv:'SUVs',pickup:'Pickups'}
 // The page offers a car of the wider garage once its body has been built. Tests see them all.
 const built=typeof __BODIES__==='undefined'?null:new Set(__BODIES__)
 for(const [id,c] of Object.entries(roster))if(!built||built.has(id))cars[id]=c

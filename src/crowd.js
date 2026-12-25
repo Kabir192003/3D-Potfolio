@@ -28,10 +28,10 @@ export const kindOf=new Map(kinds.map(k=>[k.id,k]))
 
 // What each part of a converted body is made of: [colour, metalness, roughness, kind, lamp strength, owner's paint].
 const finish=(name,look)=>({
- paint:[0xffffff,.52,.4,stuff.paint,0,1],roof:[look.roof??0xffffff,.52,.4,stuff.paint,0,look.roof===undefined?1:0],gloss:[0x0b0c0e,.52,.4,stuff.paint],
- chrome:[0xd4d8da,.86,.06,stuff.metal],satin:[look.satin??0x3c3f43,.86,.42,stuff.metal],glass:[look.glass??0x0a1013,0,.06,stuff.glass],
+ paint:[0xffffff,.22,.42,stuff.paint,0,1],roof:[look.roof??0xffffff,.22,.42,stuff.paint,0,look.roof===undefined?1:0],gloss:[0x0b0c0e,.22,.42,stuff.paint],
+ chrome:[look.chrome??0xa6aaad,.86,.15,stuff.metal],satin:[look.satin??0x3c3f43,.86,.42,stuff.metal],glass:[look.glass??0x0a1013,0,.06,stuff.glass],
  matte:[null,0,.78,stuff.plain],grille:[0x141517,.35,.5,stuff.plain],taillens:[0x7c0508,0,.1,stuff.tail,.22],lamp:[0xc9ced2,0,.12,stuff.head,1],
- carbon:[0x1b1d20,.52,.4,stuff.paint],red:[0x8a0a08,0,.14,stuff.tail,1],amber:[0xc4560a,0,.2,stuff.amber,1],whip:[0x17181a,0,.6,stuff.plain],
+ carbon:[0x1b1d20,.22,.42,stuff.paint],red:[0x8a0a08,0,.14,stuff.tail,1],amber:[0xc4560a,0,.2,stuff.amber,1],whip:[0x17181a,0,.6,stuff.plain],
  turn:[0xd4d8da,.86,.1,stuff.turn],lampTurn:[0xc9ced2,0,.12,stuff.headTurn,1],redTurn:[0x8a0a08,0,.14,stuff.tailTurn,1],
  'wheel.tyre':[0x101113,0,.9,stuff.plain],'wheel.rim':[look.rim??0xb9bdc1,.74,.42,stuff.paint],'wheel.dark':[0x1b1c1e,.86,.58,stuff.metal],
  'wheel.bright':[0xd4d8da,.86,.12,stuff.metal],'wheel.disc':[0x7d8084,.86,.36,stuff.metal],'wheel.caliper':[look.caliper??0xb01218,.3,.4,stuff.paint]

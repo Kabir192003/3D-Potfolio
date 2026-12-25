@@ -1,18 +1,44 @@
 # "Mersedes- Benz GLS" by Black Snow (BlackSnow02), with its own cabin and no pictures. Its engine, suspension and
 # underbody are parts of another game, so none of them are used.
 credit='Mersedes- Benz GLS by Black Snow (BlackSnow02), CC BY 4.0'
+import numpy as np
 textured={'wheel.tyre'};coloured={'matte'}
 front='-y';real=(3.135,.407,1.956,1.80);hollow=True;floor=True
 dark=('matte',(.010,.010,.011));soft=('matte',(.020,.020,.022));trim=('matte',(.034,.034,.037));under=('matte',(.013,.013,.014));alloy=('matte',(.20,.205,.21));wood=('matte',(.040,.022,.014));screen=('matte',(.006,.010,.018))
+# How far a face is from the nearest hub, in the units of the model.
+def ring(x,y): return (((abs(x)-1.5675)/1.0253)**2+((y-.407)/1.0148)**2)**.5
+arch=lambda x,y,z:(ring(x,y)<.58)&(abs(z)>.82)
+arch.whole=True
+# The trim is one even band round the front wheel. The opening is a little wider where the wing meets the bumper.
+def band(x,y,z):
+    k=np.clip((np.degrees(np.arctan2((y-.407)/1.0148,(abs(x)-1.5675)/1.0253))-34)/26,0,1)
+    return ring(x,y)-.5045-.0265*k*k*(3-2*k)
+def within(edge,side=.8):
+    test=lambda x,y,z:(edge(x,y,z)<0)&(abs(z)>side)
+    test.edge=edge;return test
 table={
  # Other trims of the same cabin lie on top of each other: the dark wood stays.
  **{'obj:'+n:'drop' for n in ('gls_doorpanel_FR_vstav','gls_doorpanel_RL_vstav_carbon','gls_doorpanel_RR_vstav_carbon','gls_int_vstav_carbon','gls_int_vstav_black','gls_int_vstav_wood_','gls_doorpanel_RL_vstav_wood_','gls_doorpanel_RR_vstav_wood_','gls_doorpanel_RL_vstav_black','gls_doorpanel_RR_vstav_black','gls_doorpanel_RL_brown','gls_doorpanel_RR_brown','gls_doorpanel_FL_vstav','gls_dvig','gls_engine_stock','block_v8','gls_gaspedal','gls_brakepedal','gls_lettering')},
+ # Diamond cut wheels: the faces of the spokes are a part of their own.
  'obj:wheel_stoc.001_gls_black':'wheel.rim','obj:wheel_stoc.002_gls_black':'wheel.rim','obj:wheel_stoc.003_gls_black':'wheel.rim','obj:wheel_stoc.004_gls_black':'wheel.rim',
- **{f'obj:wheel_stoc.00{i}_gls_kaki':'wheel.dark' for i in (1,2,3,4)},**{f'obj:wheel_stoc.00{i}_gls_shild':'wheel.bright' for i in (1,2,3,4)},
+ **{f'obj:wheel_stoc.00{i}_gls_kaki':'wheel.bright' for i in (1,2,3,4)},**{f'obj:wheel_stoc.00{i}_gls_shild':'wheel.dark' for i in (1,2,3,4)},
+ # The trims round the wheel arches are separate parts in the paint of the body: matt black plastic instead.
+ **{'obj:'+n+'_gls_paint':[(arch,trim),(lambda x,y,z:(abs(x)<1.27)&(y<.45),trim),(lambda x,y,z:True,'paint')] for n in ('gls_body','gls_fender_L','gls_fender_R')},
+ # In the bumpers the trim ends on a circle round the wheel; the sills between the wheels are black as well.
+ 'obj:gls_bumper_F_b_gls_paint':[(within(band),trim),(lambda x,y,z:True,'paint')],
+ 'obj:gls_bumper_R_a_gls_paint':[(within(lambda x,y,z:ring(x,y)-.561),trim),(lambda x,y,z:True,'paint')],
+ # Gloss black round the windows and on the mirrors instead of chrome.
+ **{'obj:'+n+'_gls_black_chrome':'gloss' for n in ('gls_body','gls_door_FL','gls_door_FR','gls_mirror_L','gls_mirror_R')},
+ # The slats of the grille are satin chrome, the intakes below it gloss black.
+ 'obj:gls_bumper_F_b_gls_kaki':[(lambda x,y,z:(y>.60)&(abs(z)<.60),'chrome'),(lambda x,y,z:True,'gloss')],
  # The panel behind the star, the plate and the mesh of the grille.
  'obj:gls_bumper_F_b.001':'plate','obj:gls_bumper_F_b.002':dark,'gls_kaki.104':'chrome',
  'obj:gls_headlightglass':'lens','obj:gls_bumper_F_b_gls_glass':'lens','obj:gls_taillightglass_L_gls_glass':'taillens','obj:gls_dash_gls_glass':screen,
- **{'obj:'+n+'_gls_kaki':'gloss' for n in ('gls_bumper_F_b','gls_bumper_R_a','gls_taillight_R','gls_taillight_L','gls_tailgatelight_R','gls_tailgatelight_L','gls_hood_1')},
+ **{'obj:'+n+'_gls_kaki':'gloss' for n in ('gls_bumper_R_a','gls_taillight_R','gls_taillight_L','gls_tailgatelight_R','gls_tailgatelight_L','gls_hood_1')},
+ # The strip across the boot matches the grille.
+ 'obj:gls_tailgate_gls_kaki':'chrome',
+ # Dark inside the headlamps: only the elements and the light strips shine.
+ **{'obj:gls_headlight_'+k+'_gls_black_chrome':'gloss' for k in 'LR'},
  'obj:gls_headlight_L_gls_kaki':'satin','obj:gls_headlight_R_gls_kaki':'satin',
  **{'obj:'+n+'_gls_black_chrome':dark for n in ('gls_seat_FL','gls_seat_FR','gls_seats_R','gls_screen_L','gls_screen_R')},
  'gls_paint.021':'paint','gls_black_chrome.036':'chrome','gls_kaki.025':dark,'wheel_42b.038':[(lambda x,y,z:abs(z)>.72,'gloss'),(lambda x,y,z:True,trim)],

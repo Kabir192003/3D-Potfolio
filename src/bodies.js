@@ -171,9 +171,9 @@ function build(id,{parts,plates,turned,slim},rig,caster){
  const alloy=color=>{const m=vehicleFinish(color,'paint');m.metalness=.74;m.roughness=.46;const l=m.color.r>.12&&m.userData.look;if(l){l.gloss.value=.35;l.spread.value=5.1;l.haze.value=2.9;m.clearcoatRoughness=.3;m.clearcoat=.5}return m}
  const finishes={
   paint,roof:soiled(vehicleFinish(look.roof??c.paint??0xe43415,'paint'),{uniforms},'paint'),gloss:vehicleFinish(0x0b0c0e,'paint'),
-  chrome:steel(0xd4d8da,.06),satin:steel(look.satin??0x3c3f43,.42),glass:vehicleFinish(look.glass??0x0c1418,'tint'),lens:vehicleFinish(0x1a1e21,'lens'),
+  chrome:steel(look.chrome??0xa6aaad,.15),satin:steel(look.satin??0x3c3f43,.42),glass:vehicleFinish(look.glass??0x0c1418,'tint'),lens:Object.assign(vehicleFinish(look.smoke?0x040506:0x1a1e21,'lens'),look.smoke?{opacity:.3}:{}),
   matte:soiled(new T.MeshStandardMaterial({vertexColors:true,roughness:.78}),{uniforms},'matte'),grille:honeycomb(look.mesh??.032),carbon:parts.carbon&&carbon(),
-  taillens:vehicleFinish(0x8c0508,'taillens'),lamp:drivingLights,red:rearLights,amber:new T.MeshStandardMaterial({color:0xd8650c,roughness:.25,emissive:0x3a1400})
+  taillens:look.smoke?Object.assign(vehicleFinish(0x2c0203,'taillens'),{opacity:.6}):look.cover?Object.assign(vehicleFinish(0x7a0407,'taillens'),{opacity:look.cover}):vehicleFinish(0x8c0508,'taillens'),lamp:drivingLights,red:rearLights,amber:new T.MeshStandardMaterial(look.smoke?{color:0x1d120a,roughness:.18}:{color:0xd8650c,roughness:.25,emissive:0x3a1400})
  }
  for(const m of Object.values(finishes))if(m)m.side=T.DoubleSide
  const lights=[],beam=[],signals=[],reverse=[],put=(g,geo,mat)=>{
@@ -189,6 +189,8 @@ function build(id,{parts,plates,turned,slim},rig,caster){
  }
  for(const [name,geo] of Object.entries(caster||{}))if(finishes[name]&&!finishes[name].transparent&&!finishes[name].isMeshBasicMaterial)put(body,geo,silhouette)
  const box=new T.Box3();for(const [n,g] of Object.entries(parts))if(!n.startsWith('wheel.')&&n!=='whip')box.union(g.boundingBox)
+ // Day lights as a ring in two halves round each headlamp: [x, y, z of its middle, radius].
+ if(look.rings){const [x,y,z,r]=look.rings;for(const s of [-1,1])for(const k of [0,1]){const g=new T.TorusGeometry(r,.0085,12,48,Math.PI*.94);g.rotateZ(k*Math.PI+Math.PI*.03);g.rotateY(Math.PI/2);g.translate(x,y,z*s);put(body,g,drivingLights)}}
  // Every lamp shines from the model's own unit: its pieces light up and the bloom of the picture follows their
  // outline.
  const front=v=>v.x>0,rear=v=>v.x<0,middle=b=>b?.getCenter(new T.Vector3()).toArray()
@@ -203,8 +205,8 @@ function build(id,{parts,plates,turned,slim},rig,caster){
   if(parts.amber)signals.push({s,indicator:shine(half(parts.amber,v=>v.z*s>0),amber,[0,-9,9,-9,9,0,9])})
  }
  // Number plates.
- for(const [x,y,w,h,tilt,face] of look.plates||plates||[]){
-  const at=group(body,x,y,0);at.rotation.set(0,face*Math.PI/2,0);const holder=group(at);holder.rotation.x=tilt
+ for(const [x,y,w,h,tilt,face,z=0] of look.plates||plates||[]){
+  const at=group(body,x,y,z);at.rotation.set(0,face*Math.PI/2,0);const holder=group(at);holder.rotation.x=tilt
   plate(holder,id,w,h,face<0)
  }
  // The aerial bends with the wind about its foot.

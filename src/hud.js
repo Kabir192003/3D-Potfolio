@@ -12,11 +12,11 @@ const html=`<div id="racebox" hidden><div id="place" class="num"></div><dl><div 
 <div id="live" hidden><span></span><b class="num"></b><i></i></div>
 <div id="banner" role="status" hidden></div><div id="notice" role="status" hidden></div>
 <button id="race" hidden><span id="bearing">↑</span><span id="timer"></span> ×</button>
-<div id="corner"><button class="chip" id="career" title="Driver"><span id="rank"></span><em id="cash"></em><i class="xp"></i></button><button class="icon" id="sound" aria-label="Play music" aria-pressed="false" title="Music (N)">${symbol(icon.music)}</button><button class="icon" id="lean"></button><button class="icon" id="map" aria-label="Map" title="Map (M)">${symbol(icon.map)}</button><button class="icon" id="garage" aria-label="Garage" title="Garage (G)">${symbol(icon.garage)}</button><button class="icon" id="help" aria-label="Menu" title="Menu (Esc)">${symbol(icon.menu)}</button></div>
+<div id="corner"><button class="chip" id="career" title="Driver"><span id="rank"></span><em id="cash"></em><i class="xp"></i></button><button class="icon" id="sound" aria-label="Play music" aria-pressed="false" title="Music (N)">${symbol(icon.music)}</button><button class="icon" id="lean"></button><button class="icon" id="garage" aria-label="Garage" title="Garage (G)">${symbol(icon.garage)}</button><button class="icon" id="help" aria-label="Menu" title="Menu (Esc)">${symbol(icon.menu)}</button></div>
 <div id="toasts" role="status"></div><div id="fps" hidden></div>
 <div id="ridgeNav" hidden><canvas id="navigator" width="300" height="152" aria-label="Local trail map"></canvas><div id="terrain"></div></div>
 <div id="sink" role="status" hidden>Sinking<i></i></div><button id="recovery" hidden>Recover +5s</button><button id="prompt" hidden></button>
-<canvas id="mini" width="480" height="480" aria-label="Mini-map. Click to change zoom"></canvas><button id="dest" hidden></button>
+<canvas id="mini" width="480" height="480" role="button" title="Map (M)" aria-label="Small map. Click to open the full map, scroll to zoom"></canvas><button id="dest" hidden></button>
 <div id="lamps"><span data-lamp="hand">Handbrake</span><span data-lamp="tc">Traction</span><span data-lamp="high">High beam</span></div>
 <div id="gauge"><svg viewBox="0 0 250 226" aria-hidden="true"><path id="tachBack"/><path id="tachRed"/><path id="tach"/><g id="ticks"></g></svg><div class="read"><b id="digits" class="num">0</b><small id="unit">km/h</small></div><b id="gear">N</b><div id="revs"><i></i></div></div>`
 const CX=125,CY=122,R=104,FROM=-128,SWEEP=256

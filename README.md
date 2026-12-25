@@ -6,7 +6,7 @@ An open-world driving game for laptops and desktops: a highland valley, eight co
 
 The **home screen** leads to the festival (races and stunts), the garage, the world map, your driver profile and the settings.
 
-Choose between five cars in the **Garage** (G). Each has its own engine, gearbox, weight, suspension and tyres:
+Choose a car in the **Garage** (G). Each has its own engine, gearbox, weight, suspension and tyres:
 
 | Car | 0–100 km/h | Top speed | Drive |
 | --- | --- | --- | --- |
@@ -16,6 +16,16 @@ Choose between five cars in the **Garage** (G). Each has its own engine, gearbox
 | Ford Ranger Sport V6 | 9.7 s | 180 km/h | All wheels |
 | Toyota Hilux Revo Prerunner | 10.2 s | 195 km/h | Rear |
 | Honda e Advance | 8.3 s | 145 km/h | Rear, electric |
+| McLaren 765LT | 2.9 s | 330 km/h | Rear |
+| Mercedes-Benz GLS 580 | 4.8 s | 250 km/h | All wheels |
+| Mercedes-AMG S 65 | 3.9 s | 300 km/h | Rear |
+| Land Rover Defender 110 | 5.7 s | 191 km/h | All wheels |
+| Jeep Wrangler Rubicon | 7.5 s | 177 km/h | All wheels |
+| BMW M4 Competition | 3.7 s | 290 km/h | Rear |
+| BMW M4 CSL | 3.7 s | 307 km/h | Rear |
+| Audi RS 7 Keyvany | 3.4 s | 305 km/h | All wheels |
+| Porsche 911 GT3 RS | 2.9 s | 296 km/h | Rear |
+| Ferrari Daytona SP3 | 2.7 s | 340 km/h | Rear |
 
 The times are measured in the game. The garage has twelve kinds of upgrade, nineteen tuning sliders, and paint, finish, wheel and window colours. Parts and sliders change the figures the physics runs on, so a change in the garage is a change on the road.
 

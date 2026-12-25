@@ -182,7 +182,7 @@ async function start(){
  const backing=paintMap(),mini=$('#mini'),mctx=mini.getContext('2d'),destEl=$('#dest')
  const beacon=new T.Mesh(new T.CylinderGeometry(.8,.8,80,12,1,true),new T.MeshBasicMaterial({color:0xffc23c,transparent:true,opacity:.42,fog:false,depthWrite:false,side:T.DoubleSide}))
  beacon.visible=false;beacon.frustumCulled=false;scene.add(beacon)
- let planT=-9,miniZoom=0,destText='',lastMap=-2,info=null,lastPlace=null
+ let planT=-9,miniZoom=0,miniTurn=0,destText='',lastMap=-2,info=null,lastPlace=null
  const guide=new Guidance()
  career.onAward=(...a)=>play.awarded(...a)
  addEventListener('pagehide',()=>{career.save();rear.save();garage.save()})
@@ -209,7 +209,7 @@ async function start(){
  function clearDest(){dest=null;plan=null;info=null;lastMap=-2;beacon.visible=false;destEl.hidden=true;destText=''}
  function aim(name,x,z){endRally();setDest(name,x,z);note('Route set to '+name);toRoad()}
  destEl.onclick=endRally
- mini.onclick=()=>{miniZoom=(miniZoom+1)%3;lastMap=-2}
+ mini.onwheel=e=>{e.preventDefault();const now=performance.now();if(now-miniTurn<250)return;miniTurn=now;miniZoom=clamp(miniZoom+Math.sign(e.deltaY),0,2);lastMap=-2}
  const placeYaw=p=>{const r=planRoute(p.x,p.z,0,2).points,n=r[1]||[p.x+1,p.z];return Math.atan2(-(n[1]-p.z),n[0]-p.x)}
  function jumpTo(p){leaveAll();lastPlace=p;relocate(p)}
  // Where to set the car down for a spot chosen on the map: on the road when one is close or the
@@ -344,7 +344,7 @@ async function start(){
  $('#menu').addEventListener('pointermove',e=>{if(!grab)return;room?.drag(e.clientX-grab[0],e.clientY-grab[1]);grab=[e.clientX,e.clientY]})
  for(const k of ['pointerup','pointercancel'])$('#menu').addEventListener(k,()=>grab=null)
  $('#menu').addEventListener('wheel',e=>{if(menu.tab==='garage'&&room&&!e.target.closest('.panel,.strip'))room.zoom=clamp(room.zoom*Math.exp(e.deltaY*.0008),.62,1.35)},{passive:true})
- $('#career').onclick=()=>open('driver');$('#garage').onclick=()=>open('garage');$('#help').onclick=()=>open('home');$('#sound').onclick=toggle;$('#map').onclick=()=>open('map')
+ $('#career').onclick=()=>open('driver');$('#garage').onclick=()=>open('garage');$('#help').onclick=()=>open('home');$('#sound').onclick=toggle;mini.onclick=()=>open('map')
  const enterPrompt=()=>{if(play.here)menu.tab='',open('races',{kind:play.here.kind,race:play.here.id});else if(near>=0)read(near);else if(placeNear>=0)readPlace(placeNear)}
  $('#close').onclick=()=>panel.close();prompt.onclick=enterPrompt
  panel.onclose=()=>{clear();tabNav=false;if(menu.open)menu.focus();else cnv.focus({preventScroll:true})}
