@@ -136,7 +136,8 @@ async function start(){
  let stamp=performance.now(),acc=0,t=0,idle=0,moved=false,near=0,snap=true,kick=0
  let tabNav=false,filteredZoom=1,blend=null,shift=0
  const any=(...k)=>k.some(x=>keys.has(x))
- const input=()=>({gas:+any('KeyW','ArrowUp')-any('KeyS','ArrowDown')||padState.gas,turn:+any('KeyA','ArrowLeft')-any('KeyD','ArrowRight')||padState.turn,brake:padState.brake||any('Space','KeyB','ControlLeft'),boost:padState.boost||any('ShiftLeft','ShiftRight')})
+ // both: how far accelerator and brake are pressed together.
+ const input=()=>({both:any('KeyW','ArrowUp')&&any('KeyS','ArrowDown')?1:padState.both||0,gas:+any('KeyW','ArrowUp')-any('KeyS','ArrowDown')||padState.gas,turn:+any('KeyA','ArrowLeft')-any('KeyD','ArrowRight')||padState.turn,brake:padState.brake||any('Space','KeyB','ControlLeft'),boost:padState.boost||any('ShiftLeft','ShiftRight')})
  function clear(){keys.clear();pointers.clear()}
  // Fresh start for everything that remembers the last few moments of the drive.
  function settle(){career.reset();play.skills.reset();clear();practice=null;acc=0;lap.stop();run.stop();meadow.prev=null;fx.clear();snap=true;kick=0;blend=null}
@@ -617,9 +618,10 @@ async function start(){
   }
   const state=input(),free=go&&!trip.rally&&!lap.active&&!run.active
   // The car is held on the grid, and brought to a stop after the flag.
-  if(!go||event.active&&(event.countdown>0||event.finished)){const v=motor.speed;state.turn=event.finished?state.turn*.5:0;state.gas=event.finished&&v>2.5?-1:0;state.brake=!event.finished||v<=2.5;state.boost=false}
+  if(!go||event.active&&(event.countdown>0||event.finished)){const v=motor.speed;if(!(go&&event.countdown>0))state.both=0;state.turn=event.finished?state.turn*.5:0;state.gas=event.finished&&v>2.5?-1:0;state.brake=!event.finished||v<=2.5;state.boost=false}
   if(graphics?.sets.length){pace.cost=graphics.meter.ms;if(pace.observe(delta*1000,graphics.wanted))graphics.share=pace.tier}
   else if(quality&&graphics&&budget.observe(delta*1000))resize()
+  motor.racing=!free
   if(go||alive){
    acc+=delta
    while(acc>=dt){

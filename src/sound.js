@@ -58,7 +58,7 @@ export class Sound{
   const cold=load<.1&&v<2?this.wake(t,m.spec):null
   this.own.n.port.postMessage({redline:m.spec.redline,speed:v,back:d.gear<0,boost:clamp(d.air,0,1),...(cold||{rpm:max(d.rpm,m.spec.idle),load})})
   to(this.own.g.gain,L.engine*(.54+.2*load+.26*min(1,d.rpm/m.spec.redline)),.04)
-  const loose=!['asphalt','rocks','logs'].includes(m.surface),slide=m.ground?clamp((m.skid-.85)/1.1,0,1)*clamp((v+abs(m.slip)-2)/6,0,1):0
+  const loose=!['asphalt','rocks','logs'].includes(m.surface),slide=m.ground?clamp((m.skid-.85)/1.1,0,1)*clamp((v+abs(m.slip)+(m.burnt?7:0)-2)/6,0,1):0
   to(this.squeal.g.gain,loose||m.water?0:slide*.17*L.effects,.05);to(this.squeal2.g.gain,loose||m.water?0:slide*slide*.09*L.effects,.05);to(this.squeal.f.frequency,1020+260*slide+v*3,.08)
   to(this.gravel.g.gain,m.ground&&(loose||m.water)?clamp(v/22,0,1)*(.13+.2*slide)*L.effects:0,.07)
   // A monorail overhead: rubber tyres on concrete, brighter the faster it runs.

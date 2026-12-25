@@ -17,7 +17,7 @@ const html=`<div id="racebox" hidden><div id="place" class="num"></div><dl><div 
 <div id="ridgeNav" hidden><canvas id="navigator" width="300" height="152" aria-label="Local trail map"></canvas><div id="terrain"></div></div>
 <div id="sink" role="status" hidden>Sinking<i></i></div><button id="recovery" hidden>Recover +5s</button><button id="prompt" hidden></button>
 <canvas id="mini" width="480" height="480" role="button" title="Map (M)" aria-label="Small map. Click to open the full map, scroll to zoom"></canvas><button id="dest" hidden></button>
-<div id="lamps"><span data-lamp="hand">Handbrake</span><span data-lamp="tc">Traction</span><span data-lamp="high">High beam</span></div>
+<div id="lamps"><span data-lamp="hand">Handbrake</span><span data-lamp="launch">Launch</span><span data-lamp="tc">Traction</span><span data-lamp="high">High beam</span></div>
 <div id="gauge"><svg viewBox="0 0 250 226" aria-hidden="true"><path id="tachBack"/><path id="tachRed"/><path id="tach"/><g id="ticks"></g></svg><div class="read"><b id="digits" class="num">0</b><small id="unit">km/h</small></div><b id="gear">N</b><div id="revs"><i></i></div><svg class="turn left" data-lamp="left" viewBox="0 0 24 24"><path d="M11 3l-9 9 9 9v-5h11V8H11z"/></svg><svg class="turn right" data-lamp="right" viewBox="0 0 24 24"><path d="M13 3l9 9-9 9v-5H2V8h11z"/></svg></div>`
 const CX=125,CY=122,R=104,FROM=-128,SWEEP=256
 const at=(r,deg)=>{const a=deg*PI/180;return (CX+r*sin(a)).toFixed(2)+' '+(CY-r*cos(a)).toFixed(2)}
@@ -45,12 +45,12 @@ export class Hud{
  }
  drive(m,speed,{hand=false,high=false,left=false,right=false}={}){
   const d=m.drive,v=speed*3.6,rev=min(d.rpm,this.top),hot=d.rpm>this.redline*.955
-  this.text('#digits',String(round(this.miles?v*.621371:v)));this.text('#gear',d.gear<0?'R':speed<.4&&!m.throttle?'N':m.spec.electric?'D':String(d.gear))
+  this.text('#digits',String(round(this.miles?v*.621371:v)));this.text('#gear',d.gear<0?'R':speed<.4&&!m.throttle&&!m.armed?'N':m.spec.electric?'D':String(d.gear))
   const a=round((FROM+SWEEP*max(.004,rev/this.top))*2)/2
   if(this.last.rev!==a||this.last.hot!==hot){this.last.rev=a;this.last.hot=hot;const t=this.$('#tach');t.setAttribute('d',arc(R,FROM,a));t.style.stroke=hot?'#ff5427':'#f2f5f6';this.$('#revs i').style.transform='scaleX('+min(1,rev/this.top).toFixed(3)+')';this.$('#gauge').classList.toggle('red',hot)}
   if(this.last.manual!==d.manual){this.last.manual=d.manual;this.$('#gauge').classList.toggle('manual',d.manual)}
   const lamp=(k,on)=>{if(this.last[k]!==on){this.last[k]=on;this.$('[data-lamp='+k+']').classList.toggle('on',on)}}
-  lamp('hand',!!hand);lamp('tc',m.ground&&m.sliding>.12&&speed>1);lamp('high',high);lamp('left',left);lamp('right',right)
+  lamp('hand',!!hand);lamp('launch',!!m.armed||m.launching>0);lamp('tc',m.ground&&m.sliding>.12&&speed>1&&!m.burnt);lamp('high',high);lamp('left',left);lamp('right',right)
  }
  // Position, lap, gate and the drivers around the player.
  race(r){

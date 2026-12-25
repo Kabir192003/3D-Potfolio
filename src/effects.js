@@ -231,7 +231,7 @@ export function effects(car,shaderWater=false){
  })
  function update(m,dt,t,hits,state,camera){
  const paved=m.surface==='asphalt',smoking=m.ground&&m.skid>1.45&&(speedOf(m)>1.5||m.sliding>.1)
- let p=car.position,speed=abs(m.speed),trail=m.ground&&(speed>1.3||m.silt>.26&&m.sliding>.24),sliding=state.brake&&speed>1||abs(m.slip)>2.35||m.skid>1.45
+ let p=car.position,speed=abs(m.speed),trail=m.ground&&(speed>1.3||m.burnt>.15||m.silt>.26&&m.sliding>.24),sliding=state.brake&&speed>1||abs(m.slip)>2.35||m.skid>1.45
  wake.step(p,t,speed,m.water)
  for(let q of winds){
  q.age+=dt
@@ -287,7 +287,10 @@ export function effects(car,shaderWater=false){
  if(paved){
   // Enough puffs to close the gaps between two frames at any speed.
   const v=m.body.linvel(),gap=min(.07,t-when+.03),n=smoking?Math.ceil(clamp(speed*gap/.42,1,4)):0
-  for(let k=0;k<n;k++)haze.add(r.x-v.x*gap*k/n,r.y+.05,r.z-v.z*gap*k/n,{color:0xe6e8ec,size:.75,grow:2.4,rise:.7,life:1.8,density:clamp((m.skid-1.2)*.12,.05,.24),vx:push.x*m.speed*.22,vz:push.z*m.speed*.22})
+  // Tyres that spin on the spot throw their smoke out behind and to the side in ragged wisps that stay see-through.
+  if(m.burnt>.15){
+   for(let k=0;k<2;k++){const back=rand(.4,3.6),out=s*rand(-.6,1.9),thick=Math.random();haze.add(r.x+rand(-.3,.3),r.y+.08,r.z+rand(-.3,.3),{color:pick([0xe2e4e8,0xcfd2d8,0xb9bdc4]),size:rand(.35,.9),grow:rand(1.3,3),rise:rand(.35,1.3),life:rand(1.1,2.7),density:(.06+.26*thick*thick)*clamp(m.burnt/1.2,.3,1),vx:-push.x*back-push.z*out,vz:-push.z*back+push.x*out})}
+  }else for(let k=0;k<n;k++)haze.add(r.x-v.x*gap*k/n,r.y+.05,r.z-v.z*gap*k/n,{color:0xe6e8ec,size:.75,grow:2.4,rise:.7,life:1.8,density:clamp((m.skid-1.2)*.12,.05,.24),vx:push.x*m.speed*.22,vz:push.z*m.speed*.22})
  }
  else if(!wet){
   const [tone,thick]=dusty[kind||m.surface]||dusty.dirt,amount=clamp((speed-3)/16,0,1)+(sliding?.35:0)+m.sliding*.5

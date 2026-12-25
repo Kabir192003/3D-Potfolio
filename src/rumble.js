@@ -33,7 +33,7 @@ export class Rumble{
     const drift=clamp((atan2(abs(m.slip),max(v,1))*57.3-8)/14)*clamp((v-5)/5)
     if(drift){strong+=(.12+.22*drift)*clamp(drift*4);weak+=(.2+.35*drift)*clamp(drift*4)*(.7+.3*sin(this.time*140))}
     // A sudden stab of throttle pushes back through the trigger and fades within a second. Wheelspin chatters.
-    const push=clamp((d.throttle-this.eased-.3)/.4),spin=m.sliding||0
+    const push=clamp((d.throttle-this.eased-.3)/.4),spin=(m.sliding||0)*(m.burnt?max(.12,1-m.burnt/1.3):1)
     right+=.75*push*(.7+.3*grain(floor(this.time*28)));if(spin>.15)right+=.6*spin*(.4+.6*grain(floor(this.time*26)))
     // Hard braking: the pedal pulses as the anti-lock system works. Loose ground sets it off sooner.
     const held=clamp(((d.pedal||0)-.7)/.2)*clamp((v-4)/4),grip=a>.05?1:clamp((abs(m.ax)-6)/3)

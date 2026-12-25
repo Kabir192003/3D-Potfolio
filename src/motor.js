@@ -100,7 +100,7 @@ export class Motor{
  this.grid.sync(s.x,s.z);this.world.updateSceneQueries()
  this.last=i;let b=this.body
  if(this.stuck)b.setBodyType(R.RigidBodyType.Dynamic,true)
- this.stuck=false;this.bog=0;this.silt=0;this.trail=0
+ this.stuck=false;this.bog=0;this.silt=0;this.trail=0;this.armed=this.burning=this.waits=false;this.launching=this.donut=this.wound=this.burnt=0
  this.drive.reset()
  // Start on top of whatever lies under the car, such as a rock step, instead of inside it.
  const level=s.y!=null?groundBelow(s.x,s.z,s.y+1):roadHeight(s.x,s.z),[long,wide]=this.spec.size;let rest=level
@@ -150,7 +150,7 @@ export class Motor{
  }
  // The gearbox in the driver's hands, or back on automatic. It stays so when the car changes.
  byHand(on){this.manual=this.drive.manual=!!on}
- step({gas=0,turn=0,boost=false,brake=false}={}){
+ step({gas=0,turn=0,boost=false,brake=false,both=0}={}){
  this.remember()
  let b=this.body,vel=V().copy(b.linvel()),p=V().copy(b.translation()),q=b.rotation(),ang=V().copy(b.angvel())
  this.grid.sync(p.x,p.z)
@@ -246,20 +246,54 @@ export class Motor{
  let signal=this.hazard?2:this.blink||(this.auto!==false&&abs(turn)>.14?Math.sign(turn):0)
  this.phase=signal===this.signal?(this.phase+dt)%.62:0;this.signal=signal
  if(this.stuck)return
+  // Three things to do with a powerful car. Both pedals at a standstill: the car waits on its brakes with the engine at
+ // its launch revs, and lets fly when the brake is let go. Handbrake and throttle at a standstill: the front brakes hold,
+ // the rear tyres spin. Full lock and full throttle, kept on for a while: the tail comes round and the car turns on the spot.
+ const dry=this.ground&&!this.water&&this.silt<.05
+ if(both>.35&&dry&&abs(v)<1.5&&!this.stuck){this.armed=true;gas=both;brake=false}
+ else{
+  // Both pedals on the move simply brake, whichever way the car rolls.
+  if(both>.35){if(abs(v)<1){gas=0;brake=true}else gas=v<0?both:-both}
+  if(this.armed){this.armed=false;if(gas>.5&&!brake)this.launching=3.2;else this.waits=gas<0}
+ }
+ // Lifting off the accelerator alone leaves the car on its brakes: reverse needs a fresh press of the pedal.
+ if(this.waits){if(gas<0&&abs(v)<1.5){gas=0;brake=true}else this.waits=false}
+ if(this.launching>0)this.launching=gas>.5&&!brake&&dry?this.launching-dt:0
+ this.burning=!this.armed&&brake&&gas>.4&&dry&&(this.burning?s<9:abs(v)<3)
+ const lock=abs(turn)>.9&&gas>.9&&!brake&&!this.armed&&dry&&up.y>.9?Math.sign(turn):0
+ if(!lock||lock!==this.lockWay){this.wound=0;this.lockWay=lock;this.soon=s<3}
+ else this.wound+=max(0,yawRate*lock)*dt
+ // From rest it comes round almost at once. A car that merely takes a tight corner is left alone, in a race even longer.
+ const wheeling=this.donut>0?abs(turn)>.55&&turn*this.donutWay>0&&gas>.6&&!brake&&dry&&s<14&&!this.armed:lock&&s<17&&this.wound>(this.racing?3.6:this.soon?.6:1.9)
+ if(wheeling&&!(this.donut>0))this.donutWay=lock
+ this.donut=wheeling?min(1,this.donut+dt*2.2):max(0,this.donut-dt*3.5)
+ const burn=this.burning||this.donut>.25&&wheeling;this.burnt=burn?this.burnt+dt:0
  // One pedal axis: against the direction of travel it brakes, then it selects reverse.
- const backing=gas<0&&v<.8||gas===0&&v<-.3,against=gas>0&&v<-1||gas<0&&v>=.8
- const pedal=against?abs(gas):0,throttle=against||brake?0:abs(gas)
- this.brakeAmt+=((brake||against?1:0)-this.brakeAmt)*(1-Math.exp(-(brake||against?61:20)*dt))
+ const backing=gas<0&&v<.8||gas===0&&v<-.3,against=!this.donut&&gas>0&&v<-1||gas<0&&v>=.8
+ const pedal=against?abs(gas):0,throttle=against||brake&&!this.burning?0:abs(gas)
+ this.brakeAmt+=((brake||against||this.armed?1:0)-this.brakeAmt)*(1-Math.exp(-(brake||against||this.armed?61:20)*dt))
  const wheels=[0,1,2,3].map(()=>({load:0,vx:v,vy:0,kind:'asphalt',grip:1}))
  for(const k of links){
  const f=k.i%2,turnBy=f?this.steer:0
  k.along=front.clone().applyAxisAngle(up,turnBy);k.along.addScaledVector(k.n,-k.along.dot(k.n)).normalize();k.across=k.along.clone().cross(k.n).normalize()
  const e=wheels[k.i];e.load=k.load;e.vx=k.at.dot(k.along);e.vy=k.at.dot(k.across);e.kind=k.kind;e.grip=this.gripOf(k)*wet
  }
- const push=this.drive.step(dt,wheels,{gas:throttle,brake:pedal,hand:brake,sport:boost,speed:v,reverse:backing})
+ const push=this.drive.step(dt,wheels,{gas:throttle,brake:pedal,hand:brake,sport:boost,speed:v,reverse:backing,mode:this.armed?'armed':burn?'burn':this.launching>0?'launch':'',held:this.burning})
  let rolling=0
+ // Turning on the spot: the tyres have let go, and what grip is left swings the car round a point beside its nose. Never
+ // more force than the tyres could give, so a wall or a kerb still stops it.
+ if(this.donut>0){
+  const way=this.donutWay,k=this.donut,g=muy*G,rate=clamp(.62*Math.sqrt(g),.9,1.95),pace=g*.62/rate,flat=V().copy(vel).addScaledVector(up,-vel.dot(up))
+  const to=front.clone().multiplyScalar(pace*.62).addScaledVector(side,way*pace*.78),pull=up.clone().multiplyScalar(way*rate).cross(to).add(to.sub(flat).multiplyScalar(2.6))
+  b.applyImpulse(pull.clampLength(0,g*.95).multiplyScalar(k*M*dt),true)
+  const most=g*M*c.base*.5;b.applyTorqueImpulse(up.clone().multiplyScalar(clamp((way*rate-yawRate)*this.yawInertia*5,-most,most)*k*dt),true)
+ }else if(this.burning){
+  // The locked front wheels are the pivot: steering walks the tail round, hands off keeps it straight.
+  const most=muy*G*M*c.base*.22;b.applyTorqueImpulse(up.clone().multiplyScalar(clamp((turn*.85-yawRate)*this.yawInertia*7,-most,most)*dt),true)
+ }
+ const freed=1-.9*this.donut
  for(const k of links){
- let {fx,fy}=push[k.i];const surface=surfaces[k.kind]||surfaces.asphalt
+ let {fx,fy}=push[k.i];fx*=freed;fy*=freed;const surface=surfaces[k.kind]||surfaces.asphalt
  // Silt piles up in front of the wheel. A measured throttle carries speed across the pool.
  const deep=k.silt,spin=abs(gas)*(boost?1.65:1)
  if(deep>0){fx*=max(.05,1-.2*deep-.9*this.bog);rolling+=k.load*(deep*(.09+.12*max(0,1-s/11)+spin*spin*.1)+this.bog*.3)/G/c.mass}
@@ -288,7 +322,7 @@ export class Motor{
  // takes longer to come back in line, but the slide has a limit the driver can lean on.
  const float=clamp((slack-1.08)/.8,0,1),swing=float*(brake?0:.62*min(1,abs(turn)*1.2)*clamp(abs(throttle)*1.3,0,1)*clamp((v-5)/8,0,1)),slide=max(press,swing);this.floating=float
  this.trail+=(slide-this.trail)*(1-Math.exp(-(slide>this.trail?9-3*float:6-3.6*float)*dt))
- if(this.trail>.03&&!brake&&v>4){const most=muy*G*M*c.track*.9,aimed=ask*(1+.3*this.trail)+(Math.sign(turn)*(.42+.17*c.grip[1])*(1-.3*clamp((s-24)/22,0,1))*this.trail-drift)*3.2*this.trail;b.applyTorqueImpulse(up.clone().multiplyScalar(clamp((aimed-yawRate)*this.yawInertia*(4+8*this.trail),-most,most)*dt),true)}
+ if(this.donut>0);else if(this.trail>.03&&!brake&&v>4){const most=muy*G*M*c.track*.9,aimed=ask*(1+.3*this.trail)+(Math.sign(turn)*(.42+.17*c.grip[1])*(1-.3*clamp((s-24)/22,0,1))*this.trail-drift)*3.2*this.trail;b.applyTorqueImpulse(up.clone().multiplyScalar(clamp((aimed-yawRate)*this.yawInertia*(4+8*this.trail),-most,most)*dt),true)}
  else if(s>4&&!brake&&abs(wrong)>(pedal>.1&&!turn?.004:.06)){const most=muy*G*M*c.track*(loose?boost?.05:.2:.42)*(1-.45*float*(pedal>.1&&!turn?0:1));b.applyTorqueImpulse(up.clone().multiplyScalar(clamp(-wrong*this.yawInertia*(pedal>.1&&!turn?26:loose?7:10),-most,most)*dt),true)}
  // Roll control. When a bump or a kerb lifts one side, a push back to the ground, firmer the further
  // it leans and never much more than its own weight on one side could give. Leaning with the ground costs nothing.

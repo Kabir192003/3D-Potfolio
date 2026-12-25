@@ -20,7 +20,7 @@ export function standard(p){
  for(const way of [[7,0,1],[3,4,5],[5,6,7],[1,2,3]]){const v=way.includes(h);b.push({pressed:v,value:+v})}
  return {id:p.id,index:p.index,connected:p.connected,mapping:'standard',axes:[p.axes[0],p.axes[1],p.axes[2],p.axes[5]],buttons:b,vibrationActuator:p.vibrationActuator}
 }
-const zero=()=>({turn:0,gas:0,x:0,y:0,look:0,tilt:0,boost:false,brake:false,events:[]})
+const zero=()=>({turn:0,gas:0,both:0,x:0,y:0,look:0,tilt:0,boost:false,brake:false,events:[]})
 export class Pad{
  constructor(){this.rumble=new Rumble();this.buttons=[];this.index=-1;this.nextMove=0}
  read(pads,now){
@@ -45,6 +45,7 @@ export class Pad{
  // Only the stick steers and only the triggers drive: the cross belongs to the panels.
  state.turn=-(x*.61+x*x*x*.39)||0
  state.gas=axis(button(7),.045)-axis(button(6),.045)
+ state.both=Math.min(axis(button(7),.045),axis(button(6),.045))
  state.look=axis(p.axes[2],.18);state.tilt=axis(p.axes[3],.18)
  state.brake=held[5];state.boost=held[4]
  for(let i=0;i<12;i++)if(actions[i]&&held[i]&&!this.buttons[i])state.events.push(actions[i])
