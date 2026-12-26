@@ -432,6 +432,7 @@ async function start(){
  // Capture Return before a stale button or the newly focused dialog can
  // receive its native click. Tab navigation keeps its normal semantics.
  addEventListener('keydown',e=>{
+  if(e.target.dataset?.code&&e.target.type!=='range')return // a colour code is being typed
   if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return
   sound.start()
   const k=e.code||e.key,enterKey=e.key==='Enter'||k==='Enter'||k==='NumpadEnter'||e.key==='Return'

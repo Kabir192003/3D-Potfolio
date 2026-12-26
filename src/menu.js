@@ -16,6 +16,9 @@ import {Color} from 'three'
 import {icons} from './signs.js'
 import {beams} from './beams.js'
 const {round,min,max,abs,hypot,floor}=Math,hex=c=>'#'+c.toString(16).padStart(6,'0')
+// Colours as hue 0 to 360, depth and brightness 0 to 100, and back.
+export const toHsv=c=>{const r=c>>16&255,g=c>>8&255,b=c&255,v=max(r,g,b),d=v-min(r,g,b),h=!d?0:v===r?(g-b)/d+(g<b?6:0):v===g?(b-r)/d+2:(r-g)/d+4;return [h*60,v?d/v*100:0,v/2.55]}
+export const fromHsv=(h,s,v)=>{const f=n=>{const k=(n+h/60)%6;return round((v-v*s/100*max(0,min(k,4-k,1)))*2.55)};return f(5)<<16|f(3)<<8|f(1)}
 const tabs=[['home','Home'],['races','Festival'],['garage','Garage'],['map','Map'],['driver','Driver'],['settings','Settings']]
 const tone={D:'#3f7fc4',C:'#2a9d5c',B:'#d08a12',A:'#d5482b',S:'#8d3fd1',X:'#d61f6e'}
 export const badge=pi=>'<span class="badge" style="--c:'+tone[classOf(pi)]+'"><b>'+classOf(pi)+'</b><span>'+pi+'</span></span>'
@@ -37,6 +40,7 @@ export function outline(id,cls='outline'){
  const pts=p.filter((_,i)=>i%step===0);if(!track(id).closed)pts.push(p.at(-1))
  return '<svg class="'+cls+'" viewBox="-3 -3 126 76" aria-hidden="true"><path d="M'+pts.map(at).join('L')+(track(id).closed?'Z':'')+'"/><circle cx="'+at(p[0]).split(' ')[0]+'" cy="'+at(p[0]).split(' ')[1]+'" r="3.4" fill="currentColor" stroke="none"/></svg>'
 }
+const shades=(h,s,v)=>'--h:'+h.toFixed(1)+';--s:'+s.toFixed(1)+'%;--v:'+v.toFixed(1)+'%;--full:'+hex(fromHsv(h,100,100))+';--now:'+hex(fromHsv(h,s,v))+';--pale:'+hex(fromHsv(h,0,v))+';--deep:'+hex(fromHsv(h,100,v))+';--lit:'+hex(fromHsv(h,s,100))
 const km=m=>m>=950?(m/1000).toFixed(1)+' km':round(m)+' m'
 const fact=(a,b)=>'<div><dt>'+a+'</dt><dd>'+b+'</dd></div>'
 const press=(on)=>' aria-pressed="'+!!on+'"'
@@ -53,7 +57,18 @@ export class Menu{
   el.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(!b||b.disabled||b.type==='range')return;const [f,...a]=b.dataset.do.split(':');this.act(f,a.join(':'),!e.detail,+(e.target.closest('[data-way]')?.dataset.way||1))})
   el.addEventListener('input',e=>{const b=e.target;if(b.type!=='range')return;b.style.setProperty('--at',(b.value-b.min)/(b.max-b.min)*100+'%');const [f,a]=b.dataset.do.split(':');this.slide(f,a,+b.value,b)})
   const hint=e=>{const b=e.target.closest?.('[data-peek]');if(b)this.peek(b.dataset.peek);if(e.type==='focusin')this.focused(e.target);this.name(e.target.closest?.('[data-name]')?.dataset.name)};el.addEventListener('focusin',hint);el.addEventListener('pointerover',hint)
-  el.addEventListener('pointerdown',()=>document.body.classList.remove('keys'))
+  el.addEventListener('pointerdown',e=>{
+   document.body.classList.remove('keys')
+   // Dragging over the colour field picks how deep and how bright the paint is.
+   const f=e.target.closest('.field');if(!f||e.button)return
+   const pick=q=>{const r=f.getBoundingClientRect();this.mix(f.dataset.field,{s:max(0,min(1,(q.clientX-r.left)/r.width))*100,v:100-max(0,min(1,(q.clientY-r.top)/r.height))*100})},end=()=>{f.removeEventListener('pointermove',pick);this.mixed_()}
+   e.preventDefault();f.setPointerCapture(e.pointerId);f.addEventListener('pointermove',pick);f.addEventListener('pointerup',end,{once:true});f.addEventListener('pointercancel',end,{once:true});pick(e)
+  })
+  el.addEventListener('change',e=>{if(e.target.dataset.do?.startsWith('mix:'))this.mixed_()})
+  // A colour code typed or pasted in is used as soon as it is whole. Its letters are not shortcuts.
+  el.addEventListener('input',e=>{const b=e.target;if(!b.dataset.code)return;const m=/^#?([0-9a-f]{6})$/i.exec(b.value.trim());b.classList.toggle('wrong',!m&&b.value.trim().length>6);if(m)this.mix(b.dataset.code,null,parseInt(m[1],16))})
+  el.addEventListener('keydown',e=>{const b=e.target;if(!b.dataset?.code||b.type==='range')return;if(e.key==='Enter'||e.key==='Escape'){b.blur();this.mixed_();this.focus('[data-do^="mix:"]');e.preventDefault()}e.stopPropagation()})
+  el.addEventListener('focusout',e=>{if(e.target.dataset?.code)this.mixed_()})
   // The mouse, the keys and the gamepad all move the same highlight.
   el.addEventListener('pointermove',e=>{if(!e.movementX&&!e.movementY)return;document.body.classList.remove('keys');const b=e.target.closest('[data-card],[data-opt]');if(b&&!e.buttons&&!b.contains(document.activeElement))(b.matches('label')?b.querySelector('input'):b).focus({preventScroll:true})})
   el.addEventListener('wheel',e=>{const o=e.target.closest('.strip');if(o&&!e.deltaX)o.scrollLeft+=e.deltaY},{passive:true})
@@ -190,13 +205,18 @@ export class Menu{
   // Colours to choose from. Those still to be earned carry a lock, and say what they take.
   const swatches=(key,list,cur,extra='')=>'<div class="swatches" style="--n:'+(list.length>21?8:list.length>10?7:5)+'">'+list.map(([n,v])=>'<button style="--c:'+hex(v)+'" aria-label="'+n+'" data-name="'+n+'" data-do="look:'+key+'='+v+'"'+press(v===cur)+(v===cur?' data-first':'')+'></button>').join('')+extra+'</div>'
   const earned=(key,cur)=>more.map(c=>'<button style="--c:'+hex(c.colour)+'" aria-label="'+c.why+'" data-name="'+c.why+'" data-do="'+(c.ok?'look:'+key+'='+c.colour:'locked')+'"'+press(c.colour===cur)+(c.ok?'':' class="locked"')+'>'+(c.ok?'':symbol('M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3'))+'</button>').join('')
+  // Any colour at all: a field of depth and brightness, a slider for each, and the code of the colour.
+  const mixer=(key,cur)=>{
+   const [h,s,v]=this.hsv(key,cur),bar=(k,n,x,top,unit)=>'<label class="mix"><span>'+n+'</span><input type="range" min="0" max="'+top+'" step="1" value="'+round(x)+'" data-do="mix:'+key+'.'+k+'" aria-label="'+n+'" class="'+k+'"><b data-value="'+k+'">'+round(x)+unit+'</b></label>'
+   return '<div class="group">Mix your own</div><div class="mixer" style="'+shades(h,s,v)+'"><div class="field" data-field="'+key+'"><i></i></div><div>'+bar('h','Hue',h,360,'°')+bar('s','Depth',s,100,'%')+bar('v','Brightness',v,100,'%')+'<label class="mix code"><span>Code</span><input type="text" maxlength="7" spellcheck="false" autocomplete="off" data-code="'+key+'" value="'+hex(cur).toUpperCase()+'" aria-label="Colour code"><i class="dot"></i></label></div></div>'
+  }
   const balls=(key,colour,cur,first)=>'<div class="group">Finish</div><div class="balls" style="--n:'+(first.length+6)+'">'+[...first,...Object.entries(coats).map(([k,v])=>[v.name,k,k])].map(([n,v,cls])=>'<button data-do="look:'+key+'='+v+'"'+press(v===cur)+'><i class="ball '+cls+'" style="--c:'+hex(colour)+';--d:#'+sheen(new Color(colour)).getHexString()+'"></i>'+n+'</button>').join('')+'</div>'
   const roof=w.roof==='body'?w.paint:w.roof,skin=g.skin,has={body:1,roof:skin.roof,wheels:skin.rim,calipers:skin.caliper,trim:skin.chrome,glass:skin.glass?.transparent}
   const about={body:[name(every,w.paint)+', '+coats[w.finish].name.toLowerCase(),w.paint],roof:[w.roof==='body'?'Same as body':name(w.roof===was.roof?[['Factory',was.roof]]:every,w.roof),roof],wheels:[name(also(rims,was.rim),w.rim),w.rim],calipers:[name(also(palette,was.caliper),w.caliper),w.caliper],trim:[trims[w.trim][0],trims[w.trim][1]],glass:[tints.find(t=>t[1]===w.tint)?.[0]||'',0x5d7078]}
   const part=has[k]?k:'body',list={
-   body:()=>swatches('paint',also(palette,was.paint),w.paint,earned('paint',w.paint))+balls('finish',w.paint,w.finish,[]),
-   roof:()=>'<button class="line same" data-do="look:roof=body"'+press(w.roof==='body')+(w.roof==='body'?' data-first':'')+'><i class="dot" style="--c:'+hex(w.paint)+'"></i><h3>Same as body</h3></button>'+swatches('roof',was.roof==='body'?palette:also(palette,was.roof),w.roof)+balls('roofFinish',roof,w.roofFinish,[['As body','body',w.finish]]),
-   wheels:()=>swatches('rim',also(rims,was.rim),w.rim),calipers:()=>swatches('caliper',also(palette,was.caliper),w.caliper),
+   body:()=>swatches('paint',also(palette,was.paint),w.paint,earned('paint',w.paint))+mixer('paint',w.paint)+balls('finish',w.paint,w.finish,[]),
+   roof:()=>'<button class="line same" data-do="look:roof=body"'+press(w.roof==='body')+(w.roof==='body'?' data-first':'')+'><i class="dot" style="--c:'+hex(w.paint)+'"></i><h3>Same as body</h3></button>'+swatches('roof',was.roof==='body'?palette:also(palette,was.roof),w.roof)+mixer('roof',roof)+balls('roofFinish',roof,w.roofFinish,[['As body','body',w.finish]]),
+   wheels:()=>swatches('rim',also(rims,was.rim),w.rim)+mixer('rim',w.rim),calipers:()=>swatches('caliper',also(palette,was.caliper),w.caliper)+mixer('caliper',w.caliper),
    trim:()=>'<div class="balls">'+trims.map(([n,c],i)=>'<button data-do="look:trim='+i+'"'+press(i===w.trim)+(i===w.trim?' data-first':'')+'><i class="ball chrome" style="--c:'+hex(c)+'"></i>'+n+'</button>').join('')+'</div>',
    glass:()=>'<div class="balls">'+tints.map(([n,v])=>'<button data-do="look:tint='+v+'"'+press(v===w.tint)+(v===w.tint?' data-first':'')+'><i class="pane" style="--o:'+v+'"></i>'+n+'</button>').join('')+'</div>'
   }[part]()
@@ -220,6 +240,18 @@ export class Menu{
  // The sliders against the factory settings of the same parts.
  setup(){const g=this.game,id=g.car,s=g.garage.setup[id],spec=g.garage.spec(id);return Object.values(s.tune).some(v=>v)?this.sheet(fitted(id,s),spec,'Factory','Yours',true):this.sheet(spec,null,'Factory','',true)}
  peek(key){if(this.tab!=='garage'||!this.part||key===this.peeked)return;this.peeked=key;const [p,l]=key.split('.'),g=this.game,s=this.el.querySelector('.sheet');if(s)s.innerHTML=(g.garage.setup[g.car].parts[p]|0)===+l?this.sheet(g.garage.spec(g.car)):this.sheet(g.garage.spec(g.car),g.garage.preview(g.car,p,+l))}
+ // Hue, depth and brightness of a colour. What was mixed is remembered, since grey and black have no hue of their own.
+ hsv(key,c){const m=this.mixing;return m&&m.key===key&&m.colour===c?[m.h,m.s,m.v]:toHsv(c)}
+ // Puts a mixed colour on the car at once. A whole drag is one step for Undo.
+ mix(key,part,code){
+  const g=this.game,w=g.worn(),now=key==='roof'&&w.roof==='body'?w.paint:w[key],[h,s,v]=part?this.hsv(key,now):toHsv(code),m={key,h,s,v,...part};m.colour=code??fromHsv(m.h,m.s,m.v)
+  if(!this.held){this.past.push({...g.garage.look[g.car]});if(this.past.length>60)this.past.splice(1,1);this.held=true}
+  this.mixing=m;g.look(key,m.colour)
+  const o=this.el.querySelector('.mixer');if(!o)return;o.style.cssText=shades(m.h,m.s,m.v)
+  for(const [k,x,unit] of [['h',m.h,'°'],['s',m.s,'%'],['v',m.v,'%']]){const r=o.querySelector('input.'+k);if(document.activeElement!==r||!part)r.value=round(x);o.querySelector('[data-value="'+k+'"]').textContent=round(x)+unit}
+  const c=o.querySelector('[data-code]');if(document.activeElement!==c)c.value=hex(m.colour).toUpperCase()
+ }
+ mixed_(){if(!this.held)return;this.held=false;if(this.tab==='garage'&&this.bay==='paint'){const f=document.activeElement;this.render(true);if(f?.dataset?.code)this.el.querySelector('[data-code]')?.focus({preventScroll:true})}}
  // The name of the colour under the pointer or the focus.
  name(n){const o=this.el.querySelector('.said');if(o&&o.textContent!==(n||this.said))o.textContent=n||this.said}
  // The map fills the screen. What was clicked opens in a card beside it.
@@ -350,6 +382,7 @@ export class Menu{
  slide(f,k,v,el){
   const g=this.game,out=this.el.querySelector('[data-value="'+k+'"]')
   if(f==='volume'){g.sound.level[k]=v;g.sound.save();if(out)out.textContent=round(v*100)+'%';return}
+  if(f==='mix'){const [key,p]=k.split('.');return this.mix(key,{[p]:v})}
   g.tune(k,v);if(out)out.textContent=sliders.find(s=>s.id===k).unit(v,fitted(g.car,g.garage.setup[g.car]))
   clearTimeout(this.later);this.later=setTimeout(()=>{const s=this.el.querySelector('.sheet');if(s)s.innerHTML=this.setup();for(const o of this.el.querySelectorAll('[data-moves]'))o.innerHTML=this.does(o.dataset.moves);for(const b of this.el.querySelectorAll('[data-do^="untune"]'))b.disabled=false},60)
  }
@@ -361,7 +394,7 @@ export class Menu{
   const now=document.activeElement,all=[...this.el.querySelectorAll('.page [data-do]:not(:disabled)')].filter(o=>o.getClientRects().length)
   if(!this.el.contains(now)||now===this.el||!all.includes(now)){if(now?.id==='atlas'&&this.atlas){this.atlas.pan(dir==='left'?-1:dir==='right'?1:0,dir==='up'?-1:dir==='down'?1:0);return}return this.focus()}
   if(now.matches('.opt')&&(dir==='left'||dir==='right'))return this.change(now.dataset.opt,dir==='left'?-1:1)
-  if(now.type==='range'&&(dir==='left'||dir==='right')){now.value=+now.value+(dir==='left'?-1:1)*+now.step;now.dispatchEvent(new Event('input',{bubbles:true}));return}
+  if(now.type==='range'&&(dir==='left'||dir==='right')){now.value=+now.value+(dir==='left'?-1:1)*+now.step;now.dispatchEvent(new Event('input',{bubbles:true}));if(now.dataset.do.startsWith('mix:'))now.dispatchEvent(new Event('change',{bubbles:true}));return}
   const a=now.getBoundingClientRect(),ax=(a.left+a.right)/2,ay=(a.top+a.bottom)/2;let best=null,score=Infinity
   for(const o of all){
    // Left and right stay in the row of buttons at the top, or out of it.
