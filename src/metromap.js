@@ -102,14 +102,16 @@ export const laneAt=(x,z,pad=0)=>z>lane.z0&&z<lane.z0+lane.length&&abs(x-laneMid
 // Filled in once the roads exist: every elevated line with its half width.
 export const decks=[]
 const cells=new Map(),key=(x,z)=>Math.floor(x/12)*1000+Math.floor(z/12)
-export function addDeck(line,half){
- decks.push({line,half})
+export function addDeck(line,half,more){
+ decks.push({line,half,...more})
  for(let i=1;i<line.length;i++){
   const a=line[i-1],b=line[i],s={a,b,half,i,dx:b.x-a.x,dz:b.z-a.z}
   s.inv=1/(s.dx*s.dx+s.dz*s.dz||1)
   for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){const k=key(a.x+u*12,a.z+v*12);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(s)}
  }
 }
+// Where decks can be found at all: the bay round the city and the sea east of the country.
+export const bridged=(x,z)=>z>1000||x>1330
 // Closest elevated road: distance outside its edge (negative on the deck) and height.
 const none={gap:99,y:0,s:null}
 export function deckAt(x,z,skip=null){

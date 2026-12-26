@@ -1,6 +1,6 @@
 // The timing gear of the drag strip. Every start from a standstill is timed by itself, in either direction:
 // 0 to 60 mph, the quarter, half and full mile. The best of each car is kept, one set as it left the works and one upgraded.
-import {strip,onStrip} from './strip.js'
+import {strip,atStrip} from './strip.js'
 const {abs,hypot}=Math,KEY='downtown.drag.v1',MILE=1609.344,SIXTY=60*MILE/3600
 export const marks=[['sixty','0 to 60 mph',0],['quarter','¼ mile',MILE/4],['half','½ mile',MILE/2],['mile','1 mile',MILE]]
 export const seconds=t=>t==null?'–':t<60?t.toFixed(2)+' s':Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0')
@@ -11,7 +11,7 @@ export class DragTimes{
  save(){try{localStorage.setItem(KEY,JSON.stringify(this.best))}catch{}}
  // Called for every step of the physics. v is the speed forwards in m/s, id names the car and whether it was upgraded.
  update(p,v,dt,id,firm=true){
-  if(!onStrip(p.x))return this.state==='off'||this.reset()
+  if(!atStrip(p.x))return this.state==='off'||this.reset()
   if(this.last&&hypot(p.x-this.last.x,p.z-this.last.z)>4)this.reset()
   const from=this.last;this.last={x:p.x,z:p.z,v}
   if(id!==this.id){this.reset();this.id=id}

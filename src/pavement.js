@@ -35,8 +35,8 @@ function texture(data,w,h,format=T.RGBAFormat,type=T.UnsignedByteType){
 // Only then does the deck take over, so no edge is seen where they meet.
 function paintedLines(){
  const lines=roadLines.map(r=>({...r}))
- for(const [n,{line,half}] of decks.entries())for(const way of n?[line]:[line,[...line].reverse()]){
-  if(way[0].z>1100)continue
+ for(const [n,{line,half,leads}] of decks.entries())for(const way of leads||(n?[line]:[line,[...line].reverse()])){
+  if(way[0].z>1100&&!leads)continue
   const lead=[];let r=0;for(let i=0;i<way.length&&r<16;i++){if(i)r+=Math.hypot(way[i].x-way[i-1].x,way[i].z-way[i-1].z);lead.push({x:way[i].x,z:way[i].z,half})}
   const big=lines.find(l=>l.highway&&[l.a[0],l.a[l.a.length-1]].some(p=>Math.hypot(p.x-way[0].x,p.z-way[0].z)<1))
   if(!big)lines.push({a:lead,paved:true,n:-1})
@@ -56,7 +56,7 @@ function circuitPages(pages){
 // tarmac, -20 for gravel. Other roads keep the phase of their broken line there.
 export function bakeLanes(){
  const pages=new Map(),dx=pitch/steps
- for(const {a,paved,n,metro,highway,before,raced} of paintedLines()){
+ for(const {a,paved,n,metro,highway,before,raced,strip} of paintedLines()){
   if(metro||!paved)continue
   // No broken line through a tight bend: overtaking is not allowed there.
   const turn=a.map((p,i)=>{const q=a[max(0,i-9)],r=a[min(a.length-1,i+9)],t=Math.atan2(r.z-p.z,r.x-p.x)-Math.atan2(p.z-q.z,p.x-q.x);return highway?0:Math.abs(Math.atan2(Math.sin(t),cos(t)))/(Math.hypot(r.x-q.x,r.z-q.z)||1)*2})
@@ -68,7 +68,7 @@ export function bakeLanes(){
    const half=p.half||(n===0?5.2:PAVED),wider=(q.half||half)-half,range=max(half,half+wider)+VERGE
    const x0=floor((min(p.x,q.x)-range-originX)/pitch),x1=floor((max(p.x,q.x)+range-originX)/pitch)
    const z0=floor((min(p.z,q.z)-range-originZ)/pitch),z1=floor((max(p.z,q.z)+range-originZ)/pitch)
-   const seg={a,x:p.x,z:p.z,u:u/len,v:v/len,len,station,half,wider:wider/len,range,raced,off:raced?p.line||0:0,turn:raced?((q.line||0)-(p.line||0))/len:0,solid:T.MathUtils.smoothstep(turn[j],.011,.017)}
+   const seg={a,x:p.x,z:p.z,u:u/len,v:v/len,len,station,half,wider:wider/len,range,raced,strip,off:raced?p.line||0:0,turn:raced?((q.line||0)-(p.line||0))/len:0,solid:T.MathUtils.smoothstep(turn[j],.011,.017)}
    for(let z=max(z0,0);z<=min(z1,depth-1);z++)for(let x=max(x0,0);x<=min(x1,width-1);x++){
     const id=x+z*width
     if(!pages.has(id))pages.set(id,{x:originX+x*pitch,z:originZ+z*pitch,list:[]})
@@ -99,8 +99,11 @@ export function bakeLanes(){
     for(let i=i0;i<=i1;i++){
      const l=ox+i*dx,t=clamp(l*u+b*v,0,len),du=l-t*u,dv=b-t*v,d=sqrt(du*du+dv*dv)-s.half-t*s.wider
      const m=j*side+i
-     if(d<edges[m]){
+     // The strip runs straight on past the slip roads: its tarmac and its lines belong to it alone.
+     if(ids[m]?.strip&&edges[m]<0){if(edges[m]>-1)second[m]=min(second[m],d);continue}
+     if(d<edges[m]||s.strip&&d<0){
       if(ids[m]&&ids[m]!==a)second[m]=edges[m]
+      if(s.strip&&d<-1)second[m]=VERGE
       ids[m]=a;edges[m]=d
       const k=4*(base+j*dim+i)
       field[k+1]=half(b*u-l*v)

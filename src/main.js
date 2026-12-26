@@ -38,7 +38,7 @@ import {metroShore} from './metromap.js'
 import {onKerb} from './circuitmap.js'
 import {passing} from './monorail.js'
 import {route as planRoute} from './nav.js'
-import {strip,onStrip} from './strip.js'
+import {strip,atStrip} from './strip.js'
 import {DragTimes,marks as dragMarks,seconds} from './dragtimes.js'
 import {stops,V,clamp,sin,cos,PI,TAU,height,min,max,abs,hypot} from './land.js'
 import {buildWorld,gates,links} from './world.js'
@@ -202,7 +202,7 @@ async function start(){
  function readPlace(i){
   const p=places[i];if(!p)return
   clear()
-  show(p.name,'<p>'+(p.village?'Drive the high street through '+p.name+' in '+p.place+'. Follow the white roads to the next village or turn onto a gravel track.':p.about||placeInfo[p.type])+'</p><button class="btn" data-go-place="'+i+'">Go there</button>'+(game.reach(p)?'<button class="btn" data-nav-place="'+i+'">Set a route</button>':'')+(p.apart?'<button class="btn" data-drag="'+dragBy+'">Leaderboard</button>':''),landNames[p.land]||'Open world')
+  show(p.name,'<p>'+(p.village?'Drive the high street through '+p.name+' in '+p.place+'. Follow the white roads to the next village or turn onto a gravel track.':p.about||placeInfo[p.type])+'</p><button class="btn" data-go-place="'+i+'">Go there</button>'+'<button class="btn" data-nav-place="'+i+'">Set a route</button>'+(p.name===strip.name?'<button class="btn" data-drag="'+dragBy+'">Leaderboard</button>':''),landNames[p.land]||'Open world')
  }
  function photo(){draw();cnv.toBlob(b=>{if(!b)return;const a=document.createElement('a');a.download='Downtown-Drive.png';a.href=URL.createObjectURL(b);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)})}
  function toggle(){
@@ -384,8 +384,6 @@ async function start(){
   pin(m){const p=m.type==='pin'?landing(m.x,m.z):m,at=motor.body.translation();motor.grid.sync(at.x,at.z);aim(m.name,p.x,p.z)},
   near(m){let best,d=1e9;for(const [n,q] of [...places.map(p=>[p.name,p]),...stops.map(s=>[s.place,s])]){const k=hypot(q.x-m.x,q.z-m.z);if(k<d){d=k;best=n}}return d<70?best:'Near '+best},
   strip:strip.name,board:()=>dragBoard(),
-  // The drag strip lies on an island without a road to it.
-  reach:m=>onStrip(m.x)===onStrip(motor.body.translation().x),
   away(m){const p=stand(),r=planRoute(p.x,p.z,m.x,m.z);return r.connected?r.length:hypot(m.x-p.x,m.z-p.z)},
   clear(){endRally();menu.show('map')},
   photo(){toRoad();setTimeout(photo,60)},restore(){motor.restoreProps();meadow.restore();note('The world is back in one piece');toRoad()},centre(){rear.reset();rear.save();snap=true;angle=0;elevation=.583;zoom=1;toRoad()}
@@ -399,7 +397,7 @@ async function start(){
  for(const k of ['pointerup','pointercancel'])$('#menu').addEventListener(k,()=>grab=null)
  $('#menu').addEventListener('wheel',e=>{if(menu.tab==='garage'&&room&&!e.target.closest('.panel,.strip'))room.zoom=clamp(room.zoom*Math.exp(e.deltaY*.0008),.62,1.35)},{passive:true})
  $('#career').onclick=()=>open('driver');$('#garage').onclick=()=>open('garage');$('#help').onclick=()=>open('home');$('#settings').onclick=()=>open('settings');$('#sound').onclick=toggle;mini.onclick=()=>open('map')
- const enterPrompt=()=>{if(play.here)menu.tab='',open('races',{kind:play.here.kind,race:play.here.id});else if(near>=0)read(near);else if(onStrip(motor.body.translation().x))dragBoard();else if(placeNear>=0)readPlace(placeNear)}
+ const enterPrompt=()=>{if(play.here)menu.tab='',open('races',{kind:play.here.kind,race:play.here.id});else if(near>=0)read(near);else if(atStrip(motor.body.translation().x))dragBoard();else if(placeNear>=0)readPlace(placeNear)}
  $('#close').onclick=()=>panel.close();prompt.onclick=enterPrompt
  panel.onclose=()=>{clear();tabNav=false;if(menu.open)menu.focus();else cnv.focus({preventScroll:true})}
  panel.onclick=e=>{
@@ -441,7 +439,7 @@ async function start(){
  drag.onMark=(k,t,v,best,old)=>{sound.gate();if(k==='sixty')return;const n=dragMarks.find(m=>m[0]===k)[1];hud.show(seconds(t),n+(best?old?', new best':', first time':''),2200);if(best&&k==='mile')sound.bank()}
  lap.onGate=()=>{kick=.019;sound.gate()}
  lap.onFinish=()=>{career.award('West Head',200);read(5)}
- motor.onRescue=()=>{const s=play.race.active&&!play.race.finished||trip.rally||run.active||lap.active;snap=true;fx.clear();if(s)return resetCar();if(lastPlace&&!lastPlace.apart)return jumpTo(lastPlace);if(practice&&motor.last===trailStop)return trySection(practice.i);const p=motor.body.translation();relocate(onRoad(p.x,p.z,null));note('Back on the road')}
+ motor.onRescue=()=>{const s=play.race.active&&!play.race.finished||trip.rally||run.active||lap.active;snap=true;fx.clear();if(s)return resetCar();if(lastPlace)return jumpTo(lastPlace);if(practice&&motor.last===trailStop)return trySection(practice.i);const p=motor.body.translation();relocate(onRoad(p.x,p.z,null));note('Back on the road')}
  motor.onSplash=(p,v)=>{fx.splash(p,v);pad.pulse(.25,135)}
  motor.impact=v=>{pad.pulse(min(.78,v*.066),82);kick=max(kick,min(.18,v*.015))}
  addEventListener('pointerdown',()=>{tabNav=false;sound.start()},true)
@@ -752,11 +750,11 @@ async function start(){
   if(next<0){let best=9;places.forEach((p,i)=>{const r=hypot(p.x-pos.x,p.z-pos.z);if(r<best){best=r;pn=i}})}
   if(pn>=0&&motor.ground&&!motor.water&&!event.active)lastPlace=places[pn]
   near=next;placeNear=pn
-  const say=play.here?'Race: '+play.here.name:near>=0?stops[near].name:onStrip(pos.x)?'Leaderboard':pn>=0?places[pn].name:'',button=document.body.classList.contains('pad')?label('A'):'Enter'
+  const say=play.here?'Race: '+play.here.name:near>=0?stops[near].name:atStrip(pos.x)?'Leaderboard':pn>=0?places[pn].name:'',button=document.body.classList.contains('pad')?label('A'):'Enter'
   if(prompt.dataset.say!==say+button){prompt.dataset.say=say+button;prompt.innerHTML='<kbd>'+button+'</kbd>';prompt.append(say)}
   prompt.hidden=!say||!free||event.active||abs(speed)>(motor.manual&&document.body.classList.contains('pad')?2:9)
   // The time slip: what this run has done so far, or the car's best while it waits at the line.
-  if(free&&onStrip(pos.x)&&drag.id){const r=drag.state==='run',b=drag.best[drag.id]||{},old=drag.state==='ready'&&!Object.keys(drag.shown||{}).length;hud.slip(r?seconds(drag.time):drag.state==='ready'?old?'Ready':'Your run':drag.state==='done'?'Your run':'Stop to start',dragMarks.map(([k,n])=>[n,seconds(old?b[k]?.[0]:drag.times[k]),!!drag.fresh[k]]))}else hud.slip('')
+  if(free&&atStrip(pos.x)&&drag.id){const r=drag.state==='run',b=drag.best[drag.id]||{},old=drag.state==='ready'&&!Object.keys(drag.shown||{}).length;hud.slip(r?seconds(drag.time):drag.state==='ready'?old?'Ready':'Your run':drag.state==='done'?'Your run':'Stop to start',dragMarks.map(([k,n])=>[n,seconds(old?b[k]?.[0]:drag.times[k]),!!drag.fresh[k]]))}else hud.slip('')
   race.hidden=!lap.active&&!run.active&&!trip.rally
   if(trip.rally){
    const q=trip.target

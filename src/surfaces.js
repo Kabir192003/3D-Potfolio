@@ -22,5 +22,5 @@ export function wildKind(x,z){
 }
 // The island rectangle plus anything within reach of the new land. Beyond it the sea pushes the car back.
 export function inPlay(x,z,m=0){
- return x>-107-m&&x<290+m&&z>-19-m&&z<308+m||landEdge(x,z)>-18-m||z>1030&&deckAt(x,z).gap<6+m
+ return x>-107-m&&x<290+m&&z>-19-m&&z<308+m||landEdge(x,z)>-18-m||(z>1030||x>1330)&&deckAt(x,z).gap<6+m
 }

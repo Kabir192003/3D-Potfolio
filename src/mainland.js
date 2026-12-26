@@ -2,7 +2,7 @@ import {prepareBiomes,landform,openness} from './biomes.js'
 import {city,ring,streets,cityPoint,townGround,townLevel} from './citymap.js'
 import {metro,metroShore,metroPoint,grid as cityGrid,expressway,ramps,arches,decks,addDeck,deckAt,DECKHALF,RAMPHALF,STREET} from './metromap.js'
 import {lap,access,behind,ACCESS,pitLane,PITHALF,ring as circuit,ringShore,ringHeight} from './circuitmap.js'
-import {strip,stripLine,stripShore,stripHeight,onStrip} from './strip.js'
+import {strip,stripLine,stripShore,stripHeight,onStrip,harbourBridge,harbourDeck,coastBridge,coastDeck,mouth} from './strip.js'
 import {lanes,coastHighway} from './lanes.js'
 import eased from './eased.json' with {type:'json'}
 import {CatmullRomCurve3,Vector3,MathUtils} from 'three'
@@ -78,10 +78,22 @@ for(const [points,half] of [[[...lap,lap[0]],circuit.half],[pitLane,PITHALF],[ac
  const line=points.map(p=>{const v=new Vector3(p.x,p.y,p.z);v.half=half;v.extra=max(0,half-3.95);if(p.line!=null)v.line=p.line;return v})
  line.paved=line.circuit=true;if(half!==ACCESS)line.raced=true;roads.push(line)
 }
-// The drag strip on its island. No road leads there: the map takes the car across.
+// The drag strip on its island.
 {
  const line=stripLine.map(p=>{const v=new Vector3(p.x,p.y,p.z);v.half=p.half;v.extra=p.half-3.95;v.line=0;return v})
- line.paved=line.circuit=line.raced=true;roads.push(line)
+ line.paved=line.circuit=line.raced=line.strip=true;roads.push(line)
+}
+// Its two bridges, each with the slip of road that joins it to the tarmac, and the turning off the coast road.
+{
+ const straight=(a,b,z,y)=>{const n=Math.ceil(abs(b-a)/1.85);return Array.from({length:n+1},(_,i)=>{const x=a+(b-a)*i/n;return new Vector3(x,y(x),z)})}
+ const deck=(line,half,more)=>{line.paved=line.metro=line.deck=true;line.half=half;addDeck(line,half,more);roads.push(line)}
+ const slip=points=>{const line=points.map(p=>{const v=new Vector3(p.x,p.y,p.z);v.half=p.half;v.extra=p.half-3.95;return v});line.paved=line.metro=line.spur=true;roads.push(line)}
+ let from=null;for(const line of roads.slice(0,country))if(line.paved)for(const p of line)if(!from||hypot(p.x-1336,p.z-coastBridge.z)<hypot(from.x-1336,from.z-coastBridge.z))from=p
+ coastBridge.level=from.y
+ slip(straight(from.x,coastBridge.from+1.5,coastBridge.z,()=>from.y).map(p=>({x:p.x,y:p.y,z:p.z,half:coastBridge.half+4.5*(1-smooth(p.x-from.x,5,15))})))
+ {const line=straight(coastBridge.from,coastBridge.to,coastBridge.z,coastDeck);deck(line,coastBridge.half,{leads:[line,[...line].reverse()]})}
+ {const line=straight(harbourBridge.from,harbourBridge.to,harbourBridge.z,harbourDeck);deck(line,harbourBridge.half,{leads:[line],quay:true})}
+ for(const b of [coastBridge,harbourBridge])slip(mouth(b))
 }
 // Half the width of the tarmac or gravel at every point. A country road has two full
 // lanes and a hard strip, a trail two cars side by side, the highway two carriageways.
@@ -114,7 +126,7 @@ for(const [name,u,v,yaw,side,about] of [
  ['South Quarter',0,934,1,13,'The newer half of the city: a second skyline along Bayfront Avenue, quiet gardens and hotels that look out over the open bay.'],
  [circuit.name,-672,0,2,7.4,'A three-kilometre race circuit at the end of Harbour Avenue: two long straights, a climb of one in six and fourteen corners. Keep left at the pit straight and the lap is yours.']]){
  const [x,z]=metroPoint(u,v);outposts.push({x,z,yaw:yaw*Math.PI/2,name,place:'the southern bay',region:19,metro:true,side,about})}
-outposts.push({x:strip.x,z:strip.north+22,yaw:-Math.PI/2,name:strip.name,place:'the eastern sea',region:19,metro:true,apart:true,side:20,about:'Four and a half kilometres of dead straight, level tarmac on an island of its own. No bends, no traffic, nothing to hit: find out what your car can really do. Turn round at either end.'})
+outposts.push({x:strip.x,z:strip.north+22,yaw:-Math.PI/2,name:strip.name,place:'the eastern sea',region:19,metro:true,side:20,about:'Four and a half kilometres of dead straight, level tarmac on an island of its own. No bends, no traffic, nothing to hit: find out what your car can really do. The Harbour Bridge leads here from the end of Harbour Avenue, the Coast Bridge from the country. Turn round at either end.'})
 prepareBiomes(bounds,districts,roads)
 
 export function region(x,z){
@@ -328,6 +340,12 @@ function approach(x,z){
  }
  return best&&best.gap<24&&best.r>-7&&best.r<34?best:null
 }
+// The same for the Coast Bridge: the headland is level with the deck where it begins and falls away under it.
+function landfall(x,z,s,top){
+ const r=x-coastBridge.from,y=coastDeck(x),gap=abs(z-coastBridge.z)-coastBridge.half
+ const met=top+(y-.03-top)*(1-smooth(gap,.6,24))*smooth(r,-7,0)*(1-smooth(r,15.5,27))*smooth(s,0,8)
+ return met+(min(met,y-.43-.05*max(0,r-14))-met)*smooth(r,15.5,19)*(1-smooth(gap,1,8))
+}
 export function transition(x,z,d,s,base){
  let y=0,k=0
  if(x<-95&&x>=-120&&abs(z-118)<18){
@@ -388,6 +406,7 @@ export function relief(x,z,d,s){
  const hills=max(0,form+line+rough*(.7+min(line/24,1.35))*smooth(max(-120-x,x-300,-35-z,z-315),0,28))
  const shoreFade=smooth(s,0,27)
  const top=graded(x,z,passHeight(x,z,transition(x,z,d,s,hills*(shoreFade+(1-shoreFade)*(1-smooth(d,5,12))))))
+ if(x>1330&&abs(z-coastBridge.z)<40)return landfall(x,z,s,top)
  if(z<985||z>1130)return top
  // Keep the ground below the approach of the bridges.
  const k=z>1020?deckAt(x,z):null,below=k&&k.gap<9&&d>4.5?min(top,k.y-.22-.6*smooth(d,4.5,12)+5*smooth(k.gap,1.5,9)):top

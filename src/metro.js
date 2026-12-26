@@ -8,6 +8,7 @@ import {metro,metroPoint,metroShore,lines,lots,half as halfOf,wideU,wideV,decks,
 import {metroMaterial,moduleOf,tallUV,wideUV,GLASS,PUNCHED,RIBBON,BALCONY,SHOP,CONCRETE,LOUVRE,ROOF,PAVING,ASPHALT,SIGN,SCREEN,LIGHT,PAINT,BARS,STONE,DECKROAD,LATTICE,PANE} from './metroface.js'
 import {emporium,Y,KERB,metroStats,groups,rnd,reseed,span,pick,rect,soft,grow,prism,part,put,side,onWall,batch,finish,drum,signPanel,screenWall,block,shophouse,tower,flats,kit,model,carTones,pavement,tube,useMaterial,vehicles,vehicleMesh} from './metrokit.js'
 import {buildHighway} from './highway.js'
+import {harbourBridge,coastBridge} from './strip.js'
 import {buildRaceway} from './raceway.js'
 import {avenues,ACCESS} from './circuitmap.js'
 import {quarter,moving,parked} from './districts.js'
@@ -51,13 +52,15 @@ export function buildMetro(plant,reserve){
  sheet(west-edge,east+edge,north-edge,cv0);sheet(west-edge,east+edge,cv1,south+edge)
  for(let i=0;i<=COLUMNS;i++)sheet(i?lots.find(l=>l.j===4&&l.i===i-1).u1:west-edge,i<COLUMNS?lots.find(l=>l.j===4&&l.i===i).u0:east+edge,cv0,cv1)
  // Quay wall and promenade, open where the two arched bridges land.
- const way=ACCESS+.6,gate=STREET+.45,line=(w,e,n,s,r)=>{const p=soft(w,e,n,s,r,10),i=p.findIndex((q,k)=>{const o=p[(k+1)%p.length];return abs(q[1]-n)<.01&&abs(o[1]-n)<.01&&q[0]>o[0]+50});p.splice(i+1,0,...[ARCHU+gate,ARCHU-gate,-ARCHU+gate,-ARCHU-gate].map(u=>[ox+u,n]))
+ const way=ACCESS+.6,gate=STREET+.45,wide=harbourBridge.half+.45,line=(w,e,n,s,r)=>{const p=soft(w,e,n,s,r,10),i=p.findIndex((q,k)=>{const o=p[(k+1)%p.length];return abs(q[1]-n)<.01&&abs(o[1]-n)<.01&&q[0]>o[0]+50});p.splice(i+1,0,...[ARCHU+gate,ARCHU-gate,-ARCHU+gate,-ARCHU-gate].map(u=>[ox+u,n]))
   // The west side has no quay: the city goes on there, with two avenues through to the circuit.
   const j=p.findIndex((q,k)=>{const o=p[(k+1)%p.length];return abs(q[0]-w)<.01&&abs(o[0]-w)<.01&&o[1]>q[1]+50});p.splice(j+1,0,...avenues.flatMap(z=>[z-way,z+way]).map(z=>[w,z]));
   // Past the circuit the bay comes back to the wall.
-  p.splice(j+1+avenues.length*2,0,[w,SEAWALL]);return p}
+  p.splice(j+1+avenues.length*2,0,[w,SEAWALL])
+  // Harbour Avenue runs on over the bridge to the drag strip.
+  const h=p.findIndex((q,k)=>{const o=p[(k+1)%p.length];return abs(q[0]-e)<.01&&abs(o[0]-e)<.01&&o[1]<q[1]-50});p.splice(h+1,0,[e,oz+wide],[e,oz-wide]);return p}
  const outline=line(ox-W,ox+W,oc-D,oc+D,metro.corner),inner=line(ox+west-STREET,ox+east+STREET,oz+north-STREET,oz+south+STREET,26+STREET)
- const open=i=>{const a=outline[i],b=outline[(i+1)%outline.length];return abs(a[1]-b[1])<.01&&a[1]<oc&&abs(abs((a[0]+b[0])/2-ox)-ARCHU)<1}
+ const open=i=>{const a=outline[i],b=outline[(i+1)%outline.length];return abs(a[1]-b[1])<.01&&a[1]<oc&&abs(abs((a[0]+b[0])/2-ox)-ARCHU)<1||abs(a[0]-b[0])<.01&&a[0]>ox&&abs((a[1]+b[1])/2-oz)<1}
  const west_=i=>{const a=outline[i],b=outline[(i+1)%outline.length];return abs(a[0]-b[0])<.01&&a[0]<ox&&(a[1]+b[1])/2<SEAWALL},through=i=>west_(i)&&avenues.some(z=>abs((outline[i][1]+outline[(i+1)%outline.length][1])/2-z)<1),free=i=>open(i)||west_(i)
  prism(g,0x9b978f,CONCRETE,outline,-6,Y+.1,{cap:0,skip:west_});prism(g,0xaaa69d,STONE,grow(outline,.12),Y+.1,Y+.62,{cap:0,skip:free})
  pavement(g,outline,inner,true,i=>open(i)||through(i))
@@ -66,9 +69,13 @@ export function buildMetro(plant,reserve){
   for(const e of [-1,1]){const q=[[ox-W,Y,z+e*way],[ox+west-STREET,Y,z+e*way],[ox+west-STREET,Y+KERB,z+e*way],[ox-W,Y+KERB,z+e*way]];if(e<0)q.reverse();g.quad(0xb9b6b0,STONE,...q,19,.2)}
  }
  for(const s of [-1,1]){const u=s*ARCHU;sheet(u-gate,u+gate,north-24,north-edge);for(const e of [-1,1]){const x=ox+u+e*gate,q=[[x,Y,oz+north-24],[x,Y,oz+north-STREET],[x,Y+KERB,oz+north-STREET],[x,Y+KERB,oz+north-24]];if(e>0)q.reverse();g.quad(0xb9b6b0,STONE,...q,18,.2)}}
+ g.quad(0xffffff,ASPHALT,[ox+east+edge,Y,oz+wide],[ox+W,Y,oz+wide],[ox+W,Y,oz-wide],[ox+east+edge,Y,oz-wide])
+ for(const e of [-1,1]){const q=[[ox+east+STREET,Y,oz+e*wide],[ox+W,Y,oz+e*wide],[ox+W,Y+KERB,oz+e*wide],[ox+east+STREET,Y+KERB,oz+e*wide]];if(e<0)q.reverse();g.quad(0xb9b6b0,STONE,...q,19,.2)}
  const strip=(u0,u1,v0,v1)=>{const nx=max(1,Math.ceil((u1-u0)/30)),nz=max(1,Math.ceil((v1-v0)/30)),a=(u1-u0)/nx,b=(v1-v0)/nz;for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)solid(ox+u0+(i+.5)*a,Y-.5,oz+v0+(j+.5)*b,a,.5+KERB,b)}
  {const cuts=[north+28,...avenues.flatMap(z=>[z-oz-way,z-oz+way]),south-28];for(let i=0;i<cuts.length;i+=2)strip(-W,west-7,cuts[i],cuts[i+1])}
- strip(east+7,W,north+28,south-28);strip(west+24,east-24,south+7,south+24)
+ // The ground slopes off just before the quay, so the avenue lies on a slab of its own there.
+ solid(ox+W-9,Y-.5,oz,18,.5,2*wide)
+ strip(east+7,W,north+28,-wide);strip(east+7,W,wide,south-28);strip(west+24,east-24,south+7,south+24)
  for(const [a,b] of [[west+24,-ARCHU-gate],[-ARCHU+gate,ARCHU-gate],[ARCHU+gate,east-24]])strip(a,b,north-24,north-7)
  // The pavement round the four wide bends of Bayside Drive: wedges from the kerb out to the quay.
  for(const a of [-1,1])for(const e of [-1,1]){
@@ -258,15 +265,15 @@ function expressway(){
  // Coast trails cross the bridge approaches at grade.
  const coast=roadLines.filter(r=>!r.metro&&!r.highway).flatMap(r=>r.a.filter(p=>p.z>1010&&p.z<1075&&(abs(p.x-172)<40||abs(p.x-464)<40)))
  const crossed=(x,z)=>coast.some(p=>hypot(p.x-x,p.z-z)<10.4)
- for(const {line,half} of decks){
+ for(const {line,half,quay,leads} of decks){
   // Resample to 4 m stations with a level cross-section.
   const pts=[];let acc=0,station=0
   for(let i=0;i<line.length;i++){const p=line[i];if(i){const d=hypot(p.x-line[i-1].x,p.z-line[i-1].z);acc+=d;station+=d}if(!i||acc>=4||i===line.length-1){acc=0;pts.push({x:p.x,y:p.y,z:p.z,s:station})}}
   pts.forEach((p,i)=>{const a=pts[max(0,i-1)],b=pts[min(pts.length-1,i+1)],l=hypot(b.x-a.x,b.z-a.z)||1;p.nx=-(b.z-a.z)/l;p.nz=(b.x-a.x)/l})
   // The arched bridges end at the quay, where the street takes over.
-  const arch=half===STREET,open=[true,true];let q=null,due=false
+  const arch=quay||half===STREET&&!leads,open=[true,true];let q=null,due=false
   // Where the broken line stands when it reaches the bridge.
-  let dashes=2;if(!arch)for(let i=1;i<highway.length;i++)dashes+=hypot(highway[i].x-highway[i-1].x,highway[i].z-highway[i-1].z)
+  let dashes=2;if(!arch&&!leads)for(let i=1;i<highway.length;i++)dashes+=hypot(highway[i].x-highway[i-1].x,highway[i].z-highway[i-1].z)
   for(let i=1;i<pts.length;i++){
    const a=pts[i-1];let b=pts[i]
    if(arch&&metroShore(b.x,b.z)>.4){
@@ -291,7 +298,7 @@ function expressway(){
    }
    g.seed=.6
    // On land the approach stands on a solid abutment, closed towards the water.
-   const under=p=>min(...[0,half,half+1.2,half+2.6].flatMap(l=>[height(p.x+p.nx*l,p.z+p.nz*l),height(p.x-p.nx*l,p.z-p.nz*l)])),shoreward=a.z<1100,bank=shoreward&&under(b)>b.y-6.4
+   const under=p=>min(...[0,half,half+1.2,half+2.6].flatMap(l=>[height(p.x+p.nx*l,p.z+p.nz*l),height(p.x-p.nx*l,p.z-p.nz*l)])),shoreward=a.z<1100||a.x>931,bank=shoreward&&under(b)>b.y-6.4
    const lift=min(a.y,b.y)>Y+1.9||shoreward||a.z<1230
    if(bank){
     const low=min(under(a),under(b))-1.6
@@ -337,6 +344,7 @@ function expressway(){
   }
  }
  bridges()
+ harbour()
  archways()
  gantries()
  buildHighway()
@@ -366,11 +374,45 @@ function bridges(){
   q.nearReach=900
  }
 }
-// The two street bridges hang from a pair of steel arches with a span of 110 m.
+// The Harbour Bridge to the drag strip: 382 m between two stepped steel portals, 72 m above the sea, with a stiffening
+// truss under the deck, hangers every 6 m and a string of lamps along both cables.
+function harbour(){
+ const {line,half}=decks.find(d=>d.quay),{z,from,quay,towers:[B,C]}=harbourBridge,A=quay+7,D=from-7,top=72,c=0xa93a24,q=batch((A+D)/2,z,4000),g=q.base
+ const deck=x=>{const i=(x-line[0].x)/(line[1].x-line[0].x),k=max(0,min(line.length-2,floor(i)));return line[k].y+(line[k+1].y-line[k].y)*(i-k)},hang=half+.85,off=half+2.5
+ g.seed=.4
+ for(const x of [B,C]){
+  const y=deck(x),steps=[[-8,y-1,4.6,3.6],[y-1,y+18,4.1,3.1],[y+18,y+36,3.6,2.7],[y+36,top,3.1,2.3]]
+  for(const s of [-1,1]){
+   const w=z+s*off
+   for(const [h0,h1,a,b] of steps){g.box(c,x,(h0+h1)/2,w,a,h1-h0,b,PAINT);for(const e of [-1,1])g.box(c,x+e*a*.27,(h0+h1)/2,w,a*.2,h1-h0-.8,b+.36,PAINT);g.box(c,x,h1-.3,w,a+.5,.6,b+.5,PAINT)}
+   g.box(c,x,top+.7,w,3.9,1.4,3,PAINT);g.box(0xff3018,x,top+1.7,w,.6,.6,.6,LIGHT)
+   drum(g,0x918f89,x,-9,w,5.6,11,20,CONCRETE);drum(g,0xa5a29a,x,1.9,w,6,.7,20,CONCRETE)
+   solid(x,-8,w,4.6,top+8,3.4)
+   // Floodlights at the foot of each leg and lit slots up the inside of the portal.
+   for(let h=y+4;h<top-4;h+=6)q.near.box(0xffd9a0,x,h,w-s*1.75,.5,.9,.12,LIGHT)
+  }
+  // Portal beams, deeper towards the deck, each with a pair of raking braces.
+  for(const [h,d] of [[y+18,3.4],[y+36,3],[top-2.2,3.6]]){g.box(c,x,h,z,2.5,d,2*off-1.5,PAINT);g.box(c,x,h,z,2.9,.5,2*off-1.5,PAINT);for(const s of [-1,1])g.wire(c,[x,h-d/2-3.4,z+s*(off-1.4)],[x,h-d/2+.2,z+s*(off-5.4)],.42)}
+  g.box(c,x,y-3.4,z,3,2.4,2*off,PAINT)
+  for(const s of [-1,1])for(const e of [-1,1])g.wire(c,[x+e*1.2,1.4,z+s*(off-1)],[x+e*1.2,y-4.4,z-s*(off-1)],.3)
+ }
+ const low=deck((B+C)/2)+3.6,cable=x=>{if(x<B||x>C){const [e,t]=x<B?[A,B]:[D,C],f=(x-e)/(t-e),y=deck(e)+1.2;return y+(top-y)*(f*.8+f*f*.2)}const f=2*(x-B)/(C-B)-1;return low+(top-low)*f*f}
+ for(const s of [-1,1]){
+  const w=z+s*hang,run=[];for(let x=A;x<=D+.1;x+=2)run.push([x,cable(x),w]);tube(g,c,run,.36,12)
+  for(let x=B-6*floor((B-A)/6);x<D;x+=6){const y=deck(x),h=cable(x);if(h>y+1.6&&min(abs(x-B),abs(x-C))>3){for(const e of [-.16,.16])g.wire(0xc9c4bd,[x+e,y-.3,w],[x+e,h,w],.04);g.box(c,x,h,w,.7,.95,.95,PAINT)}}
+  for(let x=A+6;x<D;x+=12)q.near.box(0xffe3b8,x,cable(x)+.62,w,.26,.3,.26,LIGHT)
+  // The truss: two chords, a post every 6 m and a diagonal in each bay.
+  const t=z+s*(half+.3);for(let x=quay+12,k=0;x+6<from-24;x+=6,k++){const a=deck(x)-.9,b=deck(x+6)-.9,h=3.1;g.wire(c,[x,a,t],[x+6,b,t],.34);g.wire(c,[x,a-h,t],[x+6,b-h,t],.34);g.wire(c,[x,a,t],[x,a-h,t],.2);g.wire(c,[x,k%2?a:a-h,t],[x+6,k%2?b-h:b,t],.22);if(s>0)g.wire(c,[x,a-h,z-half-.3],[x,a-h,z+half+.3],.26)}
+  // Each cable goes into the ground in a massive concrete block.
+  for(const [x,e] of [[A,1],[D,-1]]){const y=deck(x);put(g,part(k=>{k.seed=.5;k.box(0xa9a79f,-e*1.5,-4.6,0,8,12,2.6,CONCRETE);k.box(0xb9b7af,-e*2.2,1.7,0,5.2,.9,2.2,CONCRETE)}),x,y,z+s*(half+1.95),0);solid(x-e*1.5,y-4,z+s*(half+1.95),8,6.1,2.6)}
+ }
+ q.nearReach=1500
+}
+// The street bridges hang from a pair of steel arches with a span of 110 m.
 function archways(){
- for(const [n,{line}] of decks.filter(d=>d.half===STREET).entries()){
-  const i0=line.findIndex(p=>p.z>1086),i1=line.findIndex(p=>p.z>1190),a=line[i0],b=line[i1],l=hypot(b.x-a.x,b.z-a.z),nx=-(b.z-a.z)/l,nz=(b.x-a.x)/l,yaw=atan2(-(b.z-a.z),b.x-a.x)
-  const q=batch((a.x+b.x)/2,(a.z+b.z)/2,2200),g=q.base,c=n?0xc4452c:0xe4e9ea,off=STREET+1.35,deck=f=>line[round(i0+(i1-i0)*f)],rib=(f,s)=>{const p=deck(f);return [a.x+(b.x-a.x)*f+nx*off*s,a.y+(b.y-a.y)*f-1.6+4*23*f*(1-f),a.z+(b.z-a.z)*f+nz*off*s]}
+ for(const [n,{line,leads}] of decks.filter(d=>d.half===STREET||d.half===coastBridge.half).entries()){
+  const i0=line.findIndex(p=>leads?p.x>coastBridge.arch[0]:p.z>1086),i1=line.findIndex(p=>leads?p.x>coastBridge.arch[1]:p.z>1190),a=line[i0],b=line[i1],l=hypot(b.x-a.x,b.z-a.z),nx=-(b.z-a.z)/l,nz=(b.x-a.x)/l,yaw=atan2(-(b.z-a.z),b.x-a.x)
+  const q=batch((a.x+b.x)/2,(a.z+b.z)/2,2200),g=q.base,c=[0xe4e9ea,0xc4452c,0x7fa89a][n],off=STREET+1.35,deck=f=>line[round(i0+(i1-i0)*f)],rib=(f,s)=>{const p=deck(f);return [a.x+(b.x-a.x)*f+nx*off*s,a.y+(b.y-a.y)*f-1.6+4*23*f*(1-f),a.z+(b.z-a.z)*f+nz*off*s]}
   g.seed=.3
   for(const s of [-1,1]){
    const run=[];for(let i=0;i<=30;i++)run.push(rib(i/30,s));tube(g,c,run,.72,10)

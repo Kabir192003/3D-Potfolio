@@ -1,7 +1,7 @@
 import valley from './valley.json' with {type:'json'}
 import {roads,outposts,outside,transition,approachDistance,coast,relief,villageFootprint,register,PAVED,TRAIL} from './mainland.js'
 import {nearest,route,sector,terrainY,softness,siltDepth} from './trail.js'
-import {metroShore,metro,deckAt} from './metromap.js'
+import {metroShore,metro,deckAt,bridged} from './metromap.js'
 import {ringSurface,ringShore,onBlock} from './circuitmap.js'
 import * as T from 'three'
 import {valleyEdge,valleyLandHeight,landEdge,landHeight,patchColor,patchBump,patchWeight,setPatches,generatePatches,bounds} from './open.js'
@@ -54,13 +54,13 @@ export const laneHalf=(n,paved)=>n===0?5.86:paved?PAVED:TRAIL
 // backcountry sprints are the unsealed alternatives.
 function addToIndex(n,a){
  const paved=a.paved??[0,1,2,3,4,5,6,8,9].includes(n)
- roadLines.push({n,a,paved,half:a.half,deck:a.deck,metro:a.metro&&!a.spur,highway:a.highway,raced:a.raced,circuit:a.circuit})
+ roadLines.push({n,a,paved,half:a.half,deck:a.deck,metro:a.metro&&!a.spur,strip:a.strip,highway:a.highway,raced:a.raced,circuit:a.circuit})
  for(let j=1;j<a.length;j++){
  let p=a[j-1],dx=a[j].x-p.x,dz=a[j].z-p.z,d=dx*dx+dz*dz
  // half: from the middle to the edge. extra: how much wider than the lanes the scenery was made for.
  // A bridge deck is wider than a country road from its first metre.
  const half=a.half||p.half||laneHalf(n,paved),wide=a.deck?max(0,half-3.95):0,extra=p.extra||wide
- let s={line:a,x:p.x,z:p.z,dx,dz,d,n,paved,half,extra,wider:(a[j].extra||wide)-extra,deck:a.deck&&a[j-1].z>1060}
+ let s={line:a,x:p.x,z:p.z,dx,dz,d,n,paved,half,extra,wider:(a[j].extra||wide)-extra,deck:a.deck&&(a[j-1].z>1060||a[j-1].x>1330)}
  register(index,s,10+max(half-3.95,extra,extra+s.wider),SQUARE,key)
  }
 }
@@ -181,7 +181,7 @@ export const pads=[[221,39,6.1,10.36],[180,115,8.5,4.2],[155,40,6.8,1.58],[211,1
 export function roadHeight(x,z){
  if(onBridge(x,z))return .106
  // Over the bay the bridge deck is the ground.
- if(z>1030&&metroShore(x,z)<0){const k=deckAt(x,z);if(k.gap<0)return k.y}
+ if((z>1030||x>1330)&&metroShore(x,z)<0){const k=deckAt(x,z);if(k.gap<0)return k.y}
  return max(FORD,height(x,z))
 }
 
@@ -294,7 +294,7 @@ export function visibleHeight(x,z){
 // Ground below something at height y: the bridge deck when it is on or above
 // the deck, otherwise the land underneath.
 export function groundBelow(x,z,y){
- const k=z>1000?deckAt(x,z):null
+ const k=bridged(x,z)?deckAt(x,z):null
  return k&&k.gap<.4&&y>k.y-1.4?k.y:visibleHeight(x,z)
 }
 export function groundGeometry(){
