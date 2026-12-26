@@ -159,9 +159,20 @@ const half=(geo,keep)=>{ // the triangles whose corners all pass the test
  const g=new T.BufferGeometry();g.attributes=geo.attributes;g.setIndex(out);g.boundingSphere=geo.boundingSphere;return g
 }
 
+// Some models came with rims as wide as their tyres and hardly any rubber round them. rim: how large the rim
+// stays; the sidewall grows inwards to meet it, and the tyre keeps its size on the road.
+export function fitWheels(id,parts){
+ const k=cars[id]?.body?.sidewall,tyre=parts['wheel.tyre'];if(!k||!tyre||tyre.fitted)return parts
+ tyre.fitted=true;const p=tyre.attributes.position;let low=9,big=0
+ for(let i=0;i<p.count;i++){const r=Math.hypot(p.getX(i),p.getY(i));low=Math.min(low,r);big=Math.max(big,r)}
+ for(let i=0;i<p.count;i++){const r=Math.hypot(p.getX(i),p.getY(i)),to=(big-(big-r)*(big-low*k)/(big-low))/r;p.setX(i,p.getX(i)*to);p.setY(i,p.getY(i)*to)}
+ for(const n in parts)if(n.startsWith('wheel.')&&n!=='wheel.tyre'){parts[n].scale(k,k,k);parts[n].computeBoundingBox();parts[n].computeBoundingSphere()}
+ return parts
+}
 // Draws nothing itself, but casts the shadow of the light body in place of the full one.
 const silhouette=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,side:T.DoubleSide})
 function build(id,{parts,plates,turned,slim},rig,caster){
+ fitWheels(id,parts);if(caster)fitWheels(id,caster)
  const c=cars[id],look=c.body||{},root=new T.Group(),body=group(root)
  const mudColour=new T.Color(0x925332),uniforms={mudAmount:{value:0},mudColour:{value:mudColour},mudLine:{value:look.mudLine??.12}}
  const mud={visible:false,material:{color:mudColour,get opacity(){return uniforms.mudAmount.value},set opacity(v){uniforms.mudAmount.value=v}}}
@@ -233,6 +244,8 @@ function build(id,{parts,plates,turned,slim},rig,caster){
    m.scale.x=m.scale.y=own;if(z<0)m.scale.z=-1
    // Many sports cars have narrower wheels in front. The outer face stays where it is.
    if(slim!==1&&x>0){m.scale.z*=slim;m.position.z=Math.sign(z)*(1-slim)*.14}
+   // inset: how far the front and the rear wheels stand further in, under the edge of the arch.
+   if(look.inset)m.position.z-=Math.sign(z)*look.inset[x>0?0:1]
    if(look.wheel&&name!=='wheel.caliper')m.scale.multiplyScalar(look.wheel)
   }
   wheels.push(wheel);hubs.push(hub)

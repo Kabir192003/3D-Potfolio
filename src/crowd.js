@@ -4,7 +4,7 @@ import * as T from 'three'
 import {overlay} from './overlay.js'
 import {scene} from './art.js'
 import {everyday,stuff} from './materials.js'
-import {unpack} from './bodies.js'
+import {fitWheels,unpack} from './bodies.js'
 import {cars} from './cars.js'
 import {sight} from './detail.js'
 import {units,parted,slender} from './lamps.js'
@@ -110,7 +110,7 @@ export class Crowd{
   await Promise.all(ids.map(async id=>{
    if(this.models.has(id))return;this.models.set(id,null)
    try{
-    const [mid,far]=await Promise.all([fetched('mid/'+id),fetched('far/'+id)]),c=cars[id]||kindOf.get(id),look=c.body||{},x=c.base/2,y=-REST+c.tyre,z=c.track/2
+    const [mid,far]=await Promise.all([fetched('mid/'+id),fetched('far/'+id)]),c=cars[id]||kindOf.get(id),look=c.body||{},x=c.base/2,y=-REST+c.tyre,z=c.track/2-(look.inset?.[1]||0);fitWheels(id,mid.parts);fitWheels(id,far.parts)
     const blinks=units[id]?.turn||[],bodyOf=d=>Object.entries(d.parts).filter(([n])=>!n.startsWith('wheel.')).flatMap(([name,geo])=>{
      // The pieces that blink are a material of their own.
      const own=blinks.filter(b=>b[0]===name),[on,rest]=own.length?parted(geo,own):[null,geo]

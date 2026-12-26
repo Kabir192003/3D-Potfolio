@@ -51,7 +51,7 @@ function wing(c,force,drag){c.lift-=force;c.drag+=drag;c.limit*=1-drag*.35}
 
 // Sliders: value from -1 to 1 (0 is how the car left the factory), except where a unit is given.
 export const sliders=[
- {id:'pressF',group:'Tyres',name:'Front pressure',unit:v=>(2.2+.7*v).toFixed(2)+' bar',hint:'Lower grips better on loose ground. Higher rolls easier.'},
+ {id:'pressF',group:'Tyres',name:'Front pressure',unit:v=>(2.2+.7*v).toFixed(2)+' bar',hint:'Lower grips better on loose ground. Higher rolls easier. Too far either way costs grip on the road.'},
  {id:'pressR',group:'Tyres',name:'Rear pressure',unit:v=>(2.2+.7*v).toFixed(2)+' bar',hint:'The same for the rear tyres.'},
  {id:'final',group:'Gearing',name:'Final drive',unit:(v,c)=>(c.final*(1+.35*v)).toFixed(2),low:'Top speed',high:'Acceleration',hint:'Shorter gearing accelerates harder and tops out sooner.'},
  {id:'spread',group:'Gearing',name:'Gear spacing',unit:v=>v===0?'Standard':(v>0?'+':'')+round(v*100)+'%',low:'Close',high:'Wide',when:c=>c.gears.length>1,hint:'Close gears keep the engine pulling. Wide gears change less often.'},
@@ -63,7 +63,7 @@ export const sliders=[
  {id:'springF',group:'Springs',name:'Front springs',unit:(v,c)=>(c.ride[0]*(1+.3*v)).toFixed(2)+' Hz',low:'Soft',high:'Stiff',hint:'Stiffer keeps the nose up under braking. Softer soaks up bumps.'},
  {id:'springR',group:'Springs',name:'Rear springs',unit:(v,c)=>(c.ride[1]*(1+.3*v)).toFixed(2)+' Hz',low:'Soft',high:'Stiff',hint:'Stiffer stops the tail sinking when you accelerate.'},
  {id:'height',group:'Springs',name:'Ride height',unit:v=>(v>0?'+':'')+round(v*45)+' mm',low:'Low',high:'High',hint:'Lower corners flatter. Higher clears rocks and kerbs.'},
- {id:'bump',group:'Damping',name:'Bump',unit:v=>round(50+40*v)+'%',low:'Soft',high:'Stiff',hint:'How firmly the car resists when a wheel is pushed up.'},
+ {id:'bump',group:'Damping',name:'Bump',unit:v=>round(50+40*v)+'%',low:'Soft',high:'Stiff',hint:'How firmly the car resists when a wheel is pushed up. Stiff reacts at once on a smooth road, soft follows a rough one.'},
  {id:'rebound',group:'Damping',name:'Rebound',unit:v=>round(50+40*v)+'%',low:'Soft',high:'Stiff',hint:'How quickly it settles again afterwards.'},
  {id:'balance',group:'Brakes',name:'Brake balance',unit:(v,c)=>round((c.bias+.12*v)*100)+'% front',low:'Rear',high:'Front',hint:'More to the front stops straighter. More to the rear helps the car turn in.'},
  {id:'pressure',group:'Brakes',name:'Brake pressure',unit:v=>round(100+30*v)+'%',low:'Light',high:'Strong',hint:'How hard the brakes bite when you press them.'},
@@ -85,22 +85,38 @@ export function fitted(id,{parts:has={}}=empty()){
 export function tuned(id,setup=empty()){
  const c=fitted(id,setup),t=k=>clamp(+setup.tune?.[k]||0,-1,1)
  if(!Object.values(setup.tune||{}).some(v=>v))return c
+ // hold: grip of the rear and the front axle across the road. Every slider reaches the tyres or the springs.
  const hold=[1,1]
  // Pressure: a gentle optimum near the factory figure on the road, lower on loose ground.
- for(const [i,k] of [[1,'pressF'],[0,'pressR']]){const p=t(k);hold[i]*=1+.012*p-.035*p*p;c.loose*=1-.03*p;c.drag*=1-.004*p}
- for(const [i,k] of [[1,'camberF'],[0,'camberR']]){const a=t(k);hold[i]*=1+.022*a-.03*a*a;c.grip[0]*=1-.012*max(0,a)}
- c.steer*=1+.08*t('toe');hold[1]*=1+.014*t('toe');hold[0]*=1-.006*t('toe')
+ for(const [i,k] of [[1,'pressF'],[0,'pressR']]){const p=t(k);hold[i]*=1+.015*p-.045*p*p;c.loose*=1-.06*p;c.drag*=1-.012*p}
+ for(const [i,k] of [[1,'camberF'],[0,'camberR']]){const a=t(k);hold[i]*=1+.035*a-.045*a*a;c.grip[0]*=1-.018*max(0,a)}
+ c.steer*=1+.14*t('toe');hold[1]*=1+.02*t('toe');hold[0]*=1-.012*t('toe')
  c.final*=1+.35*t('final')
- const g=c.gears,mid=(g.length-1)/2||1;c.gears=g.map((r,i)=>r*(1-.16*t('spread')*(i-mid)/mid))
- c.lean*=1-.16*(t('barF')+t('barR'));c.bar=clamp(c.bar+.13*(t('barF')-t('barR')),.15,.85)
- hold[1]*=1-.012*t('barF');hold[0]*=1-.012*t('barR')
- c.ride[0]*=1+.3*t('springF');c.ride[1]*=1+.3*t('springR')
+ const g=c.gears,mid=(g.length-1)/2||1;c.gears=g.map((r,i)=>r*(1-.3*t('spread')*(i-mid)/mid));c.shift*=1+.4*t('spread')
+ // The stiffer end carries more of the weight in a bend and slides first; the other end gains. Stiff on both
+ // ends keeps the tyres flat on a smooth road and lets them skip on a rough one.
+ for(const [i,bar,spring] of [[1,'barF','springF'],[0,'barR','springR']]){
+  const b=t(bar),s=t(spring);hold[i]*=1-.022*b-.012*s;hold[1-i]*=1+.03*b+.018*s;c.lean*=(1-.16*b)*(1-.08*s);c.loose*=(1-.03*b)*(1-.03*s);c.ride[1-i]*=1+.3*s
+ }
+ c.bar=clamp(c.bar+.13*(t('barF')-t('barR')),.15,.85)
  c.lower=(c.lower||0)-.045*t('height');c.cg+=.045*t('height')
- c.damp[0]*=1+.5*t('bump');c.damp[1]*=1+.4*t('rebound')
- c.bias=clamp(c.bias+.12*t('balance'),.4,.85);c.brakes*=1+.3*t('pressure')
+ // Firm dampers settle the car at once on a smooth road. Soft ones let the wheels follow a rough one.
+ const bump=t('bump'),back=t('rebound');c.damp[0]*=1+.5*bump;c.damp[1]*=1+.4*back
+ for(const i of [0,1])hold[i]*=(1+.008*bump-.014*bump*bump)*(1+.01*back-.014*back*back);c.loose*=(1-.045*bump)*(1-.035*back)
+ c.bias=clamp(c.bias+.12*t('balance'),.4,.85);c.brakes*=1+.3*t('pressure');c.halt=(c.halt||1)*(1+.03*t('pressure'))
  c.lock=clamp(c.lock+.3*t('lock'),.05,.95);if(c.split>0&&c.split<1)c.split=clamp(c.split+.28*t('split'),.08,.7)
  if(c.lift<-.1){const w=t('wing');c.drag*=1+.07*w;c.lift*=1+.6*w}
  c.hold=hold;return c
+}
+// How the car feels at the wheel, from 0 to 10: how sharply it turns in, how calm the tail stays, and how well it
+// takes bumps. These are what most of the sliders are for.
+export function feel(c){
+ const h=c.hold||[1,1],lift=max(0,-c.lift||0),reach=(c.travel[0]+c.travel[1]-(c.lower||0))/sqrt(c.ride[0]*c.ride[1])
+ return [
+  ['Turn-in',1.6+11*(c.steer-.45)+.42*(6-c.lean)+30*(h[1]-1)-5*(c.bar-.5)+3*(c.damp[0]-.38)+1.6*(c.damp[1]-.6)+.7*(c.ride[1]-1.6)-3*(c.cg-.6)-2.2*(c.bias-.6)-1.4*(c.lock-.35)-1.5*max(0,c.split-.4)],
+  ['Stability',4.6+34*(h[0]-1)-16*(h[1]-1)+7*(c.bar-.5)+7*(c.bias-.6)-8*(c.steer-.58)-3*(c.lock-.35)+3.4*c.split+1.6*lift+3.2*(c.damp[1]-.6)-.8*(c.ride[0]-1.6)-3*(c.cg-.6)-1.1*(c.brakes-1.4)],
+  ['Bumps',2.6+13*reach-2.4*(c.damp[0]-.38)*3-1.6*(c.damp[1]-.6)*2-.35*(5-c.lean)+6*(c.belly-(c.lower||0)-.3)]
+ ].map(([n,v])=>[n,10/(1+Math.exp((5-v)/2.8))])
 }
 export const peakPower=c=>max(...c.torque.map(([rpm,nm])=>rpm*PI/30*nm))/745.7
 export const peakTorque=c=>max(...c.torque.map(t=>t[1]))
@@ -173,7 +189,8 @@ export const bars=r=>[
  ['Handling',.8*far((r.lateral+r.fast)/2,1,3.5)+.2*quick(r.exit,11,1)],
  ['Off-road',.36*quick(r.dirt,13,1.5)+.3*far(r.slide,.5,1.55)+.24*far(r.reach,0,.6)+.1*far(r.clear,.2,.5)]].map(([n,v])=>[n,clamp(v,0,10)])
 // What changes between two set-ups: [name, difference, digits], the performance number first.
-export const changes=(a,b)=>[['Performance',b.pi-a.pi,0],...bars(b).map(([n,v],i)=>[n,round((v-bars(a)[i][1])*10)/10,1])].filter(c=>c[1])
+const apart=(a,b)=>b.map(([n,v],i)=>[n,round((v-a[i][1])*10)/10,1])
+export const changes=(a,b)=>[['Performance',b.pi-a.pi,0],...apart(bars(a),bars(b)),...a.feel&&b.feel?apart(a.feel,b.feel):[]].filter(c=>c[1])
 
 // Saved garage: parts, sliders and looks per car, plus the credits to spend.
 const key='coastal.garage.v1'

@@ -2,7 +2,7 @@
 // and after a race. Works with mouse, keyboard and gamepad.
 import {label} from './pad.js'
 import {cars,garage as choices} from './cars.js'
-import {peakPower,changes,partsOf,sliders,setups,simulate,rating,classOf,bars,fitted} from './tuning.js'
+import {peakPower,changes,feel,partsOf,sliders,setups,simulate,rating,classOf,bars,fitted,tuned} from './tuning.js'
 import {races,kinds,track,lengthOf} from './series.js'
 import {types} from './stunts.js'
 import {levels} from './race.js'
@@ -30,6 +30,7 @@ const hp=(id,v)=>round(v*(cars[id].sheet?.power||peakPower(cars[id]))/peakPower(
 const driven=c=>c.split===1?'Front':c.split===0?'Rear':'All wheels'
 const known=new Map()
 // Figures for a set-up, kept because working them out takes a few milliseconds.
+const moved=list=>list.map(([n,d,k])=>'<b class="'+(d>0?'up':'down')+'">'+n+' '+(d>0?'+':'−')+abs(d).toFixed(k)+'</b>').join('')
 export function figures(spec){const k=JSON.stringify(spec);if(!known.has(k)){const r=simulate(spec);r.pi=rating(r);known.set(k,r);if(known.size>400)known.delete(known.keys().next().value)}return known.get(k)}
 export function outline(id,cls='outline'){
  const p=track(id).line,x=p.map(a=>a.x),z=p.map(a=>a.z),x0=min(...x),x1=max(...x),z0=min(...z),z1=max(...z),k=min(116/(x1-x0||1),66/(z1-z0||1)),step=max(1,floor(p.length/110)),at=a=>((a.x-(x0+x1)/2)*k+60).toFixed(1)+' '+((a.z-(z0+z1)/2)*k+35).toFixed(1)
@@ -171,7 +172,7 @@ export class Menu{
   if(this.part){
    const p=parts[this.part],on=now[this.part]|0,base=figures(spec)
    head=this.crumbs(['Upgrades','part:'],p.name)+'<h2>'+p.name+'</h2><p>'+p.about+'</p>'
-   list=[['Factory',0,,'As it left the factory.'],...p.levels].map(([n,,,says],i)=>{const cost=garage.price(id,this.part,i),moves=changes(base,figures(garage.preview(id,this.part,i))),short=cost>garage.credits;if(p.has?.(cars[id],i)&&i!==on)return '';return '<button class="line'+(short?' short':'')+'" data-peek="'+this.part+'.'+i+'" data-do="fit:'+i+'"'+press(i===on)+(i===on?' data-first':'')+'><h3>'+n+'</h3><span class="cost">'+(i===on?'Fitted':cost?credits(cost):i?'Owned':'Free')+'</span><p>'+(says||'')+(i===on?'':'<span class="moves">'+(moves.map(([n,d,k])=>'<b class="'+(d>0?'up':'down')+'">'+n+' '+(d>0?'+':'−')+abs(d).toFixed(k)+'</b>').join('')||'<b>No change</b>')+'</span>')+(short?' You need '+credits(cost-garage.credits)+' more.':'')+'</p></button>'}).join('')
+   list=[['Factory',0,,'As it left the factory.'],...p.levels].map(([n,,,says],i)=>{const cost=garage.price(id,this.part,i),moves=changes(base,figures(garage.preview(id,this.part,i))),short=cost>garage.credits;if(p.has?.(cars[id],i)&&i!==on)return '';return '<button class="line'+(short?' short':'')+'" data-peek="'+this.part+'.'+i+'" data-do="fit:'+i+'"'+press(i===on)+(i===on?' data-first':'')+'><h3>'+n+'</h3><span class="cost">'+(i===on?'Fitted':cost?credits(cost):i?'Owned':'Free')+'</span><p>'+(says||'')+(i===on?'':'<span class="moves">'+(moved(moves)||'<b>No change</b>')+'</span>')+(short?' You need '+credits(cost-garage.credits)+' more.':'')+'</p></button>'}).join('')
   }else{
    const names=[...new Set(Object.values(parts).map(p=>p.group))],k=names.includes(this.group.upgrades)?this.group.upgrades:names[0]
    head=this.crumbs('Upgrades')+'<h2>Upgrades</h2><p>New parts. What you buy stays with this car.</p>'+this.heads(names.map(n=>[n,n]),k,4)
@@ -181,7 +182,7 @@ export class Menu{
  }
  tuning(){
   const g=this.game,{garage}=g,id=g.car,base=fitted(id,garage.setup[id]),t=garage.setup[id].tune,all=sliders.filter(s=>!s.when||s.when(base)),names=[...new Set(all.map(s=>s.group))],k=names.includes(this.group.tuning)?this.group.tuning:names[0],moved=n=>all.some(s=>s.group===n&&t[s.id])
-  const list=all.filter(s=>s.group===k).map((s,i)=>{const v=t[s.id]||0;return '<label class="slider"><span>'+s.name+'</span><b data-value="'+s.id+'">'+s.unit(v,base)+'</b><input type="range" min="-1" max="1" step=".05" value="'+v+'" data-do="tune:'+s.id+'" aria-label="'+s.name+'"'+(i?'':' data-first')+'>'+(s.low?'<small>'+s.low+'</small><small>'+s.high+'</small>':'<small>Lower</small><small>Higher</small>')+'<p>'+s.hint+'</p></label>'}).join('')
+  const list=all.filter(s=>s.group===k).map((s,i)=>{const v=t[s.id]||0;return '<label class="slider"><span>'+s.name+'</span><b data-value="'+s.id+'">'+s.unit(v,base)+'</b><input type="range" min="-1" max="1" step=".05" value="'+v+'" data-do="tune:'+s.id+'" aria-label="'+s.name+'"'+(i?'':' data-first')+'>'+(s.low?'<small>'+s.low+'</small><small>'+s.high+'</small>':'<small>Lower</small><small>Higher</small>')+'<p>'+s.hint+'</p><span class="moves" data-moves="'+s.id+'">'+this.does(s.id)+'</span></label>'}).join('')
   return '<div class="work"><div class="panel">'+this.crumbs('Tuning',k)+'<h2>'+k+'</h2><p>'+setups[k]+'</p>'+this.heads(names.map(n=>[n,n,'',moved(n)?'--c:var(--sun)':'']),k)+'<div class="list">'+list+'<div class="pair"><button class="act" data-do="untune:'+k+'"'+(moved(k)?'':' disabled')+'>Reset '+k.toLowerCase()+'</button><button class="act" data-do="untune:"'+(names.some(moved)?'':' disabled')+'>Reset everything</button></div></div></div><div class="gap"></div><div class="sheet">'+this.setup()+'</div></div>'
  }
  paint(){
@@ -203,16 +204,21 @@ export class Menu{
   return '<div class="work wide"><div class="panel">'+this.crumbs('Paint',title)+'<h2>'+title+'</h2><p class="said">'+this.said+'</p>'+this.heads(paints.filter(p=>has[p[0]]).map(([q,n])=>[q,n,about[q][0],'--c:'+hex(about[q][1])]),part)+'<div class="list">'+list+'</div><div class="pair three"><button class="act" data-do="undo"'+(this.past.length?'':' disabled')+'>Undo</button><button class="act" data-do="cancel"'+(this.past.length?'':' disabled')+'>Undo all</button><button class="act" data-do="factory">Factory look</button></div><p class="note">Paint is free, and every change is kept.</p></div><div class="gap"></div></div>'
  }
  // Four bars from 0 to 10. With a second set of figures the difference is coloured.
- meters(a,b=a){const one=bars(a);return '<div class="bars">'+bars(b).map(([n,v],i)=>{const u=one[i][1],lo=min(u,v)*10,hi=max(u,v)*10;return '<div><span>'+n+'</span><b>'+v.toFixed(1)+'</b><i style="--a:'+lo.toFixed(1)+'%;--b:'+hi.toFixed(1)+'%;--d:'+(v>=u?'var(--mint)':'var(--hot)')+'"></i></div>'}).join('')+'</div>'}
+ meters(a,b=a,one=bars(a),two=bars(b)){return '<div class="bars">'+two.map(([n,v],i)=>{const u=one[i][1],lo=min(u,v)*10,hi=max(u,v)*10;return '<div><span>'+n+'</span><b>'+v.toFixed(1)+'</b><i style="--a:'+lo.toFixed(1)+'%;--b:'+hi.toFixed(1)+'%;--d:'+(v>=u?'var(--mint)':'var(--hot)')+'"></i></div>'}).join('')+'</div>'}
  // The figures of a set-up, and beside them what a change would make of them.
- sheet(spec,next,was='Now',will='After'){
+ sheet(spec,next,was='Now',will='After',tune=false){
   const a=figures(spec),b=next?figures(next):a,say=(v,digits)=>v.toFixed(digits).replace(/\B(?=(\d{3})+(?!\d))/g,',')
   const row=(name,x,y,unit,digits=0,less=false)=>{const p=say(x,digits),q=say(y,digits),d=p===q?'':(y>x)!==less?'up':'down';return '<tr><th>'+name+'<small>'+unit+'</small></th>'+(next?'<td>'+p+'</td>':'')+'<td class="'+d+'">'+q+(d?'<i>'+(y>x?'▲':'▼')+'</i>':'')+'</td></tr>'}
   const da=driven(spec),db=driven(next||spec)
-  return '<div class="top"><h3>'+cars[this.game.car].name+'</h3><p>'+(a.pi!==b.pi?badge(a.pi)+'<i>›</i>':'')+badge(b.pi)+'</p></div>'+this.meters(a,b)+'<table class="figures"><thead><tr><th></th>'+(next?'<td>'+was+'</td><td>'+will+'</td>':'<td>'+was+'</td>')+'</tr></thead><tbody>'+row('Power',hp(this.game.car,a.power),hp(this.game.car,b.power),'hp')+row('Torque',a.torque,b.torque,'Nm')+row('Weight',spec.mass,(next||spec).mass,'kg',0,true)+row('Top speed',a.top,b.top,'km/h')+row('0 to 100',a.zero,b.zero,'s',1,true)+row('100 to 0',a.stop,b.stop,'m',1,true)+row('Cornering',a.lateral,b.lateral,'g',2)+'<tr><th>Drive</th>'+(next?'<td>'+da+'</td>':'')+'<td'+(da!==db?' class="up"':'')+'>'+db+'</td></tr></tbody></table>'
+  return '<div class="top"><h3>'+cars[this.game.car].name+'</h3><p>'+(a.pi!==b.pi?badge(a.pi)+'<i>›</i>':'')+badge(b.pi)+'</p></div>'+this.meters(a,b)+(tune?this.meters(a,b,feel(spec),feel(next||spec)):'')+'<table class="figures"><thead><tr><th></th>'+(next?'<td>'+was+'</td><td>'+will+'</td>':'<td>'+was+'</td>')+'</tr></thead><tbody>'+(tune?'':row('Power',hp(this.game.car,a.power),hp(this.game.car,b.power),'hp')+row('Torque',a.torque,b.torque,'Nm')+row('Weight',spec.mass,(next||spec).mass,'kg',0,true))+row('Top speed',a.top,b.top,'km/h')+row('0 to 100',a.zero,b.zero,'s',1,true)+row('100 to 0',a.stop,b.stop,'m',1,true)+row('Cornering',a.lateral,b.lateral,'g',2)+(tune?'</tbody></table>':'<tr><th>Drive</th>'+(next?'<td>'+da+'</td>':'')+'<td'+(da!==db?' class="up"':'')+'>'+db+'</td></tr></tbody></table>')
+ }
+ // What one slider does to this car, against the same set-up with that slider in the middle.
+ does(k){
+  const {garage,car}=this.game,s=garage.setup[car];if(!s.tune[k])return '<b>Move it to see what changes</b>'
+  const of=tune=>{const c=tuned(car,{parts:s.parts,tune});return {...figures(c),feel:feel(c)}};return moved(changes(of({...s.tune,[k]:0}),of(s.tune)))||'<b>A small change, too small to show</b>'
  }
  // The sliders against the factory settings of the same parts.
- setup(){const g=this.game,id=g.car,s=g.garage.setup[id],spec=g.garage.spec(id);return Object.values(s.tune).some(v=>v)?this.sheet(fitted(id,s),spec,'Factory','Yours'):this.sheet(spec,null,'Factory')}
+ setup(){const g=this.game,id=g.car,s=g.garage.setup[id],spec=g.garage.spec(id);return Object.values(s.tune).some(v=>v)?this.sheet(fitted(id,s),spec,'Factory','Yours',true):this.sheet(spec,null,'Factory','',true)}
  peek(key){if(this.tab!=='garage'||!this.part||key===this.peeked)return;this.peeked=key;const [p,l]=key.split('.'),g=this.game,s=this.el.querySelector('.sheet');if(s)s.innerHTML=(g.garage.setup[g.car].parts[p]|0)===+l?this.sheet(g.garage.spec(g.car)):this.sheet(g.garage.spec(g.car),g.garage.preview(g.car,p,+l))}
  // The name of the colour under the pointer or the focus.
  name(n){const o=this.el.querySelector('.said');if(o&&o.textContent!==(n||this.said))o.textContent=n||this.said}
@@ -345,7 +351,7 @@ export class Menu{
   const g=this.game,out=this.el.querySelector('[data-value="'+k+'"]')
   if(f==='volume'){g.sound.level[k]=v;g.sound.save();if(out)out.textContent=round(v*100)+'%';return}
   g.tune(k,v);if(out)out.textContent=sliders.find(s=>s.id===k).unit(v,fitted(g.car,g.garage.setup[g.car]))
-  clearTimeout(this.later);this.later=setTimeout(()=>{const s=this.el.querySelector('.sheet');if(s)s.innerHTML=this.setup();for(const b of this.el.querySelectorAll('[data-do^="untune"]'))b.disabled=false},60)
+  clearTimeout(this.later);this.later=setTimeout(()=>{const s=this.el.querySelector('.sheet');if(s)s.innerHTML=this.setup();for(const o of this.el.querySelectorAll('[data-moves]'))o.innerHTML=this.does(o.dataset.moves);for(const b of this.el.querySelectorAll('[data-do^="untune"]'))b.disabled=false},60)
  }
  // Turns the camera to what is being worked on.
  aim(){const b=this.bay;this.game.shot(this.part?closer[this.part]:b==='paint'?paints.find(p=>p[0]===this.group.paint)[2]:b==='cars'?'all':views[this.group[b]])}

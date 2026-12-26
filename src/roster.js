@@ -101,7 +101,7 @@ export const roster={
  // The engine hangs behind the rear axle; big wings press the car down. The front wheels are an inch smaller.
  gt3rs:car({
   name:'Porsche 911 GT3 RS',kind:'Track supercar',about:'4.0 litre flat six that revs to 9,000, 518 hp and 465 Nm without a turbo, seven gears, rear-wheel drive.',
-  sheet:{power:518,weight:1450},mass:1525,front:.39,cg:.44,base:2.457,track:1.59,paint:0xe9e9e4,body:{cover:.26,rim:0x1c1d1f,caliper:0xc9a50c,tread:'sport',front:.957,plates:[[-2.283,-.3625,.5,.107,0,-1]],pipes:[[-2.2,-.5,.1]]},size:[4.572,1.9,1.322],tyre:.352,
+  sheet:{power:518,weight:1450},mass:1525,front:.39,cg:.44,base:2.457,track:1.59,paint:0xe9e9e4,body:{cover:.26,rim:0x1c1d1f,caliper:0xc9a50c,tread:'sport',front:.957,sidewall:.95,inset:[.027,.021],plates:[[-2.283,-.3625,.5,.107,0,-1]],pipes:[[-2.2,-.5,.1]]},size:[4.572,1.9,1.322],tyre:.352,
   torque:[[1000,250],[2500,350],[4000,410],[5500,445],[6300,465],[7500,455],[8500,434],[9000,405]],idle:900,redline:9000,launch:5500,spool:1,lag:.06,inertia:.12,
   gears:[3.75,2.38,1.72,1.34,1.11,.96,.84],final:4.54,split:0,drag:.76,lift:-1.9,limit:296,grip:[1.34,1.26],hook:1.16,efficiency:.88
  },'super'),
