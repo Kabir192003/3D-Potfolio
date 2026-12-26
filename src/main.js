@@ -14,10 +14,12 @@ import {prepareSky,air} from './sky.js'
 import {prepareClimate} from './climate.js'
 import {buildHorizon} from './horizon.js'
 import {CoastalRenderer} from './render.js'
-import {FrameBudget,sight,streamed} from './detail.js'
+import {FrameBudget,sight,streamed,arrange} from './detail.js'
 import {Pace,Meter,Auto} from './pace.js'
 import {studio} from './materials.js'
 import {Warmer} from './warm.js'
+import {openVault,settle as store,places as standing} from './vault.js'
+import {groups as blocks} from './metrokit.js'
 import {flowerPatches} from './wildflowers.js'
 import {raceMarkers} from './markers.js'
 import {Pad,moveFocus,label} from './pad.js'
@@ -77,7 +79,8 @@ function show(title,html,place=''){
 // Where the game opens: the kerb of a lit avenue in the city.
 const HOME={x:248,z:1436.4,yaw:0}
 async function start(){
- const renderer=!cnv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'})?new Software(cnv):new T.WebGLRenderer({canvas:cnv,antialias:false,alpha:false,powerPreference:'high-performance'})
+ const gl=cnv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'}),stored=gl&&openVault(gl)
+ const renderer=!gl?new Software(cnv):new T.WebGLRenderer({canvas:cnv,antialias:false,alpha:false,powerPreference:'high-performance'})
  const rich=!!renderer.isWebGLRenderer,options=new URLSearchParams(location.search)
  const prefs=preferences(),rear=new RearCamera(),career=new Career(),trip=new Expedition(career)
  let view=prefs.view
@@ -801,11 +804,12 @@ async function start(){
  else if(!at&&!vista&&!target){light.mode=cycle||'dusk';open('home')}
  else menu.first=false
  sound.trains=passing
- if(options.has('debug'))window.game={auto,pace,budget,drag,sound,vista,sight,warmer,crowd,play,motor,menu,game,hud,camera,light,rear,traffic,keys,renderer,graphics,scene,rig,room:()=>room,state:()=>({speed:motor.speed*3.6})}
+ if(options.has('debug'))window.game={auto,stored,pace,budget,drag,sound,vista,sight,warmer,crowd,play,motor,menu,game,hud,camera,light,rear,traffic,keys,renderer,graphics,scene,rig,room:()=>room,state:()=>({speed:motor.speed*3.6})}
  if(warmer){
   // Everything the drive can show is prepared now, behind the loading screen.
-  const at=motor.body.translation(),groups=comings();await crowd.load();draw();for(const g of groups){cut.prepare(g);g.updateMatrixWorld()}
-  const flowers=flowerPatches();warmer.plot([...streamed,...flowers,...groups.flatMap(g=>g.children)])
+  arrange();const at=motor.body.translation(),groups=[...comings(),...blocks.map(q=>q.group).filter(Boolean)],solid=[];for(const o of [...streamed,...groups])o.traverse(m=>{if(m.isMesh&&!m.isSkinnedMesh&&m.geometry){store(m.geometry);solid.push(m)}});for(const g of groups)g.traverse(m=>{if(m.isInstancedMesh)standing(m)})
+  await crowd.load();draw();for(const g of groups){cut.prepare(g);g.updateMatrixWorld()}
+  const flowers=flowerPatches();warmer.plot([...solid,...flowers])
   await warmer.surfaces(...groups,...flowers.slice(0,1));warmer.around(at)
   // The first start with automatic graphics times a few pictures at each level, waiting for the graphics card.
   if(auto.on&&!auto.known){

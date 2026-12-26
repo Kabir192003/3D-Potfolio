@@ -31,16 +31,18 @@ export class Kit extends Masonry{
   if(split)for(let i=0;i<this.ix.length;i+=3)piles[partOf(floor(this.finish[this.ix[i]*4+2]+.5))].push(this.ix[i],this.ix[i+1],this.ix[i+2])
   // The graphics card holds the city; the copy in memory goes once it is uploaded.
   const free=a=>a.onUpload(function(){this.array=null});Object.values(g.attributes).forEach(free)
-  let first
+  // One list of corners for the whole block. Each group of finishes draws its own stretch of it.
+  g.setIndex(split?piles.flat():this.ix);free(g.index)
+  let first,from=0
   for(const [i,ix] of piles.entries()){
    if(!ix.length)continue
    const h=first?new T.BufferGeometry():g;if(first){Object.assign(h.attributes,g.attributes);h.boundingSphere=g.boundingSphere}
-   h.setIndex(ix);free(h.index)
+   h.index=g.index;if(split)h.setDrawRange(from,ix.length);from+=ix.length
    const m=new T.Mesh(h,split?material.parts[i]:material);m.matrixAutoUpdate=false;m.receiveShadow=true
    if(first)first.add(m);else first=m
   }
   // From afar one draw for the whole block costs less than one for each group of finishes.
-  if(split){const h=new T.BufferGeometry();Object.assign(h.attributes,g.attributes);h.boundingSphere=g.boundingSphere;h.setIndex(piles.flat());free(h.index);first.userData.whole=new T.Mesh(h,material)}
+  if(split){const h=new T.BufferGeometry();Object.assign(h.attributes,g.attributes);h.boundingSphere=g.boundingSphere;h.index=g.index;first.userData.whole=new T.Mesh(h,material)}
   return first
  }
 }

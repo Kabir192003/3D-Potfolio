@@ -48,7 +48,8 @@ const terrain=[],shoreline=[],groves=[],crowns=[],statics=[],texts=[]
 const SIZE=140,REACH=338,squares=[]
 export const still=o=>{o.updateMatrixWorld(true);o.updateMatrixWorld=()=>{};return o}
 export const streamed=[]
-function arrange(){
+export function arrange(){
+ if(!terrain.length)return
  const found=new Map()
  const put=(kind,list,at)=>{for(const e of list.splice(0)){
   const {x,z}=at(e),i=Math.floor(x/SIZE),j=Math.floor(z/SIZE),k=i*4096+j
@@ -124,7 +125,7 @@ export function crownDetail(m){
 
 export function updateDetail(camera,focus,tier){
  const pos=camera.position,far=sight.k,f2=far*far,drawn=203*far
- if(terrain.length)arrange()
+ arrange()
  let changed=false
  const show=(cell,on)=>{const v=on?255:0;if(mask[cell]!==v){mask[cell]=v;changed=true}}
  for(const s of squares){

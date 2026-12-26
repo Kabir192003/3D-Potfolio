@@ -12,7 +12,7 @@ const names=new WeakMap(),id=o=>{let n=names.get(o);if(!n)names.set(o,n=++ids);r
 // Two shapes that share this text are drawn by the same program with the same layout.
 function layout(geo){
  let s=layouts.get(geo)
- if(!s){s=Object.keys(geo.attributes).sort().map(k=>{const a=geo.attributes[k],b=a.data?.array||a.array;return k[0]+k.length+a.itemSize+(a.normalized?'n':'')+(b?.BYTES_PER_ELEMENT||0)}).join()+(geo.index?.array?.BYTES_PER_ELEMENT||'');layouts.set(geo,s)}
+ if(!s){s=Object.keys(geo.attributes).sort().map(k=>{const a=geo.attributes[k],b=a.data?.array||a.array;return k[0]+k.length+a.itemSize+(a.data?.stride||'')+(a.normalized?'n':'')+(b?.BYTES_PER_ELEMENT||0)}).join()+(geo.index?.array?.BYTES_PER_ELEMENT||'');layouts.set(geo,s)}
  return s
 }
 export class Warmer{
