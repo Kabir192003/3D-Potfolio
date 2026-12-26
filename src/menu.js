@@ -2,7 +2,7 @@
 // and after a race. Works with mouse, keyboard and gamepad.
 import {label} from './pad.js'
 import {cars,garage as choices} from './cars.js'
-import {peakPower,partsOf,sliders,setups,simulate,rating,classOf,bars,fitted} from './tuning.js'
+import {peakPower,changes,partsOf,sliders,setups,simulate,rating,classOf,bars,fitted} from './tuning.js'
 import {races,kinds,track,lengthOf} from './series.js'
 import {types} from './stunts.js'
 import {levels} from './race.js'
@@ -169,9 +169,9 @@ export class Menu{
   const g=this.game,{garage}=g,id=g.car,spec=garage.spec(id),now=garage.setup[id].parts,parts=partsOf(cars[id]),pips=(l,n)=>'<span class="pips">'+Array.from({length:n},(_,i)=>'<i'+(i<l?' class="on"':'')+'></i>').join('')+'</span>'
   let list,head
   if(this.part){
-   const p=parts[this.part],on=now[this.part]|0,base=figures(spec).pi
+   const p=parts[this.part],on=now[this.part]|0,base=figures(spec)
    head=this.crumbs(['Upgrades','part:'],p.name)+'<h2>'+p.name+'</h2><p>'+p.about+'</p>'
-   list=[['Factory',0,,'As it left the factory.'],...p.levels].map(([n,,,says],i)=>{const cost=garage.price(id,this.part,i),d=figures(garage.preview(id,this.part,i)).pi-base,short=cost>garage.credits;return '<button class="line'+(short?' short':'')+'" data-peek="'+this.part+'.'+i+'" data-do="fit:'+i+'"'+press(i===on)+(i===on?' data-first':'')+'><h3>'+n+'</h3><span class="cost">'+(i===on?'Fitted':cost?credits(cost):i?'Owned':'Free')+'</span><p>'+(says?says+' ':'')+(i===on?'':'<b class="'+(d>0?'up':d<0?'down':'')+'">'+(d>0?'+':d<0?'−':'')+abs(d)+' performance</b>')+(short?' You need '+credits(cost-garage.credits)+' more.':'')+'</p></button>'}).join('')
+   list=[['Factory',0,,'As it left the factory.'],...p.levels].map(([n,,,says],i)=>{const cost=garage.price(id,this.part,i),moves=changes(base,figures(garage.preview(id,this.part,i))),short=cost>garage.credits;if(p.has?.(cars[id],i)&&i!==on)return '';return '<button class="line'+(short?' short':'')+'" data-peek="'+this.part+'.'+i+'" data-do="fit:'+i+'"'+press(i===on)+(i===on?' data-first':'')+'><h3>'+n+'</h3><span class="cost">'+(i===on?'Fitted':cost?credits(cost):i?'Owned':'Free')+'</span><p>'+(says||'')+(i===on?'':'<span class="moves">'+(moves.map(([n,d,k])=>'<b class="'+(d>0?'up':'down')+'">'+n+' '+(d>0?'+':'−')+abs(d).toFixed(k)+'</b>').join('')||'<b>No change</b>')+'</span>')+(short?' You need '+credits(cost-garage.credits)+' more.':'')+'</p></button>'}).join('')
   }else{
    const names=[...new Set(Object.values(parts).map(p=>p.group))],k=names.includes(this.group.upgrades)?this.group.upgrades:names[0]
    head=this.crumbs('Upgrades')+'<h2>Upgrades</h2><p>New parts. What you buy stays with this car.</p>'+this.heads(names.map(n=>[n,n]),k,4)
