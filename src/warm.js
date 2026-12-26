@@ -4,6 +4,7 @@
 // well ahead of the car.
 import * as T from 'three'
 import {prepareSkins} from './skins.js'
+import {probe} from './materials.js'
 
 const CELL=70,AHEAD=560,tiny={start:0,count:3}
 const layouts=new WeakMap()
@@ -37,11 +38,14 @@ export class Warmer{
    if(o.geometry&&!ranges.has(o.geometry)){ranges.set(o.geometry,o.geometry.drawRange);o.geometry.drawRange=tiny}
   }
   stage.fog=scene.fog;stage.environment=scene.environment;stage.background=null;stage.children=[...this.lights(),...objects]
-  const far=renderer.light?.far
+  const far=renderer.light?.far,mirrored=probe.value
   try{for(const [t,face] of targets){
    renderer.shadowMap.autoUpdate=shadows;if(shadows&&far)far.shadow.needsUpdate=true
+   // Nothing can look at the reflections while they are the picture being painted.
+   probe.value=t===this.graphics.probe.buffer?null:mirrored
    renderer.setRenderTarget(t,face);renderer.render(stage,this.eye);shadows=false
   }}finally{
+   probe.value=mirrored
    for(const [o,v,f,n,c,k,l] of kept){o.layers.mask=l;o.visible=v;o.frustumCulled=f;o.castShadow=c;o.children=k;if(o.isInstancedMesh)o.count=n}
    for(const [g,r] of ranges)g.drawRange=r
    stage.children=[];renderer.shadowMap.autoUpdate=auto;renderer.setRenderTarget(old)

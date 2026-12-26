@@ -1,6 +1,7 @@
 import optics from './optics.js'
 import {cloudBank,mountainAtlas} from './clouds.js'
 import * as T from 'three'
+import {letGo} from './vault.js'
 import {V,TAU,sin,cos,smooth,clamp} from './land.js'
 
 // Shared by the sky, water, wet soil and the truck. Never consume the world's
@@ -102,7 +103,7 @@ export async function prepareSky(){
  transfer=new T.DataTexture(data,2560,448)
  transfer.wrapS=T.RepeatWrapping
  transfer.minFilter=T.LinearMipmapLinearFilter;transfer.magFilter=T.LinearFilter
- transfer.generateMipmaps=true;transfer.needsUpdate=true
+ transfer.generateMipmaps=true;transfer.needsUpdate=true;letGo(transfer)
 }
 export function makeSky(){
  const mat=new T.ShaderMaterial({

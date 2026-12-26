@@ -2,6 +2,7 @@
 // through the ground (or a second collision surface at a junction).
 import {fineStacks} from './fine.js'
 import * as T from 'three'
+import {letGo} from './vault.js'
 import {roadLines,bounds} from './land.js'
 import {PAVED} from './mainland.js'
 import {decks} from './metromap.js'
@@ -126,7 +127,7 @@ export function bakeLanes(){
  }
  return {
   pageMap:uniform(texture(table,width,depth,T.RGFormat)),
-  roadField:uniform(texture(field,dim,dim,T.RGBAFormat,T.HalfFloatType)),
+  roadField:uniform(letGo(texture(field,dim,dim,T.RGBAFormat,T.HalfFloatType))),
   roadSize:uniform(new T.Vector4(originX,originZ,width,depth)),
   roadPage:uniform(new T.Vector3(side,steps,dim))
  }
@@ -153,7 +154,7 @@ function roadScans(images){
   const t=new T.DataArrayTexture(data,size,size,count)
   t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter
   t.generateMipmaps=true;t.anisotropy=sharp;t.colorSpace=space;t.needsUpdate=true
-  return uniform(t)
+  return uniform(letGo(t))
  }
  return {tarMap:stack(colour,T.SRGBColorSpace,16),tarNormal:stack(slope,T.NoColorSpace,8)}
 }

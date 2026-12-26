@@ -3,6 +3,7 @@
 // the middle stays clear. While it is built the lane also notes every lamp and sign: from that list lightLane()
 // works out the light on the ground and the pictures in the wet paving.
 import * as T from 'three'
+import {letGo} from './vault.js'
 import {solid} from './land.js'
 import {lane,laneMiddle,metro} from './metromap.js'
 import {tall,tallUV,tallInk,wideUV,shopUV,shopOf,bannerUV,badgeUV,posterUV,vendingUV,laneLight,PUNCHED,SHOP,CONCRETE,LOUVRE,ROOF,SIGN,LIGHT,PAINT,STONE,PANE,TILE,BLOCKS,LANTERN,TILES,CLOTH} from './metroface.js'
@@ -39,7 +40,7 @@ export function lightLane(){
  for(let j=0;j<H;j++){const mid=round(((laneMiddle(lane.z0+(j+.5)/pz)-lane.x)/8+.5)*255)
   for(let i=0;i<W;i++){const o=(j*W+i)*3;for(let k=0;k<3;k++){const src=k<2?wall[k]:ground,t=(k*W*H+j*W+i)*4;for(let n=0;n<3;n++)data[t+n]=code(src[o+n]);data[t+3]=mid}}}
  const t=new T.DataArrayTexture(data,W,H,3);t.format=T.RGBAFormat;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.wrapS=t.wrapT=T.ClampToEdgeWrapping;t.needsUpdate=true
- laneLight.value=t;lamps.length=0
+ laneLight.value=letGo(t);lamps.length=0
 }
 
 // ---- signs ------------------------------------------------------------------

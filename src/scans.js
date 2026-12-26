@@ -2,6 +2,7 @@
 // All layers sit in two texture arrays, so they cost two of the sixteen texture units a surface may use.
 // tools/ground/pack.py makes the pictures. Colours are relative to their mean: the place gives the tone.
 import * as T from 'three'
+import {letGo} from './vault.js'
 import {fineStacks} from './fine.js'
 export const layers=['wall','block','beds','face','moss','crag','scree','litter','turf','sand','dune','snow']
 const uniform=value=>({value}),N=1024
@@ -43,7 +44,7 @@ export async function prepareScans(){
   const t=new T.DataArrayTexture(bytes,N,N,layers.length)
   t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true
   t.anisotropy=8;t.colorSpace=name==='scanMap'?T.SRGBColorSpace:T.NoColorSpace;t.needsUpdate=true
-  scans[name].value=t
+  scans[name].value=letGo(t)
  }
 }
 export const scanGLSL=`

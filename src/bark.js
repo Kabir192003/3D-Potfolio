@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {letGo} from './vault.js'
 
 // Photographed bark, packed by tools/leaves/bark.py: 0 brown and furrowed, 1 pine, 2 birch.
 // Every texel holds the light of the bark relative to its mean, and its slope across and up.
@@ -16,7 +17,7 @@ export async function prepareBark(){
  const t=new T.DataArrayTexture(to,S,S,layers)
  t.format=T.RGBAFormat;t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter
  t.generateMipmaps=true;t.anisotropy=8;t.needsUpdate=true
- bark.barkMap.value=t
+ bark.barkMap.value=letGo(t)
 }
 export const barkGLSL=`
  uniform mediump sampler2DArray barkMap;

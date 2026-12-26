@@ -1,6 +1,7 @@
 // Coconut palms, fan palms and banana plants. A trunk and its whole crown are one shape and one draw. No two
 // look the same: the shader leans the trunk, turns, lifts and drops each frond by where the plant stands.
 import * as T from 'three'
+import {letGo} from './vault.js'
 import {sin,cos,PI,TAU,abs} from './land.js'
 import {air} from './sky.js'
 import {crisp} from './temporal.js'
@@ -27,7 +28,7 @@ export async function preparePalms(){
   const t=new T.DataArrayTexture(data,w,h,layers)
   t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter
   t.generateMipmaps=true;t.anisotropy=sharp;t.colorSpace=space;t.needsUpdate=true
-  return t
+  return letGo(t)
  }
  sheets.palmMap.value=stack(colour,wide,high,T.SRGBColorSpace,8);sheets.palmSlope.value=stack(slope,wide/2,high/2,T.NoColorSpace,2)
 }

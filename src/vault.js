@@ -51,6 +51,8 @@ export function openVault(gl){
  gl.drawArraysInstanced=(...a)=>{if(dirty)flush();own.drawArraysInstanced(...a)}
  return stats
 }
+// A picture that is never painted again: once the graphics card has it, the copy here only takes up memory.
+export function letGo(t){t.onUpdate=()=>{t.image.data=null;t.onUpdate=null};return t}
 // Say that a shape will never change again. Corners start on whole words, as the graphics card wants them: three
 // bytes of colour get a fourth, or the driver makes a second copy that has it.
 const made=new WeakMap()

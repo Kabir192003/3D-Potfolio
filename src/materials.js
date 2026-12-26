@@ -382,6 +382,9 @@ export class VehicleProbe {
   const auto=renderer.shadowMap.autoUpdate
   car.traverse(o=>{if(!o.isLight&&o.layers.mask===1)o.layers.set(carLayer)})
   renderer.shadowMap.autoUpdate=false
+  // Other cars and shop windows look at this picture too. While it is being painted they show the plain sky instead,
+  // or the graphics card refuses to draw them and they are missing from the reflections.
+  probe.value=null;hasProbe.value=false
   try{
    if(reset){eye.update(renderer,scene);for(const v of mirrorSpace.seenFrom.value)v.copy(eye.position)}
    else{
