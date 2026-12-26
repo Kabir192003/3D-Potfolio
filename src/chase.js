@@ -1,7 +1,7 @@
 import {Vector3,MathUtils} from 'three'
 const {cos,sin,atan2,exp}=Math
 const {clamp,smoothstep}=MathUtils
-const forward=new Vector3()
+const forward=new Vector3(),side=new Vector3()
 export const lens=aspect=>57+12*(1-smoothstep(aspect,.44,1.05))
 export const alpha=(hz,dt)=>1-exp(-hz*Math.max(0,dt))
 
@@ -25,6 +25,19 @@ export class RearCamera {
   this.yaw=(this.yaw+yaw)%(2*Math.PI)
   this.tilt=clamp(this.tilt+pitch,-.29,.74)
   this.zoom=clamp(this.zoom*scale,.55,1.8)
+ }
+ // Keeps the camera out of walls. It comes closer to the car in a narrow street and rises as it does, so that the
+ // whole car stays in the picture from every side. room(from, dir, far): the free way in a direction.
+ inside(camera,focus,room,dt,snap=false){
+  const arm=camera.position.clone().sub(focus),full=arm.length();arm.divideScalar(full)
+  const open=room(focus,arm,full),swing=a=>room(focus,side.set(arm.x*cos(a)+arm.z*sin(a),arm.y,arm.z*cos(a)-arm.x*sin(a)),full)
+  // A corner a few degrees further round is met gradually, before the wall is there.
+  let want=open;for(const [a,k] of [[.1,.75],[-.1,.75],[.22,.35],[-.22,.35]]){const u=swing(a);if(u<open)want=Math.min(want,open+(u-open)*k)}
+  const was=this.reach??full;let reach=was+(want-was)*(snap?1:alpha(want<was?11:2.6,dt));reach=Math.min(reach,open);this.reach=reach>=full-.02?full:reach
+  if(reach>=full-.02)return
+  const at=camera.position.copy(focus).addScaledVector(arm,reach),lift=clamp((4.7-reach)*.85,0,2.9)*Math.min(1,(full-reach)/1.5)
+  if(lift>.02)at.y+=Math.min(lift,room(at,side.set(0,1,0),lift))
+  camera.lookAt(focus)
  }
  save(){
   try{localStorage.setItem('coastal.chase.v1',JSON.stringify({yaw:this.yaw,pitch:this.tilt,zoom:this.zoom}))}catch{}

@@ -370,7 +370,7 @@ export function buildCity(reserve,plant){
   const group=q.group=new T.Group();group.matrixAutoUpdate=false
   for(const part of ['near','far']){
    if(!q[part].ix.length){q[part]=null;continue}
-   const m=new T.Mesh(compactGeometry(q[part]),material);m.matrixAutoUpdate=false;m.receiveShadow=true;m.castShadow=part==='near';group.add(m);q[part]=m
+   const m=new T.Mesh(compactGeometry(q[part]),material);m.matrixAutoUpdate=false;m.receiveShadow=true;m.castShadow=part==='near';m.userData.unfaded=true;group.add(m);q[part]=m
    if(part==='far')m.layers.set(detailLayer)
   }
  }

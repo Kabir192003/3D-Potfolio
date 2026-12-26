@@ -604,6 +604,8 @@ async function start(){
  function homeView(delta,pos,under){
   homeTurn+=delta;const f=V(1,0,0).applyQuaternion(rig.car.quaternion),a=Math.atan2(f.z,f.x)+.62+sin(homeTurn*.13)*.42,L=motor.spec.size[0],d=3.9+L*.78,h=1.32+sin(homeTurn*.09)*.3
   const x=pos.x+cos(a)*d,z=pos.z+sin(a)*d;camera.position.set(x,max(under(x,z)+.45,pos.y-motor.rest+h),z)
+  // Not through a wall when the car stands in a narrow street.
+  rear.inside(camera,follow.set(pos.x,pos.y+.6,pos.z),(a,b,far)=>motor.room(a,b,far),delta)
   camera.fov=38;camera.setViewOffset(innerWidth,innerHeight,-innerWidth*.17,innerHeight*.1,innerWidth,innerHeight);camera.lookAt(follow.set(pos.x,pos.y+.15,pos.z));camera.updateProjectionMatrix();shift=1
  }
  function frame(now){
@@ -678,6 +680,7 @@ async function start(){
    if(out){const k=out*out*(3-2*out);rear.yaw+=k*2.3;rear.zoom*=1-.2*k}
    angle=rear.update(camera,follow,rig.car,under,delta,snap,motor)
    rear.yaw=yaw;rear.tilt=tilt;rear.zoom=reach
+   rear.inside(camera,follow,(a,b,far)=>motor.room(a,b,far),delta,snap)
    // The view opens up with speed. Only a real knock moves the camera.
    const fast=clamp((speed-5)/62,0,1)**.8,fov=lens(camera.aspect)+fast*21+clamp(motor.ax,-9,9)*.32+(state.boost&&state.gas>0?1.6:0);camera.fov+=(fov-camera.fov)*(snap?1:1-Math.exp(-4.2*delta))
    const shake=kick*.6;camera.position.y+=sin(t*61)*shake;camera.position.x+=sin(t*47+1)*shake*.7

@@ -91,6 +91,12 @@ export class Motor{
   const hit=this.world.castRay(new R.Ray(from,dir),far,true,undefined,0x00010001,undefined,this.body,c=>{const h=c.halfExtents?.();return h?max(h.x,h.z)>2.5&&h.y>1.5:c.radius?.()>2.5})
   return hit?max(5,hit.toi-1.2):far
  }
+ // The same for the camera, which is as big as a ball and must stay on this side of every wall: how far it can move
+ // from a point before it touches a building, a bridge or a roof.
+ room(from,dir,far,size=.42){
+  const hit=this.world.castShape(from,{x:0,y:0,z:0,w:1},dir,this.ball??=new R.Ball(size),far,false,undefined,0x00010001,undefined,this.body,c=>{const h=c.halfExtents?.();return h?max(h.x,h.z)>1.6&&h.y>1.1||min(h.x,h.z)>1.6:c.radius?.()>2.5})
+  return hit?max(0,hit.toi-.04):far
+ }
  // Is there room for the car to stand here, clear of trees, rocks, walls and other cars?
  free(x,z,yaw){
   this.grid.sync(x,z);this.world.updateSceneQueries();const [long,wide]=this.spec.size
