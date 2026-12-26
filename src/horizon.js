@@ -21,7 +21,7 @@ const uniform=value=>({value})
 export const near={value:new T.Vector3()}
 const step=10
 function roadPlan(){
- const c=document.createElement('canvas');c.width=2048;c.height=Math.round(2048*depth/width)
+ const c=document.createElement('canvas');c.width=Math.round(width*.77);c.height=Math.round(2048*depth/width)
  const q=c.getContext('2d'),k=c.width/width
  q.fillStyle='#000';q.fillRect(0,0,c.width,c.height)
  q.lineJoin=q.lineCap='round';q.globalCompositeOperation='lighter'

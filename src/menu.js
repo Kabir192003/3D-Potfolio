@@ -222,10 +222,10 @@ export class Menu{
   return '<canvas id="atlas" aria-label="World map. Arrow keys move it, Enter chooses the spot in the middle." tabindex="0" data-first></canvas><div class="over pick">'+[['races','Races'],['stunts','Stunts'],['places','Places']].map(([k,n])=>'<button data-do="filter:'+k+'"'+press(f[k])+'>'+n+'</button>').join('')+(held?'<button class="end" data-do="clear">End the route to '+held.name+'</button>':'')+'</div><div id="spot" class="spot" hidden></div>'
  }
  spot(m){
-  const g=this.game,go='<div class="pair"><button class="act main" data-do="go">Go there</button><button class="act" data-do="pin">Drive there</button></div>',far='<p>'+km(g.away(m))+' away</p>'
+  const g=this.game,go=g.reach(m)?'<div class="pair"><button class="act main" data-do="go">Go there</button><button class="act" data-do="pin">Drive there</button></div>':'<button class="act main" data-do="go">Go there</button><p>No road leads across the water.</p>',far='<p>'+km(g.away(m))+' away</p>'
   if(m.type==='race'){const r=races.find(r=>r.id===m.id);return '<div class="info" style="--c:'+kinds[r.kind].colour+'"><h2>'+r.name+'</h2><p>'+kinds[r.kind].name+' race, '+km(lengthOf(r))+'</p>'+go+'<button class="act" data-do="event:'+r.id+'">See the race</button></div>'}
   if(m.type==='stunt'){const s=g.stuntList.find(s=>s.id===m.id);return '<div class="info" style="--c:'+types[s.type].colour+'"><h2>'+s.name+'</h2><p>'+types[s.type].name+' '+stars(g.stunts.stars(s))+'</p>'+go+'</div>'}
-  return '<div class="info"><h2>'+m.name+'</h2>'+far+go+(m.type==='pin'?'':'<button class="act" data-do="read:'+m.type+'='+m.i+'">About this place</button>')+'</div>'
+  return '<div class="info"><h2>'+m.name+'</h2>'+far+go+(m.type==='pin'?'':'<button class="act" data-do="read:'+m.type+'='+m.i+'">About this place</button>')+(m.name===g.strip?'<button class="act" data-do="board">Leaderboard</button>':'')+'</div>'
  }
  openAtlas(){
   const g=this.game,c=this.el.querySelector('#atlas'),box=this.el.querySelector('#spot'),old=this.atlas,map=this.atlas=new WorldMap(c,{...g.chart(),filter:this.filter})
@@ -336,6 +336,7 @@ export class Menu{
   if(f==='locked')return s.back()
   if(f==='filter'){this.filter[a]=!this.filter[a];s.move();this.render(true);return}
   if(f==='set'){const [k,v]=a.split('=');g.set(k,v);s.move();this.render(true);return}
+  if(f==='board'){s.accept();return g.board()}
   if(f==='go'){s.accept();return g.go(this.mark)}
   if(f==='pin'){s.accept();return g.pin(this.mark)}
   s.accept();g[f]?.(a)

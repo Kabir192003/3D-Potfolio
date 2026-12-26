@@ -38,6 +38,8 @@ import {metroShore} from './metromap.js'
 import {onKerb} from './circuitmap.js'
 import {passing} from './monorail.js'
 import {route as planRoute} from './nav.js'
+import {strip,onStrip} from './strip.js'
+import {DragTimes,marks as dragMarks,seconds} from './dragtimes.js'
 import {stops,V,clamp,sin,cos,PI,TAU,height,min,max,abs,hypot} from './land.js'
 import {buildWorld,gates,links} from './world.js'
 import {ready,Motor,dt} from './motor.js'
@@ -87,7 +89,7 @@ async function start(){
  buildWorld()
  const pad=new Pad(),run=new StageRun()
  let padState={},lastFlag=-2,practice=null
- const rig=buildCar(),motor=new Motor(savedCar(options.get('car'))),meadow=rich?new Turf():new Meadow(),light=new Daylight(rig),fx=effects(rig.car,rich),music=new Music(),lap=new Lap(),traffic=new Traffic(motor),crowd=rich?new Crowd():null
+ const rig=buildCar(),motor=new Motor(savedCar(options.get('car'))),meadow=rich?new Turf():new Meadow(),light=new Daylight(rig),fx=effects(rig.car,rich),music=new Music(),lap=new Lap(),drag=new DragTimes(),traffic=new Traffic(motor),crowd=rich?new Crowd():null
  const wardrobe=new Wardrobe(rig),play=new Play({motor,career,hud,wardrobe,traffic,light,rich,crowd}),{garage,sound}=play
  // The first finish leaves each car in its own factory colour.
  const factory=()=>trip.finish||!cars[motor.car].paint?finishes[trip.finish][1]:cars[motor.car].paint
@@ -144,7 +146,7 @@ async function start(){
  const input=()=>({both:any('KeyW','ArrowUp')&&any('KeyS','ArrowDown')?1:padState.both||0,gas:+any('KeyW','ArrowUp')-any('KeyS','ArrowDown')||padState.gas,turn:+any('KeyA','ArrowLeft')-any('KeyD','ArrowRight')||padState.turn,brake:padState.brake||any('Space','KeyB','ControlLeft'),boost:padState.boost||any('ShiftLeft','ShiftRight')})
  function clear(){keys.clear();pointers.clear()}
  // Fresh start for everything that remembers the last few moments of the drive.
- function settle(){career.reset();play.skills.reset();clear();practice=null;acc=0;lap.stop();run.stop();meadow.prev=null;fx.clear();snap=true;kick=0;blend=null}
+ function settle(){career.reset();play.skills.reset();clear();practice=null;acc=0;lap.stop();run.stop();drag.reset();meadow.prev=null;fx.clear();snap=true;kick=0;blend=null}
  function jump(i,timed=false){
   leaveAll();lastPlace=null;settle();motor.reset(i);near=i;prompt.innerHTML='';moved=i!==0;angle=i===5?-.53:i===18?.44:0;elevation=.583;zoom=i===trailStop?1.12:1
   if(timed){if(i===trailStop)run.start();else{motor.restoreProps();lap.start()}$('#notice').hidden=true}
@@ -175,10 +177,19 @@ async function start(){
   }
   if(i===5&&isFinite(lap.best))$('#times').textContent='Best lap '+clock(lap.best)+(lap.last?', last lap '+clock(lap.last):'')
  }
+ // The leaderboard of the drag strip, sorted by one of its four times.
+ let dragBy='quarter'
+ const dragId=()=>{const s=garage.setup[motor.car];return motor.car+(s&&[...Object.values(s.parts),...Object.values(s.tune)].some(Boolean)?'+':'')}
+ function dragBoard(by=dragBy){
+  dragBy=by;clear();const list=drag.board(by),me=dragId(),rest=drag.board('sixty').filter(r=>!r.b[by])
+  const cell=(r,k)=>{const b=r.b[k];return '<td'+(k===by?' class="by"':'')+'>'+(b?seconds(b[0])+(k==='sixty'?'':'<small>'+Math.round(b[1])+' km/h</small>'):'–')+'</td>'}
+  show('Leaderboard','<p>Stop anywhere on the strip and pull away. Every start is timed by itself, and the best of each car is kept.</p>'+(list.length+rest.length?'<table class="drag"><thead><tr><th></th><th>Car</th>'+dragMarks.map(([k,n])=>'<th><button data-drag="'+k+'" aria-pressed="'+(k===by)+'">'+n+'</button></th>').join('')+'</tr></thead><tbody>'+[...list,...rest].map((r,i)=>'<tr'+(r.id===me?' class="me"':'')+'><td>'+(r.b[by]?i+1:'')+'</td><td>'+(cars[r.car]?.name||r.car)+(r.upgraded?'<small>Upgraded</small>':'')+'</td>'+dragMarks.map(([k])=>cell(r,k)).join('')+'</tr>').join('')+'</tbody></table>':'<p><b>No times yet.</b> Yours will be the first.</p>'),strip.name)
+  panel.querySelector('[data-drag="'+by+'"]')?.focus({preventScroll:true})
+ }
  function readPlace(i){
   const p=places[i];if(!p)return
   clear()
-  show(p.name,'<p>'+(p.village?'Drive the high street through '+p.name+' in '+p.place+'. Follow the white roads to the next village or turn onto a gravel track.':p.about||placeInfo[p.type])+'</p><button class="btn" data-go-place="'+i+'">Go there</button><button class="btn" data-nav-place="'+i+'">Set a route</button>',landNames[p.land]||'Open world')
+  show(p.name,'<p>'+(p.village?'Drive the high street through '+p.name+' in '+p.place+'. Follow the white roads to the next village or turn onto a gravel track.':p.about||placeInfo[p.type])+'</p><button class="btn" data-go-place="'+i+'">Go there</button>'+(game.reach(p)?'<button class="btn" data-nav-place="'+i+'">Set a route</button>':'')+(p.apart?'<button class="btn" data-drag="'+dragBy+'">Leaderboard</button>':''),landNames[p.land]||'Open world')
  }
  function photo(){draw();cnv.toBlob(b=>{if(!b)return;const a=document.createElement('a');a.download='Downtown-Drive.png';a.href=URL.createObjectURL(b);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)})}
  function toggle(){
@@ -356,6 +367,9 @@ async function start(){
   },
   pin(m){const p=m.type==='pin'?landing(m.x,m.z):m,at=motor.body.translation();motor.grid.sync(at.x,at.z);aim(m.name,p.x,p.z)},
   near(m){let best,d=1e9;for(const [n,q] of [...places.map(p=>[p.name,p]),...stops.map(s=>[s.place,s])]){const k=hypot(q.x-m.x,q.z-m.z);if(k<d){d=k;best=n}}return d<70?best:'Near '+best},
+  strip:strip.name,board:()=>dragBoard(),
+  // The drag strip lies on an island without a road to it.
+  reach:m=>onStrip(m.x)===onStrip(motor.body.translation().x),
   away(m){const p=stand(),r=planRoute(p.x,p.z,m.x,m.z);return r.connected?r.length:hypot(m.x-p.x,m.z-p.z)},
   clear(){endRally();menu.show('map')},
   photo(){toRoad();setTimeout(photo,60)},restore(){motor.restoreProps();meadow.restore();note('The world is back in one piece');toRoad()},centre(){rear.reset();rear.save();snap=true;angle=0;elevation=.583;zoom=1;toRoad()}
@@ -369,13 +383,14 @@ async function start(){
  for(const k of ['pointerup','pointercancel'])$('#menu').addEventListener(k,()=>grab=null)
  $('#menu').addEventListener('wheel',e=>{if(menu.tab==='garage'&&room&&!e.target.closest('.panel,.strip'))room.zoom=clamp(room.zoom*Math.exp(e.deltaY*.0008),.62,1.35)},{passive:true})
  $('#career').onclick=()=>open('driver');$('#garage').onclick=()=>open('garage');$('#help').onclick=()=>open('home');$('#settings').onclick=()=>open('settings');$('#sound').onclick=toggle;mini.onclick=()=>open('map')
- const enterPrompt=()=>{if(play.here)menu.tab='',open('races',{kind:play.here.kind,race:play.here.id});else if(near>=0)read(near);else if(placeNear>=0)readPlace(placeNear)}
+ const enterPrompt=()=>{if(play.here)menu.tab='',open('races',{kind:play.here.kind,race:play.here.id});else if(near>=0)read(near);else if(onStrip(motor.body.translation().x))dragBoard();else if(placeNear>=0)readPlace(placeNear)}
  $('#close').onclick=()=>panel.close();prompt.onclick=enterPrompt
  panel.onclose=()=>{clear();tabNav=false;if(menu.open)menu.focus();else cnv.focus({preventScroll:true})}
  panel.onclick=e=>{
   const b=e.target.closest('button')
   if(!b){if(e.target===panel)panel.close();return}
   const d=b.dataset
+  if('drag'in d)return dragBoard(d.drag)
   if('go'in d)jump(+d.go)
   if('navPlace'in d){const p=places[+d.navPlace];aim(p.name,p.x,p.z)}
   if('goPlace'in d)jumpTo(places[+d.goPlace])
@@ -407,9 +422,10 @@ async function start(){
  race.onclick=()=>{note(trip.rally?'Time trial ended':run.active?'Trail run ended':'Lap ended');endRally();lap.stop();run.stop()}
  run.onGate=()=>{kick=.019;sound.gate();pad.pulse(.22,88)}
  run.onFinish=()=>{career.award('Copper Ridge',200);pad.pulse(.6,260);read(trailStop)}
+ drag.onMark=(k,t,v,best,old)=>{sound.gate();if(k==='sixty')return;const n=dragMarks.find(m=>m[0]===k)[1];hud.show(seconds(t),n+(best?old?', new best':', first time':''),2200);if(best&&k==='mile')sound.bank()}
  lap.onGate=()=>{kick=.019;sound.gate()}
  lap.onFinish=()=>{career.award('West Head',200);read(5)}
- motor.onRescue=()=>{const s=play.race.active&&!play.race.finished||trip.rally||run.active||lap.active;snap=true;fx.clear();if(s)return resetCar();if(lastPlace)return jumpTo(lastPlace);if(practice&&motor.last===trailStop)return trySection(practice.i);const p=motor.body.translation();relocate(onRoad(p.x,p.z,null));note('Back on the road')}
+ motor.onRescue=()=>{const s=play.race.active&&!play.race.finished||trip.rally||run.active||lap.active;snap=true;fx.clear();if(s)return resetCar();if(lastPlace&&!lastPlace.apart)return jumpTo(lastPlace);if(practice&&motor.last===trailStop)return trySection(practice.i);const p=motor.body.translation();relocate(onRoad(p.x,p.z,null));note('Back on the road')}
  motor.onSplash=(p,v)=>{fx.splash(p,v);pad.pulse(.25,135)}
  motor.impact=v=>{pad.pulse(min(.78,v*.066),82);kick=max(kick,min(.18,v*.015))}
  addEventListener('pointerdown',()=>{tabNav=false;sound.start()},true)
@@ -631,7 +647,7 @@ async function start(){
    while(acc>=dt){
     traffic.step(dt);motor.step(state);acc-=dt
     const p=motor.body.translation(),v=motor.body.linvel()
-    if(go){lap.update(p,v,dt);run.update(p,v,dt);trip.update(p,v,dt,motor.ground&&!motor.water);play.step(dt,free)}
+    if(go){lap.update(p,v,dt);run.update(p,v,dt);trip.update(p,v,dt,motor.ground&&!motor.water);play.step(dt,free);if(free)drag.update(p,motor.speed,dt,dragId(),motor.ground)}
     if(panel.open||menu.open!==!go)break
    }
   }else idle+=delta
@@ -715,9 +731,11 @@ async function start(){
   if(next<0){let best=9;places.forEach((p,i)=>{const r=hypot(p.x-pos.x,p.z-pos.z);if(r<best){best=r;pn=i}})}
   if(pn>=0&&motor.ground&&!motor.water&&!event.active)lastPlace=places[pn]
   near=next;placeNear=pn
-  const say=play.here?'Race: '+play.here.name:near>=0?stops[near].name:pn>=0?places[pn].name:'',button=document.body.classList.contains('pad')?label('A'):'Enter'
+  const say=play.here?'Race: '+play.here.name:near>=0?stops[near].name:onStrip(pos.x)?'Leaderboard':pn>=0?places[pn].name:'',button=document.body.classList.contains('pad')?label('A'):'Enter'
   if(prompt.dataset.say!==say+button){prompt.dataset.say=say+button;prompt.innerHTML='<kbd>'+button+'</kbd>';prompt.append(say)}
   prompt.hidden=!say||!free||event.active||abs(speed)>(motor.manual&&document.body.classList.contains('pad')?2:9)
+  // The time slip: what this run has done so far, or the car's best while it waits at the line.
+  if(free&&onStrip(pos.x)&&drag.id){const r=drag.state==='run',b=drag.best[drag.id]||{},old=drag.state==='ready'&&!Object.keys(drag.shown||{}).length;hud.slip(r?seconds(drag.time):drag.state==='ready'?old?'Ready':'Your run':drag.state==='done'?'Your run':'Stop to start',dragMarks.map(([k,n])=>[n,seconds(old?b[k]?.[0]:drag.times[k]),!!drag.fresh[k]]))}else hud.slip('')
   race.hidden=!lap.active&&!run.active&&!trip.rally
   if(trip.rally){
    const q=trip.target
@@ -764,7 +782,7 @@ async function start(){
  else if(!at&&!vista&&!target){light.mode=cycle||'dusk';open('home')}
  else menu.first=false
  sound.trains=passing
- if(options.has('debug'))window.game={sound,vista,sight,warmer,crowd,play,motor,menu,game,hud,camera,light,rear,traffic,keys,renderer,graphics,scene,rig,room:()=>room,state:()=>({speed:motor.speed*3.6})}
+ if(options.has('debug'))window.game={drag,sound,vista,sight,warmer,crowd,play,motor,menu,game,hud,camera,light,rear,traffic,keys,renderer,graphics,scene,rig,room:()=>room,state:()=>({speed:motor.speed*3.6})}
  if(warmer){
   // Everything the drive can show is prepared now, behind the loading screen.
   const at=motor.body.translation(),groups=comings();await crowd.load();draw();for(const g of groups){cut.prepare(g);g.updateMatrixWorld()}

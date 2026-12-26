@@ -223,7 +223,8 @@ const composite=`
    float d=linearDepth(q);if(d<z*.6&&ours(q,d))continue;
    sum+=min(texture2D(frame,q).rgb,vec3(12.));n++;
   }
-  return mix(col,sum/n,smoothstep(.0012,.004,l));
+  // Fades in ahead of the lens, so no edge runs across the road.
+  return mix(col,sum/n,smoothstep(.0012,.004,l)*smoothstep(4.5,10.,z));
  }
  void main(){
   float sceneZ=texture2D(depthTex,uv0).r,away=linearDepth(uv0);

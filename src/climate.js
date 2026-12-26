@@ -8,7 +8,7 @@ export const climate={climateMap:uniform(null),
  climateFrame:uniform(new T.Vector4(bounds.west,bounds.north,1/(bounds.east-bounds.west),1/(bounds.south-bounds.north)))}
 // Four sheets in one array: soil and share of grass, rock and snow, tint of the turf, and what lies on the ground:
 // layered rock, leaf litter, damp, and rubble at the foot of steep slopes.
-const w=532,h=392,sheet=w*h*4,maps=new Uint8Array(sheet*4)
+const w=Math.round((bounds.east-bounds.west)/5),h=392,sheet=w*h*4,maps=new Uint8Array(sheet*4)
 const place=(i,j)=>[bounds.west+(i+.5)*(bounds.east-bounds.west)/w,bounds.north+(j+.5)*(bounds.south-bounds.north)/h]
 export function prepareClimate(){
  const byte=v=>Math.round(255*Math.sqrt(Math.min(1,Math.max(0,v))))

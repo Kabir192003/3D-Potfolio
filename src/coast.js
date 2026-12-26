@@ -1,4 +1,4 @@
-import {outside,bounds} from './mainland.js'
+import {outside,bounds,mainlandEast} from './mainland.js'
 import {beachDetail} from './detail.js'
 import * as T from 'three'
 import {scene} from './art.js'
@@ -35,7 +35,7 @@ export function dressShore(){
  tuft.computeVertexNormals()
  const hues=[0x74716a,0x92745c,0x584d44,0x444849,0x8e8373]
  for(let j=0;j<408000;j++){
-  const x=j<39000?random()*390-104:bounds.west+random()*(bounds.east-bounds.west),z=j<39000?random()*323-12:bounds.north+random()*(bounds.south-bounds.north)
+  const x=j<39000?random()*390-104:bounds.west+random()*(mainlandEast-bounds.west),z=j<39000?random()*323-12:bounds.north+random()*(bounds.south-bounds.north)
   if(j>=39000&&!outside(x,z))continue
   if(Math.abs(shore(x,z)+1.2)>2.7||onBridge(x,z,.35)||distance(x,z)<4.4)continue
   const y=height(x,z)

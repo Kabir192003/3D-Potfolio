@@ -2,14 +2,15 @@ import {prepareBiomes,landform,openness} from './biomes.js'
 import {city,ring,streets,cityPoint,townGround,townLevel} from './citymap.js'
 import {metro,metroShore,metroPoint,grid as cityGrid,expressway,ramps,arches,decks,addDeck,deckAt,DECKHALF,RAMPHALF,STREET} from './metromap.js'
 import {lap,access,behind,ACCESS,pitLane,PITHALF,ring as circuit,ringShore,ringHeight} from './circuitmap.js'
+import {strip,stripLine,stripShore,stripHeight,onStrip} from './strip.js'
 import {lanes,coastHighway} from './lanes.js'
 import eased from './eased.json' with {type:'json'}
 import {CatmullRomCurve3,Vector3,MathUtils} from 'three'
 const {cos,sin,abs,min,max,hypot,floor,exp}=Math
 const {smoothstep:smooth,clamp}=MathUtils
-export const bounds={west:-1240,east:1420,north:-1960,south:2700}
+export const bounds={west:-1240,east:1700,north:-1960,south:2700}
 // The seeded scenery of the main island was laid out on this frame.
-export const mainlandSouth=1120
+export const mainlandSouth=1120,mainlandEast=1420
 export const outside=(x,z)=>x< -120||x>300||z< -35||z>315
 export const roads=[],districts=[],outposts=[]
 // Where a surveyed point lies now that the bends are eased.
@@ -77,6 +78,11 @@ for(const [points,half] of [[[...lap,lap[0]],circuit.half],[pitLane,PITHALF],[ac
  const line=points.map(p=>{const v=new Vector3(p.x,p.y,p.z);v.half=half;v.extra=max(0,half-3.95);if(p.line!=null)v.line=p.line;return v})
  line.paved=line.circuit=true;if(half!==ACCESS)line.raced=true;roads.push(line)
 }
+// The drag strip on its island. No road leads there: the map takes the car across.
+{
+ const line=stripLine.map(p=>{const v=new Vector3(p.x,p.y,p.z);v.half=p.half;v.extra=p.half-3.95;v.line=0;return v})
+ line.paved=line.circuit=line.raced=true;roads.push(line)
+}
 // Half the width of the tarmac or gravel at every point. A country road has two full
 // lanes and a hard strip, a trail two cars side by side, the highway two carriageways.
 // extra is what a road has gained over the lanes the scenery was laid out for; every
@@ -108,6 +114,7 @@ for(const [name,u,v,yaw,side,about] of [
  ['South Quarter',0,934,1,13,'The newer half of the city: a second skyline along Bayfront Avenue, quiet gardens and hotels that look out over the open bay.'],
  [circuit.name,-672,0,2,7.4,'A three-kilometre race circuit at the end of Harbour Avenue: two long straights, a climb of one in six and fourteen corners. Keep left at the pit straight and the lap is yours.']]){
  const [x,z]=metroPoint(u,v);outposts.push({x,z,yaw:yaw*Math.PI/2,name,place:'the southern bay',region:19,metro:true,side,about})}
+outposts.push({x:strip.x,z:strip.north+22,yaw:-Math.PI/2,name:strip.name,place:'the eastern sea',region:19,metro:true,apart:true,side:20,about:'Four and a half kilometres of dead straight, level tarmac on an island of its own. No bends, no traffic, nothing to hit: find out what your car can really do. Turn round at either end.'})
 prepareBiomes(bounds,districts,roads)
 
 export function region(x,z){
@@ -208,6 +215,7 @@ const basins=nearby([
  [-1228,-1130,80,95],[-1130,-1750,120,90],[60,-1905,150,70],[640,-1900,120,64],[1370,-1130,84,80],[1340,-1660,120,110],[-430,-1890,90,66]
 ].map(([x,z,w,h,strength=.51])=>({x,z,w,h,strength,range:80*Math.ceil((max(w,h)*(1+56/min(w,h)))/80)})))
 export function coast(x,z,d){
+ if(onStrip(x))return stripShore(x,z)
  const tide=.5*sin(x*.38+z*.44)+1.04*sin(x*.21-.093*z)
  const surf=13*sin(.038*x+.021*z)+8*cos(.057*z-.014*x)+4*sin(.091*x-.135*z)+tide
  const u=(x-90)/1302,v=(z-140)/(z<140?2068:927)
@@ -353,6 +361,7 @@ export function villageFootprint(x,z){
  return k
 }
 export function relief(x,z,d,s){
+ if(onStrip(x))return stripHeight(s)
  if(s<=0)return max(-5,s*.31)
  if(z>1180&&metroShore(x,z)>0)return metro.level
  if(z>1130&&x<circuit.east)return ringHeight(x,z,s)

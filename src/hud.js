@@ -8,6 +8,7 @@ export const nth=n=>n+'<sup>'+(n===1?'st':n===2?'nd':n===3?'rd':'th')+'</sup>'
 const icon={settings:'M10.4 5.1L10.6 2.5L13.4 2.5L13.6 5.1L15.8 6.0L17.7 4.3L19.7 6.3L18.0 8.2L18.9 10.4L21.5 10.6L21.5 13.4L18.9 13.6L18.0 15.8L19.7 17.7L17.7 19.7L15.8 18.0L13.6 18.9L13.4 21.5L10.6 21.5L10.4 18.9L8.2 18.0L6.3 19.7L4.3 17.7L6.0 15.8L5.1 13.6L2.5 13.4L2.5 10.6L5.1 10.4L6.0 8.2L4.3 6.3L6.3 4.3L8.2 6.0zM12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z',menu:'M4 6h16M4 12h16M4 18h16',map:'M2 5l6-3 8 3 6-3v17l-6 3-8-3-6 3zM8 2v17m8 3V5',garage:'M3 21V9l9-5 9 5v12M7 21v-8h10v8M7 17h10',music:'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',less:'M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5',more:'M9 4H4v5m16 0V4h-5M4 15v5h5m6 0h5v-5'}
 export const symbol=(d,c='')=>'<svg viewBox="0 0 24 24" aria-hidden="true" class="'+c+'"><path d="'+d+'"/></svg>'
 const html=`<div id="racebox" hidden><div id="place" class="num"></div><dl><div id="lapbox"><dt>Lap</dt><dd id="lap"></dd></div><div><dt id="gateName">Checkpoint</dt><dd id="gate"></dd></div><div><dt>Time</dt><dd id="clock"></dd></div></dl><ol id="board"></ol></div>
+<div id="slip" hidden><b class="num"></b><dl></dl></div>
 <div id="chain" hidden><div class="total num"></div><div class="what"></div><div class="time"><i></i></div></div>
 <div id="live" hidden><span></span><b class="num"></b><i></i></div>
 <div id="banner" role="status" hidden></div><div id="notice" role="status" hidden></div>
@@ -85,6 +86,12 @@ export class Hud{
  stunt(a,type){
   const box=this.$('#live');box.hidden=!a;if(!a)return
   box.style.setProperty('--c',type.colour);box.querySelector('span').textContent=a.s.name;box.querySelector('b').textContent=a.value.toLocaleString('en-GB')+(a.s.type==='zone'?' km/h':'');box.querySelector('i').style.transform='scaleX('+min(1,a.part||0).toFixed(3)+')'
+ }
+ // The time slip of the drag strip: [title, [[distance, time, new best]...]].
+ slip(title,rows){
+  const box=this.$('#slip');box.hidden=!title;if(!title)return
+  this.text('#slip>b',title);const key=JSON.stringify(rows);if(this.last.slip===key)return;this.last.slip=key
+  box.querySelector('dl').innerHTML=rows.map(([n,t,on])=>'<div'+(on?' class="on"':'')+'><dt>'+n+'</dt><dd>'+t+'</dd></div>').join('')
  }
  wallet(level,cash,part){this.text('#rank','Level '+level);this.text('#cash',credits(cash));this.$('.xp').style.transform='scaleX('+part.toFixed(3)+')'}
 }

@@ -309,7 +309,7 @@ export function groundGeometry(){
  cells.push({geo:null,sea,a,b});continue
  }
  const deep=metroShore(a+17.5,b+17.5)>28
- const n=deep?4:far?(a< -610||a>=790||b< -385||b>=665?20:28):b>=175&&(a< -50||a>260)?12:56
+ const n=deep?4:far&&a>=1420?12:far?(a< -610||a>=790||b< -385||b>=665?20:28):b>=175&&(a< -50||a>260)?12:56
  let geo=new T.PlaneGeometry(35,35,n,n);geo.rotateX(-PI/2);geo.translate(a+17.5,0,b+17.5)
  let p=geo.attributes.position,colors=[],depth=[],paths=[]
  const field=new Float32Array(p.count*3)

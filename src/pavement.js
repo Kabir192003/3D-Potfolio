@@ -268,6 +268,9 @@ export const laneSurface=`
  vec2 tarFine=p*.5,tarWide=mat2(.94,.342,-.342,.94)*p*.0334;
  float mix_=raced>.5?4.:0.;
  vec3 ballast=roadScan(tarFine,mix_);
+ // The drag strip: fresh, neutral tarmac in three wide lanes.
+ float drag=step(1440.,p.x)*raced;
+ ballast=mix(ballast,vec3(dot(ballast,vec3(.25,.55,.2))),drag);
  vec3 stains=vec3(dot(roadScan(tarWide,1.),vec3(.25,.55,.2)));
  float wear=smoothstep(.31,.7,clod.r*.41+cloud.g*.59);
  vec3 tarScan=texture(tarNormal,vec3(tarFine,mix_)).xyz;
@@ -286,7 +289,7 @@ export const laneSurface=`
  // Rubber lies along the racing line, with marbles of it blown to both sides.
  float groove=raced*(1.-smoothstep(.5,2.9,abs(signedD-laneData.b-10.)+.8*(cloud.x-.5)));
  tyres*=1.-raced;binder*=1.-raced;
- paving*=(1.-.44*groove)*(1.+.10*raced);
+ paving*=(1.-.44*groove)*(1.+.10*raced)*(1.-.16*drag);
  paving*=1.-.17*tyres-.15*binder+.12*tarEdge*(1.-highway);
  paving=mix(paving,roadDust,tarEdge*.22*(1.-.6*highway)*(1.-raced));
  // The joint between the two passes of the paving machine.
@@ -302,6 +305,7 @@ export const laneSurface=`
  float inner=lineCoverage(abs(stripeD-lanes.x),.08,aa)*highway;
  edges+=(lineCoverage(abs(stripeD-lanes.z),.085,aa)+lineCoverage(abs(stripeD-lanes.y),.075,aa)*dash)*highway;
  centre=max(centre,inner);
+ edges+=lineCoverage(abs(stripeD-2.9),.075,aa)*smoothstep(-.05,.05,sin(p.y*.5236))*drag;
  float fleck=smoothstep(.055,.35,.38*grit.g+.49*sand.r+.13*clod.a);
  float mask=painted*mix(fleck,1.,.6*highway)*mix(.65,.95,grit.g)*(.8+.2*clod.y)*(.82+.18*clamp(worn,0.,1.3));
  float paint=min(1.,max(edges,centre))*mask;

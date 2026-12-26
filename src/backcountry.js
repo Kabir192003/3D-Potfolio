@@ -5,7 +5,7 @@ import {patches} from './open.js'
 import {waysides} from './waysides.js'
 import * as T from 'three'
 import {settle,V,height,sampleLand,shore,distance,room,shoulder,solid,sin,cos,TAU,PI,rand,pick,abs,smooth} from './land.js'
-import {districts,roads,outposts,region,outside,mainlandSouth,skylarkBends,cedarRun,reedBanks,southLight,eastBends,oceanRoad} from './mainland.js'
+import {districts,roads,outposts,region,outside,mainlandSouth,mainlandEast,skylarkBends,cedarRun,reedBanks,southLight,eastBends,oceanRoad} from './mainland.js'
 import {scene,batch,box,cyl,mesh,group,rock,beam,lamp,glow,basic,bake,label,compact,animations,ink,cream,wood,teal,windows,beacons} from './art.js'
 import {finish} from './materials.js'
 import {principals} from './villages.js'
@@ -482,7 +482,7 @@ export function country(links,full){
  }
  // Stratified sampling keeps the trees separated, with clumps, sheltered
  // orchards and gaps in the canopy. All transforms persist across travel.
- for(let x0=bounds.minX;x0<bounds.maxX-4;x0+=5.8)for(let z0=bounds.minZ;z0<mainlandSouth-4;z0+=5.8){
+ for(let x0=bounds.minX;x0<mainlandEast-4;x0+=5.8)for(let z0=bounds.minZ;z0<mainlandSouth-4;z0+=5.8){
   const x=x0+rand(1.48,4.32),z=z0+rand(1.48,4.32)
   if(!outside(x,z))continue
   const land=region(x,z)
