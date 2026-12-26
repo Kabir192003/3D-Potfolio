@@ -179,12 +179,16 @@ export class FrameBudget {
  tier=0
  slow=0
  fast=0
- observe(ms){
+ wait=180
+ raised=false
+ // goal: the ms a picture may take.
+ observe(ms,goal=1000/60){
   if(ms<=0||ms>300)return false
-  this.slow=ms>22?this.slow+1:Math.max(0,this.slow-1)
-  this.fast=ms<19?this.fast+1:Math.max(0,this.fast-5)
-  if(this.slow>=14&&this.tier<2)this.tier++
-  else if(this.fast>=180&&this.tier>0)this.tier--
+  this.slow=ms>goal*1.32?this.slow+1:Math.max(0,this.slow-1)
+  this.fast=ms<goal*1.14?this.fast+1:Math.max(0,this.fast-5)
+  // A step up that did not hold is not tried again so soon.
+  if(this.slow>=14&&this.tier<2){this.tier++;if(this.raised)this.wait=Math.min(this.wait*2,5760);this.raised=false}
+  else if(this.fast>=this.wait&&this.tier>0){this.tier--;this.raised=true}
   else return false
   this.slow=this.fast=0
   return true

@@ -214,7 +214,7 @@ export class Traffic{
  step(dt){
   const p=this.motor.body.translation(),v=this.motor.body.linvel()
  // Off during races.
-  if(this.off){for(const s of this.pool)if(s.car)this.free(s.car);this.away=true;return}
+  if(this.off||this.none){for(const s of this.pool)if(s.car)this.free(s.car);this.away=true;return}
   this.away=false
   const wrecks=this.pool.filter(s=>s.car?.loose||s.car?.back).map(s=>s.car)
   const speed=hypot(v.x,v.z),tick=this.tick=(this.tick??0)+1,one=dt

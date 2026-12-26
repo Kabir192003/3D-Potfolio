@@ -96,6 +96,7 @@ export function clear(p,x,z,dt){
  p.side=0;const r=Math.exp(-1.1*dt);p.px*=r;p.pz*=r
  return hypot(p.px,p.pz)>.15
 }
+export const streets={none:false}
 export function populate(busy){
  survey();const blocks=[]
  for(const [n,lot] of lots.entries()){
@@ -116,9 +117,10 @@ export function populate(busy){
   m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.count=0;m.frustumCulled=false;m.receiveShadow=true;m.castShadow=!far;m.userData.unfaded=true;scene.add(m);crowd.push({m,data,cap,n:0})
  }
  const M=new T.Matrix4(),Q=new T.Quaternion(),up=new T.Vector3(0,1,0),P=new T.Vector3(),S=new T.Vector3();let before=0
+ // People can be switched off in the settings.
  moving.push({x:metro.x,z:metro.z+metro.cv,reach:900,step(time,pos){
   if(!pos)return;const dt=min(.1,max(0,time-before));before=time;for(const c of crowd)c.n=0
-  for(const b of blocks){
+  if(!streets.none)for(const b of blocks){
    if(hypot(b.x-pos.x,b.z-pos.z)>b.R+130)continue
    for(const p of b.list){
     let x,z,yaw,walk=1
