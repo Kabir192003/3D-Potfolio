@@ -4,7 +4,7 @@ import * as T from 'three'
 import {scene} from './art.js'
 import {solid} from './land.js'
 import {Masonry} from './village-models.js'
-import {metro} from './metromap.js'
+import {metro,hangings} from './metromap.js'
 import {partOf,partNames,metroMaterial,moduleOf,tall,wide,tallUV,wideUV,shopUV,shopOf,vendingUV,pennantUV,bannerUV,badgeUV,posterUV,CLOTH,GLASS,PUNCHED,RIBBON,BALCONY,SHOP,CONCRETE,LOUVRE,ROOF,PAVING,ASPHALT,SIGN,SCREEN,LIGHT,PAINT,BARS,STONE,DECKROAD,LATTICE,PANE,BODYWORK} from './metroface.js'
 
 const {abs,min,max,floor,round,hypot,PI,sin,cos,atan2,sqrt}=Math
@@ -114,6 +114,8 @@ export const side=(x0,x1,z0,z1,k)=>k===0?{x:(x0+x1)/2,z:z1,r:0,w:x1-x0}:k===1?{x
 export function onWall(g,s,u,y,out,part){put(g,part,s.x+cos(s.r)*u+sin(s.r)*out,y,s.z-sin(s.r)*u+cos(s.r)*out,s.r)}
 export const part=f=>{const k=new Kit();f(k);return k}
 export function signPanel(uv,w,h,t=.22){return part(k=>{const s=rnd();k.box(0x24272a,0,0,0,w,h,t,PAINT);k.seed=s;k.quad(0xffffff,SIGN,[-w/2+.05,-h/2+.05,t/2+.012],[w/2-.05,-h/2+.05,t/2+.012],[w/2-.05,h/2-.05,t/2+.012],[-w/2+.05,h/2-.05,t/2+.012],uv[2],uv[3],uv[0],uv[1])})}
+// Something of this size on a wall, from `out` to `out+deep` in front of it, that the camera goes round.
+export function jut(s,u,y,w,h,out,deep){if(y-h/2<Y+13){const o=out+deep/2;hangings.push({x:s.x+cos(s.r)*u+sin(s.r)*o,y,z:s.z-sin(s.r)*u+cos(s.r)*o,w,h,d:deep,r:s.r})}}
 // Vertical signs stand out from the wall and read from both directions.
 export function blade(g,s,u,y,h){
  const w=h/4,uv=tallUV(floor(rnd()*tall.length))
@@ -122,7 +124,7 @@ export function blade(g,s,u,y,h){
   for(const a of [-1,1]){const x=a*.142,z0=.35+.04,z1=.35+w-.04,[l,r]=a>0?[z1,z0]:[z0,z1];k.quad(0xffffff,SIGN,[x,-h/2+.05,l],[x,-h/2+.05,r],[x,h/2-.05,r],[x,h/2-.05,l],uv[2],uv[3],uv[0],uv[1])}
   k.seed=.3;for(const b of [-.35,.35])k.box(0x3a3e41,0,h*b,.2,.08,.08,.5,PAINT)
  })
- onWall(g,s,u,y,0,p);metroStats.signs++
+ onWall(g,s,u,y,0,p);jut(s,u,y,.26,h,0,w+.35);metroStats.signs++
 }
 export function board(g,s,u,y,w,out=.14,shop=-1){const i=floor(rnd()*28);onWall(g,s,u,y,out,signPanel(shop<0?wideUV(i):shopUV(shop),w,w/4.4));metroStats.signs++}
 export function aircon(g,s,u,y){onWall(g,s,u,y,.3,part(k=>{k.box(0xbdbeb9,0,0,0,.82,.62,.34,LOUVRE);k.box(0x55585a,0,-.36,0,.7,.05,.5,PAINT)}))}
@@ -150,7 +152,7 @@ export function shophouse(q,x0,x1,z0,z1,floors,faces,neon){
   // Awnings and shop boards, blade signs stacked at one edge.
   const bays=max(1,round(s.w/4.2))
   for(let i=0;i<bays;i++){const u=((i+.5)/bays-.5)*s.w;if(rnd()<.72)board(g,s,u,Y+KERB+4,min(3.7,s.w/bays-.3),.14,shopOf(sd,floor(i/2)))
-   if(rnd()<.35)onWall(g,s,u,Y+KERB+3.38,.75,part(p=>{p.seed=.9;p.box(pick([0x9b2f2c,0x23483f,0x2c3f63,0xd8d2c4,0x3b3634]),0,0,0,s.w/bays-.4,.07,1.5,PAINT,.24)}))}
+   if(rnd()<.35){jut(s,u,Y+KERB+3.38,s.w/bays-.4,.5,0,1.5);onWall(g,s,u,Y+KERB+3.38,.75,part(p=>{p.seed=.9;p.box(pick([0x9b2f2c,0x23483f,0x2c3f63,0xd8d2c4,0x3b3634]),0,0,0,s.w/bays-.4,.07,1.5,PAINT,.24)}))}}
   if(rnd()<(neon?.96:.45)){const n=neon?1+floor(rnd()*3):1,u=(rnd()<.5?-1:1)*(s.w/2-.45);let y=Y+KERB+h0+1;for(let i=0;i<n;i++){const l=span(3.4,6.6);if(y+l>Y+h-.5)break;blade(g,s,u,y+l/2,l);y+=l+.35}}
   if(neon&&rnd()<.55)board(g,s,0,Y+KERB+h-1.6,min(s.w*.8,11),.28)
   if(neon&&rnd()<.5&&s.w>8)board(g,s,span(-.1,.1)*s.w,Y+KERB+h0+fh*span(1,floors-1),min(s.w*.6,7),.26)

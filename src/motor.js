@@ -3,6 +3,7 @@ import {CollisionGrid} from './streaming.js'
 import {patch,nearest,siltDepth} from './trail.js'
 import {inWild,wildKind,inPlay,patchSilt} from './surfaces.js'
 import {cars,surfaces,G} from './cars.js'
+import {hangings} from './metromap.js'
 import {Drivetrain} from './drivetrain.js'
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
@@ -39,6 +40,8 @@ export class Motor{
  let q=new T.Quaternion().setFromEuler(new T.Euler(0,r,tilt,'YXZ'))
  grid.register(x,z,()=>w.createCollider(R.ColliderDesc.cuboid(width/2,h/2,d/2).setTranslation(x,y+h/2,z).setRotation(q)))
  }
+ // What hangs over the pavement is there for the camera alone.
+ for(const {x,y,z,w:wide,h,d,r} of hangings)grid.register(x,z,()=>w.createCollider(R.ColliderDesc.cuboid(wide/2,h/2,d/2).setTranslation(x,y,z).setRotation({x:0,y:Math.sin(r/2),z:0,w:Math.cos(r/2)}).setSensor(true).setCollisionGroups(0x00040004)))
  this.movers=props.map(([g,width,h,mass,type])=>{
  let pos=g.position.clone()
  let b=w.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...pos).setLinearDamping(.25).setAngularDamping(.53))
@@ -94,7 +97,7 @@ export class Motor{
  // The same for the camera, which is as big as a ball and must stay on this side of every wall: how far it can move
  // from a point before it touches a building, a bridge or a roof.
  room(from,dir,far,size=.42){
-  const hit=this.world.castShape(from,{x:0,y:0,z:0,w:1},dir,this.ball??=new R.Ball(size),far,false,undefined,0x00010001,undefined,this.body,c=>{const h=c.halfExtents?.();return h?max(h.x,h.z)>1.6&&h.y>1.1||min(h.x,h.z)>1.6:c.radius?.()>2.5})
+  const hit=this.world.castShape(from,{x:0,y:0,z:0,w:1},dir,this.ball??=new R.Ball(size),far,false,undefined,0x00050005,undefined,this.body,c=>{if(c.isSensor())return true;const h=c.halfExtents?.();return h?max(h.x,h.z)>1.6&&h.y>1.1||min(h.x,h.z)>1.6:c.radius?.()>2.5})
   return hit?max(0,hit.toi-.04):far
  }
  // Is there room for the car to stand here, clear of trees, rocks, walls and other cars?

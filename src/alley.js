@@ -7,7 +7,7 @@ import {letGo} from './vault.js'
 import {solid} from './land.js'
 import {lane,laneMiddle,metro} from './metromap.js'
 import {tall,tallUV,tallInk,wideUV,shopUV,shopOf,bannerUV,badgeUV,posterUV,vendingUV,laneLight,PUNCHED,SHOP,CONCRETE,LOUVRE,ROOF,SIGN,LIGHT,PAINT,STONE,PANE,TILE,BLOCKS,LANTERN,TILES,CLOTH} from './metroface.js'
-import {Y,KERB,metroStats,rnd,span,pick,rect,prism,part,put,side,onWall,batch,drum,board,blade,signPanel,screenWall,block,shophouse,rooftop,kit,model,tube,finish} from './metrokit.js'
+import {Y,KERB,metroStats,rnd,span,pick,rect,prism,part,put,side,onWall,jut,batch,drum,board,blade,signPanel,screenWall,block,shophouse,rooftop,kit,model,tube,finish} from './metrokit.js'
 import {cables} from './districts.js'
 
 const {abs,min,max,floor,round,hypot,PI,sin,cos,atan2,exp}=Math,y0=Y+KERB
@@ -54,7 +54,7 @@ function upright(g,s,u,y,h,out=.3,i=floor(rnd()*tall.length),w=h/4){
   // The edge towards the lane glows as well.
   k.seed=.3;k.box(mixInk(tallInk(i)),0,0,out+w+.004,.19,h-.10,.012,LIGHT);for(const b of [-.36,.36])k.box(0x33373a,0,h*b,out/2,.07,.07,out+.1,PAINT)
  }))
- const [x,z]=place(s,u,out+w/2);glow(x,y,z,.45+w*.7,h/2,mixInk(tallInk(i)),1.15);metroStats.signs++
+ jut(s,u,y,.27,h,0,out+w);const [x,z]=place(s,u,out+w/2);glow(x,y,z,.45+w*.7,h/2,mixInk(tallInk(i)),1.15);metroStats.signs++
 }
 // A square or lying light box standing out from the wall.
 function boxSign(g,s,u,y,w,h,uv,hex,out=.22){
@@ -63,7 +63,7 @@ function boxSign(g,s,u,y,w,h,uv,hex,out=.22){
   for(const a of [-1,1]){const x=a*.127,z0=out+.03,z1=out+w-.03,[l,r]=a>0?[z1,z0]:[z0,z1];k.quad(0xffffff,SIGN,[x,-h/2+.03,l],[x,-h/2+.03,r],[x,h/2-.03,r],[x,h/2-.03,l],uv[2],uv[3],uv[0],uv[1])}
   k.seed=.3;k.box(0x33373a,0,0,out/2,.06,.06,out+.1,PAINT)
  }))
- const [x,z]=place(s,u,out+w/2);glow(x,y,z,.35+w*.6,h/2,hex,1.05)
+ jut(s,u,y,.24,h,0,out+w);const [x,z]=place(s,u,out+w/2);glow(x,y,z,.35+w*.6,h/2,hex,1.05)
 }
 const badgeTone=['#ffe23a','#2f6fc4','#e0402c','#6a5a9a','#ffd9c4','#2f9a6a','#8a7a55','#f3e0b8']
 function lantern(k,x,y,z,red,s=1){
@@ -146,7 +146,7 @@ function house(q,p,s,front,back,z0,z1,ends){
  if(shop){for(let i=0,n=max(1,round(w/4.2));i<n;i++){const u=((i+.5)/n-.5)*w,[x,z]=place(f,u,.1);glow(x,Y+1.9,z,1.4,1.3,'#ffd9a4',.95);board(p.near,f,u,y0+4,min(3.7,w/n-.3),.16,shopOf(sd,floor(i/2)))}}
  else tavern(p,f,w,h0,wood)
  // Awning over the front, now and then in stripes.
- if(rnd()<.55){const a=pick([0x7e241f,0x23483f,0x2c3f63,0xd8d2c4,0x3b3634,0xb8862a]),d=span(.75,1.05),l=span(.5,.92)*w,u=span(-.5,.5)*(w-l),n=max(4,round(l/.42)),y=y0+(shop?3.4:3.0);onWall(p.trim,f,u,y,0,part(k=>{k.seed=.9;for(let i=0;i<n;i++){const x=-l/2+i*l/n,e=x+l/n,v=i%2?0xe6e0d2:a;k.quad(rnd()<.0?a:v,PAINT,[x,-.32,d],[e,-.32,d],[e,.12,.02],[x,.12,.02],1,1);k.quad(v,PAINT,[x,-.52,d],[e,-.52,d],[e,-.32,d],[x,-.32,d],1,1)}for(const x of [-l/2,l/2])k.wire(0x55595b,[x,-.32,d],[x,-.32,.02],.014)}))}
+ if(rnd()<.55){const a=pick([0x7e241f,0x23483f,0x2c3f63,0xd8d2c4,0x3b3634,0xb8862a]),d=span(.75,1.05),l=span(.5,.92)*w,u=span(-.5,.5)*(w-l),n=max(4,round(l/.42)),y=y0+(shop?3.4:3.0);jut(f,u,y-.2,l,.66,0,d);onWall(p.trim,f,u,y,0,part(k=>{k.seed=.9;for(let i=0;i<n;i++){const x=-l/2+i*l/n,e=x+l/n,v=i%2?0xe6e0d2:a;k.quad(rnd()<.0?a:v,PAINT,[x,-.32,d],[e,-.32,d],[e,.12,.02],[x,.12,.02],1,1);k.quad(v,PAINT,[x,-.52,d],[e,-.52,d],[e,-.32,d],[x,-.32,d],1,1)}for(const x of [-l/2,l/2])k.wire(0x55595b,[x,-.32,d],[x,-.32,.02],.014)}))}
  // The stack of signs at one edge of the house, others lower down.
  const edge=(rnd()<.5?-1:1)*(w/2-.35);let y=y0+span(3.7,4.3)
  while(y<y0+top+1.2&&rnd()<.93){const h=span(1.5,3.9);if(y+h>y0+top+2.6)break;if(rnd()<.76)upright(p.near,f,edge+span(-.15,.15),y+h/2,h,span(.18,.5),undefined,h*span(.23,.30));else{const i=floor(rnd()*6),k=span(.9,1.3);boxSign(p.near,f,edge,y+k/2,k,k,badgeUV(i),badgeTone[i]);y+=k+.12;continue}y+=h+span(.1,.4)}

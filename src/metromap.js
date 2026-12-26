@@ -95,6 +95,8 @@ export const arches=[[-272,1006,-ARCHU,70],[724,990,ARCHU,75]].map(([x0,z0,u,R])
 })
 // Akari Lane: a narrow shopping street through three blocks, from the north to the monorail station. Its middle
 // swings a little in every block. half: the way that stays clear, wall: where the houses begin.
+// Signs and awnings that stand out from the walls. Cars pass below them; only the camera keeps clear of them.
+export const hangings=[]
 export const lane={name:'Akari Lane',x:metro.x-42.95,z0:metro.z-83.4,length:256,half:3.1,wall:4.2,width:20,blocks:[[6,1],[6,2],[6,3]]}
 const swings=[1.7,-2.1,1.9]
 export const laneMiddle=z=>{const j=Math.floor((z-metro.z+89)/89);if(j<0||j>2)return lane.x;const [a,b]=[[-78.9,-14],[14,78.9],[99.1,167.9]][j],t=min(1,max(0,(z-metro.z-a)/(b-a)));return lane.x+swings[j]*sin(PI*t)**2}
