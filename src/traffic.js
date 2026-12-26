@@ -84,7 +84,8 @@ export function lanes(){
  const main=decks[0].line,side=s=>main.map((p,i)=>{const a=main[max(0,i-1)],b=main[min(main.length-1,i+1)],l=hypot(b.x-a.x,b.z-a.z)||1;return [p.x+(b.z-a.z)/l*2.9*s,p.z-(b.x-a.x)/l*2.9*s,p.y]})
  // Over the bridges the expressway becomes the highway round the coast, so its traffic never has to turn back.
  const road=roadLines.find(r=>r.highway).a,flat=s=>road.map((p,i)=>{const a=road[max(0,i-1)],b=road[min(road.length-1,i+1)],l=hypot(b.x-a.x,b.z-a.z)||1,o=(2.35+min(1,max(0,((p.half||11.4)-8.4)/2.9)))*s,x=p.x+(b.z-a.z)/l*o,z=p.z-(b.x-a.x)/l*o;return [x,z,height(x,z)]})
- const e=main.at(-1),meets=hypot(road[0].x-e.x,road[0].z-e.z)<60;for(const s of [1,-1]){const l=lane([...side(s),...(meets?flat(s):flat(-s).reverse())],25);list.push(l)}
+ // Keeping left, one side runs one way round and the other side the other way.
+ const e=main.at(-1),meets=hypot(road[0].x-e.x,road[0].z-e.z)<60;for(const s of [1,-1]){const l=lane(s>0?[...side(1),...(meets?flat(1):flat(-1).reverse())]:[...side(-1),...(meets?flat(-1):flat(1).reverse())].reverse(),25);list.push(l)}
  return list
 }
 // Room in metres that makes a driver brake evenly to a stop, instead of late and hard.
@@ -195,16 +196,19 @@ export class Traffic{
  }
  // A queue behind a parked player would grow for ever. Whoever has stood in it for a while, too far off to be drawn,
  // carries on from another road, also out of sight.
- elsewhere(c,p){
-  for(let i=0;i<6;i++){
-   const l=this.roads[floor(rnd()*this.roads.length)],s=20+rnd()*(l.length-40),k=round(s/l.step)*F
-   if(full(l)||l.length<120||l.crosses?.some(x=>s>x.s0-40&&s<x.s1+12)||hypot(l.pts[k]-p.x,l.pts[k+1]-p.z)<NEAR+60||l.cars.some(o=>abs(o.s-s)<40))continue
-   const from=c.lane;from.cars.splice(c.at,1);from.cars.forEach((o,j)=>{o.at=j});for(const q of [from,c.last])for(const x of q?.crosses||[])x.in.delete(c)
+ elsewhere(c,p,tries=6){
+  // A car of the city or the highway stays on lanes of its own kind.
+  const fast=c.lane.speed>24,own=c.lane.open?this.roads:this.lanes.filter(l=>!l.open&&l.speed>24===fast)
+  for(let i=0;i<tries;i++){
+   const l=own[floor(rnd()*own.length)],s=20+rnd()*(l.length-40),k=round(s/(l.step||STEP))*F
+   if(l.open?full(l)||l.length<120:l.cars.length*26>l.length)continue
+   if(l.crosses?.some(x=>s>x.s0-40&&s<x.s1+12)||hypot(l.pts[k]-p.x,l.pts[k+1]-p.z)<NEAR+60||l.cars.some(o=>abs(o.s-s)<40))continue
+   const from=c.lane;from.cars.splice(c.at,1);from.cars.forEach((o,j)=>{o.at=j});for(const q of [from,c.last])for(const x of q?.crosses||[])x.in?.delete(c)
    if(c.pass){const h=c.pass.node.holds;h.splice(h.indexOf(c),1);c.pass=null}
-   c.lane=l;c.last=null;c.s=s;c.stood=0;l.cars.push(c);l.cars.sort((a,b)=>a.s-b.s);l.cars.forEach((o,j)=>{o.at=j});c.turn=pickTurn(l);this.place(c);this.keep(c);return
+   c.lane=l;c.want=l.speed*c.eager;c.last=null;c.s=s;c.stood=0;l.cars.push(c);l.cars.sort((a,b)=>a.s-b.s);l.cars.forEach((o,j)=>{o.at=j});if(l.open)c.turn=pickTurn(l);c.near=false;this.place(c);this.keep(c);return true
   }
  }
- free(c){const s=c.slot;if(!s)return;s.b.setEnabled(false);s.car=null;c.slot=null;c.loose=0}
+ free(c){c.back=null;const s=c.slot;if(!s)return;s.b.setEnabled(false);s.car=null;c.slot=null;c.loose=0}
  middle(c){return {x:c.x,y:c.y+.34+(c.v.H-.34)/2,z:c.z}}
  // One physics step. The player is a box of 4.8 by 2.2 metres.
  step(dt){
@@ -212,12 +216,13 @@ export class Traffic{
  // Off during races.
   if(this.off){for(const s of this.pool)if(s.car)this.free(s.car);this.away=true;return}
   this.away=false
-  const wrecks=this.pool.filter(s=>s.car?.loose).map(s=>s.car)
+  const wrecks=this.pool.filter(s=>s.car?.loose||s.car?.back).map(s=>s.car)
   const speed=hypot(v.x,v.z),tick=this.tick=(this.tick??0)+1,one=dt
   for(const c of this.cars){
    // Far beyond sight a car takes one long step instead of eight short ones.
    if(!c.slot&&abs(p.x-c.x)+abs(p.z-c.z)>900){if((tick+c.n)%8)continue;dt=one*8}else dt=one
    if(c.loose){this.drift(c,p,dt);continue}
+   if(c.back){this.rejoin(c,p,dt);continue}
    this.keep(c)
    c.stood=c.speed<.3?(c.stood||0)+dt:0;if(c.stood>50&&c.lane.open&&!c.lane.into&&hypot(p.x-c.x,p.z-c.z)>NEAR+20)this.elsewhere(c,p)
    const dx=p.x-c.x,dz=p.z-c.z,d=hypot(dx,dz),fx=cos(c.yaw),fz=-sin(c.yaw)
@@ -226,7 +231,7 @@ export class Traffic{
    if(open)[next,room,gap]=this.space(c);else if(list.length>1){gap=(next.s-c.s+c.lane.length)%c.lane.length-(next.v.L+c.v.L)/2;room=behind(gap-2,next)}
    // On the highway drivers brake for a car that is still crossing.
    if(!open&&c.lane.crosses)for(const {s,x} of c.lane.crosses)if(x.in.size){const to=(s-c.s+c.lane.length)%c.lane.length;if(to<140&&to>c.v.L/2+2)room=min(room,gently(to-c.v.L/2-7))}
-   if(next?.loose)room=min(room,hypot(next.x-c.x,next.z-c.z)>14?99:0)
+   if(next?.loose||next?.back)room=min(room,hypot(next.x-c.x,next.z-c.z)>14?99:0)
    if(d<34&&abs(p.y-c.y)<3.5){const ahead=dx*fx+dz*fz,across=abs(dx*fz-dz*fx);if(ahead>0&&across<2.5)room=min(room,gently(ahead-c.v.L/2-4.4))}
    // Drivers stop for a crash on the road, and one who can't becomes part of it.
    let hit=false
@@ -272,11 +277,48 @@ export class Traffic{
  }
  crash(c,fx,fz){const b=c.slot.b;c.was??={p:new T.Vector3(),q:new T.Quaternion()};c.was.p.copy(b.translation());c.was.q.copy(b.rotation());b.setBodyType(R.RigidBodyType.Dynamic,true);b.setLinvel({x:fx*c.speed,y:0,z:fz*c.speed},true);b.setAngvel({x:0,y:0,z:0},true);c.loose=.001;c.speed=0}
  // A struck car rides on four springs with its brakes on until it has slid to rest,
- // and rejoins its lane once the player has left.
+ // and is back in its lane within 15 seconds, or as soon as the player has left.
  drift(c,p,dt){
   const t=c.slot.b.translation(),r=c.slot.b.rotation();c.was.p.copy(t);c.was.q.copy(r);c.loose+=dt;this.stand(c,dt)
   c.x=t.x;c.z=t.z;c.yaw=atan2(2*(r.w*r.y+r.x*r.z),1-2*(r.y*r.y+r.z*r.z))
-  if(hypot(p.x-t.x,p.z-t.z)>130||t.y<-4){this.free(c);this.place(c);this.keep(c)}
+  const d=hypot(p.x-t.x,p.z-t.z)
+  if(d>130||t.y<-4){this.free(c);this.place(c);this.keep(c);return}
+  const v=c.slot.b.linvel();if(c.loose<6||c.loose<11&&hypot(v.x,v.z)>.4)return
+  // It drives back into its lane at the nearest free place, once nobody stands there. When that takes too long it
+  // carries on somewhere out of sight, so that no wreck ever closes a road.
+  const at=this.berth(c,p);if(at!==null)this.steer(c,at);else if(c.loose>13&&this.elsewhere(c,p,60))this.free(c)
+ }
+ // The nearest place in the lane, between the cars ahead and behind, or null while someone is in the way.
+ berth(c,p){
+  const l=c.lane,list=l.cars,open=l.open,try_={v:c.v,lane:l,turn:c.turn,last:c.last,near:true},room=o=>(o.v.L+c.v.L)/2+1.5
+  const ahead=list[open?c.at+1:(c.at+1)%list.length],rear=list[open?c.at-1:(c.at+list.length-1)%list.length]
+  let best=null,least=1e9
+  for(let k=-16;k<=16;k+=2){
+   const s=c.s+k;if(open?s<1||s>l.length-1:s<0||s>=l.length)continue
+   if(ahead&&ahead!==c&&(open?ahead.s-s:(ahead.s-s+l.length)%l.length)<room(ahead))continue
+   if(rear&&rear!==c&&(open?s-rear.s:(s-rear.s+l.length)%l.length)<room(rear))continue
+   if(l.crosses?.some(x=>open?s>x.s0-4&&s<x.s1+4&&!x.in.has(c):false))continue
+   try_.s=s;this.place(try_);const d=hypot(try_.x-c.x,try_.z-c.z);if(d<least){least=d;best={s,x:try_.x,z:try_.z,y:try_.y}}
+  }
+  if(!best||hypot(best.x-p.x,best.z-p.z)<c.v.L/2+4.2)return null
+  for(const o of this.cars)if(o!==c&&abs(o.x-best.x)+abs(o.z-best.z)<12&&abs(o.y-best.y)<3&&hypot(o.x-best.x,o.z-best.z)<(o.v.L+c.v.L)/2+.6&&(o.loose||o.lane!==c.lane&&abs(sin(o.yaw-c.yaw))>.4))return null
+  return best.s
+ }
+ steer(c,s){
+  const b=c.slot.b,h=.34+(c.v.H-.34)/2,q=new T.Quaternion().copy(b.rotation()),up=new T.Vector3(0,-h,0).applyQuaternion(q)
+  c.s=s;c.loose=0;c.speed=0;c.stood=0;b.setBodyType(R.RigidBodyType.KinematicPositionBased,true)
+  c.back={k:0,q,p:up.add(b.translation())};c.near=true;this.place(c);c.back.time=max(1.6,min(3.2,hypot(c.x-c.back.p.x,c.z-c.back.p.z)/3.5))
+  this.rejoin(c,{x:1e9,z:0},0);this.keep(c)
+ }
+ // The way back from where it came to rest. It waits while the player is in the way, and drives on when it is there.
+ rejoin(c,p,dt){
+  const w=c.back;this.keep(c);if(!c.slot){c.back=null;this.place(c);this.keep(c);return}
+  this.place(c);const X=c.x,Y=c.y,Z=c.z;let t=(w.wait||0)
+  if(hypot(p.x-(w.p.x+(X-w.p.x)*w.k),p.z-(w.p.z+(Z-w.p.z)*w.k))<c.v.L/2+2.6&&t<5)w.wait=t+dt;else w.k=min(1,w.k+dt/w.time)
+  const k=w.k*w.k*(3-2*w.k);spin.copy(w.q).slerp(whole.copy(turn(c)),k);euler.setFromQuaternion(spin,'YXZ')
+  c.x=w.p.x+(X-w.p.x)*k;c.z=w.p.z+(Z-w.p.z)*k;c.y=w.p.y+(Y-w.p.y)*k;c.yaw=euler.y;c.tilt=euler.z;c.roll=euler.x;c.dive=c.lean=0;c.slow=k<.9?.3:0
+  c.slot.b.setNextKinematicTranslation(this.middle(c));c.slot.b.setNextKinematicRotation(turn(c))
+  if(w.k>=1)c.back=null
  }
  stand(c,dt){
   const b=c.slot.b,{L,W,H}=c.v,q=b.rotation(),o=b.translation(),v=b.linvel(),w=b.angvel(),m=L*W*7,high=.34+(H-.34)/2,share=m/4

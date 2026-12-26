@@ -17,14 +17,22 @@ const white=0xdfe0dd,pearl=0xe9e6dd,black=0x0a0b0d,silver=0x9a9fa3,grey=0x4a4f54
 const common=[white,pearl,black,black,silver,grey,grey]
 // What drives around: length, width and height, how common it is and where.
 export const kinds=[
- {id:'hondae',L:3.9,W:1.75,H:1.51,city:3,country:1.6,colours:[...common,blue,0xb7a51c]},
+ {id:'hondae',L:3.9,W:1.75,H:1.51,city:1.7,country:1,colours:[...common,blue,0xb7a51c]},
  {id:'fortuner',L:4.8,W:1.86,H:1.84,city:1.5,country:1.6,colours:[...common,bronze,white]},
  {id:'everest',L:4.94,W:1.92,H:1.85,city:1.4,country:1.5,colours:[...common,blue,bronze]},
  {id:'ranger',L:5.37,W:1.92,H:1.88,city:.7,country:1.7,colours:[...common,blue,red,0xb5500f]},
  {id:'hilux',L:5.33,W:1.86,H:1.82,city:.6,country:1.7,colours:[...common,white,red,sand]},
  {id:'g63',L:4.87,W:1.98,H:1.97,city:.5,country:.35,colours:[black,black,grey,silver,white,green]},
  {id:'gls',L:5.21,W:1.96,H:1.82,city:.6,country:.5,colours:[black,black,white,pearl,silver,grey,blue]},
- {id:'s65',L:5.29,W:1.91,H:1.49,city:.7,country:.35,colours:[black,black,black,silver,grey,white,blue]}
+ {id:'s65',L:5.29,W:1.91,H:1.49,city:.7,country:.45,colours:[black,black,black,silver,grey,white,blue]},
+ {id:'defender',L:5.02,W:2,H:1.97,city:.9,country:1.2,colours:[...common,green,sand,bronze]},
+ {id:'wrangler',L:4.79,W:1.89,H:1.84,city:.7,country:1.2,colours:[black,grey,white,sand,red,green,0xb5500f]},
+ {id:'m4',L:4.8,W:1.89,H:1.4,city:.9,country:.8,colours:[black,grey,white,blue,red,0xb9c21c]},
+ {id:'csl',L:4.8,W:1.92,H:1.39,city:.5,country:.5,colours:[grey,white,black,grey]},
+ {id:'rs7',L:5.01,W:1.95,H:1.42,city:.9,country:.7,colours:[black,grey,grey,white,red,blue,green]},
+ {id:'gt3rs',L:4.57,W:1.9,H:1.32,city:.45,country:.5,colours:[white,grey,0x5a8f3c,0x9fc2d6,black,red]},
+ {id:'mclaren',L:4.6,W:1.93,H:1.16,city:.35,country:.35,colours:[0xe0530a,grey,black,0x2f6fb5,white]},
+ {id:'sp3',L:4.69,W:2.05,H:1.14,city:.3,country:.3,colours:[0x9c0d10,0x9c0d10,black,0xc9a514,silver]}
 ]
 export const kindOf=new Map(kinds.map(k=>[k.id,k]))
 
