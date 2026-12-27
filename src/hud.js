@@ -14,7 +14,7 @@ const html=`<div id="racebox" hidden><div id="place" class="num"></div><dl><div 
 <div id="banner" role="status" hidden></div><div id="notice" role="status" hidden></div>
 <button id="race" hidden><span id="bearing">↑</span><span id="timer"></span> ×</button>
 <div id="corner"><button class="chip" id="career" title="Driver"><span id="rank"></span><em id="cash"></em><i class="xp"></i></button><button class="icon" id="sound" aria-label="Play music" aria-pressed="false" title="Music (N)">${symbol(icon.music)}</button><button class="icon" id="lean"></button><button class="icon" id="settings" aria-label="Settings" title="Settings (T)">${symbol(icon.settings)}</button><button class="icon" id="garage" aria-label="Garage" title="Garage (G)">${symbol(icon.garage)}</button><button class="icon" id="help" aria-label="Menu" title="Menu (Esc)">${symbol(icon.menu)}</button></div>
-<div id="toasts" role="status"></div><div id="fps" hidden></div>
+<div id="toasts" role="status"></div><div id="fps"></div>
 <div id="ridgeNav" hidden><canvas id="navigator" width="300" height="152" aria-label="Local trail map"></canvas><div id="terrain"></div></div>
 <div id="sink" role="status" hidden>Sinking<i></i></div><button id="recovery" hidden>Recover +5s</button><button id="prompt" hidden></button>
 <canvas id="mini" width="480" height="480" role="button" title="Map (M)" aria-label="Small map. Click to open the full map, scroll to zoom"></canvas><button id="dest" hidden></button>

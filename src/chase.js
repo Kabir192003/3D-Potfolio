@@ -1,7 +1,7 @@
-import {Vector3,MathUtils} from 'three'
+import {Vector3,Quaternion,MathUtils} from 'three'
 const {cos,sin,atan2,exp}=Math
 const {clamp,smoothstep}=MathUtils
-const forward=new Vector3(),side=new Vector3()
+const forward=new Vector3(),side=new Vector3(),turned=new Quaternion()
 export const lens=aspect=>57+12*(1-smoothstep(aspect,.44,1.05))
 export const alpha=(hz,dt)=>1-exp(-hz*Math.max(0,dt))
 
@@ -11,7 +11,7 @@ export const alpha=(hz,dt)=>1-exp(-hz*Math.max(0,dt))
 // power, comes closer under braking and swings wide of it in a corner.
 export class RearCamera {
  constructor(){
-  this.angle=0;this.y=0;this.pitch=.108;this.arm=6.9;this.rise=1.02;this.push=this.sway=0
+  this.angle=0;this.y=0;this.pitch=.108;this.arm=6.9;this.rise=1.02;this.push=this.sway=this.pull=0
   this.reset()
   try{
    const p=JSON.parse(localStorage.getItem('coastal.chase.v1'))
@@ -33,11 +33,16 @@ export class RearCamera {
   const open=room(focus,arm,full),swing=a=>room(focus,side.set(arm.x*cos(a)+arm.z*sin(a),arm.y,arm.z*cos(a)-arm.x*sin(a)),full)
   // A corner a few degrees further round is met gradually, before the wall is there.
   let want=open;for(const [a,k] of [[.1,.75],[-.1,.75],[.22,.35],[-.22,.35]]){const u=swing(a);if(u<open)want=Math.min(want,open+(u-open)*k)}
-  const was=this.reach??full;let reach=was+(want-was)*(snap?1:alpha(want<was?11:2.6,dt));reach=Math.min(reach,open);this.reach=reach>=full-.02?full:reach
-  if(reach>=full-.02)return
-  const at=camera.position.copy(focus).addScaledVector(arm,reach),lift=clamp((4.7-reach)*.85,0,2.9)*Math.min(1,(full-reach)/1.5)
-  if(lift>.02)at.y+=Math.min(lift,room(at,side.set(0,1,0),lift))
-  camera.lookAt(focus)
+  // Only what a wall takes away is remembered. The arm itself grows and shrinks with every push of the throttle; when
+  // its length was remembered instead, the camera lagged behind it on an open road and jerked when it caught up.
+  const need=full-want,was=this.pull;let pull=was+(need-was)*(snap?1:alpha(need>was?11:2.6,dt));pull=Math.max(pull,full-open);this.pull=pull=pull<.004?0:pull
+  if(!pull)return
+  // Towards the car along the line of sight: the view keeps its direction and its lean.
+  const reach=full-pull,at=camera.position.copy(focus).addScaledVector(arm,reach),lift=clamp((4.7-reach)*.85,0,2.9)*Math.min(1,pull/1.5)
+  if(lift>.02){
+   const up=Math.min(lift,room(at,side.set(0,1,0),lift)),was=turned.copy(camera.quaternion);at.y+=up
+   camera.lookAt(focus);camera.quaternion.slerp(was,1-Math.min(1,up/.6))
+  }
  }
  save(){
   try{localStorage.setItem('coastal.chase.v1',JSON.stringify({yaw:this.yaw,pitch:this.tilt,zoom:this.zoom}))}catch{}

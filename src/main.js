@@ -15,7 +15,7 @@ import {prepareClimate} from './climate.js'
 import {buildHorizon} from './horizon.js'
 import {CoastalRenderer} from './render.js'
 import {FrameBudget,sight,streamed,arrange} from './detail.js'
-import {Pace,Meter,Auto,Steady} from './pace.js'
+import {Pace,Meter,Auto} from './pace.js'
 import {studio} from './materials.js'
 import {Warmer} from './warm.js'
 import {openVault,settle as store,places as standing} from './vault.js'
@@ -110,7 +110,7 @@ async function start(){
  renderer.debug&&(renderer.debug.checkShaderErrors=options.has('shaders'))
  const warmer=graphics?new Warmer(graphics):null
  const draw=()=>graphics?graphics.draw():renderer.render(scene,camera)
- const budget=new FrameBudget(),pace=new Pace(),steady=new Steady(),auto=new Auto(),MAX=[1,.9,.8],SMOOTH=[.67,.6,.54,.48,.42]
+ const budget=new FrameBudget(),pace=new Pace(),auto=new Auto(),MAX=[1,.9,.8],SMOOTH=[.67,.6,.54,.48,.42]
  let mode=options.get('quality')
  try{mode??=localStorage.getItem('coastal.graphics.v1')}catch{}
  // Max shows every pixel of the screen at an even 60, or at 120 where the view is light enough. Drawing fewer pixels
@@ -120,8 +120,9 @@ async function start(){
  // Rapid: the same view and loading, with as many pixels as leave 120 pictures a second.
  let rapid,top,ultra,quality
  const level=v=>{quality=v!=='low';rapid=v==='rapid';top=rapid||v==='max';ultra=top||v==='ultra';budget.tier=0;budget.wait=180}
- // The frame rate is a choice of its own. By itself it is a steady 60 or 120 at Max and at least 60 with everything
- // lighter; the Mac app goes as high as it can there.
+ // The frame rate is a choice of its own, and no graphics level has a rate of its own. By itself it follows what the
+ // computer can do: the full rate of the screen when the pictures are ready in time, otherwise an even 60 at Max and
+ // whatever it reaches with lighter graphics.
  const rate=()=>{const f=play.options.fps;return f==='auto'?globalThis.driveApp&&!top?'max':'auto':f}
  const goal=()=>{const f=rate(),r=pace.refresh||1000/60;return f==='max'?max(r,1000/120):f==='auto'?1000/60:max(r,1000/+f)}
  const screenKey=()=>[innerWidth,innerHeight,devicePixelRatio,play.options.fps].join()
@@ -616,7 +617,6 @@ async function start(){
  // ?ground measures both heights of the view from the land below them.
  if(vista&&options.has('ground')){vista[1]+=visibleHeight(vista[0],vista[2]);vista[4]+=visibleHeight(vista[3],vista[5])}
  const stats=$('#fps')
- stats.hidden=!options.has('fps')
  let frameCount=0,elapsed=0
  // The home screen looks along the car, with the car clear of the title and the tiles.
  function homeView(delta,pos,under){
@@ -630,10 +630,10 @@ async function start(){
   requestAnimationFrame(frame)
   // An even rhythm at the Max and Smooth settings; see pace.js.
   if(graphics){pace.beat(now-beat);beat=now;if((graphics.sets.length||pace.limit)&&pace.skip(now-stamp,now))return}
-  const gap=now-stamp,delta=min(rich?.1:.27,max(0,steady.step(gap)*.001))
-  if(!stats.hidden&&!document.hidden&&now>stamp){
+  const delta=min(rich?.1:.27,max(0,(now-stamp)*.001))
+  if(!document.hidden&&now>stamp){
    elapsed+=now-stamp;frameCount++
-   if(elapsed>=1000){stats.textContent=Math.round(1000*frameCount/elapsed)+' FPS, '+(auto.on?'Auto: ':'')+(graphics?(quality?(top?(rapid?'Smooth ':'Max ')+Math.round((graphics.wanted?.[graphics.share]??1)*100)+'%':ultra?'Ultra':'Balanced '+Math.round((graphics.wanted?.[graphics.share]??1)*100)+'%'):'Low'):'Software');frameCount=0;elapsed=0}
+   if(elapsed>=1000){stats.textContent=Math.round(1000*frameCount/elapsed)+' FPS'+(!options.has('fps')?'':', '+(auto.on?'Auto: ':'')+(graphics?(quality?(top?(rapid?'Smooth ':'Max ')+Math.round((graphics.wanted?.[graphics.share]??1)*100)+'%':ultra?'Ultra':'Balanced '+Math.round((graphics.wanted?.[graphics.share]??1)*100)+'%'):'Low'):'Software'));frameCount=0;elapsed=0}
   }
   stamp=now
   const atlas=menu.open&&!panel.open&&!!menu.atlas&&document.activeElement?.id==='atlas'
@@ -659,9 +659,9 @@ async function start(){
   const state=input(),free=go&&!trip.rally&&!lap.active&&!run.active
   // The car is held on the grid, and brought to a stop after the flag.
   if(!go||event.active&&(event.countdown>0||event.finished)){const v=motor.speed;if(!(go&&event.countdown>0))state.both=0;state.turn=event.finished?state.turn*.5:0;state.gas=event.finished&&v>2.5?-1:0;state.brake=!event.finished||v<=2.5;state.boost=false}
-  if(graphics?.sets.length){pace.cost=graphics.meter.ms;if(pace.observe(gap,graphics.wanted))graphics.share=pace.tier}
-  else if(graphics&&budget.observe(gap,goal()))resize()
-  if(auto.on&&graphics){const s=graphics.sets.length>0,k=s?pace.tier:budget.tier;if(auto.observe(gap,goal(),k>=(s?pace.last:2),k===0)){level(auto.at);resize()}}
+  if(graphics?.sets.length){pace.cost=graphics.meter.ms;if(pace.observe(delta*1000,graphics.wanted))graphics.share=pace.tier}
+  else if(graphics&&budget.observe(delta*1000,goal()))resize()
+  if(auto.on&&graphics){const s=graphics.sets.length>0,k=s?pace.tier:budget.tier;if(auto.observe(delta*1000,goal(),k>=(s?pace.last:2),k===0)){level(auto.at);resize()}}
   motor.racing=!free
   if(go||alive){
    acc+=delta

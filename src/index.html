@@ -49,7 +49,8 @@ kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 
 #notice{position:absolute;left:50%;top:86px;transform:translateX(-50%);padding:9px 16px;background:var(--panel);border-radius:8px;white-space:nowrap}
 #race{position:absolute;left:50%;top:20px;transform:translateX(-50%);display:flex;gap:12px;align-items:center;padding:9px 16px;border-radius:8px;background:var(--panel);font:800 .95rem Coast,Arial;font-variant-numeric:tabular-nums;white-space:nowrap}#bearing{color:var(--sun);font-size:1.4rem}
 
-#fps{position:absolute;right:26px;top:72px;color:#b9ffdf;background:#0d141acc;padding:5px 10px;border-radius:6px;font:700 12px monospace}
+/* above the place in a race and the times of the drag strip, which start at 20px */
+#fps{position:absolute;left:30px;top:3px;font:700 11px/14px Coast,Arial;font-variant-numeric:tabular-nums;opacity:.85}#fps:empty{display:none}
 #ridgeNav{position:absolute;left:24px;bottom:24px;background:var(--panel);border-radius:14px;padding:8px 11px;text-align:center;font-size:.84rem}#ridgeNav canvas{width:176px;display:block}
 #sink{position:absolute;left:50%;bottom:40px;transform:translateX(-50%);background:var(--panel);border-radius:9px;padding:10px 16px;display:flex;align-items:center;gap:12px}#sink i{display:block;width:90px;height:7px;overflow:hidden;border-radius:4px;background:#fff2}#sink i:before{content:"";display:block;height:100%;transform-origin:left;transform:scaleX(var(--fill));background:linear-gradient(90deg,#ffdf81,#ff5627)}
 #recovery{position:absolute;bottom:40px;left:50%;transform:translateX(-50%);padding:10px 17px;border-radius:9px;background:var(--panel)}#recovery.bogged{background:var(--sun);color:var(--night);text-shadow:none}
@@ -60,7 +61,7 @@ kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 
 #revs{display:none}#hud.slim #revs{display:block;order:3;flex:0 0 100%;height:5px;border-radius:3px;overflow:hidden;background:linear-gradient(90deg,#0d141ab8 var(--red),#ff542780 var(--red));box-shadow:0 1px 5px #0006}#revs i{display:block;height:100%;background:var(--ink);transform-origin:left}#gauge.red #revs i{background:var(--hot)}
 #hud.slim #mini{width:128px;height:128px;border-radius:50%;border-width:1.5px;opacity:.88}#hud.slim #dest{bottom:162px}#hud.slim #lamps,#hud.slim #gauge svg:not(.on),#hud.slim #gauge:not(.manual) #gear{display:none}
 #hud.slim #gauge{width:196px;height:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:flex-end;gap:7px 14px;transform:none}#hud.slim #gauge .turn{bottom:auto;top:-26px;left:auto;right:40px;width:22px;height:22px}#hud.slim #gauge .turn.right{right:2px}#hud.slim #gauge .read{position:static;display:flex;align-items:baseline;gap:7px}#hud.slim #digits{font-size:3.5rem}#hud.slim #gear{position:static;transform:none;order:-1;height:34px;font-size:1.3rem;margin-bottom:5px}
-body.quick #toasts,body.quick #fps{right:364px}
+body.quick #toasts{right:364px}
 body.quiet #hud{display:none}
 
 /* ---- menus ---- */
