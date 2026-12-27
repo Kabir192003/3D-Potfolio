@@ -360,6 +360,11 @@ export class VehicleProbe {
   this.car=car;this.size=globalThis.driveApp?1024:512;this.pause=globalThis.driveApp?.015:.032
   this.buffer=new T.WebGLCubeRenderTarget(this.size,{type,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
   this.eye=new T.CubeCamera(.23,130,this.buffer)
+  // While driving, half of a side is drawn with every picture. A whole side with every second one would make them
+  // heavy and light by turns, and the heavy ones reach the screen late. A side appears only once it is complete.
+  this.sheet=new T.WebGLRenderTarget(this.size,this.size,{type,minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false});this.half=0
+  this.print=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:{sheet:{value:this.sheet.texture}},vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'uniform sampler2D sheet;void main(){gl_FragColor=texelFetch(sheet,ivec2(gl_FragCoord.xy),0);}',depthTest:false,depthWrite:false,toneMapped:false}))
+  this.print.frustumCulled=false;this.flat=new T.OrthographicCamera(-1,1,1,-1,0,1)
   this.last=V(1e4,0,0)
   this.face=0 // turn in `order`: the four sides change fastest, so they come round twice as often
   this.time=-1
@@ -374,11 +379,13 @@ export class VehicleProbe {
   const night=air.moonlight.value,warm=air.dusk.value
   const reset=!hasProbe.value||this.last.distanceToSquared(car.position)>64||
    Math.abs(this.night-night)>.17||Math.abs(this.warm-warm)>.21
-  if(!reset&&t-this.time<(this.last.distanceToSquared(car.position)>.01?(this.beat<.0092?this.pause:.032):.3))return
-  this.last.copy(car.position)
-  this.time=t;this.night=night;this.warm=warm
-  eye.position.copy(car.position);eye.position.y+=.35
-  mirrorSpace.probeAt.value.copy(eye.position);mirrorSpace.floorY.value=car.position.y-.8;mirrorSpace.room.value.w=0;mirrorSpace.sharp.value=Math.log2(this.size/256)
+  if(!reset&&!this.half&&t-this.time<(this.last.distanceToSquared(car.position)>.01?(this.beat<.0092?this.pause:.032)-gone*1.5:.3))return
+  if(reset||!this.half){this.last.copy(car.position);this.time=t}
+  this.night=night;this.warm=warm
+  mirrorSpace.probeAt.value.copy(car.position).y+=.35
+  // Both halves of a side are seen from the same point.
+  if(reset||!this.half)eye.position.copy(mirrorSpace.probeAt.value)
+  mirrorSpace.floorY.value=car.position.y-.8;mirrorSpace.room.value.w=0;mirrorSpace.sharp.value=Math.log2(this.size/256)
   const auto=renderer.shadowMap.autoUpdate
   car.traverse(o=>{if(!o.isLight&&o.layers.mask===1)o.layers.set(carLayer)})
   renderer.shadowMap.autoUpdate=false
@@ -386,13 +393,18 @@ export class VehicleProbe {
   // or the graphics card refuses to draw them and they are missing from the reflections.
   probe.value=null;hasProbe.value=false
   try{
-   if(reset){eye.update(renderer,scene);for(const v of mirrorSpace.seenFrom.value)v.copy(eye.position)}
+   if(reset){this.half=0;for(const c of eye.children)if(c.view){c.view=null;c.updateProjectionMatrix()}
+    eye.update(renderer,scene);for(const v of mirrorSpace.seenFrom.value)v.copy(eye.position)}
    else{
     eye.updateMatrixWorld()
-    const side=order[this.face]
-    renderer.setRenderTarget(buffer,side)
-    renderer.render(scene,eye.children[side])
-    mirrorSpace.seenFrom.value[side].copy(eye.position);this.face=(this.face+1)%order.length
+    const side=order[this.face],{sheet,size}=this,w=size/2,x=this.half*w,look=eye.children[side]
+    look.setViewOffset(size,size,x,0,w,size);sheet.viewport.set(x,0,w,size);sheet.scissor.set(x,0,w,size);sheet.scissorTest=true
+    renderer.setRenderTarget(sheet);renderer.render(scene,look)
+    this.half^=1
+    if(!this.half){
+     renderer.setRenderTarget(buffer,side);renderer.render(this.print,this.flat)
+     mirrorSpace.seenFrom.value[side].copy(eye.position);this.face=(this.face+1)%order.length
+    }
    }
   }finally{
    renderer.setRenderTarget(null)

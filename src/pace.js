@@ -52,6 +52,15 @@ export class Pace{
   return false
  }
 }
+// The clock of the browser trembles by a millisecond while the screen itself keeps an even beat. Moving the world by the
+// even beat stops the road from trembling along; what the two differ by is made up over the next pictures.
+export class Steady{
+ constructor(){this.even=0;this.debt=0}
+ step(ms){
+  let use=ms;if(abs(ms-this.even)<2.5){this.even+=(ms-this.even)*.05;use=this.even}else this.even=ms
+  this.debt+=ms-use;const pay=this.debt*.05;this.debt-=pay;return use+pay
+ }
+}
 // How long the graphics card works on a picture. Its steps overlap, so the sum is scaled to what a picture really takes.
 export class Meter{
  constructor(gl){this.gl=gl;this.x=gl.getExtension('EXT_disjoint_timer_query_webgl2');this.open=[];this.got=[];this.ms=0;this.k=0}
