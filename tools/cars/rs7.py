@@ -1,6 +1,6 @@
-# "Audi Rs7 Keyvany (Free)" by Ermakov. It has dark windows and no cabin, so the converter builds seats. Its wheels
+# Model by Ermakov. It has dark windows and no cabin, so the converter builds seats. Its wheels
 # lean inwards on lowered springs; they are stood upright, or they would wobble as they turn.
-credit='Audi Rs7 Keyvany (Free) by Ermakov, CC BY-NC 4.0'
+credit='3D model by Ermakov, CC BY-NC 4.0'
 textured={'wheel.tyre'};coloured={'matte'}
 front='-y';real=(2.93,.372,0,0);cabin=True;inner=.66;hollow=True;floor=True;axle='rear';yaw=-1.8;upright=True;owndisc=True
 dark=('matte',(.012,.012,.013));under=('matte',(.013,.013,.014))

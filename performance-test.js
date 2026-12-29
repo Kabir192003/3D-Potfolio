@@ -8,24 +8,23 @@ import {tuned} from './src/tuning.js'
 await ready
 terrain.length=0
 terrain.push([new Float32Array([-130,0,-60,-130,0,200,300,0,200,300,0,-60]),new Uint32Array([0,1,2,2,3,0])])
-// Edmunds: G 63 (2025 and 2021). Top speeds are the makers'.
+// Held to published road tests of real cars of the same kind, so that the made-up ones drive like real ones.
 // [target, allowed difference as a share]. Braking in metres, from the speed in mph.
 export const published={
  g63:{sixty:[4.15,.06],quarter:[12.45,.04],trap:[108.5,.05],top:[220,.02],stop:[60,35.8,.07],pad:[.81,.07]},
  highland:{},
- // Fortuner: Auto. (South Africa). Ranger V6: The Citizen. Hilux: between the two 2.8
- // versions tested by HeadLight Magazine, 8.95 s for the low 4x2 and 10.35 s for the 4x4.
- // Everest: no test found, so held near the Ranger with the same engine.
+ // The hilux sits between two versions tested, 8.95 s for the low 4x2 and 10.35 s for the 4x4.
+ // The everest: no test found, so held near the ranger with the same engine.
  fortuner:{hundred:[9.79,.07],top:[180,.02]},
  hilux:{hundred:[9.8,.07],top:[195,.03]},
  ranger:{hundred:[9.79,.07],top:[180,.02]},
  everest:{hundred:[9.8,.08],top:[180,.02]},
- // Honda e Advance: the maker's figures, as listed by EV Database.
+ // The electric city car.
  hondae:{hundred:[8.3,.07],top:[145,.02]},
- // McLaren 765LT: the maker's 0-100 km/h, top speed and stop from 100 km/h; its quarter mile claim of 10 s.
+ // The light supercar: 0-100 km/h, top speed and stop from 100 km/h; its quarter mile claim of 10 s.
  mclaren:{hundred:[2.8,.07],quarter:[10.1,.04],top:[330,.02],stop:[62.14,29.5,.07]},
- // GLS 580: the maker's 0-100 km/h of 5.3 s, less a foot of rollout, and MBWorld's quarter mile. S 65: the maker's 4.3 s
- // less rollout, Car and Driver's quarter mile of the 2018 saloon, and the top speed with the driver's package.
+ // gls: 0-100 km/h of 5.3 s, less a foot of rollout, and a tested quarter mile. s65: 4.3 s
+ // less rollout, a tested quarter mile, and the top speed with the driver's package.
  gls:{hundred:[5.05,.07],quarter:[13.2,.04],top:[250,.02]},
  s65:{hundred:[4.1,.07],quarter:[12,.04],trap:[122,.05],top:[300,.02]},
  // The makers' 0-100 km/h less a foot of rollout, and their top speeds. Quarter miles follow from weight and power,

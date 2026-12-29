@@ -1,5 +1,5 @@
-# "Ford Ranger Next-Gen 2023 Sport" by Asadawut.Kaewma.
-credit='Ford Ranger Next-Gen 2023 Sport by Asadawut.Kaewma, CC BY 4.0'
+# Model by Asadawut.Kaewma.
+credit='3D model by Asadawut.Kaewma, CC BY 4.0'
 textured={'wheel.tyre'};coloured={'matte'}
 front='-y';real=(3.27,.3944,1.85,1.82);axle='rear'
 rimtest=lambda p:abs(p[:,2])>.55 # not the spare under the bed

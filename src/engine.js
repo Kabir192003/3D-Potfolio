@@ -222,7 +222,7 @@ export const voices={
  sp3:flat({...layouts.twelve,pulse:[.26,1.8],pipe:[.0033,.0037],box:[2.7,3.7,4.9,6.3],turbo:0,breath:[.22,.2],uneven:.03,rough:.01,jitter:.001,crackle:.22,gain:.74})
 }
 
-// The two Toyotas are heard with the Ranger's diesel.
+// The two Takumos are heard with the Stockman's diesel.
 for(const id of ['hilux','fortuner'])voices[id]={...voices.ranger}
 for(const id in voices)voices[id].id=id
 // Turns the file made by tape.py into what the engine loads. rate: of the decoded sound.

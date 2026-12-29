@@ -10,28 +10,28 @@ Choose a car in the **Garage** (G). Each has its own engine, gearbox, weight, su
 
 | Car | 0–100 km/h | Top speed | Drive |
 | --- | --- | --- | --- |
-| Mercedes-AMG G 63 | 4.2 s | 220 km/h | All wheels |
-| Toyota Fortuner 2.8 | 9.8 s | 180 km/h | All wheels |
-| Ford Everest Sport | 9.8 s | 180 km/h | All wheels |
-| Ford Ranger Sport V6 | 9.7 s | 180 km/h | All wheels |
-| Toyota Hilux Revo Prerunner | 10.2 s | 195 km/h | Rear |
-| Honda e Advance | 8.3 s | 145 km/h | Rear, electric |
-| McLaren 765LT | 2.9 s | 330 km/h | Rear |
-| Mercedes-Benz GLS 580 | 4.8 s | 250 km/h | All wheels |
-| Mercedes-AMG S 65 | 3.9 s | 300 km/h | Rear |
-| Land Rover Defender 110 | 5.7 s | 191 km/h | All wheels |
-| Jeep Wrangler Rubicon | 7.5 s | 177 km/h | All wheels |
-| BMW M4 Competition | 3.7 s | 290 km/h | Rear |
-| BMW M4 CSL | 3.7 s | 307 km/h | Rear |
-| Audi RS 7 Keyvany | 3.4 s | 305 km/h | All wheels |
-| Porsche 911 GT3 RS | 2.9 s | 296 km/h | Rear |
-| Ferrari Daytona SP3 | 2.7 s | 340 km/h | Rear |
+| Valdner Bastion | 4.2 s | 220 km/h | All wheels |
+| Takumo Ridgeway | 9.8 s | 180 km/h | All wheels |
+| Granton Summit | 9.8 s | 180 km/h | All wheels |
+| Granton Stockman | 9.7 s | 180 km/h | All wheels |
+| Takumo Drover | 10.2 s | 195 km/h | Rear |
+| Hoshimi Pip | 8.3 s | 145 km/h | Rear, electric |
+| Halden Merlin | 2.9 s | 330 km/h | Rear |
+| Valdner Regent | 4.8 s | 250 km/h | All wheels |
+| Valdner Monarch | 3.9 s | 300 km/h | Rear |
+| Fellside Warden | 5.7 s | 191 km/h | All wheels |
+| Ironwood Drifter | 7.5 s | 177 km/h | All wheels |
+| Reinholt Tessera | 3.7 s | 290 km/h | Rear |
+| Reinholt Tessera Club | 3.7 s | 307 km/h | Rear |
+| Orvane Nocturne | 3.4 s | 305 km/h | All wheels |
+| Stahlberg Apex | 2.9 s | 296 km/h | Rear |
+| Vescari Solenne | 2.7 s | 340 km/h | Rear |
 
 The times are measured in the game. The garage has twelve kinds of upgrade, nineteen tuning sliders, and paint, finish, wheel and window colours. Parts and sliders change the figures the physics runs on, so a change in the garage is a change on the road.
 
 Each body comes in two versions: the full model for the car you drive (`models/`) and a light copy for rivals, shadows and low graphics settings (`models/lite/`).
 
-Every car also has its own engine sound. `src/engine.js` builds it from the layout of the real engine: number of cylinders, firing order, exhaust, turbo or supercharger, and gearbox. The sounds are generated, not recorded. Press **Rev the engine** in the garage to hear one. Bodies are made from openly licensed models with `tools/cars/convert.py` (Blender) and credited in the garage and in `licenses/cars.txt`. Car names belong to their makers, who have no part in this project.
+Every car also has its own engine sound. `src/engine.js` builds it from the layout of the real engine: number of cylinders, firing order, exhaust, turbo or supercharger, and gearbox. The sounds are generated, not recorded. Press **Rev the engine** in the garage to hear one. Bodies are made from openly licensed models with `tools/cars/convert.py` (Blender) and credited in the garage and in `licenses/cars.txt`. The makes and names of the cars are made up, and the bodies carry no badges; the short ids in the code (`g63`, `m4`) only keep saved progress working.
 
 Try the practice yard to knock over cones, split crates and scatter tyre stacks. Hard impacts also break the timber rails and striped markers beside country roads. Use **Esc → Restore world** to put them back.
 

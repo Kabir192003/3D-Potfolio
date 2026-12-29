@@ -1,5 +1,5 @@
-# "FREE // Honda E (Detailed Interior) 2021" by Alex Murias (Xlay3D), with its own cabin.
-credit='Honda E (Detailed Interior) 2021 by Alex Murias (Xlay3D), CC BY 4.0'
+# Model by Alex Murias (Xlay3D), with its own cabin.
+credit='3D model by Alex Murias (Xlay3D), CC BY 4.0'
 textured={'wheel.tyre'};coloured={'matte'}
 front='-x';real=(2.538,.3155,1.752,1.43);hollow=True;disc=.15
 dark=('matte',(.012,.012,.013));soft=('matte',(.02,.02,.022));trim=('matte',(.035,.035,.037));cloth=('matte',(.2,.2,.21));grey=('matte',(.09,.092,.098));cream=('matte',(.5,.5,.48));wood=('matte',(.12,.062,.03));under=('matte',(.01,.01,.011))

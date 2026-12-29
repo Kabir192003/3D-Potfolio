@@ -1,6 +1,6 @@
-# "Mclaren-765lt ( With Windows ) V2" by Sloftm_Carz (SLBofficial), with its own cabin. It has no pictures, only plain
+# Model by Sloftm_Carz (SLBofficial), with its own cabin. It has no pictures, only plain
 # materials that are shared by parts all over the car, so most of them are sorted by where a part sits.
-credit='Mclaren-765lt ( With Windows ) V2 by Sloftm_Carz (SLBofficial), CC BY 4.0'
+credit='3D model by Sloftm_Carz (SLBofficial), CC BY 4.0'
 # The height is that of the painted wings: the roof above them is black.
 textured={'wheel.tyre'};coloured={'matte'}
 front='-y';real=(2.67,.345,1.93,.918);hollow=True;axle='rear';owndisc=True

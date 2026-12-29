@@ -1,5 +1,5 @@
-# "Toyota Fortuner 2021" by Asadawut.Kaewma. It has its own cabin, seen through the windows.
-credit='Toyota Fortuner 2021 by Asadawut.Kaewma, CC BY 4.0'
+# Model by Asadawut.Kaewma. It has its own cabin, seen through the windows.
+credit='3D model by Asadawut.Kaewma, CC BY 4.0'
 textured={'wheel.tyre'};coloured={'matte'}
 front='-y';real=(2.745,.389,1.855,1.835);hollow=True;disc=.165
 dark=('matte',(.012,.012,.013));cream=('matte',(.50,.47,.38));soft=('matte',(.006,.006,.007));trim=('matte',(.03,.03,.032));under=('matte',(.016,.017,.019))

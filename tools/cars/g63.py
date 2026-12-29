@@ -1,5 +1,5 @@
-# "Mercedes G-class 2018" by Burak Ozkan (arquitectoos).
-credit='Mercedes G-class 2018 by Burak Ozkan (arquitectoos), CC BY 4.0'
+# Model by Burak Ozkan (arquitectoos).
+credit='3D model by Burak Ozkan (arquitectoos), CC BY 4.0'
 textured={'wheel.tyre'};coloured={'matte'}
 front='-y';real=(2.89,.396,1.931,1.97);cabin=True
 table={

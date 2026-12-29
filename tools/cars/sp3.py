@@ -1,5 +1,5 @@
-# "Ferrari Daytona SP3 | www.vecarz.com" by vecarz, with its own cabin and engine.
-credit='Ferrari Daytona SP3 by VeCarz - www.vecarz.com (vecarz), CC BY 4.0'
+# Model by vecarz, with its own cabin and engine.
+credit='3D model by VeCarz - www.vecarz.com (vecarz), CC BY 4.0'
 textured={'wheel.tyre'};coloured={'matte'}
 front='-y';real=(2.651,.366,0,0);hollow=True;axle='rear';owndisc=True;slim=.77
 dark=('matte',(.012,.012,.013));soft=('matte',(.020,.020,.022));trim=('matte',(.034,.034,.037));rubber=('matte',(.010,.010,.011));under=('matte',(.013,.013,.014));alloy=('matte',(.20,.205,.21));screen=('matte',(.006,.010,.018));gold=('matte',(.55,.36,.02));cloth=('matte',(.014,.030,.075))

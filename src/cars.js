@@ -12,7 +12,7 @@ import {credits} from './credits.js'
 const g63=[[800,300],[1000,420],[1500,620],[2000,790],[2500,850],[3500,850],[4500,800],[5500,740],[6000,684],[6500,610],[7000,500]]
 export const cars={
  highland:{
-  group:'suv',name:'Highland 19',kind:'Off-road SUV',about:'The house car. A V8 off-roader in the class of the AMG G 63, on taller all-terrain tyres.',
+  group:'suv',name:'Highland 19',kind:'Off-road SUV',about:'The house car. A V8 off-roader in the class of the Valdner Bastion, on taller all-terrain tyres.',
   sheet:{zero:4.6,power:519,weight:2540},
   mass:2620,front:.52,cg:.82,base:2.944,track:1.66,size:[4.8,2.12,2.0],belly:.44,tyre:.457,wheelInertia:2.6,
   torque:g63.map(([rpm,nm])=>[rpm,nm*.9]),idle:700,redline:6800,launch:2600,inertia:.28,spool:.22,lag:.35,
@@ -21,7 +21,7 @@ export const cars={
   ride:[1.5,1.6],damp:[.34,.56],travel:[.16,.17],lean:5.6,bar:.56,steer:.66
  },
  g63:{
-  group:'suv',name:'Mercedes-AMG G 63',kind:'Performance SUV',about:'Twin-turbo 4.0 litre V8, 577 hp, all-wheel drive.',
+  group:'suv',name:'Valdner Bastion',kind:'Performance SUV',about:'Twin-turbo 4.0 litre V8, 577 hp, all-wheel drive.',
   sheet:{zero:4.2,power:577,weight:2650},
   mass:2730,front:.54,cg:.80,base:2.89,track:1.638,paint:0x17191c,body:{smoke:true,chrome:0x7b8086,trim:1,rings:[2.128,.133,.612,.088],rim:0x2b2d30,caliper:0xb01218,tread:'sport',pipes:[[-.35,-.42,.98]]},size:[4.87,1.98,1.97],belly:.40,tyre:.396,wheelInertia:2.4,
   torque:g63,idle:700,redline:6800,launch:2600,inertia:.28,spool:.22,lag:.35,

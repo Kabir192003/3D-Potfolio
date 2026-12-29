@@ -1,6 +1,6 @@
-# "Porsche 911 GT3 RS Weissach" by VTDAT23, with its own cabin and clear names for its materials. Its stickers are
+# Model by VTDAT23, with its own cabin and clear names for its materials. Its stickers are
 # pictures on loose sheets, so they are left out.
-credit='Porsche 911 GT3 RS Weissach by VTDAT23, CC BY 4.0'
+credit='3D model by VTDAT23, CC BY 4.0'
 textured={'wheel.tyre'};coloured={'matte'}
 front='-y';real=(2.457,.352,0,0);hollow=True;floor=True;axle='rear';owndisc=True;slim=.83
 dark=('matte',(.012,.012,.013));soft=('matte',(.020,.020,.022));trim=('matte',(.034,.034,.037));alloy=('matte',(.20,.205,.21));screen=('matte',(.006,.010,.018));gold=('matte',(.42,.27,.05))

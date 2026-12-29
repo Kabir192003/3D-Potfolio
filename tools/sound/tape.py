@@ -18,11 +18,11 @@ pulls={
  'sp3':[('sp3.opus',6,'153.9:547,157.6:960')],
  'g63':[('g63b.opus',1.5,'27.0:42,27.4:62,28.05:57,28.4:66,29:92,30.2:149')],
  'gls':[('c63.opus',1.5,'114.1:62,116:85,118:110,120:131,122:153,124.7:173')],
- # Mercedes-AMG's twin-turbo V12, here in a Pagani Huayra.
+ # A twin-turbo V12 of the same make, in another car.
  's65':[('huayra.opus',3,'14:60,15:77,16:117,17:168,18.25:246')],
  'gt3rs':[('gt3rs2.opus',3,'96.9:275,98:310,99.75:422')],
 }
-# The Jeep's engine is a two-litre turbo four too, and there is no clean recording of one.
+# The off-roader's engine is a two-litre turbo four too, and there is no clean recording of one.
 pulls['wrangler']=pulls['defender']
 # Revs the game needs from each car: idle and red line. As in src/cars.js.
 span={'m4':(750,7200),'csl':(800,7200),'mclaren':(900,8450),'rs7':(650,6750),'defender':(700,6500),'wrangler':(750,5800),'sp3':(950,9500),'g63':(700,6800),'gls':(680,6300),'s65':(650,6300),'gt3rs':(900,9000)}

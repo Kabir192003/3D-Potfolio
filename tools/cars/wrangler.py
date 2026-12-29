@@ -1,6 +1,6 @@
-# "Jeep Wrangler Adventure Rubicon | www.vecarz.com" by vecarz, after a model by MattDoesBlender, without doors and roof.
+# Model by vecarz, after a model by MattDoesBlender, without doors and roof.
 # Licence: CC BY-NC-SA 4.0. The converted files carry the same licence.
-credit='Jeep Wrangler Adventure Rubicon by vecarz, after MattDoesBlender, CC BY-NC-SA 4.0'
+credit='3D model by vecarz, after MattDoesBlender, CC BY-NC-SA 4.0'
 textured={'wheel.tyre'};coloured={'matte'}
 front='+y';real=(3.008,.4155,0,0);hollow=True;disc=.17
 dark=('matte',(.012,.012,.013));soft=('matte',(.022,.022,.024));trim=('matte',(.034,.034,.036));under=('matte',(.013,.013,.014));leather=('matte',(.017,.017,.018));rubber=('matte',(.010,.010,.011));screen=('matte',(.006,.010,.018))

@@ -21,7 +21,7 @@ export const stunts=[]
 let ready=false
 export function prepareStunts(){
  if(ready)return stunts;ready=true
- // Goals are set by a G 63 with every part fitted.
+ // Goals are set by a Bastion with every part fitted.
  const quick=tuned('g63',{parts:Object.fromEntries(Object.entries(parts).map(([k,p])=>[k,p.levels.length])),tune:{}})
  // Every district has a trap where its road is fastest.
  districts.forEach((d,i)=>{

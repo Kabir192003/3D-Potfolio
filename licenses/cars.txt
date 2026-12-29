@@ -1,26 +1,26 @@
-Car models, simplified, regrouped and repainted for this game.
+Car models, simplified, regrouped and repainted for this game, with badges and lettering taken off.
 Used under the Creative Commons Attribution 4.0 International licence.
 https://creativecommons.org/licenses/by/4.0/
-Tyre texture from "Mini Cooper S" by cenobyte | https://sketchfab.com/3d-models/b262744901a04cda823f17289d1a4847
-"Mercedes G-class 2018" by Burak Ozkan (arquitectoos) | https://sketchfab.com/3d-models/d3ae2fdd64d143ecb0b6e92b5be682e6
-"Toyota Fortuner 2021" by Asadawut.Kaewma | https://sketchfab.com/3d-models/a70b997f11b7482e9affbf318a508f85
-"Ford Everest Sport 2023" by Asadawut.Kaewma | https://sketchfab.com/3d-models/c37bec0353a94f90a3acbe09ceb3aecf
-"Ford Ranger Next-Gen 2023 Sport" by Asadawut.Kaewma | https://sketchfab.com/3d-models/e93ac097ee9a46a4a9decca9aceed03c
-"Toyota Hilux Revo Prerunner 2021" by Asadawut.Kaewma | https://sketchfab.com/3d-models/04ae6d8e07e84f55a9e1d7e3261be171
-"Honda E (Detailed Interior) 2021" by Alex Murias (Xlay3D) | https://sketchfab.com/3d-models/814cf3f8cfd64594b1c4f96e873c3cef
-"Mclaren-765lt ( With Windows ) V2" by Sloftm_Carz (SLBofficial) | https://sketchfab.com/3d-models/cc1876d0179b42aeb31e004c01a857da
-"Mersedes- Benz GLS" by Black Snow (BlackSnow02) | https://sketchfab.com/3d-models/6f8ad7f1624e42c58b4e9525cc45c8be
-"Mersedes-Benz s65 w222" by Black Snow (BlackSnow02) | https://sketchfab.com/3d-models/f42d9d13b0404b5b9a2302a4c590a94d
-"Land Rover Defender 110" by hartwelkisaka | https://sketchfab.com/3d-models/0048bbc91b0f4c4289533e08de716806
-"BMW M4 G82 Coupe ( Free + High-Detail )" by Sloftm_Carz (SLBofficial) | https://sketchfab.com/3d-models/8704e302e4214c849bc607edb294be8a
-"BMW M4csl" by Mpgs.studio3DModels (mpgs.studio) | https://sketchfab.com/3d-models/b53782a00cc240a191d5d7d005af1423
-"Porsche 911 GT3 RS Weissach" by VTDAT23 | https://sketchfab.com/3d-models/549c25c48c474274be5373f1f2fe20a8
-"Ferrari Daytona SP3" by VeCarz - www.vecarz.com (vecarz) | https://sketchfab.com/3d-models/0e2db7979f52452f8705e3ae2068e99d
+Tyre texture by cenobyte | https://sketchfab.com/3d-models/b262744901a04cda823f17289d1a4847
+3D model by Burak Ozkan (arquitectoos) | https://sketchfab.com/3d-models/d3ae2fdd64d143ecb0b6e92b5be682e6
+3D model by Asadawut.Kaewma | https://sketchfab.com/3d-models/a70b997f11b7482e9affbf318a508f85
+3D model by Asadawut.Kaewma | https://sketchfab.com/3d-models/c37bec0353a94f90a3acbe09ceb3aecf
+3D model by Asadawut.Kaewma | https://sketchfab.com/3d-models/e93ac097ee9a46a4a9decca9aceed03c
+3D model by Asadawut.Kaewma | https://sketchfab.com/3d-models/04ae6d8e07e84f55a9e1d7e3261be171
+3D model by Alex Murias (Xlay3D) | https://sketchfab.com/3d-models/814cf3f8cfd64594b1c4f96e873c3cef
+3D model by Sloftm_Carz (SLBofficial) | https://sketchfab.com/3d-models/cc1876d0179b42aeb31e004c01a857da
+3D model by Black Snow (BlackSnow02) | https://sketchfab.com/3d-models/6f8ad7f1624e42c58b4e9525cc45c8be
+3D model by Black Snow (BlackSnow02) | https://sketchfab.com/3d-models/f42d9d13b0404b5b9a2302a4c590a94d
+3D model by hartwelkisaka | https://sketchfab.com/3d-models/0048bbc91b0f4c4289533e08de716806
+3D model by Sloftm_Carz (SLBofficial) | https://sketchfab.com/3d-models/8704e302e4214c849bc607edb294be8a
+3D model by Mpgs.studio3DModels (mpgs.studio) | https://sketchfab.com/3d-models/b53782a00cc240a191d5d7d005af1423
+3D model by VTDAT23 | https://sketchfab.com/3d-models/549c25c48c474274be5373f1f2fe20a8
+3D model by VeCarz - www.vecarz.com (vecarz) | https://sketchfab.com/3d-models/0e2db7979f52452f8705e3ae2068e99d
 Used under Creative Commons Attribution-NonCommercial 4.0 International, so only while this game is free and without advertising.
 https://creativecommons.org/licenses/by-nc/4.0/
-"Audi Rs7 Keyvany (Free)" by Ermakov | https://sketchfab.com/3d-models/69ae23d5cc5048518fb058ff9a4ea543
+3D model by Ermakov | https://sketchfab.com/3d-models/69ae23d5cc5048518fb058ff9a4ea543
 Used under Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International, on the same condition. The converted
 files wrangler.car, in every folder, and wrangler.webp are shared under this licence too.
 https://creativecommons.org/licenses/by-nc-sa/4.0/
-"Jeep Wrangler Adventure Rubicon" by vecarz, after MattDoesBlender | https://sketchfab.com/3d-models/aae5b65c544d40a4b8eaf95d907e67cd
-The vehicle names and shapes belong to their makers. This game is not affiliated with or endorsed by them.
+3D model by vecarz, after MattDoesBlender | https://sketchfab.com/3d-models/aae5b65c544d40a4b8eaf95d907e67cd
+The makes and names of the cars in this game are made up. It is not affiliated with or endorsed by any vehicle maker.

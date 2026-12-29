@@ -1,5 +1,5 @@
-# "BMW M4csl" by Mpgs.studio3DModels, with its own cabin. Tyres, bonnet and roof share one material.
-credit='BMW M4csl by Mpgs.studio3DModels (mpgs.studio), CC BY 4.0'
+# Model by Mpgs.studio3DModels, with its own cabin. Tyres, bonnet and roof share one material.
+credit='3D model by Mpgs.studio3DModels (mpgs.studio), CC BY 4.0'
 textured={'wheel.tyre'};coloured={'matte'}
 front='+x';real=(2.857,.3395,0,0);hollow=True;floor=True;axle='rear';disc=.19;smooth=32
 dark=('matte',(.012,.012,.013));soft=('matte',(.024,.024,.026));under=('matte',(.013,.013,.014));scarlet=('matte',(.55,.012,.006));blue=('matte',(.004,.07,.42));white=('matte',(.6,.6,.6))

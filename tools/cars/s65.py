@@ -1,6 +1,6 @@
-# "Mersedes-Benz s65 w222" by Black Snow (BlackSnow02), with its own cabin and no pictures. Its engine, suspension and
+# Model by Black Snow (BlackSnow02), with its own cabin and no pictures. Its engine, suspension and
 # underbody are parts of another game, so none of them are used.
-credit='Mersedes-Benz s65 w222 by Black Snow (BlackSnow02), CC BY 4.0'
+credit='3D model by Black Snow (BlackSnow02), CC BY 4.0'
 textured={'wheel.tyre'};coloured={'matte'}
 front='-y';real=(3.165,.356,1.905,1.49);hollow=True;floor=True
 dark=('matte',(.010,.010,.011));trim=('matte',(.030,.030,.032));under=('matte',(.013,.013,.014));alloy=('matte',(.22,.225,.23));screen=('matte',(.006,.010,.018))

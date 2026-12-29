@@ -1,5 +1,5 @@
-# "Toyota Hilux Revo Prerunner 2021" by Asadawut.Kaewma, with its own cabin.
-credit='Toyota Hilux Revo Prerunner 2021 by Asadawut.Kaewma, CC BY 4.0'
+# Model by Asadawut.Kaewma, with its own cabin.
+credit='3D model by Asadawut.Kaewma, CC BY 4.0'
 textured={'wheel.tyre'};coloured={'matte'}
 front='-y';real=(3.085,.3845,1.855,1.815);hollow=True;disc=.16
 dark=('matte',(.014,.014,.015));cream=('matte',(.50,.49,.42));soft=('matte',(.008,.008,.009));trim=('matte',(.03,.03,.031));under=('matte',(.012,.012,.013))

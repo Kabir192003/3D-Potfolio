@@ -48,7 +48,7 @@ const icon={go:'M8 5l11 7-11 7z',again:'M5 12a7 7 0 1 0 2-5M5 4v4h4',leave:'M10 
 // A key, with the gamepad's button for the same thing shown instead while one is in use.
 const keycap=(k,p)=>'<kbd class="key">'+k+'</kbd>'+(p?'<kbd class="btn">'+label(p)+'</kbd>':'')
 // The maker and the model of a car, for names in two sizes.
-const split=n=>/^(Land Rover|\S+) (.+)$/.exec(n).slice(1)
+const split=n=>/^(\S+) (.+)$/.exec(n).slice(1)
 const sections=[['drive','Driving'],['screen','Display'],['sound','Sound'],['controls','Controls']]
 const drivingLine='The coloured line on the road that shows where to drive and where to brake.'
 export class Menu{

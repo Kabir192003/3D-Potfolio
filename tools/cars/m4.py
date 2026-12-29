@@ -1,5 +1,5 @@
-# "BMW M4 G82 Coupe ( Free + High-Detail )" by Sloftm_Carz, with its own cabin and plain numbered materials.
-credit='BMW M4 G82 Coupe ( Free + High-Detail ) by Sloftm_Carz (SLBofficial), CC BY 4.0'
+# Model by Sloftm_Carz, with its own cabin and plain numbered materials.
+credit='3D model by Sloftm_Carz (SLBofficial), CC BY 4.0'
 textured={'wheel.tyre'};coloured={'matte'}
 front='-y';real=(2.857,.3385,0,0);hollow=True;floor=True;owndisc=True
 dark=('matte',(.012,.012,.013));soft=('matte',(.022,.022,.024));trim=('matte',(.036,.036,.039));under=('matte',(.013,.013,.014));alloy=('matte',(.20,.205,.21));screen=('matte',(.006,.010,.018));blue=('matte',(.004,.07,.42))

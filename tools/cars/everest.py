@@ -1,5 +1,5 @@
-# "Ford Everest Sport 2023" by Asadawut.Kaewma. Its windows are closed, so the converter builds a cabin.
-credit='Ford Everest Sport 2023 by Asadawut.Kaewma, CC BY 4.0'
+# Model by Asadawut.Kaewma. Its windows are closed, so the converter builds a cabin.
+credit='3D model by Asadawut.Kaewma, CC BY 4.0'
 textured={'wheel.tyre'};coloured={'matte'}
 front='-y';real=(2.9,.394,1.923,1.842);cabin=True
 plastic=('matte',(.014,.0145,.015));wheel=lambda x,y,z:(abs(abs(x)-1.45)<.3)&(y<.72)&(abs(z)>.55)

@@ -1,6 +1,6 @@
-# "Mersedes- Benz GLS" by Black Snow (BlackSnow02), with its own cabin and no pictures. Its engine, suspension and
+# Model by Black Snow (BlackSnow02), with its own cabin and no pictures. Its engine, suspension and
 # underbody are parts of another game, so none of them are used.
-credit='Mersedes- Benz GLS by Black Snow (BlackSnow02), CC BY 4.0'
+credit='3D model by Black Snow (BlackSnow02), CC BY 4.0'
 import numpy as np
 textured={'wheel.tyre'};coloured={'matte'}
 front='-y';real=(3.135,.407,1.956,1.80);hollow=True;floor=True
