@@ -26,8 +26,8 @@ marks={
  'mclaren':[spot(F,0,.52,.08,.02),spot(R,0,.536,.13,.03),wheel(0.334,0.73)],
  'fortuner':[spot(F,0,1.0,.12,.10,only=('chrome',)),spot(R,0,1.264,.09,.06),spot(R,0,1.183,.34,.03),dict(hub=.045),dict(cap=(1.002,.130,.090)),wheel(0.378,1.236)],
  'hilux':[spot(F,0,1.012,.12,.10,only=('chrome',)),spot(R,.553,1.148,.13,.04),spot(R,-.582,1.148,.10,.03),spot(R,.57,.914,.12,.04),*sides(.77,1.06,1.05,1.13),dict(hub=.045),dict(cap=(1.005,.117,.081)),wheel(0.374,1.248)],
- 'everest':[spot(F,0,1.205,.40,.05,only=('gloss','satin','matte','chrome')),spot(F,0,1.017,.12,.06,only=('chrome',)),spot(R,0,1.34,.08,.05,only=('chrome',)),spot(R,-.51,.886,.14,.04),*sides(.45,.74,.65,.71),dict(hub=.045)],
- 'ranger':[spot(F,0,.995,.12,.06,only=('chrome',)),spot(R,0,1.08,.14,.07,only=('chrome',)),spot(R,.56,1.164,.13,.04),*sides(1.0,1.16,1.03,1.09),dict(hub=.045),dict(press=((-2.8,.765,-.60),(-2.2,.865,.60)))],
+ 'everest':[spot(F,0,1.205,.40,.05,only=('gloss','satin','matte','chrome')),spot(F,0,1.017,.12,.06,only=('chrome',)),spot(R,0,1.34,.08,.05,only=('chrome',)),spot(R,-.51,.886,.14,.04),*sides(.45,.74,.65,.71),dict(hub=.045),dict(dark=spot(F,0,1.0,.14,.09)),dict(dark=spot(R,0,1.2,.16,.22))],
+ 'ranger':[spot(F,0,.995,.12,.06,only=('chrome',)),spot(R,0,1.08,.14,.07,only=('chrome',)),spot(R,.56,1.164,.13,.04),*sides(1.0,1.16,1.03,1.09),dict(hub=.045),dict(press=((-2.8,.765,-.60),(-2.2,.865,.60))),dict(dark=spot(F,0,1.0,.14,.09)),dict(dark=spot(R,0,1.2,.16,.22))],
  'hondae':[spot(F,0,.745,.06,.05,only=('chrome',)),spot(R,0,.84,.06,.05,only=('chrome',)),spot(R,-.43,.988,.12,.03),dict(hub=.045),wheel(-0.331,0.998)],
  'defender':[spot(F,0,1.148,.40,.04,only=('gloss','satin','matte','chrome')),spot(F,-.245,1.028,.06,.04),spot(R,.474,.881,.06,.04),spot(R,-.436,.885,.14,.04)],
  'wrangler':[spot(F,0,1.05,.05,.03),*sides(.58,.85,.69,.82),*sides(.62,.70,1.03,1.10),dict(at=((1.3,1.25,-.8),(1.62,1.35,.8)))],
@@ -64,6 +64,11 @@ def plain(car,path,say=print,test=False):
     head,groups=read(path);did=[]
     if head.get('plain') and not test: say(car,'done before');return did
     for m in marks.get(car,[]):
+        if 'dark' in m:
+            for g in groups:
+                if g['c'] is None: continue
+                P=points(g)+[0,.8,0];a,b=m['dark']['at'];c=g['c'].astype(int);k=(P>a).all(1)&(P<b).all(1)&(c[:,2]>c[:,0]+12);g['c']=g['c'].copy();g['c'][k]=(14,15,17);did.append('%s darkened %d'%(g['name'],k.sum()))
+            continue
         if 'cap' in m: did.append(cap(groups,level_far(path),*m['cap']) if not test else 'cap');continue
         if 'press' in m:
             if level_far(path): did.append('-')
